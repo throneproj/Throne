@@ -8,6 +8,7 @@
 #include <QToolTip>
 #include <QDateTime>
 #include <QFontMetrics>
+#include <QtMath>
 
 namespace {
     // Prefixed: the unity build merges anonymous-namespace symbols from batched translation units.
@@ -53,29 +54,41 @@ void TrafficChartWidget::paintEvent(QPaintEvent*) {
     QColor gridColor = textColor;
     gridColor.setAlpha(38);
 
-    const QRectF plot(kChartMarginLeft, kChartMarginTop,
-                      width() - kChartMarginLeft - kChartMarginRight,
-                      height() - kChartMarginTop - kChartMarginBottom);
-
     barRects_.clear();
 
     long long maxTotal = 0;
     for (const auto& b : bars_) maxTotal = qMax(maxTotal, b.down + b.up);
+
+    const QFontMetrics fm(font());
+    const QFontMetricsF fmF(fm);
+    QStringList axisLabels;
+    double axisLabelW = 0;
+    for (int i = 0; i <= kChartGridLines; ++i) {
+        axisLabels << ReadableSize(static_cast<qint64>(maxTotal * (static_cast<double>(i) / kChartGridLines)));
+        axisLabelW = qMax(axisLabelW, fmF.horizontalAdvance(axisLabels.last()));
+    }
+    const int marginLeft = qMax(kChartMarginLeft, qCeil(axisLabelW) + 10);
+    const int marginTop = qMax(kChartMarginTop, fm.height() + 6);
+    const int marginBottom = qMax(kChartMarginBottom, fm.height() + 10);
+
+    const QRectF plot(marginLeft, marginTop,
+                      width() - marginLeft - kChartMarginRight,
+                      height() - marginTop - marginBottom);
+
     if (bars_.isEmpty() || maxTotal <= 0 || plot.width() <= 0 || plot.height() <= 0) {
         p.setPen(mutedColor);
         p.drawText(rect(), Qt::AlignCenter, tr("No traffic recorded for this period"));
         return;
     }
 
-    const QFontMetrics fm(font());
     for (int i = 0; i <= kChartGridLines; ++i) {
         const double frac = static_cast<double>(i) / kChartGridLines;
         const double y = plot.bottom() - frac * plot.height();
         p.setPen(gridColor);
         p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
         p.setPen(mutedColor);
-        p.drawText(QRectF(0, y - fm.height() / 2.0, kChartMarginLeft - 6, fm.height()),
-                   Qt::AlignRight | Qt::AlignVCenter, ReadableSize(static_cast<qint64>(maxTotal * frac)));
+        p.drawText(QRectF(0, y - fm.height() / 2.0, marginLeft - 6, fm.height()),
+                   Qt::AlignRight | Qt::AlignVCenter, axisLabels[i]);
     }
 
     const int n = bars_.size();
@@ -105,17 +118,17 @@ void TrafficChartWidget::paintEvent(QPaintEvent*) {
     for (int i = 0; i < n; ++i) {
         if (i % labelStride_ != 0) continue;
         const double slotLeft = plot.left() + i * slotW;
-        p.drawText(QRectF(slotLeft - slotW / 2.0, plot.bottom() + 4, slotW * 2.0, kChartMarginBottom - 6),
+        p.drawText(QRectF(slotLeft - slotW / 2.0, plot.bottom() + 4, slotW * 2.0, marginBottom - 6),
                    Qt::AlignHCenter | Qt::AlignTop, bars_[i].label);
     }
 
     const int sw = fm.height() - 4; // swatch size
     const QString downLbl = tr("Download");
     const QString upLbl = tr("Upload");
-    const int downTextW = fm.horizontalAdvance(downLbl);
-    const int upTextW = fm.horizontalAdvance(upLbl);
+    const int downTextW = qCeil(fmF.horizontalAdvance(downLbl));
+    const int upTextW = qCeil(fmF.horizontalAdvance(upLbl));
     const int itemGap = 16;
-    const double ly = (kChartMarginTop - sw) / 2.0;
+    const double ly = (marginTop - sw) / 2.0;
     double lx = plot.right() - (sw + 4 + downTextW + itemGap + sw + 4 + upTextW);
     p.fillRect(QRectF(lx, ly, sw, sw), kChartDownColor);
     lx += sw + 4;
