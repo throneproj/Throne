@@ -55,14 +55,14 @@ func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 	}
 
 	if request.NeedXray {
-		instance, err := xray.StartInstance(request.XrayConfig, prepare)
+		instance, err := xray.StartProbe(request.XrayConfig, prepare)
 		if err != nil {
 			return nil, err
 		}
 		cleanups = append(cleanups, func() { _ = instance.Close() })
 	}
 
-	fullXray, err := xray.StartInstances(request.XrayFullConfigs, prepare)
+	fullXray, err := xray.StartProbes(request.XrayFullConfigs, prepare)
 	if err != nil {
 		unwind()
 		return nil, err
@@ -74,7 +74,8 @@ func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 		unwind()
 		return nil, err
 	}
-	cleanups = append(cleanups, closeBox)
+	// Unwound last: the Xray instances resolve through this box.
+	cleanups = append([]func(){closeBox}, cleanups...)
 
 	outTags := request.Tags
 	if request.UseDefaultOutbound {

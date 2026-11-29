@@ -12,6 +12,7 @@
 #include "include/engine/services/ProfileService.h"
 #include "include/engine/tests/TestObserver.h"
 #include "include/global/Configs.hpp"
+#include "include/global/ExitLookup.hpp"
 #include "include/stats/traffic/TrafficStatsManager.hpp"
 
 #include <QCoreApplication>
@@ -53,19 +54,20 @@ namespace Engine {
         }
 
         // Mirror the core's URLTestTimeout, TunnelStartupTimeout, TunnelHandshakeTimeout and normalizeConcurrency.
-        constexpr int kTestRunnerCoreDefaultTimeoutMs = 3000;
+        constexpr int kTestRunnerCoreDefaultTimeoutMs = 5000;
         constexpr int kTestRunnerTunnelStartupMs = 5000;
         constexpr int kTestRunnerTunnelHandshakeMs = 10000;
         constexpr int kTestRunnerCoreMaxConcurrency = 100;
         constexpr int kTestRunnerRpcSlackMs = 30000;
 
         // Test/IPTest answer only once the whole batch is done, so the deadline covers its worst case.
-        int testRunnerBatchRpcTimeoutMs(qsizetype tagCount, int requestsPerTag, int startupAllowanceMs) {
+        int testRunnerBatchRpcTimeoutMs(const auto& target, int requestsPerTag, int startupAllowanceMs) {
             const auto& settings = Configs::dataManager->settingsRepo;
             int concurrency = settings->test_concurrent;
             if (concurrency <= 0 || concurrency >= 500) concurrency = kTestRunnerCoreMaxConcurrency;
-            const qint64 timeoutMs = settings->url_test_timeout_ms > 0 ? settings->url_test_timeout_ms : kTestRunnerCoreDefaultTimeoutMs;
-            const qint64 rounds = (qMax<qsizetype>(tagCount, 1) + concurrency - 1) / concurrency;
+            qint64 timeoutMs = settings->url_test_timeout_ms > 0 ? settings->url_test_timeout_ms : kTestRunnerCoreDefaultTimeoutMs;
+            if (!target.xrayConfig.isEmpty() || !target.xrayFullConfigs.isEmpty()) timeoutMs = qMax<qint64>(timeoutMs, Configs::kFinalMaskTestMinTimeoutMs);
+            const qint64 rounds = (qMax<qsizetype>(target.outboundTags.size(), 1) + concurrency - 1) / concurrency;
             const qint64 total = rounds * (kTestRunnerTunnelHandshakeMs + requestsPerTag * timeoutMs + kTestRunnerTunnelStartupMs + startupAllowanceMs) +
                                  kTestRunnerRpcSlackMs;
             return static_cast<int>(qMin<qint64>(total, std::numeric_limits<int>::max()));
@@ -367,7 +369,7 @@ namespace Engine {
             }, kTestRunnerLatencyPollIntervalMs);
 
             result = API::defaultClient->Test(&rpcOK, req, &coreError,
-                                              testRunnerBatchRpcTimeoutMs(target.outboundTags.size(), 2,
+                                              testRunnerBatchRpcTimeoutMs(target, 2,
                                                                           testRunnerStartupAllowanceMs(target.tag2entID, target.entID)));
         }
 
@@ -382,7 +384,7 @@ namespace Engine {
         }
 
         TestRunnerUpdates updates;
-        QList<int> inconclusive;
+        TestRunnerUpdates inconclusive;
         for (const auto& res : result.results) {
             const int entid = testRunnerResolveEntID(target.tag2entID, res.outbound_tag.value(), target.entID);
             if (entid == -1) {
@@ -403,17 +405,16 @@ namespace Engine {
             } else if (testRunnerIsVpnProfile(ent) && vpnConnected.value(tag, false)) {
                 latency = Configs::kLatencyConnectOnly;
             } else if (res.inconclusive.value()) {
-                inconclusive << entid;
+                inconclusive.append({ent, [](Configs::Profile& p) { p.SetLatency(Configs::kLatencyInconclusive); }});
                 continue;
             } else {
                 MW_show_log(MainWindowTr::tr("[%1] test error: %2").arg(ent->outbound->DisplayTypeAndName(), error));
             }
             updates.append({ent, [latency](Configs::Profile& p) { p.SetLatency(latency); }});
         }
-        if (!inconclusive.isEmpty()) {
-            QMutexLocker locker(&inconclusiveMu_);
-            inconclusive_ << inconclusive;
-        }
+        inconclusive_.fetch_add(static_cast<int>(inconclusive.size()));
+        // Without the hook: a ranking sweep must not count a no-network result as measured.
+        testRunnerApply(observer_, std::move(inconclusive), Configs::ProfileColumn::Latency);
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::Latency, target.onResult);
     }
 
@@ -427,7 +428,8 @@ namespace Engine {
         testRunnerFillCommonTestReq(req, target);
         req.max_concurrency = Configs::dataManager->settingsRepo->test_concurrent;
         req.test_timeout_ms = Configs::dataManager->settingsRepo->url_test_timeout_ms;
-        req.provider = Configs::dataManager->settingsRepo->exit_lookup_provider.toStdString();
+        const auto provider = Configs::dataManager->settingsRepo->exit_lookup_provider;
+        req.provider = provider.toStdString();
 
         const auto claimed = std::make_shared<TestRunnerClaimedTags>();
         bool rpcOK = false;
@@ -458,7 +460,7 @@ namespace Engine {
             }, kTestRunnerLatencyPollIntervalMs);
 
             result = API::defaultClient->IPTest(&rpcOK, req, &coreError,
-                                                testRunnerBatchRpcTimeoutMs(target.outboundTags.size(), 1,
+                                                testRunnerBatchRpcTimeoutMs(target, Configs_network::ExitLookupRequestCount(provider),
                                                                             testRunnerStartupAllowanceMs(target.tag2entID, target.entID)));
         }
 
@@ -614,7 +616,7 @@ namespace Engine {
                 bool rpcOK = false;
                 QString coreError;
                 const auto result = API::defaultClient->Test(&rpcOK, req, &coreError,
-                                                             testRunnerBatchRpcTimeoutMs(target.outboundTags.size(), 2, allowance));
+                                                             testRunnerBatchRpcTimeoutMs(target, 2, allowance));
                 // Test also queues every result for QueryURLTest; drain them so a later run's poller never sees these tags.
                 bool drained = false;
                 API::defaultClient->QueryURLTest(&drained);
@@ -741,12 +743,7 @@ namespace Engine {
             // Once the run is over, so rows do not jump while results stream in.
             Configs::RepositionLater(tested, Configs::SortInput::TestResult);
 
-            QList<int> inconclusive;
-            {
-                QMutexLocker locker(&inconclusiveMu_);
-                inconclusive.swap(inconclusive_);
-            }
-            const QSet<int> kept(inconclusive.cbegin(), inconclusive.cend());
+            const int inconclusive = inconclusive_.exchange(0);
 
             // Read before unlocking: the next session resets stopRequested_. A hook means ranking, which never deletes members.
             QList<int> clearable;
@@ -754,9 +751,7 @@ namespace Engine {
                 for (auto it = tested.cbegin(); it != tested.cend(); ++it) {
                     const auto group = Configs::dataManager->groupsRepo->GetGroup(it.key());
                     if (group == nullptr || !group->auto_clear_unavailable) continue;
-                    for (const int id : it.value()) {
-                        if (!kept.contains(id)) clearable << id;
-                    }
+                    clearable << it.value();
                 }
             }
 
@@ -772,10 +767,8 @@ namespace Engine {
                     ProfileService::RemoveUnavailable(clearable);
                 });
             }
-            if (!inconclusive.isEmpty()) {
-                MW_show_log(MainWindowTr::tr("%n profile(s) could not be tested because the network was unavailable. Their earlier results were kept.",
-                                             nullptr, static_cast<int>(inconclusive.size())));
-                if (!onResult) runOnUiThread([this, inconclusive] { policy_->testsInconclusive(inconclusive); });
+            if (inconclusive > 0) {
+                MW_show_log(MainWindowTr::tr("%n profile(s) could not be tested because the network was unavailable.", nullptr, inconclusive));
             }
             MW_show_log(isUrl ? MainWindowTr::tr("URL test finished!") : MainWindowTr::tr("Exit IP test finished!"));
         });

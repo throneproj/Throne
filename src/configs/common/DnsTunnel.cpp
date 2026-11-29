@@ -37,8 +37,9 @@ namespace Configs {
 
         int dnsTunnelOwnAllowanceMs(const Profile &profile) {
             if (profile.type == QLatin1String("masterdns")) return kDnsTunnelMasterDnsStartupMs;
-            if (profile.type == QLatin1String("dnstt") || dnsTunnelIsXdns(profile)) return kDnsTunnelStartupMs;
-            return 0;
+            if (profile.type == QLatin1String("dnstt")) return kDnsTunnelStartupMs;
+            // This is an outer RPC deadline. The core decides which mask the dial actually uses.
+            return XrayXdnsOutboundCount(profile) * kDnsTunnelStartupMs;
         }
 
         // Stacked tunnels start one after another, so their allowances add up.

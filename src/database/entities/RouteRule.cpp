@@ -7,6 +7,7 @@
 
 
 #include "include/database/ProfilesRepo.h"
+#include "include/database/GroupsRepo.h"
 #include "include/global/Configs.hpp"
 
 #include <srslist.h>
@@ -445,6 +446,12 @@ namespace Configs {
             if (ent == nullptr || ent->outbound == nullptr)
                 return QCoreApplication::translate("Validation", "The outbound profile no longer exists; pick another one.");
             const QString name = ent->outbound->DisplayName();
+            if (ent->outbound->IsXrayFullConfig()) {
+                const auto group = dataManager->groupsRepo->GetGroup(ent->gid);
+                if (group && (group->front_proxy_id >= 0 || group->landing_proxy_id >= 0))
+                    return QCoreApplication::translate("Validation", "An Xray full config used in a routing rule cannot have a group front or landing proxy.");
+                return {};
+            }
             if (routeRuleUnroutable(ent))
                 return QCoreApplication::translate("Validation", "Routing rules cannot use \"%1\": extra core profiles and full configs are not supported. Pick another outbound.").arg(name);
             if (ent->type != "chain") return {};

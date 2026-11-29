@@ -252,8 +252,8 @@ namespace Configs {
             int singToXrayPort = -1;
             int xrayToSingPort = -1;
             int xrayFullConfigPort = -1;
-            // Sibling configs from one subscription repeat these ports and would fail to bind.
-            bool soleXrayInbound = false;
+            // The full config runs beside other Xray instances, whose ports and process-wide services it would clash with.
+            bool sideXrayInstance = false;
             bool warpWrap = false;
             bool auxiliary = false;
             QSet<QString> addressableTags;

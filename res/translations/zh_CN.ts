@@ -198,7 +198,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Saves the Throne log of this session as one file, including the core output shown in the Logs tab.</source>
-        <translation>保存这次会话的 Throne 日志为一个文件，包括显示在“日志”选项卡中的核心输出。</translation>
+        <translation>保存本次会话的 Throne 日志为一个文件，包括在“日志”选项卡中显示的核心输出。</translation>
     </message>
     <message>
         <source>Saved %1 (%2)</source>
@@ -284,7 +284,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Re-measure every running profile now.</source>
-        <translation>立即重测每个正在运行的配置档。</translation>
+        <translation>立即重新测量每个正在运行的配置档。</translation>
     </message>
     <message>
         <source>Re-checking every profile...</source>
@@ -388,7 +388,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Prefer the selected profile over the ranking while it works.</source>
-        <translation>选定的配置档可用时，优先使用它而非排名结果。</translation>
+        <translation>在有效时，优先选择选定配置档而不是排名。</translation>
     </message>
     <message numerus="yes">
         <source>Learning from real connections: %n site(s) remember a profile.</source>
@@ -417,7 +417,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Enable authorization</source>
-        <translation>启用认证</translation>
+        <translation>启用授权</translation>
     </message>
     <message>
         <source>Custom Inbound</source>
@@ -489,7 +489,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Timeout for each speed test, in milliseconds.</source>
-        <translation>每次速度测试的超时时间，以毫秒为单位。</translation>
+        <translation>每次速度测试的超时时间，单位为毫秒。</translation>
     </message>
     <message>
         <source>Timeout</source>
@@ -505,7 +505,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Fetched without proxy to check internet access. Empty: OS network state.</source>
-        <translation>不经代理获取，用于检查互联网连接。留空：使用系统的网络状态。</translation>
+        <translation>不用代理获取以检查互联网访问。空：操作系统网络状态。</translation>
     </message>
     <message>
         <source>Direct Test URL</source>
@@ -517,7 +517,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>After connecting, look up the exit IP and country through the proxy.</source>
-        <translation>连接后，通过代理查询出口 IP 和国家。</translation>
+        <translation>连接后，通过代理查询出口 IP 和国家/地区。</translation>
     </message>
     <message>
         <source>Look up exit country</source>
@@ -533,7 +533,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>URL test timeout in ms; multiplexed profiles need more time.</source>
-        <translation>以毫秒为单位的 URL 测试超时；多路复用的配置档需要更多时间。</translation>
+        <translation>URL 测试超时（毫秒）；多路复用配置档需要更多时间。</translation>
     </message>
     <message>
         <source>Register throne:// links at startup</source>
@@ -553,11 +553,11 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Make Throne the throne:// link handler at every start.</source>
-        <translation>每次启动时将 Throne 设为 throne:// 链接的处理程序。</translation>
+        <translation>每次启动时使 Throne 作为 throne:// 链接处理程序。</translation>
     </message>
     <message>
         <source>Remove the throne:// handler Throne registered.</source>
-        <translation>移除 Throne 注册的 throne:// 处理程序。</translation>
+        <translation>移除 Throne 已注册的 throne:// 处理器。</translation>
     </message>
     <message>
         <source>Uninstall</source>
@@ -565,7 +565,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Add Throne to Open with for JSON and YAML config files at every start.</source>
-        <translation>每次启动时将 Throne 添加到 JSON 和 YAML 配置文件的“打开方式”中。</translation>
+        <translation>每次启动时，添加 Throne 到 JSON 和 YAML 配置文件的“打开方式”。</translation>
     </message>
     <message>
         <source>Register config files at startup</source>
@@ -577,7 +577,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Remove the config file associations Throne added.</source>
-        <translation>移除 Throne 添加的配置文件关联。</translation>
+        <translation>删除 Throne 添加的配置文件关联。</translation>
     </message>
     <message>
         <source>Max log lines</source>
@@ -585,7 +585,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>sing-box Log level</source>
-        <translation>Sing-box 日志级别</translation>
+        <translation>sing-box 日志级别</translation>
     </message>
     <message>
         <source>Xray Log level</source>
@@ -605,7 +605,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Monospaced font for the log view.</source>
-        <translation>日志视图使用的等宽字体。</translation>
+        <translation>日志视图的等宽字体。</translation>
     </message>
     <message>
         <source>Font size</source>
@@ -617,7 +617,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Stop recording per-profile and per-app usage history for Traffic Statistics.</source>
-        <translation>停止为“流量统计”记录每个配置档和每个应用的使用历史。</translation>
+        <translation>停止记录用于「流量统计」的按配置档和按应用的使用历史。</translation>
     </message>
     <message>
         <source>Disable traffic statistics</source>
@@ -625,11 +625,11 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Show each profile&apos;s security next to its type, e.g. Trojan (WebSocket+TLS).</source>
-        <translation>在每个配置档的类型旁边显示其安全信息，例如 Trojan (WebSocket+TLS)。</translation>
+        <translation>在每个配置档的类型旁边显示其安全性，例如 Trojan (WebSocket+TLS)。</translation>
     </message>
     <message>
         <source>Show profile security</source>
-        <translation>显示配置档安全信息</translation>
+        <translation>显示配置档安全性</translation>
     </message>
     <message>
         <source>Hide main window at startup</source>
@@ -637,7 +637,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Exit when the window is closed instead of minimizing to the tray.</source>
-        <translation>关闭窗口时退出，而不是最小化到托盘。</translation>
+        <translation>窗口关闭时退出，而不是最小化到托盘。</translation>
     </message>
     <message>
         <source>Disable tray</source>
@@ -645,7 +645,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Skip confirmation when deleting profiles</source>
-        <translation>删除配置档时跳过确认</translation>
+        <translation>跳过删除配置档时的确认</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -665,7 +665,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Follow status icon in taskbar</source>
-        <translation>任务栏图标跟随状态</translation>
+        <translation>任务栏中跟随状态图标</translation>
     </message>
     <message>
         <source>Language</source>
@@ -685,7 +685,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>List the added, updated and deleted profiles after a manual update.</source>
-        <translation>手动更新后列出新增、更新和删除的配置档。</translation>
+        <translation>手动更新后列出增加、更新和删除的配置档。</translation>
     </message>
     <message>
         <source>Show the changes window after a manual subscription update</source>
@@ -697,7 +697,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Use the update interval a subscription server sends, if any.</source>
-        <translation>使用订阅服务器发送的更新间隔（如有）。</translation>
+        <translation>使用订阅服务器发送的更新间隔（如果有的话）。</translation>
     </message>
     <message>
         <source>Use the update interval sent by the server</source>
@@ -713,7 +713,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Overrides, e.g. hwid=value,os=value,model=value. Empty: defaults.</source>
-        <translation>覆盖值，例如 hwid=value,os=value,model=value。留空：使用默认值。</translation>
+        <translation>覆盖，例如 hwid=值,os=值,model=值。空白：默认值。</translation>
     </message>
     <message>
         <source>Custom System Parameters (optional)</source>
@@ -721,7 +721,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Let subscription updates stop the running profile to remove or update it.</source>
-        <translation>允许订阅更新停止正在运行的配置档，以便将其移除或更新。</translation>
+        <translation>让订阅更新停止正在运行的配置档以删除或更新它。</translation>
     </message>
     <message>
         <source>Allow stopping the active profile</source>
@@ -734,7 +734,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>TLS versions offered when fetching; TLS 1.2 often gets past blocks.</source>
-        <translation>获取时提供的 TLS 版本；TLS 1.2 通常能绕过拦截。</translation>
+        <translation>获取时提供的 TLS 版本；TLS 1.2 通常能绕过阻挡。</translation>
     </message>
     <message>
         <source>TLS Version</source>
@@ -778,7 +778,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>When imported VLESS profiles use Xray.</source>
-        <translation>导入的 VLESS 配置档何时使用 Xray。</translation>
+        <translation>导入的 VLESS 配置档使用 Xray 时。</translation>
     </message>
     <message>
         <source>Xray VLESS Preference</source>
@@ -790,7 +790,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Send subscription updates and downloads through the proxy.</source>
-        <translation>通过代理进行订阅更新和下载。</translation>
+        <translation>通过代理发送订阅更新和下载。</translation>
     </message>
     <message>
         <source>Port of the local DNS server.</source>
@@ -802,11 +802,11 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Allow other devices to use this DNS server</source>
-        <translation>允许其他设备使用此 DNS 服务器</translation>
+        <translation>允许其他设备使用这个 DNS 服务器</translation>
     </message>
     <message>
         <source>Settings for sing-box&apos;s built-in NTP client.</source>
-        <translation>sing-box 内置 NTP 客户端的设置。</translation>
+        <translation>sing-box 的内置 NTP 客户端的设置。</translation>
     </message>
     <message>
         <source>NTP Settings</source>
@@ -834,11 +834,11 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Outbound the NTP query goes through.</source>
-        <translation>NTP 查询所经由的出站。</translation>
+        <translation>NTP 查询通过的出站。</translation>
     </message>
     <message>
         <source>Where to get geoip.dat for Xray configs with geoip: rules.</source>
-        <translation>获取 geoip.dat 的地址，供含 geoip: 规则的 Xray 配置使用。</translation>
+        <translation>获取用于 Xray 配置中带 geoip: 规则的 geoip.dat 的位置。</translation>
     </message>
     <message>
         <source>GeoIP Asset URL</source>
@@ -854,7 +854,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Where to get geosite.dat for Xray configs with geosite: rules.</source>
-        <translation>获取 geosite.dat 的地址，供含 geosite: 规则的 Xray 配置使用。</translation>
+        <translation>获取用于 Xray 配置中 geosite: 规则的 geosite.dat 的位置。</translation>
     </message>
     <message>
         <source>GeoSite Asset URL</source>
@@ -886,7 +886,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>OTP entries</source>
-        <translation>OTP 条目</translation>
+        <translation>一次性密码条目</translation>
     </message>
     <message>
         <source>IP lists and scans</source>
@@ -930,15 +930,15 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Block all traffic outside Throne while it runs, even with no profile on.</source>
-        <translation>Throne 运行时，阻止所有不经过 Throne 的流量，即使没有运行配置档。</translation>
+        <translation>在 Throne 运行时阻止所有外部流量，即使没有配置档开启也如此。</translation>
     </message>
     <message>
         <source>Kill switch</source>
-        <translation>断网保护</translation>
+        <translation>急停开关</translation>
     </message>
     <message>
         <source>Disable privilege request</source>
-        <translation>禁止权限请求</translation>
+        <translation>禁用权限请求</translation>
     </message>
     <message>
         <source>Use Mozilla certificate store</source>
@@ -958,7 +958,7 @@ Outbound: %4</source>
     </message>
     <message>
         <source>Never start as administrator unless you ask for it.</source>
-        <translation>除非你要求，否则从不以管理员身份启动。</translation>
+        <translation>除非你主动要求否则永远不要以管理员身份启动。</translation>
     </message>
     <message>
         <source>Always start as standard user</source>
@@ -1377,7 +1377,7 @@ Throne will restart to complete the restore.</source>
     </message>
     <message>
         <source>Exit Country</source>
-        <translation>出口国家</translation>
+        <translation>出口国家/地区</translation>
     </message>
     <message>
         <source>General</source>
@@ -1401,7 +1401,7 @@ Throne will restart to complete the restore.</source>
     </message>
     <message>
         <source>Log Level</source>
-        <translation>日志等级</translation>
+        <translation>日志级别</translation>
     </message>
     <message>
         <source>Logs Tab</source>
@@ -1417,7 +1417,7 @@ Throne will restart to complete the restore.</source>
     </message>
     <message>
         <source>Profile List</source>
-        <translation>配置列表</translation>
+        <translation>配置档列表</translation>
     </message>
     <message>
         <source>Protection</source>
@@ -1453,7 +1453,7 @@ Throne will restart to complete the restore.</source>
     </message>
     <message>
         <source>Updates and Downloads</source>
-        <translation>更新与下载</translation>
+        <translation>更新和下载</translation>
     </message>
     <message>
         <source>When Updating</source>
@@ -1491,11 +1491,11 @@ Included: %2</source>
     </message>
     <message>
         <source>Hide lines matching</source>
-        <translation>隐藏匹配的行</translation>
+        <translation>隐藏匹配行</translation>
     </message>
     <message>
         <source>Log lines matching this regular expression are dropped before they reach the log.</source>
-        <translation>与此正则表达式匹配的日志行在进入日志之前即被丢弃。</translation>
+        <translation>匹配这个正则表达式的日志行将会在到达日志前被丢弃。</translation>
     </message>
 </context>
 <context>
@@ -1537,8 +1537,8 @@ Included: %2</source>
         <translation>路由配置档</translation>
     </message>
     <message>
-        <source>Routing profile this group&apos;s profiles use. Default: the Routing menu&apos;s choice.</source>
-        <translation>这个分组的配置档使用的路由配置档。“默认”：「路由」菜单中的选择。</translation>
+        <source>Routing profile this group&apos;s profiles use. Global: the Routing menu&apos;s choice.</source>
+        <translation>这个分组的配置档使用的路由配置档。“全局”：「路由」菜单中的选择。</translation>
     </message>
     <message>
         <source>Auto clear unavailable profiles</source>
@@ -1558,7 +1558,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Each update saves the subscription&apos;s Happ routing profile for this group.</source>
-        <translation>每次更新时为这个分组保存订阅的 Happ 路由配置档。</translation>
+        <translation>每次更新都会保存用于该组的订阅的 Happ 路由配置档。</translation>
     </message>
     <message>
         <source>Use the subscription&apos;s routing profile</source>
@@ -1577,12 +1577,12 @@ Included: %2</source>
         <translation>复制配置档分享链接(深度链接)</translation>
     </message>
     <message>
-        <source>Default (%1)</source>
-        <translation>默认 (%1)</translation>
+        <source>Global (%1)</source>
+        <translation>全局 (%1)</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>默认</translation>
+        <source>Global</source>
+        <translation>全局</translation>
     </message>
     <message>
         <source>%1 (from this subscription)</source>
@@ -1606,7 +1606,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Missing profile (#%1)</source>
-        <translation>缺失的配置档（#%1）</translation>
+        <translation>缺少配置档 (#%1)</translation>
     </message>
 </context>
 <context>
@@ -1625,7 +1625,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Send HWID, OS and device model headers when fetching this subscription.</source>
-        <translation>获取这个订阅时发送 HWID、操作系统和设备型号标头。</translation>
+        <translation>在获取这个订阅时发送 HWID、OS 和设备型号标头。</translation>
     </message>
     <message>
         <source>Send HWID</source>
@@ -1649,7 +1649,7 @@ Included: %2</source>
     </message>
     <message>
         <source>TLS versions offered when fetching; TLS 1.2 often gets past blocks.</source>
-        <translation>获取时提供的 TLS 版本；TLS 1.2 通常能绕过拦截。</translation>
+        <translation>获取时提供的 TLS 版本；TLS 1.2 通常能绕过阻挡。</translation>
     </message>
     <message>
         <source>TLS Version</source>
@@ -1669,7 +1669,7 @@ Included: %2</source>
     </message>
     <message>
         <source>HTTP version used to fetch this subscription; Auto prefers HTTP/2.</source>
-        <translation>获取这个订阅所用的 HTTP 版本；“自动”优先使用 HTTP/2。</translation>
+        <translation>用于获取这个订阅的 HTTP 版本；自动则优选 HTTP/2。</translation>
     </message>
     <message>
         <source>HTTP Version</source>
@@ -1709,7 +1709,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Minutes between automatic updates of this subscription.</source>
-        <translation>这个订阅自动更新的间隔分钟数。</translation>
+        <translation>这个订阅的自动更新之间的分钟数。</translation>
     </message>
     <message>
         <source>Update Interval</source>
@@ -1717,7 +1717,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Use the update interval the subscription server sends, if any.</source>
-        <translation>使用订阅服务器发送的更新间隔（如有）。</translation>
+        <translation>使用订阅服务器发送的更新间隔（如果有的话）。</translation>
     </message>
     <message>
         <source>Server Interval</source>
@@ -1733,7 +1733,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Keep profiles that last tested OK when the subscription drops them.</source>
-        <translation>订阅不再列出时，保留上次测试成功的配置档。</translation>
+        <translation>当订阅丢弃配置档时，保留最后测试正常的配置档。</translation>
     </message>
     <message>
         <source>Keep working profiles</source>
@@ -1793,7 +1793,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Use the update interval the subscription server sends (now %1 h).</source>
-        <translation>使用订阅服务器发送的更新间隔（当前为 %1 小时）。</translation>
+        <translation>使用订阅服务器发送的更新时间间隔（现为 %1 小时）。</translation>
     </message>
     <message>
         <source>Enter a host name or an IP address, without a port.</source>
@@ -1833,7 +1833,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Keep only profiles whose name matches this regex (any case). Empty: keep all.</source>
-        <translation>仅保留名称匹配此正则表达式的配置档（不区分大小写）。留空：全部保留。</translation>
+        <translation>仅保留其名称匹配这个正则表达式的配置档（任意大小写）。空：保留所有。</translation>
     </message>
     <message>
         <source>Keep only matching</source>
@@ -1845,7 +1845,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Remove profiles whose name matches this regex (any case).</source>
-        <translation>移除名称匹配此正则表达式的配置档（不区分大小写）。</translation>
+        <translation>删除其名称匹配这个正则表达式的配置档（任意大小写）。</translation>
     </message>
     <message>
         <source>Remove matching</source>
@@ -1857,7 +1857,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Remove every profile of the ticked protocols.</source>
-        <translation>移除所勾选协议的全部配置档。</translation>
+        <translation>删除勾选协议的所有配置档。</translation>
     </message>
     <message>
         <source>Remove types</source>
@@ -1865,7 +1865,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Exit countries to keep, e.g. HK,JP, or to remove, e.g. !RU.</source>
-        <translation>要保留（例如 HK,JP）或移除（例如 !RU）的出口国家。</translation>
+        <translation>要保留的出口国家/地区，例如 HK,JP，或要移除的国家，例如 !RU。</translation>
     </message>
     <message>
         <source>Countries</source>
@@ -1890,12 +1890,12 @@ Included: %2</source>
     <message numerus="yes">
         <source>After each update, profiles whose exit country is unknown get an exit IP test, so the next update can test up to %n profile(s). On a large group this takes a while.</source>
         <translation>
-            <numerusform>每次更新后，出口国家未知的配置档会进行出口 IP 测试，因此下次更新最多可能测试 %n 个配置档。分组较大时需要一段时间。</numerusform>
+            <numerusform>每次更新后，出口国家/地区未知的配置档都会进行出口 IP 测试，因此下次更新最多可测试 %n 个配置档。在大型分组中，这个过程可能需要一些时间。</numerusform>
         </translation>
     </message>
     <message>
         <source>After each update, profiles whose exit country is unknown get an exit IP test. On a large subscription this takes a while.</source>
-        <translation>每次更新后，出口国家未知的配置档会进行出口 IP 测试。订阅较大时需要一段时间。</translation>
+        <translation>每次更新后，出口国家未知的配置档都会进行出口 IP 测试。在大型订阅中，这需要一段时间。</translation>
     </message>
     <message>
         <source>Custom (JSON)</source>
@@ -2048,7 +2048,7 @@ Included: %2</source>
     </message>
     <message>
         <source>New IP List</source>
-        <translation>新建 IP 列表</translation>
+        <translation>新 IP 列表</translation>
     </message>
     <message>
         <source>Enter an http(s) URL.</source>
@@ -2348,11 +2348,11 @@ Included: %2</source>
     </message>
     <message>
         <source>Transport security; must match the server.</source>
-        <translation>传输层安全性；必须与服务器一致。</translation>
+        <translation>传输安全性；必须匹配服务器。</translation>
     </message>
     <message>
         <source>Transport method; must match the server.</source>
-        <translation>传输方式；必须与服务器一致。</translation>
+        <translation>传输方式；必须匹配服务器。</translation>
     </message>
     <message>
         <source>On</source>
@@ -2388,7 +2388,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Skip TLS certificate checks, leaving TLS as unsafe as plaintext.</source>
-        <translation>跳过 TLS 证书检查，使 TLS 与明文一样不安全。</translation>
+        <translation>跳过 TLS 证书检查，使 TLS 不安全如明文。</translation>
     </message>
     <message>
         <source>Allow insecure</source>
@@ -2400,7 +2400,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Comma-separated ALPN values, e.g. h2,http/1.1.</source>
-        <translation>以逗号间隔的 ALPN 值，例如 h2,http/1.1。</translation>
+        <translation>逗号间隔的 ALPN 值，例如 h2,http/1.1。</translation>
     </message>
     <message>
         <source>Server name indication, clear text.</source>
@@ -2420,7 +2420,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Colon-separated TLS 1.2 cipher suites; only the &quot;unsafe&quot; fingerprint uses them.</source>
-        <translation>冒号间隔的 TLS 1.2 密码套件；仅“unsafe”指纹会使用它们。</translation>
+        <translation>冒号间隔的 TLS 1.2 密码套件；只有 &quot;unsafe&quot; (不安全)指纹使用它们。</translation>
     </message>
     <message>
         <source>Reality public key. If not empty, turn TLS into REALITY.</source>
@@ -2428,7 +2428,7 @@ Included: %2</source>
     </message>
     <message>
         <source>REALITY short ID, a single value.</source>
-        <translation>REALITY 短 ID，仅限单个值。</translation>
+        <translation>REALITY 短 ID，单一值。</translation>
     </message>
     <message>
         <source>Reality SID</source>
@@ -2456,7 +2456,7 @@ Included: %2</source>
     </message>
     <message>
         <source>pinnedPeerCertSha256: hex SHA-256 of the peer certificate, comma-separated.</source>
-        <translation>pinnedPeerCertSha256：对端证书的十六进制 SHA-256，以逗号间隔。</translation>
+        <translation>pinnedPeerCertSha256：对等证书的十六进制 SHA-256，逗号分隔。</translation>
     </message>
     <message>
         <source>Verify Cert Name</source>
@@ -2464,7 +2464,7 @@ Included: %2</source>
     </message>
     <message>
         <source>verifyPeerCertByName: verify the certificate against this name, not the SNI.</source>
-        <translation>verifyPeerCertByName：针对这个名称而非 SNI 验证证书。</translation>
+        <translation>verifyPeerCertByName：根据这个名称（而不是 SNI）验证证书。</translation>
     </message>
     <message>
         <source>ECH Config List</source>
@@ -2472,11 +2472,11 @@ Included: %2</source>
     </message>
     <message>
         <source>echConfigList: base64 ECHConfigList, or domain+https://dns/dns-query.</source>
-        <translation>echConfigList：base64 编码的 ECHConfigList，或 domain+https://dns/dns-query。</translation>
+        <translation>echConfigList：base64ECHConfigList，或“域名+https://dns/dns-query”。</translation>
     </message>
     <message>
         <source>cipherSuites: colon-separated TLS 1.2 suites; needs the &quot;unsafe&quot; fingerprint.</source>
-        <translation>cipherSuites：冒号间隔的 TLS 1.2 密码套件；需要“unsafe”指纹。</translation>
+        <translation>cipherSuites：冒号间隔的 TLS 1.2 套件；需要 &quot;unsafe&quot; 指纹。</translation>
     </message>
     <message>
         <source>Reality Pbk</source>
@@ -2684,11 +2684,11 @@ Included: %2</source>
     </message>
     <message>
         <source>%1: %2</source>
-        <translation>%1：%2</translation>
+        <translation>%1: %2</translation>
     </message>
     <message>
         <source>XHTTP mode; auto picks packet-up, or stream-one with REALITY.</source>
-        <translation>XHTTP 模式；auto 会选择 packet-up，使用 REALITY 时选择 stream-one。</translation>
+        <translation>XHTTP 模式；自动选取 packet-up (数据包上行)，或 stream-one (流) 配合 REALITY。</translation>
     </message>
     <message>
         <source>Largest packet mKCP sends, in bytes, from 21 to 8192. Default: 1350.</source>
@@ -2840,15 +2840,15 @@ Included: %2</source>
     </message>
     <message>
         <source>Space-separated key=value headers; quote keys or values with spaces.</source>
-        <translation>以空格分隔的 key=value 报头；含空格的键或值需加引号。</translation>
+        <translation>空格间隔的“键=值”标头；带空格的键或值加引号。</translation>
     </message>
     <message>
         <source>Host header for ws, http and httpUpgrade.</source>
-        <translation>用于 ws、http 和 httpUpgrade 的 Host 标头。</translation>
+        <translation>ws、http 和 httpUpgrade 的 Host (主机)标头。</translation>
     </message>
     <message>
         <source>Extra</source>
-        <translation>额外设置 (Extra)</translation>
+        <translation>额外</translation>
     </message>
     <message>
         <source>Handshake</source>
@@ -2856,15 +2856,15 @@ Included: %2</source>
     </message>
     <message>
         <source>Handshake + Records</source>
-        <translation>握手 + 记录</translation>
+        <translation>握手+记录</translation>
     </message>
     <message>
         <source>Handshake splits the ClientHello into TCP segments, Records into TLS records. Keep default: Preset Settings.</source>
-        <translation>“握手”将 ClientHello 拆分为多个 TCP 分段，“记录”将其拆分为多个 TLS 记录。“保持默认”：使用“预设设置”。</translation>
+        <translation>Handshake (握手)拆分 ClientHello 为 TCP 分片，Records (记录)拆分为 TLS 记录。保持默认: 预设的设置。</translation>
     </message>
     <message>
         <source>No extra settings are set. Available keys:</source>
-        <translation>未设置任何额外设置。可用的键：</translation>
+        <translation>未设定额外设置。可用键:</translation>
     </message>
     <message>
         <source>Records</source>
@@ -2872,7 +2872,7 @@ Included: %2</source>
     </message>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
-        <translation>以 JSON 编辑的 XHTTP 额外设置：填充、上传调优、会话键、xmux 和 downloadSettings。</translation>
+        <translation>XHTTP 额外设置使用 JSON 格式: 填充, 上传调优, 会话幺四号, xmux 和 downloadSettings。</translation>
     </message>
 </context>
 <context>
@@ -3022,7 +3022,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Let local devices import, delete, change settings, back up and restore.</source>
-        <translation>让本地网络上的设备导入、删除、更改设置、备份和恢复。</translation>
+        <translation>让本地设备导入、删除、更改设置、备份和恢复。</translation>
     </message>
     <message>
         <source>Allow management from the local network</source>
@@ -3339,7 +3339,7 @@ Included: %2</source>
     <name>DialogManageRoutes</name>
     <message>
         <source>Strategy for resolving the domains of servers and DNS servers.</source>
-        <translation>解析服务器和 DNS 服务器域名的策略。</translation>
+        <translation>解析服务器和 DNS 服务器域的策略。</translation>
     </message>
     <message>
         <source>Default Domain Strategy</source>
@@ -3351,7 +3351,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Resolve request domains with this strategy. Empty: off.</source>
-        <translation>使用此策略解析请求中的域名。留空：禁用。</translation>
+        <translation>用这个策略解析请求域。空：关闭。</translation>
     </message>
     <message>
         <source>Resolve Domain Strategy</source>
@@ -3383,11 +3383,11 @@ Included: %2</source>
     </message>
     <message>
         <source>Send traffic out through WARP, for services that block other VPNs.</source>
-        <translation>通过 WARP 发出流量，适用于屏蔽其他 VPN 的服务。</translation>
+        <translation>通过 WARP 发送流量，用于阻止其他 VPN 的服务。</translation>
     </message>
     <message>
         <source>WireGuard, AmneziaWG (adds junk packets) or MASQUE (HTTP/3 or HTTP/2).</source>
-        <translation>WireGuard、AmneziaWG（添加垃圾数据包）或 MASQUE（HTTP/3 或 HTTP/2）。</translation>
+        <translation>WireGuard，AmneziaWG（添加垃圾数据包）或 MASQUE（HTTP/3 或 HTTP/2）。</translation>
     </message>
     <message>
         <source>Endpoint</source>
@@ -3455,15 +3455,15 @@ Included: %2</source>
     </message>
     <message>
         <source>IP of the DNS server that resolves DNS server hostnames.</source>
-        <translation>用于解析 DNS 服务器主机名的 DNS 服务器 IP。</translation>
+        <translation>解析 DNS 服务器主机名的 DNS 服务器的 IP。</translation>
     </message>
     <message>
         <source>Resolver for DNS server names</source>
-        <translation>DNS 服务器域名解析器</translation>
+        <translation>DNS 服务器名称的解析器</translation>
     </message>
     <message>
         <source>Domains sent direct are resolved with the direct DNS too.</source>
-        <translation>直接发送的域也会用直连 DNS 解析。</translation>
+        <translation>直接发送的域名也用直接 DNS 解析。</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -3471,11 +3471,11 @@ Included: %2</source>
     </message>
     <message>
         <source>Answer A/AAAA queries from the system hosts file first.</source>
-        <translation>先从系统 hosts 文件回答 A/AAAA 查询。</translation>
+        <translation>先从系统 hosts 文件应答 A/AAAA 查询。</translation>
     </message>
     <message>
         <source>Respect hosts file</source>
-        <translation>尊重 Hosts 文件</translation>
+        <translation>遵循 hosts 文件</translation>
     </message>
     <message>
         <source>Predefined Answers</source>
@@ -3499,7 +3499,7 @@ Included: %2</source>
     </message>
     <message>
         <source>DNS servers for direct traffic. Default: localhost.</source>
-        <translation>用于直连流量的 DNS 服务器。默认值：localhost。</translation>
+        <translation>用于直接流量的 DNS 服务器。默认：localhost。</translation>
     </message>
     <message>
         <source>Direct DNS</source>
@@ -3519,7 +3519,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Disable IPv6 for FakeIP</source>
-        <translation>为 FakeIP 禁用 IPv6</translation>
+        <translation>对 FakeIP 禁用 IPv6</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -3615,7 +3615,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Serve expired answers while refreshing them in the background.</source>
-        <translation>后台刷新的同时，持续提供已过期的应答。</translation>
+        <translation>在后台刷新应答同时提供过期的应答。</translation>
     </message>
     <message>
         <source>3d (default)</source>
@@ -3639,7 +3639,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Keep cached DNS answers and FakeIP mappings across restarts.</source>
-        <translation>在重启后保留缓存的 DNS 应答和 FakeIP 映射。</translation>
+        <translation>重启保留缓存的 DNS 应答和 FakeIP 映射。</translation>
     </message>
     <message>
         <source>Reverse mapping</source>
@@ -3719,7 +3719,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Each update of &quot;%1&quot; overwrites this profile&apos;s rules.</source>
-        <translation>&quot;%1&quot; 的每次更新都会覆盖此配置档的规则。</translation>
+        <translation>&quot;%1&quot; 的每次更新都会覆盖这个配置档的规则。</translation>
     </message>
     <message>
         <source>%1 (default)</source>
@@ -3739,7 +3739,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Required while WARP is on: click Generate WARP config, or fill it in.</source>
-        <translation>WARP 开启时必需：点击【生成 WARP 配置】，或手动填写。</translation>
+        <translation>WARP 开启时必需：点击【生成 WARP 配置】，或填写它。</translation>
     </message>
     <message>
         <source>Generating the AmneziaWG QUIC signature...</source>
@@ -3747,7 +3747,7 @@ Included: %2</source>
     </message>
     <message>
         <source>AmneziaWG has no QUIC signature yet: click Generate WARP config.</source>
-        <translation>AmneziaWG 尚无 QUIC 签名，点击“生成 WARP 配置”。</translation>
+        <translation>AmneziaWG 尚无 QUIC 签名：点击【生成 WARP 配置】。</translation>
     </message>
     <message>
         <source>Structured profile</source>
@@ -3961,7 +3961,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Selected profile</source>
-        <translation>所选配置档</translation>
+        <translation>选定的配置档</translation>
     </message>
     <message>
         <source>Servers</source>
@@ -3969,7 +3969,7 @@ Included: %2</source>
     </message>
     <message>
         <source>Traffic leaves through the profile you started.</source>
-        <translation>流量从你启动的配置档出去。</translation>
+        <translation>流量通过你启动的配置档离开。</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -3977,12 +3977,12 @@ Included: %2</source>
     </message>
     <message>
         <source>WARP runs over the selected profile.</source>
-        <translation>WARP 运行在所选配置档之上。</translation>
+        <translation>WARP 通过选定的配置档运行。</translation>
     </message>
     <message numerus="yes">
         <source>Its endpoints will be added as %n new profile(s) to the group &quot;%1&quot;.</source>
         <translation>
-            <numerusform>它的端点将作为 %n 个新配置档添加到分组 &quot;%1&quot; 中。</numerusform>
+            <numerusform>它的端点将作为 %n 个新配置档添加到“%1”组中。</numerusform>
         </translation>
     </message>
     <message>
@@ -4003,7 +4003,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Exit Through</source>
-        <translation>出口方式</translation>
+        <translation>出口通过</translation>
     </message>
     <message>
         <source>Import Routing Profile</source>
@@ -4011,7 +4011,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>%1 in Advanced</source>
-        <translation>“高级”中的%1</translation>
+        <translation>「高级」中的 %1</translation>
     </message>
     <message>
         <source>Handshake</source>
@@ -4019,11 +4019,11 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Handshake + Records</source>
-        <translation>握手 + 记录</translation>
+        <translation>握手+记录</translation>
     </message>
     <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
-        <translation>密钥、MASQUE 选项、注册域名和 TLS 分片</translation>
+        <translation>钥匙，MASQUE 选项，注册域名和 TLS 分片</translation>
     </message>
     <message>
         <source>Records</source>
@@ -4035,7 +4035,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Address and resolver lists that profiles, groups and DNS tunnels use.</source>
-        <translation>配置档、分组和 DNS 隧道使用的地址与解析器列表。</translation>
+        <translation>配置档、分组和 DNS 隧道所使用的地址和解析器列表。</translation>
     </message>
     <message>
         <source>Manage IP lists</source>
@@ -4054,7 +4054,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Scan QR code</source>
-        <translation>扫描二维码</translation>
+        <translation>扫描 QR 码</translation>
     </message>
     <message>
         <source>OTP</source>
@@ -4078,7 +4078,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Failed to store the OTP entry.</source>
-        <translation>存储 OTP 条目失败。</translation>
+        <translation>存储一次性密码条目失败。</translation>
     </message>
     <message>
         <source>This one as otpauth:// link and QR</source>
@@ -4184,7 +4184,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>OTP entries imported: %1.</source>
-        <translation>已导入 OTP 条目：%1。</translation>
+        <translation>已导入 OTP 条目: %1。</translation>
     </message>
     <message>
         <source>Export OTP</source>
@@ -4205,7 +4205,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>OTP entries exported: %1
 %2</source>
-        <translation>已导出 OTP 条目：%1
+        <translation>已导出 OTP 条目: %1
 %2</translation>
     </message>
 </context>
@@ -4225,7 +4225,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Multiplex by default</source>
-        <translation>默认启用多路复用</translation>
+        <translation>默认多路复用</translation>
     </message>
     <message>
         <source>TLS Fragment</source>
@@ -4237,7 +4237,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>TLS fragmentation used by profiles: built-in (sing-box) or custom (Hiddify).</source>
-        <translation>配置档使用的 TLS 分片：built-in（sing-box）或 custom（Hiddify）。</translation>
+        <translation>配置档使用的 TLS 分片：内置（sing-box）或自定义（Hiddify）。</translation>
     </message>
     <message>
         <source>Size</source>
@@ -4245,7 +4245,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Custom only: bytes per ClientHello fragment, as min-max (e.g. 10-100).</source>
-        <translation>仅限 custom：每个 ClientHello 分片的字节数，格式为“最小-最大”（例如 10-100）。</translation>
+        <translation>仅自定义：每个 ClientHello 分片的字节数，按“最小-最大值”形式（例如 10-100）。</translation>
     </message>
     <message>
         <source>Sleep</source>
@@ -4253,11 +4253,11 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Custom only: milliseconds between fragment bursts, as min-max (e.g. 2-5).</source>
-        <translation>仅限 custom：分片突发之间的毫秒数，格式为“最小-最大”（例如 2-5）。</translation>
+        <translation>仅自定义：分片爆发之间的毫秒数，按“最小-最大”形式（例如 2-5）。</translation>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fragment profiles whose Fragment setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;分片设置保留为 &amp;quot;Keep Default&amp;quot; (保持默认)的分段配置档。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;其分片设置被保留为“保持默认”的分片配置档。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>TLS Tricks</source>
@@ -4265,7 +4265,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>Use mixed-case SNI where TLS Tricks is left on &quot;Keep default&quot;.</source>
-        <translation>对“TLS 技巧”保留为“保持默认”的配置档使用混合大小写 SNI。</translation>
+        <translation>TLS Tricks 保持“保持默认”时，使用混合大小写的 SNI。</translation>
     </message>
     <message>
         <source>Default Fingerprint</source>
@@ -4277,7 +4277,7 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>SNI for a forged ClientHello sent before the real one; needs admin.</source>
-        <translation>在真实 ClientHello 之前发送的伪造 ClientHello 所用的 SNI；需要管理员权限。</translation>
+        <translation>发送用于伪造 ClientHello 的 SNI 于真实的之前；需要管理员权限。</translation>
     </message>
     <message>
         <source>Spoof SNI</source>
@@ -4293,11 +4293,11 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     </message>
     <message>
         <source>How the forged ClientHello is made invalid. Empty: core default.</source>
-        <translation>使伪造的 ClientHello 无效的方式。留空：使用核心默认值。</translation>
+        <translation>伪造的 ClientHello 如何变得无效。空：核心默认。</translation>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Spoof profiles whose TLS Spoof setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;TLS Spoof (TLS 欺骗)设置保留在 &amp;quot;Keep Default&amp;quot;（保持默认）的伪装配置档。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;其 TLS Spoof (欺骗)设置被保留为“保持默认”的 Spoof 配置档。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>HTTP/2 &amp;&amp; QUIC</source>
@@ -4550,7 +4550,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Each address is tried as the only resolver of this profile; those that relay its tunnel are kept.</source>
-        <translation>依次将每个地址作为这个配置档的唯一 DNS 解析器进行尝试；能够转发其隧道流量的地址会被保留。</translation>
+        <translation>每个地址作为这个配置档的唯一 DNS 解析器进行尝试；能够转发其隧道流量的地址会被保留。</translation>
     </message>
     <message>
         <source>Find resolvers</source>
@@ -4696,7 +4696,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Also exclude direct IPs and rule-sets in OS routing; big rule-sets cost CPU.</source>
-        <translation>同时在操作系统路由中排除直连 IP 和规则集；大型规则集会消耗 CPU。</translation>
+        <translation>还排除操作系统路由中的直连 IPs 和规则集；大规则集耗费 CPU。</translation>
     </message>
     <message>
         <source>Enable Tun routing</source>
@@ -4704,7 +4704,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Faster Tun routing with nftables; this machine can&apos;t act as a gateway.</source>
-        <translation>使用 nftables 加速 Tun 路由；本机将无法充当网关。</translation>
+        <translation>用 nftables 提供更快的 Tun 路由；这台机器不能作为网关。</translation>
     </message>
     <message>
         <source>Auto redirect</source>
@@ -4712,7 +4712,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Forward bypassed UDP and ICMP straight out, keeping NAT intact for games.</source>
-        <translation>将绕过的 UDP 和 ICMP 直接转发出去，为游戏保持 NAT 不变。</translation>
+        <translation>绕过代理的 UDP 和 ICMP 直接转发出去，同时为游戏保持 NAT 不受影响。</translation>
     </message>
     <message>
         <source>L3 bridge bypass</source>
@@ -4736,7 +4736,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>CIDRs that skip the core and go straight to the network card, one per line.</source>
-        <translation>绕过核心、直接交给网卡的 CIDR，每行一个。</translation>
+        <translation>跳过核心并直接到网络卡的 CIDR，每行一个。</translation>
     </message>
     <message>
         <source>Private Range Bypass</source>
@@ -4748,7 +4748,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>停止正在运行的配置档并重启核心，例如在 Tun 启动失败时。</translation>
+        <translation>停止正在运行的配置档并重启核心，例如在 Tun 无法启动时。</translation>
     </message>
     <message>
         <source>Restart core</source>
@@ -4791,7 +4791,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Open in browser</source>
-        <translation>在浏览器中打开</translation>
+        <translation>浏览器中打开</translation>
     </message>
     <message>
         <source>This server requires single sign-on in a browser, which Throne does not support yet. Cancel here and use a profile with direct credentials, or supply an authentication cookie in the profile&apos;s advanced settings.</source>
@@ -4838,15 +4838,15 @@ Close without saving?</source>
     </message>
     <message>
         <source>Working endpoints appear here</source>
-        <translation>可用的端点将显示在这里</translation>
+        <translation>正常工作的端点显示在这里</translation>
     </message>
     <message>
         <source>Use endpoint</source>
-        <translation>使用此端点</translation>
+        <translation>使用端点</translation>
     </message>
     <message>
         <source>The search could not be started</source>
-        <translation>无法开始搜索</translation>
+        <translation>搜索无法开始</translation>
     </message>
     <message>
         <source>Stopping</source>
@@ -4855,34 +4855,34 @@ Close without saving?</source>
     <message numerus="yes">
         <source>Found %n endpoint(s) in %1 s</source>
         <translation>
-            <numerusform>在 %1 秒内找到 %n 个端点</numerusform>
+            <numerusform>找到 %n 个端点(%1 秒内)</numerusform>
         </translation>
     </message>
     <message>
         <source>No working endpoint found</source>
-        <translation>未找到可用的端点</translation>
+        <translation>找不到正常工作的端点</translation>
     </message>
     <message>
         <source>%1 s of %2 s</source>
-        <translation>%1 秒 / %2 秒</translation>
+        <translation>%1 秒/ %2 秒</translation>
     </message>
     <message numerus="yes">
         <source>Found %n</source>
         <translation>
-            <numerusform>已找到 %n 个</numerusform>
+            <numerusform>找到 %n</numerusform>
         </translation>
     </message>
     <message>
         <source>Plain WireGuard is blocked on this network, but it gets through with AmneziaWG junk packets. Using an endpoint turns them on.</source>
-        <translation>此网络拦截了普通 WireGuard，但附带 AmneziaWG 垃圾数据包时可以通过。使用端点时会开启它们。</translation>
+        <translation>这个网络会阻断普通 WireGuard 流量，但 AmneziaWG 的填充数据包可以通过。使用端点时会开启这些数据包。</translation>
     </message>
     <message>
         <source>HTTP/3 is blocked on this network, but HTTP/2 gets through. Using an endpoint turns on the fallback to HTTP/2.</source>
-        <translation>此网络拦截了 HTTP/3，但 HTTP/2 可以通过。使用端点时会开启 HTTP/2 回退。</translation>
+        <translation>这个网络会阻断 HTTP/3，但 HTTP/2 可以通过。使用端点时，启用“回退到 HTTP/2”机制。</translation>
     </message>
     <message>
         <source>This profile dials %1 instead of its own address. Using an endpoint switches it back to its own address.</source>
-        <translation>此配置档连接的是 %1，而不是自身地址。使用端点时会切换回自身地址。</translation>
+        <translation>这个配置档拨号连接到 %1 而不是其自身地址。使用端点时切回连接其自身地址。</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -4890,14 +4890,14 @@ Close without saving?</source>
     </message>
     <message>
         <source>Search again</source>
-        <translation>重新搜索</translation>
+        <translation>再次搜索</translation>
     </message>
 </context>
 <context>
     <name>DnsServerListEdit</name>
     <message>
         <source>Drag to reorder</source>
-        <translation>拖动以调整顺序</translation>
+        <translation>拖动以重新排序</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -4905,7 +4905,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Also resolves proxy server addresses</source>
-        <translation>也用于解析代理服务器地址</translation>
+        <translation>还解析代理服务器地址</translation>
     </message>
     <message>
         <source>Add server</source>
@@ -4913,7 +4913,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Recent</source>
-        <translation>最近使用</translation>
+        <translation>近期</translation>
     </message>
     <message>
         <source>Custom address</source>
@@ -4925,11 +4925,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Queried together; the fastest answer wins.</source>
-        <translation>同时查询，采用最快的应答。</translation>
+        <translation>一起查询；最快的应答获胜。</translation>
     </message>
     <message>
         <source>Add at least one server.</source>
-        <translation>请至少添加一个服务器。</translation>
+        <translation>至少添加一个服务器。</translation>
     </message>
 </context>
 <context>
@@ -4984,7 +4984,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Use a system network interface instead of the internal stack; needs admin.</source>
-        <translation>使用系统网络接口代替内部协议栈；需要管理员权限。</translation>
+        <translation>使用系统网络接口而不是内部堆栈；需要管理员权限。</translation>
     </message>
     <message>
         <source>Use system interface</source>
@@ -5056,7 +5056,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Inject a forged ClientHello. Keep default: Preset Settings.</source>
-        <translation>注入伪造的 ClientHello。“保持默认”：使用“预设设置”。</translation>
+        <translation>注入一个伪造的 ClientHello。保持默认：预设设置。</translation>
     </message>
     <message>
         <source>TLS Spoof</source>
@@ -5076,7 +5076,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>SNI for a forged ClientHello sent first; needs admin. Empty: Preset Settings.</source>
-        <translation>先行发送的伪造 ClientHello 所用的 SNI；需要管理员权限。留空：使用“预设设置”。</translation>
+        <translation>先发送用于伪造的 ClientHello 的 SNI；需要管理员权限。空：预设设置。</translation>
     </message>
     <message>
         <source>Spoof SNI</source>
@@ -5092,7 +5092,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Domain to look up the ECH config for. Empty: the TLS server name.</source>
-        <translation>用于查询 ECH 配置的域名。留空：使用 TLS 服务器名称。</translation>
+        <translation>用于查询 ECH 配置的域名。空：TLS 服务器名称。</translation>
     </message>
     <message>
         <source>ECH Query Name / Resolver</source>
@@ -5112,7 +5112,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Base64 SHA-256 of the server certificate, one per line; replaces CA checks.</source>
-        <translation>服务器证书的 Base64 SHA-256，每行一个；替代 CA 验证。</translation>
+        <translation>服务器证书的 Base64 编码的 SHA-256，每行一个；替代 CA 检查。</translation>
     </message>
     <message>
         <source>Certificate SHA256</source>
@@ -5120,7 +5120,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Base64 SHA-256 of the server&apos;s public key, one per line; replaces CA checks.</source>
-        <translation>服务器公钥的 Base64 SHA-256，每行一个；替代 CA 验证。</translation>
+        <translation>服务器的公钥的 Base64 编码的 SHA-256，每行一个；替代 CA 检查。</translation>
     </message>
     <message>
         <source>Public Key SHA256</source>
@@ -5212,11 +5212,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Sends a decoy packet before each UDP flow to get past QUIC blocking.</source>
-        <translation>在每个 UDP 流之前发送一个诱饵包，以绕过 QUIC 封锁。</translation>
+        <translation>在每个 UDP 流之前发送一个诱饵数据包以绕过 QUIC 拦截。</translation>
     </message>
     <message>
         <source>QUIC opener</source>
-        <translation>QUIC 前导包</translation>
+        <translation>QUIC opener</translation>
     </message>
     <message>
         <source>Fragment Fallback Delay</source>
@@ -5224,7 +5224,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Randomizes the letter case of the SNI. Keep default: Preset Settings.</source>
-        <translation>随机化 SNI 的字母大小写。“保持默认”：使用“预设设置”。</translation>
+        <translation>随机变化 SNI 的字母大小写。保持默认: 预设设置。</translation>
     </message>
     <message>
         <source>TLS Tricks</source>
@@ -5232,7 +5232,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
-        <translation>无法测量往返时间时（例如在没有管理员权限的 Windows 上）握手分片之间的等待时间。</translation>
+        <translation>无法测量往返时间时，在握手分片之间等待一段时间，例如在 Windows 上未获得管理员权限时。</translation>
     </message>
 </context>
 <context>
@@ -5274,7 +5274,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Spreads traffic over the ready profiles instead of using only the best one.</source>
-        <translation>将流量分散到就绪的配置档上，而不是只使用最优的一个。</translation>
+        <translation>分配流量到就绪的配置档上，而不是只使用最好的。</translation>
     </message>
     <message>
         <source>Preferred profile</source>
@@ -5298,7 +5298,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Which Profiles to Use</source>
-        <translation>要使用的配置档</translation>
+        <translation>使用的配置档</translation>
     </message>
     <message>
         <source>Only countries</source>
@@ -5306,7 +5306,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Profiles from every checked group are pooled.</source>
-        <translation>所有勾选分组的配置档会汇总在一起。</translation>
+        <translation>来自每个勾选分组的配置档被汇总。</translation>
     </message>
     <message>
         <source>leave empty to use every profile in the checked groups</source>
@@ -5314,7 +5314,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Regular expression matched against profile names, ignoring case, e.g. germany|nl.</source>
-        <translation>与配置档名称匹配的正则表达式，不区分大小写，例如 germany|nl。</translation>
+        <translation>正则表达式针对配置档名称匹配，忽略大小写，例如 germany|nl。</translation>
     </message>
     <message>
         <source>e.g. DE,NL,FR or !RU</source>
@@ -5322,7 +5322,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Exit countries from the exit IP test, e.g. DE,NL or !RU; untested profiles are skipped.</source>
-        <translation>来自出口 IP 测试的出口国家，例如 DE,NL 或 !RU；未测试的配置档会被跳过。</translation>
+        <translation>来自出口 IP 测试的出口国家/地区，例如 DE,NL 或 !RU；未测试的配置档将被跳过。</translation>
     </message>
     <message>
         <source>Run the best</source>
@@ -5334,11 +5334,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>How many profiles the running config holds for instant switching.</source>
-        <translation>运行中的配置包含的配置档数量，用于瞬时切换。</translation>
+        <translation>正在运行的配置档包含多少个用于即时切换的配置档。</translation>
     </message>
     <message>
         <source>Health Checks</source>
-        <translation>健康度检查</translation>
+        <translation>健康检查</translation>
     </message>
     <message>
         <source>Keep ready</source>
@@ -5346,7 +5346,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>How many profiles to keep confirmed working, for failover and sharing.</source>
-        <translation>保持确认可用的配置档数量，用于故障切换和分担流量。</translation>
+        <translation>要保留多少个确认可用的配置档，用于故障切换和分享。</translation>
     </message>
     <message>
         <source>Check interval</source>
@@ -5358,7 +5358,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>How often the top-ranked profiles are measured again.</source>
-        <translation>排名靠前的配置档重新测量的频率。</translation>
+        <translation>排名靠前的配置档多久会再次测量。</translation>
     </message>
     <message>
         <source>Switching</source>
@@ -5374,7 +5374,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Another profile must be this much faster before the selector moves to it.</source>
-        <translation>另一个配置档必须快出这么多，选择器才会切换过去。</translation>
+        <translation>选择器切换到另一个配置档前，它必须比这个快指定量。</translation>
     </message>
     <message>
         <source>Maximum latency</source>
@@ -5390,11 +5390,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Drop connections when a profile fails</source>
-        <translation>配置档失败时断开连接</translation>
+        <translation>当配置档失败时断开连接</translation>
     </message>
     <message>
         <source>Open connections move at once instead of finishing on the failed profile.</source>
-        <translation>已打开的连接会立即迁移，而不是在失败的配置档上结束。</translation>
+        <translation>开放的连接会立即移动，而不是在失败的配置档上完成时。</translation>
     </message>
     <message>
         <source>How traffic is spread over the ready profiles.</source>
@@ -5426,7 +5426,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Fetched without the proxy to tell a dead internet connection from dead servers.</source>
-        <translation>不经代理获取，用于区分互联网连接中断和服务器故障。</translation>
+        <translation>不用代理的情况下获取，以区分挂掉的互联网连接和挂掉的服务器。</translation>
     </message>
     <message>
         <source>Rotate every %1 s</source>
@@ -5434,7 +5434,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Per connection</source>
-        <translation>按连接</translation>
+        <translation>每个连接</translation>
     </message>
     <message>
         <source>Advanced ▴</source>
@@ -5450,11 +5450,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>New connections switch to the next ready profile every rotation.</source>
-        <translation>每次轮换时，新连接会切换到下一个就绪的配置档。</translation>
+        <translation>每次轮换时新连接切换到下一个准备就绪的配置档。</translation>
     </message>
     <message>
         <source>Each new connection may use a different profile and exit IP.</source>
-        <translation>每个新连接可能使用不同的配置档和出口 IP。</translation>
+        <translation>每个新连接可以使用不同的配置档和出口 IP。</translation>
     </message>
     <message>
         <source>Check at least one group for this auto selector to track.</source>
@@ -5508,7 +5508,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Set aside profiles whose real app connections keep failing.</source>
-        <translation>暂时排除应用实际连接持续失败的配置档。</translation>
+        <translation>搁置那些真实应用连接持续失败的配置档。</translation>
     </message>
     <message>
         <source>Any group</source>
@@ -5528,7 +5528,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Use the fastest profile, or the highest tier that works.</source>
-        <translation>使用最快的配置档，或可用的最高层级。</translation>
+        <translation>使用最快的配置档，或者可用的最高层级。</translation>
     </message>
     <message>
         <source>Group</source>
@@ -5568,7 +5568,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Optional regular expression over the profile name, e.g. ^DE or germany|nl.</source>
-        <translation>可选的正则表达式，匹配配置档名称，例如 ^DE 或 germany|nl。</translation>
+        <translation>针对配置档名称的可选正则表达式，例如 ^DE 或 germany|nl。</translation>
     </message>
     <message>
         <source>Priority tiers</source>
@@ -5600,7 +5600,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Missing group</source>
-        <translation>缺少分组</translation>
+        <translation>缺失分组</translation>
     </message>
 </context>
 <context>
@@ -5669,7 +5669,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Test each hop alone and through the hops above it.</source>
-        <translation>单独测试每个跳点，并经由其上方的跳点进行测试。</translation>
+        <translation>单独测试每个跳点并通过其上方的跳点（进行测试）。</translation>
     </message>
     <message>
         <source>Test hops</source>
@@ -5729,7 +5729,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Works on its own (%1) but not through the hops above it.</source>
-        <translation>单独可用（%1），但经由上方跳点不可用。</translation>
+        <translation>它可以独自工作 (%1)，但不能通过它上方的跳点。</translation>
     </message>
     <message>
         <source>Unavailable</source>
@@ -5985,7 +5985,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Arguments for the executable; %s becomes the path of the config below.</source>
-        <translation>可执行文件的参数；%s 会被替换为下方配置的路径。</translation>
+        <translation>可执行文件的参数；%s 将成为下面配置的路径。</translation>
     </message>
     <message>
         <source>Args</source>
@@ -6039,7 +6039,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Hop at a random interval up to this value. Empty: fixed Hop Interval.</source>
-        <translation>以不超过此值的随机间隔跳跃。留空：使用固定的“跃点间隔”。</translation>
+        <translation>以至多达到这个值的随机间隔跳跃。空：固定跳跃间隔。</translation>
     </message>
     <message>
         <source>Up Mbps</source>
@@ -6091,7 +6091,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Stop making the QUIC handshake look like Chrome&apos;s.</source>
-        <translation>停止使 QUIC 握手看起来像 Chrome 的握手。</translation>
+        <translation>停止让 QUIC 握手看起来像 Chrome 的。</translation>
     </message>
     <message>
         <source>Disable Chrome parrot</source>
@@ -6099,7 +6099,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Reach a Hysteria2 server behind NAT through a Hysteria Realm service.</source>
-        <translation>通过 Hysteria Realm 服务访问位于 NAT 后的 Hysteria2 服务器。</translation>
+        <translation>通过一个 Hysteria Realm 服务访问位于 NAT 后的 Hysteria2 服务器。</translation>
     </message>
     <message>
         <source>Realm (NAT traversal)</source>
@@ -6150,7 +6150,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>STUN servers (host or host:port, comma-separated) to find public addresses.</source>
-        <translation>用于发现公网地址的 STUN 服务器（主机或主机:端口，以逗号间隔）。</translation>
+        <translation>用于查找公共地址的 STUN 服务器（主机 或 主机:端口，逗号间隔）。</translation>
     </message>
     <message>
         <source>IP Version</source>
@@ -6177,7 +6177,7 @@ Close without saving?</source>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
-        <translation>已注册的 ECDSA P-256 钥匙的 Base64 DER 编码。</translation>
+        <translation>已注册的 ECDSA P-256 钥匙的 Base64 编码 DER。</translation>
     </message>
     <message>
         <source>Private Key</source>
@@ -6185,7 +6185,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Base64 DER of the server&apos;s public key; pins the server certificate.</source>
-        <translation>服务器公钥的 Base64 DER 编码；用于固定服务器证书。</translation>
+        <translation>服务器的公钥的 Base64 编码 DER；固定服务器证书。</translation>
     </message>
     <message>
         <source>Peer Public Key</source>
@@ -6193,7 +6193,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Tunnel addresses, comma-separated, e.g. 172.16.0.2/32,2606:4700::1/128.</source>
-        <translation>隧道地址，以逗号间隔，例如 172.16.0.2/32,2606:4700::1/128。</translation>
+        <translation>隧道地址，逗号间隔，例如 172.16.0.2/32,2606:4700::1/128。</translation>
     </message>
     <message>
         <source>Local Address</source>
@@ -6221,7 +6221,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Register a Cloudflare WARP device for MASQUE and fill in its fields.</source>
-        <translation>为 MASQUE 注册 Cloudflare WARP 设备并填写其字段。</translation>
+        <translation>为 MASQUE 注册一个 Cloudflare WARP 设备并填写其字段。</translation>
     </message>
     <message>
         <source>Generate WARP identity</source>
@@ -6245,7 +6245,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
-        <translation>搜索在此网络上可用的 WARP 端点。</translation>
+        <translation>搜索在这个网络上可用的 WARP 端点。</translation>
     </message>
 </context>
 <context>
@@ -6418,7 +6418,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Parallel tunnel connections; more are easier to detect. 0: off.</source>
-        <translation>并行隧道连接数；越多越容易被检测到。0：禁用。</translation>
+        <translation>并行隧道连接数；连接数越多则越容易检测。0：关闭。</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -6457,7 +6457,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Group, realm, domain or gateway to preselect at login.</source>
-        <translation>登录时预选的组、认证域（Realm）、域或网关。</translation>
+        <translation>登录时要预先选择的分组、realm、域或网关。</translation>
     </message>
     <message>
         <source>Auth Group</source>
@@ -6465,7 +6465,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Path appended to the server address; matters on gp, f5 and fortinet.</source>
-        <translation>追加到服务器地址后的路径；对 gp、f5 和 fortinet 很重要。</translation>
+        <translation>附加到服务器地址的路径；涉及 gp、f5 和 fortinet 的事项。</translation>
     </message>
     <message>
         <source>Server Path</source>
@@ -6473,7 +6473,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Preferred tunnel MTU, from 576 to 65535.</source>
-        <translation>首选隧道 MTU，范围为 576 到 65535。</translation>
+        <translation>首选的隧道 MTU，范围从 576 到 65535。</translation>
     </message>
     <message>
         <source>MTU</source>
@@ -6485,7 +6485,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Block traffic outside the subnets the VPN server advertises.</source>
-        <translation>拦截 VPN 服务器所通告子网之外的流量。</translation>
+        <translation>阻止 VPN 服务器宣告的子网外的流量.</translation>
     </message>
     <message>
         <source>Only route advertised network</source>
@@ -6509,7 +6509,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Skip server certificate and hostname checks (unsafe).</source>
-        <translation>跳过服务器证书和主机名验证（不安全）。</translation>
+        <translation>跳过服务器证书和主机名检查（不安全）。</translation>
     </message>
     <message>
         <source>Allow insecure</source>
@@ -6517,7 +6517,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Name for SNI and certificate checks. Empty: the address&apos;s hostname.</source>
-        <translation>用于 SNI 和证书验证的名称。留空：使用地址中的主机名。</translation>
+        <translation>用于 SNI 和证书检查的名称。空：地址的主机名。</translation>
     </message>
     <message>
         <source>Server Name</source>
@@ -6525,7 +6525,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Extra trusted CA certificate in PEM, added to the system pool.</source>
-        <translation>额外受信任的 CA 证书（PEM 格式），添加到系统证书池。</translation>
+        <translation>添加到系统池中的额外的受信任 CA 证书，采用 PEM 格式。</translation>
     </message>
     <message>
         <source>CA Certificate</source>
@@ -6561,7 +6561,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>OTP entry whose code replaces %1 in credentials and form fields.</source>
-        <translation>OTP 条目，其代码会替换凭据和表单字段中的 %1。</translation>
+        <translation>OTP (一次性密码)条目，其代码替换凭据和表单字段中的 %1。</translation>
     </message>
     <message>
         <source>%1 is replaced at connect time</source>
@@ -6577,7 +6577,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>The token or form entries under Advanced use %1; select an OTP entry.</source>
-        <translation>「高级」选项下的令牌或表单条目使用 %1；请选择一个 OTP 条目。</translation>
+        <translation>「高级」选项下的令牌或表单条目使用 %1；选择一个一次性密码条目。</translation>
     </message>
     <message>
         <source>None</source>
@@ -6596,7 +6596,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Existing session cookie, to connect without logging in again.</source>
-        <translation>现有的会话 cookie，用于无需重新登录即可连接。</translation>
+        <translation>现有的会话 cookie，用于无需再次登录的情况下连接。</translation>
     </message>
     <message>
         <source>Cookie</source>
@@ -6604,7 +6604,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>OS reported to the server, e.g. win or linux-64. Empty: this system.</source>
-        <translation>向服务器报告的操作系统，例如 win 或 linux-64。留空：使用本系统。</translation>
+        <translation>向服务器报告的操作系统，例如 win 或 linux-64。空：本系统。</translation>
     </message>
     <message>
         <source>Reported OS</source>
@@ -6620,7 +6620,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Client version reported for AnyConnect XML authentication.</source>
-        <translation>为 AnyConnect XML 身份验证报告的客户端版本。</translation>
+        <translation>报告用于 AnyConnect XML 身份验证的客户端版本。</translation>
     </message>
     <message>
         <source>Version</source>
@@ -6640,7 +6640,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Token the core generates itself; bind Throne OTP entries in the main editor.</source>
-        <translation>核心自己生成的令牌；请在主编辑器中绑定 Throne OTP 条目。</translation>
+        <translation>由核心自身生成的令牌；在主编辑器中绑定 Throne OTP 条目。</translation>
     </message>
     <message>
         <source>Software Token</source>
@@ -6648,7 +6648,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Token type: TOTP/HOTP code, RSA SecurID (stoken) or OIDC bearer token.</source>
-        <translation>令牌类型：TOTP/HOTP 验证码、RSA SecurID（stoken）或 OIDC Bearer 令牌。</translation>
+        <translation>令牌类型：TOTP/HOTP 代码、RSA SecurID (stoken) 或 OIDC 承载令牌。</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -6656,7 +6656,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Base32 secret or otpauth:// URI; CTF data for stoken; access token for oidc.</source>
-        <translation>Base32 密钥或 otpauth:// URI；stoken 使用 CTF 数据；oidc 使用访问令牌。</translation>
+        <translation>Base32 密钥或 otpauth:// URI；stoken 的 CTF 数据；oidc 的访问令牌。</translation>
     </message>
     <message>
         <source>Secret</source>
@@ -6696,7 +6696,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Initial HOTP counter. Empty: from the otpauth:// URI, else 0.</source>
-        <translation>HOTP 初始计数器。留空：取自 otpauth:// URI，否则为 0。</translation>
+        <translation>初始 HOTP 计数器。空：从 otpauth:// URI 获取，否则为 0。</translation>
     </message>
     <message>
         <source>Counter</source>
@@ -6720,7 +6720,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Trust only your CA certificate or peer fingerprints, not the system&apos;s.</source>
-        <translation>仅信任你的 CA 证书或对端指纹，而非系统的证书。</translation>
+        <translation>只信任你的 CA 证书或对等方指纹，而不是系统的。</translation>
     </message>
     <message>
         <source>Disable the system CA certificate pool</source>
@@ -6752,7 +6752,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AnyConnect multiple-certificate authentication chain, in PEM.</source>
-        <translation>AnyConnect 多证书认证链，PEM 格式。</translation>
+        <translation>AnyConnect 多证书认证链，采用 PEM 格式。</translation>
     </message>
     <message>
         <source>MCA Certificate</source>
@@ -6768,7 +6768,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AnyConnect multiple-certificate authentication key, in PEM.</source>
-        <translation>AnyConnect 多证书认证密钥，PEM 格式。</translation>
+        <translation>AnyConnect 多证书认证密钥，采用 PEM 格式。</translation>
     </message>
     <message>
         <source>MCA Key</source>
@@ -6828,7 +6828,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AnyConnect CSD/host scan wrapper program. Empty: built-in handling.</source>
-        <translation>AnyConnect CSD/主机扫描封装程序。留空：使用内置处理。</translation>
+        <translation>AnyConnect CSD/主机扫描封包器程序。空：内置处理。</translation>
     </message>
     <message>
         <source>CSD Wrapper Path</source>
@@ -6836,7 +6836,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>GlobalProtect HIP report wrapper program. Empty: built-in reporting.</source>
-        <translation>GlobalProtect HIP 报告封装程序。留空：使用内置报告。</translation>
+        <translation>GlobalProtect HIP 报告封装器程序。空：内置报告。</translation>
     </message>
     <message>
         <source>HIP Wrapper Path</source>
@@ -6844,7 +6844,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Fortinet hostcheck result, e.g. 0100,10.0.19042. Empty: no hostcheck.</source>
-        <translation>Fortinet 主机检查结果，例如 0100,10.0.19042。留空：不进行主机检查。</translation>
+        <translation>Fortinet 主机检查结果，例如 0100,10.0.19042。空：没有主机检查。</translation>
     </message>
     <message>
         <source>Fortinet Hostcheck</source>
@@ -6852,7 +6852,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Fortinet virtual desktop check result: MAC addresses joined by |.</source>
-        <translation>Fortinet 虚拟桌面检查结果：用 | 连接的 MAC 地址。</translation>
+        <translation>Fortinet 虚拟桌面检查结果：MAC 地址以 | 串联。</translation>
     </message>
     <message>
         <source>Fortinet Virtual Desktop</source>
@@ -6880,7 +6880,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Report platform, hostname and MAC addresses; needed for machine certificates.</source>
-        <translation>报告平台、主机名和 MAC 地址；使用机器证书时需要。</translation>
+        <translation>报告平台、主机名和 MAC 地址；机器证书所需。</translation>
     </message>
     <message>
         <source>Enable machine identification</source>
@@ -6888,7 +6888,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Machine certificates the built-in TNCC handler presents.</source>
-        <translation>内置 TNCC 处理程序出示的机器证书。</translation>
+        <translation>由内置 TNCC 处理程序呈现的机器证书。</translation>
     </message>
     <message>
         <source>Certificate</source>
@@ -6916,7 +6916,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Login form answers, matched by submission key or by form ID and name.</source>
-        <translation>登录表单应答，按提交键或按表单 ID 和名称匹配。</translation>
+        <translation>登录表单应答，通过提交钥匙或表单 ID 和名称匹配。</translation>
     </message>
     <message>
         <source>Form ID</source>
@@ -6960,7 +6960,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Don&apos;t negotiate compression, which can weaken confidentiality.</source>
-        <translation>不协商压缩，因为压缩可能削弱保密性。</translation>
+        <translation>不协商压缩，这可能削弱保密性。</translation>
     </message>
     <message>
         <source>Disable compression negotiation</source>
@@ -6968,7 +6968,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Compression to offer; all adds stateful deflate. Default: stateless.</source>
-        <translation>要提供的压缩方式；all 会额外加入有状态 deflate。默认：stateless。</translation>
+        <translation>提供压缩；全部添加有状态的 deflate。默认：无状态。</translation>
     </message>
     <message>
         <source>Compression Mode</source>
@@ -6996,7 +6996,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Don&apos;t offer browser (SSO/SAML) login; reject such requests.</source>
-        <translation>不提供浏览器（SSO/SAML）登录；拒绝此类请求。</translation>
+        <translation>不提供浏览器 (SSO/SAML) 登录；拒绝此类请求。</translation>
     </message>
     <message>
         <source>Disable external browser authentication</source>
@@ -7004,7 +7004,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Abort instead of answering a password form (OpenConnect --no-passwd).</source>
-        <translation>遇到密码表单时中止，而不是应答（OpenConnect --no-passwd）。</translation>
+        <translation>中止而不是应答一个密码表单 (OpenConnect --no-passwd)。</translation>
     </message>
     <message>
         <source>Abort on a non-success authentication form</source>
@@ -7028,7 +7028,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Allow weak cipher suites and TLS 1.0.</source>
-        <translation>允许弱密码套件和 TLS 1.0。</translation>
+        <translation>允许使用弱密码套件和 TLS 1.0。</translation>
     </message>
     <message>
         <source>Allow legacy TLS and DTLS crypto</source>
@@ -7036,7 +7036,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Path MTU the tunnel MTU is derived from; at least 1280.</source>
-        <translation>用于推算隧道 MTU 的路径 MTU；至少 1280。</translation>
+        <translation>隧道 MTU 衍生自的“路径 MTU”；至少为 1280。</translation>
     </message>
     <message>
         <source>Base MTU</source>
@@ -7048,7 +7048,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Dead peer detection interval, at least 2s.</source>
-        <translation>失效对端检测间隔，至少 2 秒。</translation>
+        <translation>死节点检测间隔，至少2秒。</translation>
     </message>
     <message>
         <source>DPD Interval</source>
@@ -7123,7 +7123,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>The server&apos;s static challenge text; a bound OTP entry answers it.</source>
-        <translation>服务器的静态质询文本；绑定的 OTP 条目会应答它。</translation>
+        <translation>服务器的静态挑战文本；一个绑定的 OTP 条目应答它。</translation>
     </message>
     <message>
         <source>Static Challenge</source>
@@ -7151,7 +7151,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Block traffic outside the subnets the VPN server advertises.</source>
-        <translation>拦截 VPN 服务器所通告子网之外的流量。</translation>
+        <translation>阻止 VPN 服务器宣告的子网外的流量.</translation>
     </message>
     <message>
         <source>Only route advertised network</source>
@@ -7195,7 +7195,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Control channel wrapping: tls-auth, tls-crypt or tls-crypt-v2. Empty: off.</source>
-        <translation>控制通道封装：tls-auth、tls-crypt 或 tls-crypt-v2。留空：禁用。</translation>
+        <translation>控制通道封装：tls-auth、tls-crypt 或 tls-crypt-v2。空：关闭。</translation>
     </message>
     <message>
         <source>Control Channel Wrap</source>
@@ -7211,7 +7211,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>tls-auth key direction. Empty: bidirectional.</source>
-        <translation>tls-auth 钥匙方向。留空：双向。</translation>
+        <translation>tls-auth 钥匙方向。空：双向。</translation>
     </message>
     <message>
         <source>Direction</source>
@@ -7227,7 +7227,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>OTP entry whose code replaces %1 and answers static challenges.</source>
-        <translation>OTP 条目，其代码会替换 %1 并应答静态质询。</translation>
+        <translation>OTP 条目，其代码替换 %1 并回答静态挑战。</translation>
     </message>
     <message>
         <source>%1 is replaced at connect time</source>
@@ -7255,7 +7255,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>No advanced options are set. Available keys:</source>
-        <translation>未设置任何高级选项。可用的键：</translation>
+        <translation>未设定高级选项。可用的键:</translation>
     </message>
     <message>
         <source>OpenVPN Advanced</source>
@@ -7263,11 +7263,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>OpenVPN options not on this page, edited as JSON.</source>
-        <translation>此页面之外的 OpenVPN 选项，以 JSON 编辑。</translation>
+        <translation>不在这个页面上的 OpenVPN 选项，通过 JSON 方式编辑。</translation>
     </message>
     <message>
         <source>Set &quot;%1&quot; on the profile page.</source>
-        <translation>请在配置档页面上设置“%1”。</translation>
+        <translation>在配置档页面上设置 &quot;%1&quot;。</translation>
     </message>
     <message>
         <source>Static key mode does not use the credentials, certificates or control channel wrap on the profile page; clear them there.</source>
@@ -7441,7 +7441,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Exit node allow LAN access</source>
-        <translation>出口节点允许LAN访问</translation>
+        <translation>出口节点允许局域网访问</translation>
     </message>
     <message>
         <source>Advertise exit node</source>
@@ -7453,7 +7453,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Subnets to advertise, comma-separated.</source>
-        <translation>要通告的子网，以逗号间隔。</translation>
+        <translation>要通告的多个逗号间隔子网。</translation>
     </message>
     <message>
         <source>Advertise routes</source>
@@ -7487,7 +7487,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>SNI sent instead of the TLS server name; not with ECH or REALITY.</source>
-        <translation>代替 TLS 服务器名称发送的 SNI；不兼容 ECH 或 REALITY。</translation>
+        <translation>发送 SNI 而不是 TLS 服务器名称；不配合 ECH 或 REALITY。</translation>
     </message>
     <message>
         <source>optional, e.g. cdn.example.net</source>
@@ -7499,7 +7499,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>ClientHello random prefix the server requires; not with ECH or REALITY.</source>
-        <translation>服务器要求的 ClientHello 随机前缀；不兼容 ECH 或 REALITY。</translation>
+        <translation>服务器要求的 ClientHello 随机前缀；不配合 ECH 或 REALITY。</translation>
     </message>
     <message>
         <source>prefix[/mask] (hex), e.g. a0b0/f0f0</source>
@@ -7507,7 +7507,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Health check</source>
-        <translation>健康度检查</translation>
+        <translation>健康检查</translation>
     </message>
     <message>
         <source>Username</source>
@@ -7554,7 +7554,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Zero RTT handshake</source>
-        <translation>零 RTT 握手</translation>
+        <translation>零往返时延握手</translation>
     </message>
     <message>
         <source>UUID</source>
@@ -7647,7 +7647,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Interface addresses with prefix, comma-separated.</source>
-        <translation>带前缀的接口地址，以逗号间隔。</translation>
+        <translation>带前缀的接口地址，逗号间隔。</translation>
     </message>
     <message>
         <source>Local Address</source>
@@ -7707,11 +7707,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
-        <translation>搜索在此网络上可用的 WARP 端点。</translation>
+        <translation>搜索在这个网络上可用的 WARP 端点。</translation>
     </message>
     <message>
         <source>Only for Cloudflare WARP profiles.</source>
-        <translation>仅适用于 Cloudflare WARP 配置档。</translation>
+        <translation>仅用于 Cloudflare WARP 配置档。</translation>
     </message>
 </context>
 <context>
@@ -7786,7 +7786,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Fill I1-I5 with Chrome&apos;s first QUIC packets to the given domain.</source>
-        <translation>用 Chrome 发往给定域名的首批 QUIC 数据包填充 I1-I5。</translation>
+        <translation>用 Chrome 发送到给定域的首个 QUIC 数据包来填充 I1-I5。</translation>
     </message>
     <message>
         <source>Generate QUIC signature</source>
@@ -7794,7 +7794,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AmneziaWG 3.0. Base64 key; needs S1-S4 of at least 12.</source>
-        <translation>AmneziaWG 3.0。Base64 钥匙；要求 S1-S4 至少为 12。</translation>
+        <translation>AmneziaWG 3.0。Base64 钥匙；需要至少 12 的 S1-S4。</translation>
     </message>
     <message>
         <source>Header Protection Key</source>
@@ -7834,7 +7834,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AmneziaWG 3.0. Idle seconds before a keepalive, as a value or range.</source>
-        <translation>AmneziaWG 3.0。发送 keepalive 前的空闲秒数，可为一个值或范围。</translation>
+        <translation>AmneziaWG 3.0。在发送保活前的空闲秒数，可以是一个数值或范围形式。</translation>
     </message>
     <message>
         <source>Keepalive Timeout</source>
@@ -7850,7 +7850,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>AmneziaWG 3.1. Append a random trailer to every packet to hide its type.</source>
-        <translation>AmneziaWG 3.1。在每个数据包后附加随机尾部，以隐藏其类型。</translation>
+        <translation>AmneziaWG 3.1。每个数据包后附加一个随机尾部以隐藏其类型。</translation>
     </message>
     <message>
         <source>Random trailers</source>
@@ -7858,11 +7858,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>AmneziaWG 3.1. Never send fixed-size cookie replies under load.</source>
-        <translation>AmneziaWG 3.1。高负载时从不发送固定大小的 cookie 回复。</translation>
+        <translation>AmneziaWG 3.1。高负载时绝不要发送固定大小的 Cookie 响应。</translation>
     </message>
     <message>
         <source>Disable cookies</source>
-        <translation>禁用 Cookies</translation>
+        <translation>禁用 Cookie</translation>
     </message>
     <message>
         <source>QUIC signature</source>
@@ -8013,7 +8013,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Share of probes left unanswered.</source>
-        <translation>未获应答的探测所占的比例。</translation>
+        <translation>未收到应答的探测请求占比。</translation>
     </message>
     <message>
         <source>Loss</source>
@@ -8156,11 +8156,11 @@ Close without saving?</source>
     <name>MainWindow</name>
     <message>
         <source>Changing the order will prevent you from restoring the order before sorting. Are you sure you want to change the order?</source>
-        <translation>更改顺序后，将无法恢复到排序前的顺序。确定更改顺序？</translation>
+        <translation>更改顺序后，将无法恢复排序前的顺序。确定想要更改顺序吗？</translation>
     </message>
     <message>
         <source>Restore original order</source>
-        <translation>恢复原顺序</translation>
+        <translation>恢复原始顺序</translation>
     </message>
     <message>
         <source>Restore default order</source>
@@ -8176,11 +8176,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Show:</source>
-        <translation>显示：</translation>
+        <translation>显示:</translation>
     </message>
     <message>
         <source>Test latency</source>
-        <translation>测试延迟</translation>
+        <translation>测试延时</translation>
     </message>
     <message>
         <source>Test exit IP</source>
@@ -8280,7 +8280,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Paste from clipboard</source>
-        <translation>从剪贴板粘贴</translation>
+        <translation>粘贴自剪贴板</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -8364,7 +8364,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Open web dashboard</source>
-        <translation>打开网络仪表盘</translation>
+        <translation>打开Web仪表板</translation>
     </message>
     <message>
         <source>Restart core</source>
@@ -8404,7 +8404,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Import from file</source>
-        <translation>从文件导入</translation>
+        <translation>导入自文件</translation>
     </message>
     <message>
         <source>Exit IP</source>
@@ -8520,15 +8520,15 @@ Close without saving?</source>
     </message>
     <message>
         <source>Download speed</source>
-        <translation>下载速度(↓)</translation>
+        <translation>下载速度</translation>
     </message>
     <message>
         <source>Upload speed</source>
-        <translation>上传速度(↑)</translation>
+        <translation>上传速度</translation>
     </message>
     <message>
         <source>Sort by:</source>
-        <translation>排序依据:</translation>
+        <translation>排序方式:</translation>
     </message>
     <message>
         <source>Failed to close connections: %1</source>
@@ -8600,11 +8600,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>There are no profiles to route to.</source>
-        <translation>没有可路由到的配置档。</translation>
+        <translation>没有路由到的配置档。</translation>
     </message>
     <message>
         <source>%1 Rules</source>
-        <translation>%1 条规则</translation>
+        <translation>%1 规则</translation>
     </message>
     <message>
         <source>Specific Profile Rules</source>
@@ -8616,11 +8616,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>Routing profile &quot;%1&quot;. Checked targets go through the chosen profile; unchecking one removes its rule.</source>
-        <translation>路由配置档 &quot;%1&quot;。勾选的目标会走选择的配置档；取消勾选则会移除它的规则。</translation>
+        <translation>路由配置档 &quot;%1&quot;。勾选的目标会通过所选的配置档；取消勾选的则会移除其规则。</translation>
     </message>
     <message>
         <source>Profile (type part of its name to search):</source>
-        <translation>配置档（输入其名称的部分进行搜索）：</translation>
+        <translation>配置档 (输入其部分名称进行搜索):</translation>
     </message>
     <message>
         <source>Search profiles</source>
@@ -8640,7 +8640,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Never applies: %1 in %2 is matched first.</source>
-        <translation>永不生效：%2 中的 %1 会首先被匹配。</translation>
+        <translation>从不应用：%2 中的 %1 会先被匹配。</translation>
     </message>
     <message>
         <source>%1  (%2)</source>
@@ -8734,7 +8734,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Ignored deep link with unknown command: %1</source>
-        <translation>忽略了带未知命令的深度链接：%1</translation>
+        <translation>忽略带未知命令的深度链接：%1</translation>
     </message>
     <message>
         <source>Import routing profile</source>
@@ -8860,7 +8860,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Scroll to the newest logs and keep following them.</source>
-        <translation>滚动到最新日志并持续跟随。</translation>
+        <translation>滚动到最新的日志并继续跟踪它们。</translation>
     </message>
     <message>
         <source>Disable Filter</source>
@@ -8888,7 +8888,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>The Xray config &quot;%1&quot; needs geo assets that are not installed: %2. Download them under Basic Settings &gt; Core &gt; Xray Core.</source>
-        <translation>Xray 配置 “%1” 需要未安装的 geo 资源：%2。在 “基本设置 &gt; 核心 &gt; Xray 核心” 部分下载它们。</translation>
+        <translation>Xray 配置 &quot;%1&quot; 需要未安装的地理资源：%2。在“基本设置 &gt; 核心 &gt; Xray 核心”板块下载它们。</translation>
     </message>
     <message>
         <source>Geo asset files are already being downloaded.</source>
@@ -8936,7 +8936,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Grant privileges</source>
-        <translation>赋予特权</translation>
+        <translation>授予权限</translation>
     </message>
     <message>
         <source>Kill switch</source>
@@ -8988,7 +8988,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Stop requested; the profile stops once its start finishes.</source>
-        <translation>已请求停止；配置档启动完成后即停止。</translation>
+        <translation>已请求停止；该配置档在其启动完成后停止。</translation>
     </message>
     <message>
         <source>Try to start the config, but the core has not listened to the RPC port, so restart it...</source>
@@ -9096,11 +9096,11 @@ Close without saving?</source>
     </message>
     <message>
         <source>No insecure profiles found.</source>
-        <translation>找不到不安全配置档。</translation>
+        <translation>未发现不安全的账户。</translation>
     </message>
     <message>
         <source>Remove %1 insecure profile(s)?</source>
-        <translation>移除 %1 个不安全配置档吗？</translation>
+        <translation>移除 %1 个不安全的配置档吗？</translation>
     </message>
     <message>
         <source>Failed to resolve domains: %1</source>
@@ -9154,7 +9154,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>OTP codes</source>
-        <translation>OTP 代码</translation>
+        <translation>一次性密码</translation>
     </message>
     <message>
         <source>Could not update the autostart entry:</source>
@@ -9166,7 +9166,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Block ads</source>
-        <translation>屏蔽广告</translation>
+        <translation>拦截广告</translation>
     </message>
     <message>
         <source>Toggle WARP</source>
@@ -9250,7 +9250,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>The sing-box API is disabled. Set a listen port in Settings &gt; Integration Settings &gt; Core APIs.</source>
-        <translation>sing-box API 被禁用。在“设置 &gt; 集成设置 &gt; 核心 API” 中设置一个监听端口。</translation>
+        <translation>sing-box API 被禁用。在“设置 &gt; 集成设置 &gt; 核心 API”中设置监听端口。</translation>
     </message>
     <message>
         <source>Start a profile first; the dashboard is served by the running core.</source>
@@ -9310,7 +9310,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>Double-click or press Enter to pick a profile; Esc to cancel.</source>
-        <translation>双击或按 Enter 键选择一个配置档；按 Esc 键取消。</translation>
+        <translation>双击或按 Enter 键选取一个配置档；按 Esc 取消。</translation>
     </message>
     <message>
         <source>Kill switch: not active</source>
@@ -9374,7 +9374,7 @@ Close without saving?</source>
     </message>
     <message>
         <source>[%1] Exit IP test error: %2</source>
-        <translation>[%1] 出口 IP 测试错误：%2</translation>
+        <translation>[%1] 出口 IP 测试错误: %2</translation>
     </message>
     <message>
         <source>Profile test aborted</source>
@@ -9468,9 +9468,9 @@ Close without saving?</source>
         <source>Tun mode and the kill switch need the core to run with administrator rights.
 
 Grant them once with a Windows confirmation; Throne itself keeps running as a standard user.</source>
-        <translation>Tun 模式和断网保护需要核心以管理员权限运行。
+        <translation>Tun 模式和急停开关需要核心以管理员权限运行。
 
-只需在 Windows 确认窗口中授予一次；Throne 本身仍以标准用户身份运行。</translation>
+只需用一次 Windows 确认授予它们权限一次；Throne 本身仍以标准用户身份运行。</translation>
     </message>
     <message>
         <source>The update was cancelled, Throne keeps running</source>
@@ -9504,9 +9504,9 @@ Grant them once with a Windows confirmation; Throne itself keeps running as a st
         <source>The core did not get administrator rights, although they were granted. The log shows why.
 
 Restart Throne as administrator to use Tun mode and the kill switch.</source>
-        <translation>虽然已授予管理员权限，但核心未能以管理员身份运行。原因请查看日志。
+        <translation>核心没有获得管理员权限，尽管它们被授予了。日志显示了原因。
 
-请以管理员身份重启 Throne 以使用 Tun 模式和断网保护。</translation>
+以管理员身份重启 Throne 以使用 Tun 模式和急停开关。</translation>
     </message>
     <message>
         <source>Throne can restart as administrator instead.</source>
@@ -9514,7 +9514,7 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
     </message>
     <message>
         <source>Pin to top</source>
-        <translation>置顶</translation>
+        <translation>固定到顶部</translation>
     </message>
     <message>
         <source>Unpin</source>
@@ -9522,29 +9522,29 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
     </message>
     <message>
         <source>Deep link</source>
-        <translation>深度链接</translation>
+        <translation>深层链接</translation>
     </message>
     <message numerus="yes">
         <source>Its endpoints will be added as %n new profile(s) to the group &quot;%1&quot;.</source>
         <translation>
-            <numerusform>它的端点将作为 %n 个新配置档添加到分组 &quot;%1&quot; 中。</numerusform>
+            <numerusform>它的端点将作为 %n 个新配置档添加到“%1”组中。</numerusform>
         </translation>
     </message>
     <message>
         <source>A settings window is open; close it and try again.</source>
-        <translation>有一个设置窗口处于打开状态；请关闭它后重试。</translation>
+        <translation>设置窗口已打开；关闭它然后再试一次。</translation>
     </message>
     <message>
         <source>Routing Settings is open; close it and try again.</source>
-        <translation>路由设置已打开；请关闭它后重试。</translation>
+        <translation>打开了「路由设置」；关闭它并再试一次。</translation>
     </message>
     <message>
         <source>One of the profiles to delete is open in an editor. Close it first.</source>
-        <translation>要删除的配置档中有一个正在编辑器中打开。请先关闭它。</translation>
+        <translation>要删除的其中一个配置档正在编辑器中打开。先关闭它。</translation>
     </message>
     <message>
         <source>WARP has no config yet: click Generate WARP config in Routing Settings &gt; Exit.</source>
-        <translation>WARP 尚无配置：请在【路由设置 &gt; 出口】中点击【生成 WARP 配置】。</translation>
+        <translation>WARP 尚未配置：点击“路由设置 &gt; 出口”中的【生成 WARP 配置】。</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -9566,19 +9566,19 @@ URL: %2</translation>
     </message>
     <message>
         <source>Another test is still running. Wait for it to finish, or stop it first.</source>
-        <translation>另一个测试仍在运行。请等待其完成，或先停止它。</translation>
+        <translation>另一个测试仍在运行中。等待它完成，或先停止它。</translation>
     </message>
     <message>
         <source>China</source>
-        <translation>中国</translation>
+        <translation>China</translation>
     </message>
     <message>
         <source>Close Routing Settings before switching the routing profile.</source>
-        <translation>切换路由配置档前，请先关闭路由设置。</translation>
+        <translation>切换路由配置档之前关闭“路由设置”。</translation>
     </message>
     <message>
         <source>Disabled</source>
-        <translation>已禁用</translation>
+        <translation>禁用</translation>
     </message>
     <message>
         <source>Downloading %1: %2 %3</source>
@@ -9588,21 +9588,21 @@ URL: %2</translation>
         <source>Geo assets were downloaded successfully.
 
 Please try again.</source>
-        <translation>Geo 资源已成功下载。
+        <translation>地理资源已成功下载。
 
 请再试一次。</translation>
     </message>
     <message>
         <source>Exit IP test failed: %1</source>
-        <translation>出口 IP 测试失败：%1</translation>
+        <translation>出口 IP 测试失败: %1</translation>
     </message>
     <message>
         <source>Iran</source>
-        <translation>伊朗</translation>
+        <translation>Iran</translation>
     </message>
     <message>
         <source>Mixed: %1</source>
-        <translation>混合: %1</translation>
+        <translation>混合：%1</translation>
     </message>
     <message>
         <source>Running exit IP test</source>
@@ -9610,7 +9610,7 @@ Please try again.</source>
     </message>
     <message>
         <source>Running speed test: %1</source>
-        <translation>正在运行速度测试：%1</translation>
+        <translation>运行速度测试: %1</translation>
     </message>
     <message>
         <source>Running URL test</source>
@@ -9622,11 +9622,11 @@ Please try again.</source>
     </message>
     <message>
         <source>Russia</source>
-        <translation>俄罗斯</translation>
+        <translation>Russia</translation>
     </message>
     <message>
         <source>Server: %1%2, %3</source>
-        <translation>服务器: %1%2，%3</translation>
+        <translation>服务器: %1%2, %3</translation>
     </message>
     <message>
         <source>Speed test failed: %1</source>
@@ -9658,11 +9658,11 @@ Download them now?</source>
 Disabling Strict route may cause DNS leaks.
 
 Error: %1</source>
-        <translation>Windows 无法启用严格路由。打开 Tun 设置，禁用“严格路由”，并再次启动该配置档。
+        <translation>Windows 无法启用严格路由。打开 Tun 设置，禁用“严格路由”，然后再次启动该配置档。
 
-禁用严格路由可能导致 DNS 泄露。
+“禁用严格路由”可能导致 DNS 泄漏。
 
-错误: %1</translation>
+错误：%1</translation>
     </message>
     <message>
         <source>Windows was still holding the Tun adapter from an earlier session that did not close cleanly. Starting the profile again usually works; if it keeps failing, restart Windows.
@@ -9706,11 +9706,11 @@ Error: %1</source>
     </message>
     <message>
         <source>Move to group</source>
-        <translation>移动到分组</translation>
+        <translation>移到分组</translation>
     </message>
     <message>
         <source>Selected profile</source>
-        <translation>所选配置档</translation>
+        <translation>选定的配置档</translation>
     </message>
     <message>
         <source>Edit current profile</source>
@@ -9722,7 +9722,7 @@ Error: %1</source>
     </message>
     <message>
         <source>Choose profile:</source>
-        <translation>选择配置档：</translation>
+        <translation>选择配置档:</translation>
     </message>
     <message>
         <source>More</source>
@@ -9730,7 +9730,7 @@ Error: %1</source>
     </message>
     <message>
         <source>%1 (downloading)</source>
-        <translation>%1（下载中）</translation>
+        <translation>%1 (正在下载)</translation>
     </message>
     <message>
         <source>Connected · %1</source>
@@ -9758,11 +9758,11 @@ Error: %1</source>
     </message>
     <message>
         <source>A selected profile is open in an editor. Close it first.</source>
-        <translation>所选配置档正在编辑器中打开，请先关闭它。</translation>
+        <translation>有一个选定的配置档正在编辑器中打开。先关闭它。</translation>
     </message>
     <message>
         <source>A subscription group&apos;s next update removes profiles moved into it. Choose another group.</source>
-        <translation>订阅分组下次更新时会移除移入其中的配置档。请选择其他分组。</translation>
+        <translation>订阅组的下次更新会移除移入该组的配置档。选择另一个组。</translation>
     </message>
     <message>
         <source>Select profile</source>
@@ -9770,39 +9770,39 @@ Error: %1</source>
     </message>
     <message>
         <source>No services are selected for the service check. Choose them in Basic Settings.</source>
-        <translation>服务检查未选择任何服务。请在“基本设置”中选择。</translation>
+        <translation>未为服务检查选择任何服务。在“基本设置”中选择它们。</translation>
     </message>
     <message>
         <source>Proxy without exit</source>
-        <translation>不经出口的代理</translation>
+        <translation>无出口代理</translation>
     </message>
     <message>
         <source>[VPN] %1 rejected its sign-in; it stays down until the profile restarts.</source>
-        <translation>[VPN] %1 拒绝了登录；在配置档重启之前它将保持断开。</translation>
+        <translation>[VPN] %1 拒绝了它的登录；在配置档重新启动前，它将保持关闭状态。</translation>
     </message>
     <message>
         <source>The server refused the credentials saved with this profile. Enter the ones to use for this session; the profile itself is left unchanged. Reconnecting restarts the running profile and drops its open connections.</source>
-        <translation>服务器拒绝了随这个配置档保存的凭据。请输入用于本次会话的凭据；该配置档本身将保持不变。重连会重启正在运行的配置档，并断开其所有已打开的连接。</translation>
+        <translation>服务器拒绝了随这个配置档保存的凭据。输入用于本次会话的凭据；配置档本身保持不变。重新连接会重新启动正在运行的配置档并断开其打开的连接。</translation>
     </message>
     <message>
         <source>VPN sign-in refused</source>
-        <translation>VPN 登录被拒绝</translation>
+        <translation>VPN 登录被拒</translation>
     </message>
     <message>
         <source>%1 refused its sign-in, so traffic routed through it fails. Restarting the profile signs it in again with a new one-time code, but drops every open connection.
 
 Error: %2</source>
-        <translation>%1 拒绝了登录，因此经由它路由的流量会失败。重启配置档会用新的一次性代码重新登录，但会断开所有已打开的连接。
+        <translation>%1 拒绝了其登录，因此通过它的流量会连接失败。重启该配置档会用新的一次性代码再次登录，但会断开所有打开的连接。
 
 错误：%2</translation>
     </message>
     <message>
         <source>Restart profile</source>
-        <translation>重启配置档</translation>
+        <translation>重新启动配置档</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation>暂不</translation>
+        <translation>现在不行</translation>
     </message>
     <message>
         <source>Export Config</source>
@@ -9814,7 +9814,7 @@ Error: %2</source>
     </message>
     <message>
         <source>%1 min</source>
-        <translation>%1 分钟</translation>
+        <translation>%1 分</translation>
     </message>
     <message>
         <source>Show other outbounds</source>
@@ -9822,7 +9822,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Lists route-rule and VPN outbounds; click one to draw its line.</source>
-        <translation>列出路由规则和 VPN 出站；点击其中一个以绘制其线条。</translation>
+        <translation>列出“路由规则”和 VPN 出站项；点击其中一项可绘制其线路。</translation>
     </message>
     <message>
         <source>Time range</source>
@@ -9834,32 +9834,24 @@ Error: %2</source>
     </message>
     <message>
         <source>&quot;%1&quot; is open in an editor; close it and try again.</source>
-        <translation>“%1” 在编辑器中打开；请将其关闭并再次尝试。</translation>
+        <translation>“%1” 在编辑器中打开；关闭它并再次尝试。</translation>
     </message>
     <message>
         <source>&quot;%1&quot; is no longer a WARP profile.</source>
-        <translation>“%1” 已不再是 WARP 配置档。</translation>
+        <translation>&quot;%1&quot; 不再是一个 WARP 配置档。</translation>
     </message>
     <message>
         <source>The profile was deleted meanwhile.</source>
-        <translation>该配置档已在此期间被删除。</translation>
+        <translation>同时配置档被删除。</translation>
     </message>
     <message>
-        <source>Network unavailable</source>
-        <translation>网络不可用</translation>
-    </message>
-    <message>
-        <source>Retest</source>
-        <translation>重新测试</translation>
-    </message>
-    <message>
-        <source>Ignore</source>
-        <translation>忽略</translation>
+        <source>Unknown</source>
+        <translation>未知</translation>
     </message>
     <message numerus="yes">
-        <source>%n profile(s) could not be tested because the network was unavailable. Their earlier results were kept.</source>
+        <source>%n profile(s) could not be tested because the network was unavailable.</source>
         <translation>
-            <numerusform>%n 个配置档因网络不可用而未能测试，已保留之前的结果。</numerusform>
+            <numerusform>%n 个配置档因网络不可用而未能测试。</numerusform>
         </translation>
     </message>
 </context>
@@ -9883,7 +9875,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Cap streams per connection, or the number of connections.</source>
-        <translation>限制每个连接的流数，或限制连接数量。</translation>
+        <translation>限制每个连接的流数，或连接数。</translation>
     </message>
     <message>
         <source>Min Streams</source>
@@ -9899,7 +9891,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Use TCP Brutal at the speeds below; the server must support it.</source>
-        <translation>以下方的速度使用 TCP Brutal；服务器必须支持它。</translation>
+        <translation>在以下速度下使用 TCP Brutal；服务器必须支持它。</translation>
     </message>
     <message>
         <source>Upload (Mb/s)</source>
@@ -9957,7 +9949,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Countries or working services, e.g. &quot;!RU gemini+US&quot; (Gemini sees US); &quot;!netflix&quot; finds refusals.</source>
-        <translation>国家或可用的服务，例如“!RU gemini+US”（Gemini 识别为 US）；“!netflix”查找被其拒绝的配置。</translation>
+        <translation>国家/地区或正常工作的服务，如 &quot;!RU gemini+US&quot; (Gemini 显示为 US);&quot;!netflix&quot; 查找拒绝访问的情况。</translation>
     </message>
     <message>
         <source>Disable Filter</source>
@@ -9972,7 +9964,7 @@ Error: %2</source>
     <name>ProfilesTableModel</name>
     <message>
         <source>Certificate checks off: &quot;Skip TLS certificate authentication&quot; is set.</source>
-        <translation>证书检查已关闭：已启用“跳过 TLS 证书验证”。</translation>
+        <translation>证书检查关闭：已设置“跳过 TLS 证书验证”。</translation>
     </message>
     <message>
         <source>This config&apos;s traffic is not properly protected.</source>
@@ -10006,6 +9998,10 @@ Error: %2</source>
         <source>Traffic</source>
         <translation>流量</translation>
     </message>
+    <message>
+        <source>The network was down during the test, so it says nothing about this profile.</source>
+        <translation>测试期间网络不可用，因此无法判断此配置档的状态。</translation>
+    </message>
 </context>
 <context>
     <name>ProxyItem</name>
@@ -10033,7 +10029,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Proxy Chain</source>
-        <translation>链式代理</translation>
+        <translation>代理链</translation>
     </message>
     <message>
         <source>Direct</source>
@@ -10365,7 +10361,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Clearing profiles...</source>
-        <translation>正在清空配置档...</translation>
+        <translation>正在清除配置档...</translation>
     </message>
     <message>
         <source>Added %1 profiles:
@@ -11335,7 +11331,7 @@ How to update?</source>
     </message>
     <message>
         <source>+%1 more</source>
-        <translation>%1 项以上</translation>
+        <translation>还有 %1 项以上</translation>
     </message>
     <message>
         <source>Settings changed, restart to apply</source>
@@ -11367,7 +11363,7 @@ How to update?</source>
     </message>
     <message>
         <source>Close Routing Settings or the editor of this group&apos;s routing profile first.</source>
-        <translation>先关闭路由设置，或者这个分组的路由配置档的编辑器。</translation>
+        <translation>先关闭“路由设置”或这个分组的路由配置档的编辑器。</translation>
     </message>
     <message>
         <source>This group no longer exists.</source>
@@ -11493,11 +11489,11 @@ How to update?</source>
     </message>
     <message>
         <source>A WARP scan needs a WARP profile: WireGuard, AmneziaWG or MASQUE</source>
-        <translation>WARP 扫描需要一个 WARP 配置档：WireGuard、AmneziaWG 或 MASQUE</translation>
+        <translation>WARP 扫描需要 WARP 配置档: WireGuard, AmneziaWG 或 MASQUE</translation>
     </message>
     <message>
         <source>The WARP profile could not be built</source>
-        <translation>无法为该 WARP 配置档构建配置</translation>
+        <translation>WARP 配置档无法构建</translation>
     </message>
     <message>
         <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
@@ -11611,11 +11607,11 @@ How to update?</source>
     </message>
     <message>
         <source>The custom Xray config uses the tag &quot;%1&quot;, which Throne also generates for another Xray profile; rename it in the custom config</source>
-        <translation>自定义 Xray 配置使用了标签 &quot;%1&quot;，而 Throne 也会为另一个 Xray 配置档生成这个标签；请在自定义配置中将其重命名</translation>
+        <translation>自定义 Xray 配置使用了标记 &quot;%1&quot;，Throne 也为另一个 Xray 配置档生成了该标记；在自定义配置中重命名它</translation>
     </message>
     <message>
         <source>The custom Xray config&apos;s selector &quot;%1&quot; also matches &quot;%2&quot;, which Throne generates for another Xray profile; make the selector more specific in the custom config</source>
-        <translation>自定义 Xray 配置的选择器 &quot;%1&quot; 也会匹配到 &quot;%2&quot;，而它是 Throne 为另一个 Xray 配置档生成的；请在自定义配置中让该选择器更精确</translation>
+        <translation>自定义 Xray 配置的选择器 &quot;%1&quot; 也匹配 &quot;%2&quot;，后者是 Throne 为另一个 Xray 配置档生成的；在自定义配置中使选择器更具体</translation>
     </message>
     <message>
         <source>These groups use a profile being deleted as their front or landing proxy. It will be removed from them, so they will connect without it:</source>
@@ -11623,35 +11619,35 @@ How to update?</source>
     </message>
     <message>
         <source>These groups used a deleted profile as their front or landing proxy. It was removed from them, so they connect without it:</source>
-        <translation>以下分组曾把已删除的配置档用作前置代理或落地代理。该配置档已从这些分组中移除，它们现在连接时不再经过它：</translation>
+        <translation>这些分组曾用一个已删除的配置档作为它们的前置或落地代理。已从这些组中移除它，因此它们会在没有它的情况下连接:</translation>
     </message>
     <message>
         <source>%1 (front proxy)</source>
-        <translation>%1（前置代理）</translation>
+        <translation>%1 (前置代理)</translation>
     </message>
     <message>
         <source>%1 (landing proxy)</source>
-        <translation>%1（落地代理）</translation>
+        <translation>%1 (落地代理)</translation>
     </message>
     <message>
         <source>This group is a subscription: its next update removes profiles imported into it. Select another group, then import again.</source>
-        <translation>这个分组是订阅：下次更新会移除导入到其中的配置档。请选择另一个分组，然后重新导入。</translation>
+        <translation>这个分组是一个订阅：它的下次更新将删除导入到其中的配置档。选择另一个组，然后再次导入。</translation>
     </message>
     <message>
         <source>This group is archived. Select another group, then import again.</source>
-        <translation>这个分组已归档。请选择另一个分组，然后重新导入。</translation>
+        <translation>这个分组被归档。选择另一个分组，然后再次导入。</translation>
     </message>
     <message>
         <source>Two of these settings would use the same port. Choose a different port, then try again.</source>
-        <translation>其中两项设置会使用同一个端口。请选择不同的端口，然后重试。</translation>
+        <translation>这两个设置将使用相同的端口。选择一个不同的端口，然后再次尝试。</translation>
     </message>
     <message>
         <source>Throne is shutting down, so the settings were not saved.</source>
-        <translation>Throne 正在退出，因此设置未保存。</translation>
+        <translation>Throne 正在关闭，因此设置未被保存。</translation>
     </message>
     <message>
         <source>the routing profiles are open for editing</source>
-        <translation>路由配置档正在编辑中</translation>
+        <translation>路由配置档被打开进行编辑</translation>
     </message>
     <message>
         <source>%1 suspect</source>
@@ -11685,9 +11681,9 @@ To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&q
         <source>After Tun stopped, Throne could not put back the DNS servers of these network services: %1. Websites may not load until they are restored.
 
 Throne keeps retrying in the background, and restarting Throne retries as well.</source>
-        <translation>Tun 停止后，Throne 无法恢复以下网络服务的 DNS 服务器：%1。在恢复之前，网站可能无法打开。
+        <translation>TUN 停止后，Throne 无法恢复以下这些网络服务的 DNS 服务器设置: %1。在它们恢复前，网站可能无法加载。
 
-Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
+Throne 会在后台持续重试；重启 Throne 也会触发重试。</translation>
     </message>
     <message>
         <source>No profile can be used to build the routing configuration: add a proxy profile first.</source>
@@ -11695,7 +11691,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Recently %1 answered and %2 failed.</source>
-        <translation>近期 %1 次得到应答、%2 次失败。</translation>
+        <translation>近期 %1 个应答了，而 %2 个失败。</translation>
     </message>
     <message>
         <source>Suspect</source>
@@ -11707,7 +11703,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Time to the first reply: %1 ms on average.</source>
-        <translation>首次回复耗时：平均 %1 毫秒。</translation>
+        <translation>首次回复时间: 平均 %1 毫秒。</translation>
     </message>
     <message>
         <source>Time to the first reply: none yet.</source>
@@ -11751,11 +11747,11 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>The kill switch blocks this request while no profile is running.</source>
-        <translation>未运行配置档时，断网保护会拦截此请求。</translation>
+        <translation>没有配置档运行时，急停开关会阻止这个请求。</translation>
     </message>
     <message>
         <source>%1: %2</source>
-        <translation>%1：%2</translation>
+        <translation>%1: %2</translation>
     </message>
     <message>
         <source>Not an otpauth link or secret: %1</source>
@@ -11872,7 +11868,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Use the route object as written, without Throne&apos;s DNS and Xray additions.</source>
-        <translation>按原样使用路由对象，不加入 Throne 的 DNS 和 Xray 附加项。</translation>
+        <translation>按原样使用路由对象，不带 Throne 的 DNS 和 Xray 附加项。</translation>
     </message>
     <message>
         <source>Format JSON</source>
@@ -11892,7 +11888,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Cannot create routing profile with empty name</source>
-        <translation>无法创建带空名称的路由配置档</translation>
+        <translation>无法创建空名称的路由配置档</translation>
     </message>
     <message>
         <source>Invalid routing profile</source>
@@ -11940,7 +11936,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Resolvers from this IP list, used after the lines above. Default port: 53.</source>
-        <translation>来自此 IP 列表的解析器，在以上各行之后使用。默认端口：53。</translation>
+        <translation>来自这个 IP 列表的解析器，在上面的行之后使用。默认端口: 53。</translation>
     </message>
     <message>
         <source>Find resolvers</source>
@@ -11964,7 +11960,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Scan for resolvers that relay this profile&apos;s tunnel, as last saved.</source>
-        <translation>按最近一次保存的配置，扫描能转发这个配置档隧道的解析器。</translation>
+        <translation>扫描转发这个配置档的隧道的解析器，如上次保存的那样。</translation>
     </message>
     <message>
         <source>Save the profile first; the scan tests the saved profile.</source>
@@ -12003,7 +11999,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>DNS servers, e.g. tls://8.8.8.8, https://domain/path or localhost.</source>
-        <translation>DNS 服务器，例如 tls://8.8.8.8、https://domain/path 或 localhost。</translation>
+        <translation>DNS 服务器，例如 tls://8.8.8.8, https://domain/path 或 localhost。</translation>
     </message>
     <message>
         <source>Remote DNS</source>
@@ -12039,7 +12035,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Disable IPv6 for FakeIP</source>
-        <translation>为 FakeIP 禁用 IPv6</translation>
+        <translation>对 FakeIP 禁用 IPv6</translation>
     </message>
     <message>
         <source>Hand out no fake IPv6 addresses; AAAA queries are answered empty.</source>
@@ -12047,7 +12043,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Routing Settings &gt; DNS.</source>
-        <translation>DNS 服务器域名解析器、hosts 文件、预定义应答和高级 DNS 设置总是来自“路由设置 &gt; DNS”。</translation>
+        <translation>用于 DNS 服务器名称的解析器、hosts 文件、预定义的应答以及高级 DNS 设置（始终来自“路由设置 &gt; DNS”）。</translation>
     </message>
 </context>
 <context>
@@ -12074,7 +12070,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Fetch the URL and preview the routing profile.</source>
-        <translation>获取该 URL 并预览路由配置档。</translation>
+        <translation>获取 URL 并预览路由配置档。</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -12118,7 +12114,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>This will replace the rules that came from the URL, edits to them included, with the ones fetched now. Rules added here are kept. Continue?</source>
-        <translation>这将用现在获取的规则替换来自该 URL 的规则，包括对它们所做的修改。在这里添加的规则会被保留。继续吗?</translation>
+        <translation>这次操作将用现在获取的规则替换来自该 URL 的规则，包括你对这些规则所做的修改。在这里添加的规则将会保留。继续吗？</translation>
     </message>
     <message>
         <source>Fetching...</source>
@@ -12162,7 +12158,7 @@ Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
     </message>
     <message>
         <source>Add a rule for each OpenVPN/OpenConnect hop behind this exit.</source>
-        <translation>为此出口节点后的每个 OpenVPN/OpenConnect 跳点添加一条规则。</translation>
+        <translation>为这个出口后的每个 OpenVPN/OpenConnect 跳点添加规则。</translation>
     </message>
     <message>
         <source>%1 route prefer</source>
@@ -12198,7 +12194,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>%1 · rule %2 in the list</source>
-        <translation>%1 · 列表中的第 %2 条规则</translation>
+        <translation>%1· 列表中的规则 %2</translation>
     </message>
     <message>
         <source>Unsaved changes</source>
@@ -12206,7 +12202,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Discard the changes to this routing profile?</source>
-        <translation>放弃对此路由配置档的更改？</translation>
+        <translation>放弃对这个路由配置档的更改吗？</translation>
     </message>
     <message>
         <source>Discard</source>
@@ -12226,7 +12222,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Re-fetch this profile from the URL when subscriptions auto-update.</source>
-        <translation>订阅自动更新时，从该 URL 重新获取此配置档。</translation>
+        <translation>当订阅自动更新时从该 URL 重新获取这个配置档。</translation>
     </message>
     <message>
         <source>Fetch now</source>
@@ -12234,15 +12230,15 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Each update replaces the rules that came from the URL, so edits to them last until the next one. Rules added here are kept.</source>
-        <translation>每次更新都会替换来自该 URL 的规则，因此对这些规则的修改只保留到下一次更新。在这里添加的规则会被保留。</translation>
+        <translation>每次更新都会替换来自该 URL 的规则，因此对这些规则的修改只会保留到下次更新。这里添加的规则则会保留。</translation>
     </message>
     <message>
         <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>与此路由配置档一同启动的 OpenVPN 和 OpenConnect 配置档。每个都会在列表中添加一条端点规则，你可以移动它，但不能编辑。</translation>
+        <translation>OpenVPN 和 OpenConnect 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
     </message>
     <message>
         <source>Choose a profile</source>
-        <translation>选择配置档</translation>
+        <translation>选择一个配置档</translation>
     </message>
 </context>
 <context>
@@ -12261,7 +12257,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Admin</source>
-        <translation>管理员</translation>
+        <translation>管理</translation>
     </message>
     <message>
         <source>Running Config</source>
@@ -12368,6 +12364,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>不可用</translation>
     </message>
     <message>
+        <source>Unknown</source>
+        <translation>未知</translation>
+    </message>
+    <message>
         <source>N/A</source>
         <translation>不可用</translation>
     </message>
@@ -12449,7 +12449,7 @@ Remove that endpoint from this routing profile as well?</source>
     <message numerus="yes">
         <source>Starting over keeps the %n current result(s) until the first new one replaces them. Continue?</source>
         <translation>
-            <numerusform>重新开始会保留当前的 %n 个结果，直到第一个新结果将其替换。继续吗？</numerusform>
+            <numerusform>重新开始会保留 %n 个当前结果，直到出现第一个新结果替代它们。继续吗？</numerusform>
         </translation>
     </message>
     <message>
@@ -12462,7 +12462,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>This scan stopped partway. Starting over discards its progress. Continue?</source>
-        <translation>这次扫描中途停止了。重新开始将丢弃其进度。继续吗？</translation>
+        <translation>这次扫描中途停止了。重新开始会丢失进度。继续吗？</translation>
     </message>
     <message>
         <source>Find resolvers</source>
@@ -12558,7 +12558,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Testing %1 (%2)</source>
-        <translation>正在测试 %1 (%2)</translation>
+        <translation>正在测试%1 (%2)</translation>
     </message>
     <message>
         <source>%1 failed %2: %3</source>
@@ -12684,7 +12684,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The scan&apos;s profile cannot be used</source>
-        <translation>该扫描的配置档无法使用</translation>
+        <translation>无法使用该扫描的配置档</translation>
     </message>
     <message>
         <source>data check</source>
@@ -12692,15 +12692,15 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Network appears to be down</source>
-        <translation>网络似乎中断了</translation>
+        <translation>网络似乎挂了</translation>
     </message>
     <message>
         <source>Checking for DNS interception</source>
-        <translation>正在检查 DNS 劫持</translation>
+        <translation>正在检查 DNS 拦截</translation>
     </message>
     <message>
         <source>This network answers DNS for any address; probing only the system resolvers</source>
-        <translation>这个网络会应答发往任意地址的 DNS 查询；仅探测系统解析器</translation>
+        <translation>这个网络会对任何地址应答 DNS；只探测系统解析器</translation>
     </message>
     <message>
         <source>Scan %1: %2</source>
@@ -12714,12 +12714,12 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The tunnel answered through none of the system or profile resolvers; check the profile or the server</source>
-        <translation>隧道未能通过任何系统或配置档解析器应答；请检查配置档或服务器</translation>
+        <translation>隧道没有通过任何系统或配置档解析器响应；检查配置档或服务器</translation>
     </message>
     <message numerus="yes">
         <source>Found %n new result(s); stopping as configured</source>
         <translation>
-            <numerusform>找到 %n 个新结果；按配置停止</numerusform>
+            <numerusform>找到 %n 个新结果；正在按配置停止</numerusform>
         </translation>
     </message>
     <message>
@@ -12728,23 +12728,23 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>error reply (%1)</source>
-        <translation>返回错误 (%1)</translation>
+        <translation>报错响应 (%1)</translation>
     </message>
     <message>
         <source>wrong answer (%1)</source>
-        <translation>答案错误 (%1)</translation>
+        <translation>错误回答 (%1)</translation>
     </message>
     <message>
         <source>name too long (%1)</source>
-        <translation>名称过长 (%1)</translation>
+        <translation>名称太长 (%1)</translation>
     </message>
     <message>
         <source>short names only (%1)</source>
-        <translation>仅限短名称 (%1)</translation>
+        <translation>仅短名称 (%1)</translation>
     </message>
     <message>
         <source>other (%1)</source>
-        <translation>其他 (%1)</translation>
+        <translation>其它 (%1)</translation>
     </message>
     <message>
         <source>Failures: %1</source>
@@ -12753,17 +12753,17 @@ Remove that endpoint from this routing profile as well?</source>
     <message numerus="yes">
         <source>%n passed with heavy loss</source>
         <translation>
-            <numerusform>%n 个通过但丢包严重</numerusform>
+            <numerusform>%n passed with heavy loss</numerusform>
         </translation>
     </message>
     <message>
         <source>Lower Max QNAME Length in the profile to use the resolvers that pass only short names</source>
-        <translation>在配置档中调低“最大 QNAME 长度”，即可使用仅转发短名称的解析器</translation>
+        <translation>降低配置档中的“最大 QNAME 长度”，以使用只接受较短名称的解析器</translation>
     </message>
     <message numerus="yes">
         <source>The tunnel answered through none of the %n result(s), so none was removed</source>
         <translation>
-            <numerusform>隧道未能通过这 %n 个结果中的任何一个应答，因此未移除任何结果</numerusform>
+            <numerusform>隧道对 %n 个结果都没有应答，因此没有移除任何结果。</numerusform>
         </translation>
     </message>
     <message>
@@ -12776,19 +12776,19 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The WARP profile could not be built</source>
-        <translation>无法为该 WARP 配置档构建配置</translation>
+        <translation>WARP 配置档无法构建</translation>
     </message>
     <message>
         <source>The base IP list holds no valid range</source>
-        <translation>基础 IP 列表没有有效范围</translation>
+        <translation>基础 IP 列表不含有效范围</translation>
     </message>
     <message>
         <source>The base IP list holds only IPv6 ranges, and this network has no IPv6</source>
-        <translation>基础 IP 列表仅存有 IPv6 范围，而这个网络没有 IPv6</translation>
+        <translation>基础 IP 列表中只有 IPv6 地址段，而这个网络不支持 IPv6</translation>
     </message>
     <message>
         <source>This network has no IPv6; skipping the IPv6 ranges</source>
-        <translation>这个网络没有 IPv6；跳过 IPv6 范围</translation>
+        <translation>这个网络没有 IPv6；正在跳过 IPv6 范围</translation>
     </message>
     <message>
         <source>Finding ports</source>
@@ -12803,7 +12803,7 @@ Remove that endpoint from this routing profile as well?</source>
     <message numerus="yes">
         <source>None of the usual ports answered; trying %n more</source>
         <translation>
-            <numerusform>常用端口均无应答；正在尝试另外 %n 个端口</numerusform>
+            <numerusform>没有一个常用端口应答；再尝试 %n 次</numerusform>
         </translation>
     </message>
     <message>
@@ -12812,15 +12812,15 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Endpoints answer only with AmneziaWG junk; continuing with junk packets</source>
-        <translation>端点仅在附带 AmneziaWG 垃圾数据包时才应答；继续使用垃圾数据包</translation>
+        <translation>端点只有在用 AmneziaWG 垃圾数据包时才有响应；继续使用垃圾数据包</translation>
     </message>
     <message>
         <source>Ports answering: %1</source>
-        <translation>有应答的端口: %1</translation>
+        <translation>端口响应: %1</translation>
     </message>
     <message>
         <source>Searching ranges</source>
-        <translation>正在搜索 IP 范围</translation>
+        <translation>正在搜索范围</translation>
     </message>
     <message numerus="yes">
         <source>Round %1: probing %n address(es)</source>
@@ -12830,11 +12830,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>This host has no IPv6 route; skipping the IPv6 ranges</source>
-        <translation>本机没有 IPv6 路由；跳过 IPv6 范围</translation>
+        <translation>这台主机没有 IPv6 路由；正在跳过 IPv6 网段</translation>
     </message>
     <message>
         <source>IPv6 is unreachable from this network; skipping the IPv6 ranges</source>
-        <translation>无法从这个网络访问 IPv6；跳过 IPv6 范围</translation>
+        <translation>这个网络无法访问 IPv6；正在跳过 IPv6 地址段</translation>
     </message>
     <message>
         <source>Checking data</source>
@@ -12848,11 +12848,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The core did not answer the data check</source>
-        <translation>核心未响应数据检查</translation>
+        <translation>核心没有应答该数据检查</translation>
     </message>
     <message>
         <source>The core ended the data check early</source>
-        <translation>核心提前结束了数据检查</translation>
+        <translation>核心过早结束该数据检查</translation>
     </message>
     <message numerus="yes">
         <source>Confirmed %n endpoint(s)</source>
@@ -12872,20 +12872,20 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>No endpoint answered the WARP handshake; this network may block it</source>
-        <translation>没有端点响应 WARP 握手；这个网络可能拦截了它</translation>
+        <translation>没有端点应答 WARP 握手；这个网络可能阻止它</translation>
     </message>
     <message>
         <source>Endpoints answered only with AmneziaWG junk, and no data flowed through them</source>
-        <translation>端点仅在附带 AmneziaWG 垃圾数据包时才应答，且没有数据通过它们传输</translation>
+        <translation>端点只应答了 AmneziaWG 垃圾包，没有数据通过它们流动</translation>
     </message>
     <message>
         <source>Endpoints answered the handshake, but no data flowed through them</source>
-        <translation>端点响应了握手，但没有数据通过它们传输</translation>
+        <translation>端点应答了该握手，但没有数据通过它们流动</translation>
     </message>
     <message numerus="yes">
         <source>No %1 result answered, so %n failed %1 result(s) were kept</source>
         <translation>
-            <numerusform>没有任何 %1 结果应答，因此保留了 %n 个失败的 %1 结果</numerusform>
+            <numerusform>没有回答的 %1 结果，因此 %n 个失败的 %1 结果被保留</numerusform>
         </translation>
     </message>
     <message>
@@ -12894,7 +12894,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>HTTP/3 gets no answer here; continuing over HTTP/2</source>
-        <translation>HTTP/3 在此没有应答；改用 HTTP/2 继续</translation>
+        <translation>HTTP/3 在这里没有得到应答；将继续经由 HTTP/2</translation>
     </message>
 </context>
 <context>
@@ -12909,7 +12909,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Connecting… click to stop</source>
-        <translation>连接中… 点击停止</translation>
+        <translation>正在连接… 点击停止</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -12925,11 +12925,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Kill switch: most traffic blocked while Tun is off</source>
-        <translation>断网保护：Tun 关闭期间大多数流量被拦截</translation>
+        <translation>急停开关: 当 Tun 关闭时大部分流量被阻止</translation>
     </message>
     <message>
         <source>Kill switch: on</source>
-        <translation>断网保护：开启</translation>
+        <translation>急停开关: 开启</translation>
     </message>
     <message>
         <source>Kill switch is blocking traffic</source>
@@ -13010,7 +13010,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Subscription details (new announcement)</source>
-        <translation>订阅详情（新通告）</translation>
+        <translation>订阅详情 (新通告)</translation>
     </message>
     <message>
         <source>Provider</source>
@@ -13022,15 +13022,15 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>%1 of %2 used (%3%)</source>
-        <translation>已用 %1，共 %2（%3%）</translation>
+        <translation>使用了 %1 / %2 (%3%)</translation>
     </message>
     <message>
         <source>%1 used, no limit</source>
-        <translation>已用 %1，无限制</translation>
+        <translation>使用了 %1，无限制</translation>
     </message>
     <message>
         <source>Expires</source>
-        <translation>到期时间</translation>
+        <translation>过期</translation>
     </message>
     <message>
         <source>Last updated</source>
@@ -13097,6 +13097,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The kill switch needs the core to run as administrator.</source>
         <translation>急停开关需要核心以管理员身份运行。</translation>
+    </message>
+    <message>
+        <source>Throne was updated: grant the core administrator rights again to turn the kill switch back on.</source>
+        <translation>Throne 已更新：请重新授予核心管理员权限，以重新启用急停开关。</translation>
     </message>
     <message>
         <source>The kill switch needs the core to have root privileges.</source>
@@ -13202,7 +13206,7 @@ Remove that endpoint from this routing profile as well?</source>
     <name>TrayOtpCodes</name>
     <message>
         <source>No OTP entries yet</source>
-        <translation>尚无 OTP 条目</translation>
+        <translation>尚无 OTP (一次性密码)条目</translation>
     </message>
     <message>
         <source>No matches</source>
@@ -13266,6 +13270,10 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>Validation</name>
     <message>
+        <source>An Xray full config used in a routing rule cannot have a group front or landing proxy.</source>
+        <translation>用于路由规则的完整 Xray 配置不能带有组的前置或落地代理。</translation>
+    </message>
+    <message>
         <source>Add at least one profile to the chain.</source>
         <translation>添加至少一个配置档到链。</translation>
     </message>
@@ -13327,7 +13335,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Refused to import a Proxy Chain profile: its hops are profiles of another installation.</source>
-        <translation>拒绝导入链式代理配置档：其跳点是其他安装的配置档。</translation>
+        <translation>拒绝导入一个“代理链”配置档，其跳点是另一个安装的配置档。</translation>
     </message>
     <message>
         <source>Refused to import an Auto Selector profile: the group it tracks belongs to another installation.</source>
@@ -13487,7 +13495,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The extra value is not a valid JSON object, so it was ignored.</source>
-        <translation>额外的值不是有效的 JSON 对象，因此被忽略。</translation>
+        <translation>额外值不是有效的 JSON 对象，因此被忽略。</translation>
     </message>
     <message>
         <source>Xray does not know the mKCP header type &quot;%1&quot;, so it was ignored.</source>
@@ -13547,7 +13555,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>REALITY cannot use the hellogolang fingerprint; choose another one.</source>
-        <translation>REALITY 不能使用 hellogolang 指纹；请选择另一个。</translation>
+        <translation>REALITY 不能使用 hellogolang 指纹；选择另一个。</translation>
     </message>
     <message>
         <source>Xray does not know the fingerprint &quot;%1&quot;. Use chrome, firefox, safari, ios, android, edge, 360, qq, random, randomized or unsafe.</source>
@@ -13707,7 +13715,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Only https:// and h3:// DNS addresses take a path.</source>
-        <translation>只有 https:// 和 h3:// 的 DNS 地址可以有路径。</translation>
+        <translation>只有 https:// 和 h3:// 的 DNS 地址可以采用路径。</translation>
     </message>
     <message>
         <source>The IPv6 address is missing its closing bracket.</source>
@@ -14027,7 +14035,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Removed the link to an OTP entry; choose the entry again in the profile&apos;s settings.</source>
-        <translation>已移除指向 OTP 条目的链接；在配置档的设置中再次选择该条目。</translation>
+        <translation>移除指向某个 OTP 条目的链接，在配置档的设置中再次选择该条目。</translation>
     </message>
     <message>
         <source>Removed the CSD wrapper path from the imported profile; set it again in Advanced settings if you trust it.</source>
@@ -14195,7 +14203,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>%1 is replaced by a one-time code only when an OTP entry is selected.</source>
-        <translation>仅当选择了 OTP 条目时，%1 才会被一次性代码替换。</translation>
+        <translation>仅当选定了一个 OTP 条目时用一次性代码替换 %1。</translation>
     </message>
     <message>
         <source>A backslash at the end has nothing to escape.</source>
@@ -14465,27 +14473,27 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Put the padding parts before the keys.</source>
-        <translation>请将填充部分放在钥匙之前。</translation>
+        <translation>放置填充部分在钥匙前。</translation>
     </message>
     <message>
         <source>A 1184-byte key in the string is not a valid ML-KEM-768 key: copy the string from the server again.</source>
-        <translation>字符串中的 1184 字节钥匙不是有效的 ML-KEM-768 钥匙：请重新从服务器复制该字符串。</translation>
+        <translation>字符串中的 1184 字节钥匙不是有效的 ML-KEM-768 钥匙：请再从服务器复制该字符串。</translation>
     </message>
     <message>
         <source>The string has no key: copy the whole string the server gives.</source>
-        <translation>字符串中没有钥匙：请复制服务器提供的完整字符串。</translation>
+        <translation>该字符串中不包含钥匙：复制服务器提供的整个字符串。</translation>
     </message>
     <message>
         <source>Each padding part must be three numbers joined by dashes, like 100-111-1111.</source>
-        <translation>每个填充部分必须是用短横线连接的三个数字，例如 100-111-1111。</translation>
+        <translation>每个填充部分必须由三个数字组成，并用连字符连接，例如 100-111-1111。</translation>
     </message>
     <message>
         <source>The first padding part needs a chance of at least 100 and lengths of at least 35, like 100-111-1111.</source>
-        <translation>第一个填充部分的概率必须至少为 100，长度至少为 35，例如 100-111-1111。</translation>
+        <translation>第一个填充部分需要概率值至少为 100 而长度值至少为 35，例如 100-111-1111。</translation>
     </message>
     <message>
         <source>The padding lengths can add up to more than 65553 bytes.</source>
-        <translation>填充长度之和可能超过 65553 字节。</translation>
+        <translation>填充长度合计可能超过 65,553 字节。</translation>
     </message>
     <message>
         <source>XTLS Vision needs the raw network with TLS or REALITY, or VLESS encryption: change the network or security, or clear the flow.</source>
@@ -14501,7 +14509,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>XDRIVE needs Multiplex: set it to On or Keep default.</source>
-        <translation>XDRIVE 需要多路复用：将其设为“开启”或“保持默认”。</translation>
+        <translation>XDRIVE 需要 Multiplex (复用)：设它为 On (开启)或 Keep default (保持默认)。</translation>
     </message>
     <message>
         <source>Expected a whole number; ignored.</source>
@@ -14568,7 +14576,7 @@ Remove that endpoint from this routing profile as well?</source>
     <message numerus="yes">
         <source>%n imported with warnings.</source>
         <translation>
-            <numerusform>%n 个被导入但带警告。</numerusform>
+            <numerusform>%n 项被导入但带警告。</numerusform>
         </translation>
     </message>
     <message>
@@ -14921,7 +14929,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Not a valid outbound; pick another one.</source>
-        <translation>不是有效的出站；请选择另一个。</translation>
+        <translation>不是有效的出站；选取另一个。</translation>
     </message>
     <message>
         <source>The outbound profile no longer exists; pick another one.</source>
@@ -15549,7 +15557,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Must be a string.</source>
-        <translation>必须是字符串。</translation>
+        <translation>必须是一个字符串。</translation>
     </message>
 </context>
 <context>
@@ -15560,7 +15568,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Streams per connection. 0: Xray&apos;s default 8; -1: TCP skips the mux.</source>
-        <translation>每个连接的流数。0：Xray 的默认值 8；-1：TCP 不经过 mux。</translation>
+        <translation>每个连接的流数。0：Xray 的默认值 8；-1：TCP 跳过复用。</translation>
     </message>
     <message>
         <source>No limit</source>
@@ -15572,7 +15580,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Most connections for TCP and for XUDP each. Empty: no limit.</source>
-        <translation>TCP 和 XUDP 各自的最多连接数。留空：无限制。</translation>
+        <translation>每个 TCP 和 XUDP 的至多数连接。空：无限制。</translation>
     </message>
     <message>
         <source>XUDP Concurrency</source>
@@ -15580,7 +15588,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>UDP streams per XUDP connection. 0: use TCP connections; -1: skip the mux.</source>
-        <translation>每个 XUDP 连接的 UDP 流数。0：使用 TCP 连接；-1：不经过 mux。</translation>
+        <translation>每个 XUDP 连接的 UDP 流数量。0：使用 TCP 连接；-1：跳过复用。</translation>
     </message>
     <message>
         <source>Reject</source>
@@ -15600,11 +15608,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>How the mux handles UDP to port 443 (QUIC). Default: Reject.</source>
-        <translation>mux 如何处理发往 443 端口的 UDP（QUIC）。默认：“拒绝”。</translation>
+        <translation>mux 如何处理发送到端口 443 的 UDP (QUIC)。默认：拒绝。</translation>
     </message>
     <message>
         <source>Custom Multiplex</source>
-        <translation>自定义多路复用</translation>
+        <translation>自定义复用</translation>
     </message>
 </context>
 <context>
@@ -15740,6 +15748,87 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
+    <name>QKeySequenceEdit</name>
+    <message>
+        <source>Press shortcut</source>
+        <translation>按下快捷键</translation>
+    </message>
+    <message>
+        <source>%1, ...</source>
+        <translation>%1, ...</translation>
+    </message>
+</context>
+<context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>全选(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>增大(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>减小(&amp;D)</translation>
+    </message>
+</context>
+<context>
+    <name>QScrollBar</name>
+    <message>
+        <source>Scroll here</source>
+        <translation>滚动到此处</translation>
+    </message>
+    <message>
+        <source>Left edge</source>
+        <translation>最左侧</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>顶部</translation>
+    </message>
+    <message>
+        <source>Right edge</source>
+        <translation>最右侧</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>底部</translation>
+    </message>
+    <message>
+        <source>Page left</source>
+        <translation>向左翻页</translation>
+    </message>
+    <message>
+        <source>Page up</source>
+        <translation>向上翻页</translation>
+    </message>
+    <message>
+        <source>Page right</source>
+        <translation>向右翻页</translation>
+    </message>
+    <message>
+        <source>Page down</source>
+        <translation>向下翻页</translation>
+    </message>
+    <message>
+        <source>Scroll left</source>
+        <translation>向左滚动</translation>
+    </message>
+    <message>
+        <source>Scroll up</source>
+        <translation>向上滚动</translation>
+    </message>
+    <message>
+        <source>Scroll right</source>
+        <translation>向右滚动</translation>
+    </message>
+    <message>
+        <source>Scroll down</source>
+        <translation>向下滚动</translation>
+    </message>
+</context>
+<context>
     <name>DialogRuleTester</name>
     <message numerus="yes">
         <source>%n endpoint rule(s) were skipped: they need a running profile.</source>
@@ -15845,7 +15934,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Extra Core goes direct (Throne)</source>
-        <translation>额外核心直连 (Throne)</translation>
+        <translation>额外核心走直连 (Throne)</translation>
     </message>
     <message>
         <source>Found %1, domain %2</source>
@@ -16178,7 +16267,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Matches every program in the app&apos;s folder (process_path_regex).</source>
-        <translation>匹配应用文件夹中的所有程序（process_path_regex）。</translation>
+        <translation>匹配应用的文件夹中的每个程序 (process_path_regex)。</translation>
     </message>
     <message>
         <source>Matches only this file (process_path).</source>
@@ -16280,7 +16369,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Choose a program</source>
-        <translation>选择程序</translation>
+        <translation>选择一个程序</translation>
     </message>
 </context>
 <context>
@@ -16291,11 +16380,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Cannot load services: %1</source>
-        <translation>无法加载服务：%1</translation>
+        <translation>无法加载服务: %1</translation>
     </message>
     <message>
         <source>No services available</source>
-        <translation>没有可用的服务</translation>
+        <translation>无服务可用</translation>
     </message>
     <message>
         <source>AI</source>
@@ -16303,7 +16392,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Streaming</source>
-        <translation>流媒体</translation>
+        <translation>串流</translation>
     </message>
     <message>
         <source>Social</source>
@@ -16334,7 +16423,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Proxy without exit</source>
-        <translation>不经出口的代理</translation>
+        <translation>无出口代理</translation>
     </message>
     <message>
         <source>Block</source>
@@ -16366,11 +16455,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Other action</source>
-        <translation>其他动作</translation>
+        <translation>其它动作</translation>
     </message>
     <message>
         <source>Missing profile (id %1)</source>
-        <translation>缺失的配置档（id %1）</translation>
+        <translation>缺少的配置档 (id %1)</translation>
     </message>
     <message>
         <source>Destination</source>
@@ -16394,11 +16483,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Network</source>
-        <translation>网络</translation>
+        <translation>传输(网络)</translation>
     </message>
     <message>
         <source>Protocol (sniffed)</source>
-        <translation>协议（嗅探）</translation>
+        <translation>协议 (嗅探)</translation>
     </message>
     <message>
         <source>Inbound</source>
@@ -16414,11 +16503,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Domain keyword</source>
-        <translation>域名关键词</translation>
+        <translation>域名关键字</translation>
     </message>
     <message>
         <source>Domain regex</source>
-        <translation>域名正则</translation>
+        <translation>域名正则表达式</translation>
     </message>
     <message>
         <source>Source IP range</source>
@@ -16450,7 +16539,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Process name</source>
-        <translation>进程名</translation>
+        <translation>进程名称</translation>
     </message>
     <message>
         <source>Process path</source>
@@ -16458,7 +16547,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Process path regex</source>
-        <translation>进程路径正则</translation>
+        <translation>进程路径正则表达式</translation>
     </message>
     <message>
         <source>Package name</source>
@@ -16466,7 +16555,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Wi-Fi name (SSID)</source>
-        <translation>Wi-Fi 名称（SSID）</translation>
+        <translation>Wi-Fi 名称 (SSID)</translation>
     </message>
     <message>
         <source>Wi-Fi BSSID</source>
@@ -16498,27 +16587,27 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Fallback delay</source>
-        <translation>回退延迟</translation>
+        <translation>回退延时</translation>
     </message>
     <message>
         <source>Spoof SNI</source>
-        <translation>伪造 SNI</translation>
+        <translation>伪装 SNI</translation>
     </message>
     <message>
         <source>Spoof method</source>
-        <translation>伪造方式</translation>
+        <translation>欺骗方法</translation>
     </message>
     <message>
         <source>Reject with</source>
-        <translation>拒绝方式</translation>
+        <translation>拒绝与</translation>
     </message>
     <message>
         <source>Never switch to drop</source>
-        <translation>从不切换为 drop</translation>
+        <translation>永不切换到中断</translation>
     </message>
     <message>
         <source>Use the sniffed domain as the destination</source>
-        <translation>将嗅探到的域名作为目标</translation>
+        <translation>使用嗅探到的域名作为目的</translation>
     </message>
     <message>
         <source>Strategy</source>
@@ -16542,11 +16631,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>any private address</source>
-        <translation>任意私有地址</translation>
+        <translation>任何私人地址</translation>
     </message>
     <message>
         <source>%1 and %2 more</source>
-        <translation>%1 等另外 %2 项</translation>
+        <translation>%1 和另外 %2 个</translation>
     </message>
     <message>
         <source>All traffic</source>
@@ -16554,11 +16643,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Not: %1</source>
-        <translation>非：%1</translation>
+        <translation>未：%1</translation>
     </message>
     <message>
         <source>This rule has no conditions, so it would catch all traffic. Add a condition, or turn the rule off.</source>
-        <translation>此规则没有条件，会匹配所有流量。请添加条件，或关闭此规则。</translation>
+        <translation>这条规则没有条件，因此它会捕获所有流量。添加一个条件，或关闭该规则。</translation>
     </message>
     <message>
         <source>Fragment TLS</source>
@@ -16576,11 +16665,11 @@ Remove that endpoint from this routing profile as well?</source>
     <name>QuickLists</name>
     <message>
         <source>Already in this list.</source>
-        <translation>已在此列表中。</translation>
+        <translation>已在这个列表中。</translation>
     </message>
     <message>
         <source>Add a prefix such as keyword: or processName: to say what this is.</source>
-        <translation>请添加前缀（如 keyword: 或 processName:）来说明这是什么。</translation>
+        <translation>添加前缀，如 keyword: 或 processName: 来说明这是什么。</translation>
     </message>
     <message>
         <source>domain</source>
@@ -16592,11 +16681,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>keyword</source>
-        <translation>关键词</translation>
+        <translation>关键字</translation>
     </message>
     <message>
         <source>regex</source>
-        <translation>正则</translation>
+        <translation>正则表达式</translation>
     </message>
     <message>
         <source>rule-set</source>
@@ -16604,7 +16693,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>ip</source>
-        <translation>IP</translation>
+        <translation>ip</translation>
     </message>
     <message>
         <source>process</source>
@@ -16616,7 +16705,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Empty, left out of the config</source>
-        <translation>空，不写入配置</translation>
+        <translation>空白，排除在配置外</translation>
     </message>
     <message>
         <source>1 entry</source>
@@ -16624,7 +16713,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>%1 entries</source>
-        <translation>%1 个条目</translation>
+        <translation>%1 项条目</translation>
     </message>
     <message>
         <source>1 error</source>
@@ -16636,22 +16725,22 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Only differs from Proxy while an exit is on (Routing Settings &gt; Exit): these sites skip it and leave through the selected profile.</source>
-        <translation>仅在开启出口（路由设置 &gt; 出口）时与“代理”不同：这些网站会跳过出口，经由所选配置档发出。</translation>
+        <translation>仅当启用了出口时，才与“代理”模式有所不同（“路由设置 &gt; 出口”）：这些站点会绕过该出口，改由选定的配置档离开。</translation>
     </message>
 </context>
 <context>
     <name>QuickListEditor</name>
     <message>
         <source>Off: kept in the profile but left out of the config.</source>
-        <translation>已关闭：保留在配置档中，但不写入配置。</translation>
+        <translation>关闭: 保留在配置档中，但排除在配置外。</translation>
     </message>
     <message>
         <source>No entries. An empty list is left out of the config.</source>
-        <translation>没有条目。空列表不会写入配置。</translation>
+        <translation>无条目。空列表会排除在配置之外。</translation>
     </message>
     <message>
         <source>example.com, 10.0.0.0/8, app.exe or ruleset:name</source>
-        <translation>example.com、10.0.0.0/8、app.exe 或 ruleset:名称</translation>
+        <translation>example.com,10.0.0.0/8,app.exe 或 ruleset:name</translation>
     </message>
     <message>
         <source>Add</source>
@@ -16659,11 +16748,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>%1 list</source>
-        <translation>“%1”列表</translation>
+        <translation>%1 列表</translation>
     </message>
     <message>
         <source>The %1 list also has rows at %2.</source>
-        <translation>“%1”列表还有其他行：%2。</translation>
+        <translation>%1 列表在 %2 处也有条目。</translation>
     </message>
     <message>
         <source>Edit as text</source>
@@ -16694,27 +16783,27 @@ Remove that endpoint from this routing profile as well?</source>
     <name>EndpointRulePanel</name>
     <message>
         <source>The Endpoints tab adds and removes this rule. Here you can only move it, to choose which rules run before it.</source>
-        <translation>此规则由“端点”选项卡添加和删除。在这里只能移动它，以决定哪些规则先于它执行。</translation>
+        <translation>「端点」选项卡添加和移除这条规则。在这里你只可以移动它，以选择在它之前运行哪些规则。</translation>
     </message>
     <message>
         <source>Then</source>
-        <translation>动作</translation>
+        <translation>然后</translation>
     </message>
     <message>
         <source>Open the Endpoints tab</source>
-        <translation>打开“端点”选项卡</translation>
+        <translation>打开「端点」选项卡</translation>
     </message>
     <message>
         <source>%1 endpoint, from the Endpoints tab</source>
-        <translation>%1 端点，来自“端点”选项卡</translation>
+        <translation>%1 端点，来自「端点」选项卡</translation>
     </message>
     <message>
         <source>Traffic to the networks this endpoint advertises goes into its tunnel.</source>
-        <translation>发往此端点所公布网络的流量会进入它的隧道。</translation>
+        <translation>发往这个端点所宣告的网络的流量会进入它的隧道。</translation>
     </message>
     <message>
         <source>An inner hop of %1.</source>
-        <translation>“%1”的内部跳点。</translation>
+        <translation>%1 的内部跳跃。</translation>
     </message>
 </context>
 <context>
@@ -16729,52 +16818,52 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Send through</source>
-        <translation>发送方式</translation>
+        <translation>发送通过</translation>
     </message>
     <message>
         <source>Stop it</source>
-        <translation>阻断</translation>
+        <translation>停止它</translation>
     </message>
     <message>
         <source>Other actions</source>
-        <translation>其他动作</translation>
+        <translation>其它动作</translation>
     </message>
     <message>
         <source>A specific profile</source>
-        <translation>指定配置档</translation>
+        <translation>特定配置档</translation>
     </message>
     <message numerus="yes">
         <source>%n more profiles: type to find them.</source>
         <translation>
-            <numerusform>还有 %n 个配置档：输入文字即可查找。</numerusform>
+            <numerusform>还有 %n 个配置档：键入以查找。</numerusform>
         </translation>
     </message>
     <message>
         <source>Nothing matches.</source>
-        <translation>没有匹配项。</translation>
+        <translation>没有项目匹配。</translation>
     </message>
 </context>
 <context>
     <name>RouteRuleList</name>
     <message>
         <source>Inner hop of %1, from the Endpoints tab</source>
-        <translation>“%1”的内部跳点，来自“端点”选项卡</translation>
+        <translation>「%1」的内部跳点，来自「端点」选项卡</translation>
     </message>
     <message>
         <source>From the Endpoints tab</source>
-        <translation>来自“端点”选项卡</translation>
+        <translation>来自「端点」选项卡</translation>
     </message>
     <message>
         <source>%1 endpoint, from the Endpoints tab</source>
-        <translation>%1 端点，来自“端点”选项卡</translation>
+        <translation>%1 端点，来自「端点」选项卡</translation>
     </message>
     <message>
         <source>Everything else</source>
-        <translation>其余流量</translation>
+        <translation>其它情况</translation>
     </message>
     <message>
         <source>The default route. Always last, set above the list.</source>
-        <translation>默认路由。始终在最后，在列表上方设置。</translation>
+        <translation>默认路由。总是最后一个，设置在列表之上。</translation>
     </message>
     <message>
         <source>Quick list</source>
@@ -16786,11 +16875,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Off · %1</source>
-        <translation>已关闭 · %1</translation>
+        <translation>关闭 · %1</translation>
     </message>
     <message>
         <source>Entry &quot;%1&quot;: %2</source>
-        <translation>条目“%1”：%2</translation>
+        <translation>条目 &quot;%1&quot;: %2</translation>
     </message>
     <message>
         <source>Endpoint</source>
@@ -16809,11 +16898,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>AND</source>
-        <translation>且</translation>
+        <translation>与</translation>
     </message>
     <message>
         <source>OR</source>
-        <translation>或</translation>
+        <translation>OR</translation>
     </message>
     <message>
         <source>+ Add condition</source>
@@ -16821,7 +16910,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Invert: match only what this rule would not match</source>
-        <translation>反转：只匹配本规则原本不会匹配的流量</translation>
+        <translation>反转: 只匹配这条规则不匹配的内容</translation>
     </message>
     <message>
         <source>Default</source>
@@ -16837,7 +16926,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Otherwise sing-box drops instead after 50 rejects in 30 s.</source>
-        <translation>否则 30 秒内拒绝 50 次后，sing-box 会改为丢弃。</translation>
+        <translation>否则，sing-box 在 30 秒内拒绝 50 次后会丢弃。</translation>
     </message>
     <message>
         <source>IPv4 only</source>
@@ -16849,11 +16938,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Prefer IPv4</source>
-        <translation>优先 IPv4</translation>
+        <translation>优先用 IPv4</translation>
     </message>
     <message>
         <source>Prefer IPv6</source>
-        <translation>优先 IPv6</translation>
+        <translation>优先用 IPv6</translation>
     </message>
     <message>
         <source>Connection options</source>
@@ -16861,23 +16950,23 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Override, TLS fragment, TLS spoof</source>
-        <translation>覆盖、TLS 分片、TLS 伪造</translation>
+        <translation>覆盖，TLS 分片，TLS 欺骗</translation>
     </message>
     <message>
         <source>Keep the original</source>
-        <translation>保持原样</translation>
+        <translation>保持原始</translation>
     </message>
     <message>
         <source>Fallback delay, such as 500ms</source>
-        <translation>回退延迟，如 500ms</translation>
+        <translation>回退延时，例如 500 毫秒</translation>
     </message>
     <message>
         <source>Server name to send</source>
-        <translation>要发送的服务器名</translation>
+        <translation>要发送的服务器名称</translation>
     </message>
     <message>
         <source>Default method</source>
-        <translation>默认方式</translation>
+        <translation>默认方法</translation>
     </message>
     <message>
         <source>sing-box JSON</source>
@@ -16885,7 +16974,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Add a value</source>
-        <translation>添加值</translation>
+        <translation>添加一个值</translation>
     </message>
     <message>
         <source>Choose app</source>
@@ -16893,11 +16982,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Pick a running program, or one that has used the network</source>
-        <translation>选择正在运行的程序，或曾使用过网络的程序</translation>
+        <translation>选取一个正在运行的程序，或曾用过网络的程序</translation>
     </message>
     <message>
         <source>This rule&apos;s profile no longer exists. Pick another one to see the JSON.</source>
-        <translation>此规则的配置档已不存在。请另选一个以查看 JSON。</translation>
+        <translation>这条规则的配置档不再存在。选取另一个以查看 JSON。</translation>
     </message>
     <message>
         <source>Handshake</source>
@@ -16905,7 +16994,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Handshake + Records</source>
-        <translation>握手 + 记录</translation>
+        <translation>握手+记录</translation>
     </message>
     <message>
         <source>Off</source>
@@ -16966,11 +17055,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Filter rules</source>
-        <translation>过滤规则</translation>
+        <translation>筛选规则</translation>
     </message>
     <message>
         <source>Filter by name, domain or app</source>
-        <translation>按名称、域名或应用过滤</translation>
+        <translation>按名称、域名或应用筛选</translation>
     </message>
     <message>
         <source>Select a rule to edit it.</source>
@@ -16978,23 +17067,23 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
-        <translation>规则 %1“%2”</translation>
+        <translation>规则 %1 &quot;%2&quot;</translation>
     </message>
     <message>
         <source>Then</source>
-        <translation>动作</translation>
+        <translation>然后</translation>
     </message>
     <message>
         <source>%1 list</source>
-        <translation>“%1”列表</translation>
+        <translation>%1 列表</translation>
     </message>
     <message>
         <source>Entry %1 (&quot;%2&quot;): %3</source>
-        <translation>条目 %1（“%2”）：%3</translation>
+        <translation>条目 %1 (&quot;%2&quot;): %3</translation>
     </message>
     <message>
         <source>Remove all entries</source>
-        <translation>删除所有条目</translation>
+        <translation>移除所有条目</translation>
     </message>
     <message>
         <source>Remove endpoint</source>
@@ -17014,12 +17103,12 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>删除规则“%1”？</translation>
+        <translation>删除规则&quot;%1&quot; 吗?</translation>
     </message>
     <message numerus="yes">
         <source>Remove all %n entries from the %1 list?</source>
         <translation>
-            <numerusform>从“%1”列表中删除全部 %n 个条目？</numerusform>
+            <numerusform>移除所有 %n 条自 %1 列表吗?</numerusform>
         </translation>
     </message>
     <message>
@@ -17036,7 +17125,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Disable</source>
-        <translation>停用</translation>
+        <translation>禁用</translation>
     </message>
 </context>
 <context>
@@ -17054,7 +17143,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The core did not connect within %1 s, restarting it.</source>
-        <translation>核心在 %1 秒内没有连接，正在重启它。</translation>
+        <translation>核心在 %1 内未连接，正在重启。</translation>
     </message>
     <message>
         <source>Throne could not open the local channel the core connects to (%1), so no profile can start.</source>
@@ -17062,7 +17151,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>The core keeps exiting, so it is no longer restarted. Use Restart core to try again.</source>
-        <translation>核心一直在退出，所以不再重启。使用「重启核心」再试一次。</translation>
+        <translation>核心一直在退出，因此不再重启。使用「重启核心」再试一次。</translation>
     </message>
 </context>
 <context>
