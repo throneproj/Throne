@@ -539,6 +539,8 @@ set(PROJECT_SOURCES
         include/ui/setting/route/RouteThenPicker.h
         src/ui/setting/route/RouteQuickLists.cpp
         include/ui/setting/route/RouteQuickLists.h
+        src/ui/setting/route/RouteQuickListsPage.cpp
+        include/ui/setting/route/RouteQuickListsPage.h
         src/ui/setting/route/RouteEndpointPanel.cpp
         include/ui/setting/route/RouteEndpointPanel.h
 

@@ -295,12 +295,13 @@ int RouteRulesPage::rowOf(const std::shared_ptr<Configs::RouteRule>& rule) const
     return RouteEditor::RowOfRule(list->rows(), static_cast<int>(profile->Rules.indexOf(rule)));
 }
 
-void RouteRulesPage::rebuild(const std::shared_ptr<Configs::RouteRule>& keep, bool recompute) {
+void RouteRulesPage::rebuild(const std::shared_ptr<Configs::RouteRule>& keep, bool recompute, bool keepDraft) {
     list->rebuild(recompute);
     // The rebuilt list selects nothing and says nothing, so the page shows the row itself.
     const int row = rowOf(keep);
     if (row >= 0) list->setSelectedRow(row);
-    else onRowSelected(-1);
+    // Editing moves an entry into the input. Keep the editor open when that was its last entry.
+    else if (!keepDraft) onRowSelected(-1);
 }
 
 void RouteRulesPage::onRowSelected(int row) {
@@ -384,7 +385,8 @@ void RouteRulesPage::runQuickListRebuild() {
     if (!quickListRebuildQueued) return;
     quickListRebuildQueued = false;
     const auto edited = std::exchange(quickListEdited, nullptr);
-    rebuild(selected, false);
+    const bool draft = edited && selected == edited && stack->currentWidget() == quickListEditor && quickListEditor->hasPendingEntry();
+    rebuild(selected, false, draft);
     if (const int row = rowOf(edited); row >= 0) list->refreshRow(row);
     updateActions();
     emit changed();
@@ -471,9 +473,7 @@ void RouteRulesPage::clearQuickList(int row) {
         const auto& rule = profile->Rules.at(i);
         for (const QString& attr : RouteEditor::SetConditions(*rule)) rule->set_field_value(attr, {});
     }
-    list->refreshRow(at);
-    if (firstRuleOf(at) == selected) quickListEditor->setRow(now, list->rows());
-    updateActions();
+    rebuild(selected == first ? neighbourOf(at) : selected, false);
     emit changed();
 }
 
@@ -503,7 +503,7 @@ void RouteRulesPage::moveRow(int from, int to) {
     const int count = static_cast<int>(rows.size());
     if (from < 0 || from >= count || to < 0 || to >= count || from == to) return;
     RouteEditor::MoveRow(*profile, rows, from, to);
-    rebuild(selected, false);
+    rebuild(selected, true);
     emit changed();
 }
 
