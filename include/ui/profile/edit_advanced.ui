@@ -13,265 +13,753 @@
   <property name="windowTitle">
    <string>Dialog</string>
   </property>
-  <layout class="QGridLayout" name="gridLayout">
-   <item row="0" column="0">
-    <widget class="QGroupBox" name="endpoint_box">
-     <property name="title">
-      <string>Server Address</string>
+  <layout class="QVBoxLayout" name="dialog_layout">
+   <item>
+    <widget class="QScrollArea" name="scroll">
+     <property name="frameShape">
+      <enum>QFrame::Shape::NoFrame</enum>
      </property>
-     <layout class="QVBoxLayout" name="endpoint_layout">
-      <item>
-       <layout class="QHBoxLayout" name="endpoint_row" stretch="0,0,1">
-        <item>
-         <widget class="QComboBox" name="endpoint_mode"/>
-        </item>
-        <item>
-         <widget class="QComboBox" name="endpoint_list"/>
-        </item>
-        <item>
-         <spacer name="endpoint_spacer">
-          <property name="orientation">
-           <enum>Qt::Orientation::Horizontal</enum>
-          </property>
-          <property name="sizeHint" stdset="0">
-           <size>
-            <width>0</width>
-            <height>0</height>
-           </size>
-          </property>
-         </spacer>
-        </item>
-       </layout>
-      </item>
-      <item>
-       <widget class="QLabel" name="endpoint_hint">
-        <property name="textFormat">
-         <enum>Qt::TextFormat::PlainText</enum>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-        <property name="colorRole" stdset="0">
-         <string notr="true">muted</string>
-        </property>
-       </widget>
-      </item>
-     </layout>
+     <property name="widgetResizable">
+      <bool>true</bool>
+     </property>
+     <widget class="QWidget" name="scroll_content">
+      <layout class="QVBoxLayout" name="content_layout">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QGroupBox" name="endpoint_box">
+         <property name="title">
+          <string>Server Address</string>
+         </property>
+         <layout class="QVBoxLayout" name="endpoint_layout">
+          <item>
+           <layout class="QHBoxLayout" name="endpoint_row" stretch="0,0,1">
+            <item>
+             <widget class="QComboBox" name="endpoint_mode"/>
+            </item>
+            <item>
+             <widget class="QComboBox" name="endpoint_list"/>
+            </item>
+            <item>
+             <spacer name="endpoint_spacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>0</width>
+                <height>0</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QLabel" name="endpoint_hint">
+            <property name="textFormat">
+             <enum>Qt::TextFormat::PlainText</enum>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+            <property name="colorRole" stdset="0">
+             <string notr="true">muted</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="dial_box">
+         <property name="title">
+          <string>Dial Fields</string>
+         </property>
+         <layout class="QGridLayout" name="gridLayout_2">      <item row="0" column="0">
+           <widget class="QCheckBox" name="reuse_addr">
+            <property name="text">
+             <string>Reuse address</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QCheckBox" name="tcp_fast_open">
+            <property name="text">
+             <string>TCP Fast Open</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QCheckBox" name="tcp_multipath">
+            <property name="text">
+             <string>TCP multipath</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QCheckBox" name="udp_fragment">
+            <property name="text">
+             <string>UDP fragment</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QCheckBox" name="quic_opener">
+            <property name="toolTip">
+             <string>Sends a decoy packet before each UDP flow to get past QUIC blocking.</string>
+            </property>
+            <property name="text">
+             <string>QUIC opener</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="label">
+            <property name="text">
+             <string>Connect Timeout</string>
+            </property>
+            <property name="buddy">
+             <cstring>connect_timeout</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="connect_timeout"/>
+          </item>
+          <item row="2" column="2">
+           <widget class="QLabel" name="label_bind_ifc">
+            <property name="text">
+             <string>Bind Interface</string>
+            </property>
+            <property name="buddy">
+             <cstring>bind_interface</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QComboBox" name="bind_interface">
+            <property name="editable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="label_inet4_bind">
+            <property name="text">
+             <string>IPv4 Bind Address</string>
+            </property>
+            <property name="buddy">
+             <cstring>inet4_bind_address</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QComboBox" name="inet4_bind_address">
+            <property name="editable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="2">
+           <widget class="QLabel" name="label_inet6_bind">
+            <property name="text">
+             <string>IPv6 Bind Address</string>
+            </property>
+            <property name="buddy">
+             <cstring>inet6_bind_address</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="3">
+           <widget class="QComboBox" name="inet6_bind_address">
+            <property name="editable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+    </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="tls_box">
+         <property name="title">
+          <string>TLS</string>
+         </property>
+         <layout class="QGridLayout" name="formLayout">      <item row="0" column="0" colspan="2">
+           <widget class="QCheckBox" name="disable_sni">
+            <property name="text">
+             <string>Disable SNI</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2" colspan="2">
+           <widget class="QCheckBox" name="enable_ech">
+            <property name="text">
+             <string>Enable ECH</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="label_6">
+            <property name="text">
+             <string>TLS Min Version</string>
+            </property>
+            <property name="buddy">
+             <cstring>min_version</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLineEdit" name="min_version"/>
+          </item>
+          <item row="1" column="2">
+           <widget class="QLabel" name="label_7">
+            <property name="text">
+             <string>TLS Max Version</string>
+            </property>
+            <property name="buddy">
+             <cstring>max_version</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="QLineEdit" name="max_version"/>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="tls_spoof_state_l">
+            <property name="toolTip">
+             <string>Inject a forged ClientHello. Keep default: Preset Settings.</string>
+            </property>
+            <property name="text">
+             <string>TLS Spoof</string>
+            </property>
+            <property name="buddy">
+             <cstring>tls_spoof_state</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QComboBox" name="tls_spoof_state">
+            <item>
+             <property name="text">
+              <string>Keep default</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>On</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Off</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="2" column="2">
+           <widget class="QLabel" name="tls_spoof_l">
+            <property name="toolTip">
+             <string>SNI for a forged ClientHello sent first; needs admin. Empty: Preset Settings.</string>
+            </property>
+            <property name="text">
+             <string>Spoof SNI</string>
+            </property>
+            <property name="buddy">
+             <cstring>tls_spoof</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QLineEdit" name="tls_spoof">
+            <property name="maximumSize">
+             <size>
+              <width>160</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="placeholderText">
+             <string>Allowed SNI to forge</string>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="tls_spoof_method_l">
+            <property name="text">
+             <string>Method</string>
+            </property>
+            <property name="buddy">
+             <cstring>tls_spoof_method</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QComboBox" name="tls_spoof_method"/>
+          </item>
+          <item row="3" column="2">
+           <widget class="QLabel" name="label_8">
+            <property name="toolTip">
+             <string>Domain to look up the ECH config for. Empty: the TLS server name.</string>
+            </property>
+            <property name="text">
+             <string>ECH Query Name / Resolver</string>
+            </property>
+            <property name="buddy">
+             <cstring>ech_server_name</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="3">
+           <widget class="QLineEdit" name="ech_server_name">
+            <property name="placeholderText">
+             <string>domain or domain+resolver</string>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="0">
+           <widget class="QLabel" name="tls_tricks_l">
+            <property name="toolTip">
+             <string>Randomizes the letter case of the SNI. Keep default: Preset Settings.</string>
+            </property>
+            <property name="text">
+             <string>TLS Tricks</string>
+            </property>
+            <property name="buddy">
+             <cstring>tls_tricks</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="1">
+           <widget class="QComboBox" name="tls_tricks">
+            <item>
+             <property name="text">
+              <string>Keep default</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>On</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Off</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="4" column="2">
+           <widget class="QLabel" name="fragment_fallback_delay_l">
+            <property name="toolTip">
+             <string>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</string>
+            </property>
+            <property name="text">
+             <string>Fragment Fallback Delay</string>
+            </property>
+            <property name="buddy">
+             <cstring>fragment_fallback_delay</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="3">
+           <widget class="QLineEdit" name="fragment_fallback_delay">
+            <property name="placeholderText">
+             <string notr="true">500ms</string>
+            </property>
+           </widget>
+          </item>
+          <item row="5" column="0">
+           <widget class="QLabel" name="label_2">
+            <property name="text">
+             <string>ECH Config</string>
+            </property>
+            <property name="buddy">
+             <cstring>ech_config</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="5" column="1">
+           <widget class="QPushButton" name="ech_config">
+            <property name="text">
+             <string>Not set</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="0">
+           <widget class="QLabel" name="label_3">
+            <property name="toolTip">
+             <string>Base64 SHA-256 of the server certificate, one per line; replaces CA checks.</string>
+            </property>
+            <property name="text">
+             <string>Certificate SHA256</string>
+            </property>
+            <property name="buddy">
+             <cstring>cert_sha256</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="1">
+           <widget class="QPushButton" name="cert_sha256">
+            <property name="text">
+             <string>Not set</string>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="2">
+           <widget class="QLabel" name="cert_public_key_sha256_l">
+            <property name="toolTip">
+             <string>Base64 SHA-256 of the server's public key, one per line; replaces CA checks.</string>
+            </property>
+            <property name="text">
+             <string>Public Key SHA256</string>
+            </property>
+            <property name="buddy">
+             <cstring>cert_public_key_sha256</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="3">
+           <widget class="QPushButton" name="cert_public_key_sha256">
+            <property name="text">
+             <string>Not set</string>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="0">
+           <widget class="QLabel" name="label_4">
+            <property name="text">
+             <string>Client Certificate</string>
+            </property>
+            <property name="buddy">
+             <cstring>client_cert</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="1">
+           <widget class="QPushButton" name="client_cert">
+            <property name="text">
+             <string>Not set</string>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="2">
+           <widget class="QLabel" name="label_5">
+            <property name="text">
+             <string>Client Key</string>
+            </property>
+            <property name="buddy">
+             <cstring>client_key</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="3">
+           <widget class="QPushButton" name="client_key">
+            <property name="text">
+             <string>Not set</string>
+            </property>
+           </widget>
+          </item>
+    </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="quic_box">
+         <property name="title">
+          <string>QUIC Parameters</string>
+         </property>
+         <layout class="QGridLayout" name="gridLayout_quic">
+          <item row="0" column="0" colspan="4">
+           <widget class="QLabel" name="quic_note">
+            <property name="text">
+             <string>Empty fields fall back to the global values in Preset Settings.</string>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="quic_idle_timeout_l">
+            <property name="text">
+             <string>Idle Timeout</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_idle_timeout</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLineEdit" name="quic_idle_timeout">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="placeholderText">
+             <string notr="true">30s</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="2">
+           <widget class="QLabel" name="quic_keep_alive_period_l">
+            <property name="text">
+             <string>Keep Alive Period</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_keep_alive_period</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="QLineEdit" name="quic_keep_alive_period">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="placeholderText">
+             <string notr="true">15s</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="quic_stream_receive_window_l">
+            <property name="text">
+             <string>Stream Receive Window</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_stream_receive_window</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="quic_stream_receive_window">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="placeholderText">
+             <string notr="true">8 MB</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="2">
+           <widget class="QLabel" name="quic_connection_receive_window_l">
+            <property name="text">
+             <string>Connection Receive Window</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_connection_receive_window</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QLineEdit" name="quic_connection_receive_window">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="placeholderText">
+             <string notr="true">64 MB</string>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="quic_max_concurrent_streams_l">
+            <property name="text">
+             <string>Max Concurrent Streams</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_max_concurrent_streams</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QLineEdit" name="quic_max_concurrent_streams">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="2">
+           <widget class="QLabel" name="quic_initial_packet_size_l">
+            <property name="text">
+             <string>Initial Packet Size</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_initial_packet_size</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="3">
+           <widget class="QLineEdit" name="quic_initial_packet_size">
+            <property name="maximumSize">
+             <size>
+              <width>120</width>
+              <height>16777215</height>
+             </size>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="0">
+           <widget class="QLabel" name="quic_disable_path_mtu_discovery_l">
+            <property name="text">
+             <string>Disable Path MTU Discovery</string>
+            </property>
+            <property name="buddy">
+             <cstring>quic_disable_path_mtu_discovery</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="1">
+           <widget class="QComboBox" name="quic_disable_path_mtu_discovery">
+            <item>
+             <property name="text">
+              <string>Keep default</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>On</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Off</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="interface_box">
+         <property name="title">
+          <string>Interface</string>
+         </property>
+         <layout class="QGridLayout" name="interface_form">      <item row="0" column="0" colspan="4">
+           <widget class="QCheckBox" name="system">
+            <property name="toolTip">
+             <string>Use a system network interface instead of the internal stack; needs admin.</string>
+            </property>
+            <property name="text">
+             <string>Use system interface</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="interface_name_l">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Custom system interface name. A generated name is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>Interface Name</string>
+            </property>
+            <property name="buddy">
+             <cstring>interface_name</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLineEdit" name="interface_name"/>
+          </item>
+          <item row="1" column="2">
+           <widget class="QLabel" name="udp_timeout_l">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT expiration time.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>UDP Timeout</string>
+            </property>
+            <property name="buddy">
+             <cstring>udp_timeout</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="QLineEdit" name="udp_timeout">
+            <property name="placeholderText">
+             <string>5m (default)</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="udp_mapping_l">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT mapping behavior. endpoint_independent is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>UDP Mapping</string>
+            </property>
+            <property name="buddy">
+             <cstring>udp_mapping</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QComboBox" name="udp_mapping"/>
+          </item>
+          <item row="2" column="2">
+           <widget class="QLabel" name="udp_filtering_l">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT filtering behavior. endpoint_independent is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>UDP Filtering</string>
+            </property>
+            <property name="buddy">
+             <cstring>udp_filtering</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QComboBox" name="udp_filtering"/>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="udp_nat_max_l">
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Maximum number of UDP NAT entries.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+            <property name="text">
+             <string>UDP NAT Max</string>
+            </property>
+            <property name="buddy">
+             <cstring>udp_nat_max</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QLineEdit" name="udp_nat_max"/>
+          </item>
+    </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
     </widget>
    </item>
-   <item row="1" column="0">
-    <widget class="QGroupBox" name="dial_box">
-     <property name="title">
-      <string>Dial Fields</string>
-     </property>
-     <layout class="QGridLayout" name="gridLayout_2">      <item row="0" column="0">
-       <widget class="QCheckBox" name="reuse_addr">
-        <property name="text">
-         <string>Reuse address</string>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="1">
-       <widget class="QCheckBox" name="tcp_fast_open">
-        <property name="text">
-         <string>TCP Fast Open</string>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="2">
-       <widget class="QCheckBox" name="tcp_multipath">
-        <property name="text">
-         <string>TCP multipath</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QCheckBox" name="udp_fragment">
-        <property name="text">
-         <string>UDP fragment</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QCheckBox" name="quic_opener">
-        <property name="toolTip">
-         <string>Sends a decoy packet before each UDP flow to get past QUIC blocking.</string>
-        </property>
-        <property name="text">
-         <string>QUIC opener</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="label">
-        <property name="text">
-         <string>Connect Timeout</string>
-        </property>
-        <property name="buddy">
-         <cstring>connect_timeout</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QLineEdit" name="connect_timeout"/>
-      </item>
-      <item row="2" column="2">
-       <widget class="QLabel" name="label_bind_ifc">
-        <property name="text">
-         <string>Bind Interface</string>
-        </property>
-        <property name="buddy">
-         <cstring>bind_interface</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="3">
-       <widget class="QComboBox" name="bind_interface">
-        <property name="editable">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="label_inet4_bind">
-        <property name="text">
-         <string>IPv4 Bind Address</string>
-        </property>
-        <property name="buddy">
-         <cstring>inet4_bind_address</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QComboBox" name="inet4_bind_address">
-        <property name="editable">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="2">
-       <widget class="QLabel" name="label_inet6_bind">
-        <property name="text">
-         <string>IPv6 Bind Address</string>
-        </property>
-        <property name="buddy">
-         <cstring>inet6_bind_address</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="3">
-       <widget class="QComboBox" name="inet6_bind_address">
-        <property name="editable">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-</layout>
-    </widget>
-   </item>
-   <item row="4" column="0">
-    <widget class="QGroupBox" name="interface_box">
-     <property name="title">
-      <string>Interface</string>
-     </property>
-     <layout class="QGridLayout" name="interface_form">      <item row="0" column="0" colspan="4">
-       <widget class="QCheckBox" name="system">
-        <property name="toolTip">
-         <string>Use a system network interface instead of the internal stack; needs admin.</string>
-        </property>
-        <property name="text">
-         <string>Use system interface</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="interface_name_l">
-        <property name="toolTip">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Custom system interface name. A generated name is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-        </property>
-        <property name="text">
-         <string>Interface Name</string>
-        </property>
-        <property name="buddy">
-         <cstring>interface_name</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="interface_name"/>
-      </item>
-      <item row="1" column="2">
-       <widget class="QLabel" name="udp_timeout_l">
-        <property name="toolTip">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT expiration time.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-        </property>
-        <property name="text">
-         <string>UDP Timeout</string>
-        </property>
-        <property name="buddy">
-         <cstring>udp_timeout</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="3">
-       <widget class="QLineEdit" name="udp_timeout">
-        <property name="placeholderText">
-         <string>5m (default)</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="udp_mapping_l">
-        <property name="toolTip">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT mapping behavior. endpoint_independent is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-        </property>
-        <property name="text">
-         <string>UDP Mapping</string>
-        </property>
-        <property name="buddy">
-         <cstring>udp_mapping</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QComboBox" name="udp_mapping"/>
-      </item>
-      <item row="2" column="2">
-       <widget class="QLabel" name="udp_filtering_l">
-        <property name="toolTip">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;UDP NAT filtering behavior. endpoint_independent is used by default.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-        </property>
-        <property name="text">
-         <string>UDP Filtering</string>
-        </property>
-        <property name="buddy">
-         <cstring>udp_filtering</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="3">
-       <widget class="QComboBox" name="udp_filtering"/>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="udp_nat_max_l">
-        <property name="toolTip">
-         <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Maximum number of UDP NAT entries.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-        </property>
-        <property name="text">
-         <string>UDP NAT Max</string>
-        </property>
-        <property name="buddy">
-         <cstring>udp_nat_max</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QLineEdit" name="udp_nat_max"/>
-      </item>
-</layout>
-    </widget>
-   </item>
-   <item row="5" column="0">
+   <item>
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="orientation">
       <enum>Qt::Orientation::Horizontal</enum>
@@ -279,468 +767,6 @@
      <property name="standardButtons">
       <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
      </property>
-    </widget>
-   </item>
-   <item row="2" column="0">
-    <widget class="QGroupBox" name="tls_box">
-     <property name="title">
-      <string>TLS</string>
-     </property>
-     <layout class="QGridLayout" name="formLayout">      <item row="0" column="0" colspan="2">
-       <widget class="QCheckBox" name="disable_sni">
-        <property name="text">
-         <string>Disable SNI</string>
-        </property>
-       </widget>
-      </item>
-      <item row="0" column="2" colspan="2">
-       <widget class="QCheckBox" name="enable_ech">
-        <property name="text">
-         <string>Enable ECH</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="label_6">
-        <property name="text">
-         <string>TLS Min Version</string>
-        </property>
-        <property name="buddy">
-         <cstring>min_version</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="min_version"/>
-      </item>
-      <item row="1" column="2">
-       <widget class="QLabel" name="label_7">
-        <property name="text">
-         <string>TLS Max Version</string>
-        </property>
-        <property name="buddy">
-         <cstring>max_version</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="3">
-       <widget class="QLineEdit" name="max_version"/>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="tls_spoof_state_l">
-        <property name="toolTip">
-         <string>Inject a forged ClientHello. Keep default: Preset Settings.</string>
-        </property>
-        <property name="text">
-         <string>TLS Spoof</string>
-        </property>
-        <property name="buddy">
-         <cstring>tls_spoof_state</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QComboBox" name="tls_spoof_state">
-        <item>
-         <property name="text">
-          <string>Keep default</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>On</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Off</string>
-         </property>
-        </item>
-       </widget>
-      </item>
-      <item row="2" column="2">
-       <widget class="QLabel" name="tls_spoof_l">
-        <property name="toolTip">
-         <string>SNI for a forged ClientHello sent first; needs admin. Empty: Preset Settings.</string>
-        </property>
-        <property name="text">
-         <string>Spoof SNI</string>
-        </property>
-        <property name="buddy">
-         <cstring>tls_spoof</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="3">
-       <widget class="QLineEdit" name="tls_spoof">
-        <property name="maximumSize">
-         <size>
-          <width>160</width>
-          <height>16777215</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string>Allowed SNI to forge</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="tls_spoof_method_l">
-        <property name="text">
-         <string>Method</string>
-        </property>
-        <property name="buddy">
-         <cstring>tls_spoof_method</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QComboBox" name="tls_spoof_method"/>
-      </item>
-      <item row="3" column="2">
-       <widget class="QLabel" name="label_8">
-        <property name="toolTip">
-         <string>Domain to look up the ECH config for. Empty: the TLS server name.</string>
-        </property>
-        <property name="text">
-         <string>ECH Query Name / Resolver</string>
-        </property>
-        <property name="buddy">
-         <cstring>ech_server_name</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="3">
-       <widget class="QLineEdit" name="ech_server_name">
-        <property name="placeholderText">
-         <string>domain or domain+resolver</string>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="0">
-       <widget class="QLabel" name="tls_tricks_l">
-        <property name="toolTip">
-         <string>Randomizes the letter case of the SNI. Keep default: Preset Settings.</string>
-        </property>
-        <property name="text">
-         <string>TLS Tricks</string>
-        </property>
-        <property name="buddy">
-         <cstring>tls_tricks</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="1">
-       <widget class="QComboBox" name="tls_tricks">
-        <item>
-         <property name="text">
-          <string>Keep default</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>On</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Off</string>
-         </property>
-        </item>
-       </widget>
-      </item>
-      <item row="4" column="2">
-       <widget class="QLabel" name="fragment_fallback_delay_l">
-        <property name="toolTip">
-         <string>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</string>
-        </property>
-        <property name="text">
-         <string>Fragment Fallback Delay</string>
-        </property>
-        <property name="buddy">
-         <cstring>fragment_fallback_delay</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="3">
-       <widget class="QLineEdit" name="fragment_fallback_delay">
-        <property name="placeholderText">
-         <string notr="true">500ms</string>
-        </property>
-       </widget>
-      </item>
-      <item row="5" column="0">
-       <widget class="QLabel" name="label_2">
-        <property name="text">
-         <string>ECH Config</string>
-        </property>
-        <property name="buddy">
-         <cstring>ech_config</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="5" column="1">
-       <widget class="QPushButton" name="ech_config">
-        <property name="text">
-         <string>Not set</string>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="0">
-       <widget class="QLabel" name="label_3">
-        <property name="toolTip">
-         <string>Base64 SHA-256 of the server certificate, one per line; replaces CA checks.</string>
-        </property>
-        <property name="text">
-         <string>Certificate SHA256</string>
-        </property>
-        <property name="buddy">
-         <cstring>cert_sha256</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="1">
-       <widget class="QPushButton" name="cert_sha256">
-        <property name="text">
-         <string>Not set</string>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="2">
-       <widget class="QLabel" name="cert_public_key_sha256_l">
-        <property name="toolTip">
-         <string>Base64 SHA-256 of the server's public key, one per line; replaces CA checks.</string>
-        </property>
-        <property name="text">
-         <string>Public Key SHA256</string>
-        </property>
-        <property name="buddy">
-         <cstring>cert_public_key_sha256</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="6" column="3">
-       <widget class="QPushButton" name="cert_public_key_sha256">
-        <property name="text">
-         <string>Not set</string>
-        </property>
-       </widget>
-      </item>
-      <item row="7" column="0">
-       <widget class="QLabel" name="label_4">
-        <property name="text">
-         <string>Client Certificate</string>
-        </property>
-        <property name="buddy">
-         <cstring>client_cert</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="7" column="1">
-       <widget class="QPushButton" name="client_cert">
-        <property name="text">
-         <string>Not set</string>
-        </property>
-       </widget>
-      </item>
-      <item row="7" column="2">
-       <widget class="QLabel" name="label_5">
-        <property name="text">
-         <string>Client Key</string>
-        </property>
-        <property name="buddy">
-         <cstring>client_key</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="7" column="3">
-       <widget class="QPushButton" name="client_key">
-        <property name="text">
-         <string>Not set</string>
-        </property>
-       </widget>
-      </item>
-</layout>
-    </widget>
-   </item>
-   <item row="3" column="0">
-    <widget class="QGroupBox" name="quic_box">
-     <property name="title">
-      <string>QUIC Parameters</string>
-     </property>
-     <layout class="QGridLayout" name="gridLayout_quic">
-      <item row="0" column="0" colspan="4">
-       <widget class="QLabel" name="quic_note">
-        <property name="text">
-         <string>Empty fields fall back to the global values in Preset Settings.</string>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="quic_idle_timeout_l">
-        <property name="text">
-         <string>Idle Timeout</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_idle_timeout</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="quic_idle_timeout">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string notr="true">30s</string>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="2">
-       <widget class="QLabel" name="quic_keep_alive_period_l">
-        <property name="text">
-         <string>Keep Alive Period</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_keep_alive_period</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="1" column="3">
-       <widget class="QLineEdit" name="quic_keep_alive_period">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string notr="true">15s</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="0">
-       <widget class="QLabel" name="quic_stream_receive_window_l">
-        <property name="text">
-         <string>Stream Receive Window</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_stream_receive_window</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="1">
-       <widget class="QLineEdit" name="quic_stream_receive_window">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string notr="true">8 MB</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="2">
-       <widget class="QLabel" name="quic_connection_receive_window_l">
-        <property name="text">
-         <string>Connection Receive Window</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_connection_receive_window</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="3">
-       <widget class="QLineEdit" name="quic_connection_receive_window">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string notr="true">64 MB</string>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="0">
-       <widget class="QLabel" name="quic_max_concurrent_streams_l">
-        <property name="text">
-         <string>Max Concurrent Streams</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_max_concurrent_streams</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QLineEdit" name="quic_max_concurrent_streams">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="2">
-       <widget class="QLabel" name="quic_initial_packet_size_l">
-        <property name="text">
-         <string>Initial Packet Size</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_initial_packet_size</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="3">
-       <widget class="QLineEdit" name="quic_initial_packet_size">
-        <property name="maximumSize">
-         <size>
-          <width>120</width>
-          <height>16777215</height>
-         </size>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="0">
-       <widget class="QLabel" name="quic_disable_path_mtu_discovery_l">
-        <property name="text">
-         <string>Disable Path MTU Discovery</string>
-        </property>
-        <property name="buddy">
-         <cstring>quic_disable_path_mtu_discovery</cstring>
-        </property>
-       </widget>
-      </item>
-      <item row="4" column="1">
-       <widget class="QComboBox" name="quic_disable_path_mtu_discovery">
-        <item>
-         <property name="text">
-          <string>Keep default</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>On</string>
-         </property>
-        </item>
-        <item>
-         <property name="text">
-          <string>Off</string>
-         </property>
-        </item>
-       </widget>
-      </item>
-     </layout>
     </widget>
    </item>
   </layout>

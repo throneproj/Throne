@@ -290,11 +290,11 @@ namespace Configs {
         QJsonArray buildRuleSetArray(const BuildContext &ctx) {
             QJsonArray ruleSetArray;
             for (const auto &item: ctx.prerequisites.routing.neededRuleSets) {
-                if (auto url = QUrl(item); url.isValid() && url.fileName().contains(".srs")) {
+                if (const auto format = rule_set_url_format(QUrl(item)); !format.isEmpty()) {
                     ruleSetArray += QJsonObject{
                                 {"type", "remote"},
                                 {"tag", get_rule_set_name(item)},
-                                {"format", "binary"},
+                                {"format", format},
                                 {"url", item},
                             };
                 }

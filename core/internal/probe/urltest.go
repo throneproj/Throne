@@ -21,6 +21,8 @@ type URLTestResult struct {
 	Duration time.Duration
 	Tag      string
 	Error    error
+	Started  time.Time
+	Finished time.Time
 }
 
 func BatchURLTest(ctx context.Context, i Box, outboundTags []string, url string, maxConcurrency int, twice bool, timeout time.Duration) []*URLTestResult {
@@ -37,8 +39,9 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 
 	return runBatch(ctx, i, outboundTags, maxConcurrency, batchProbe[URLTestResult]{
 		run: func(ctx context.Context, tag string, outbound adapter.Outbound) *URLTestResult {
+			started := time.Now()
 			if err := awaitTunnels(ctx, i, tag); err != nil {
-				return &URLTestResult{Tag: tag, Error: err}
+				return &URLTestResult{Tag: tag, Error: err, Started: started, Finished: time.Now()}
 			}
 			client, closeClient := outboundHTTPClient(ctx, i, tag, outbound)
 			defer closeClient()
@@ -47,10 +50,11 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 			if err == nil && twice {
 				duration, err = urlTest(ctx, client, url, regular)
 			}
-			return &URLTestResult{Duration: duration, Tag: tag, Error: err}
+			return &URLTestResult{Duration: duration, Tag: tag, Error: err, Started: started, Finished: time.Now()}
 		},
 		fail: func(tag string, err error) *URLTestResult {
-			return &URLTestResult{Tag: tag, Error: err}
+			now := time.Now()
+			return &URLTestResult{Tag: tag, Error: err, Started: now, Finished: now}
 		},
 		publish: publish,
 	})

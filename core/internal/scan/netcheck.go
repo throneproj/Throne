@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"net"
 	"net/netip"
 	"time"
@@ -51,61 +49,6 @@ func CheckNetwork(ctx context.Context, egress Egress, targets []string, timeout 
 func CheckNetworkDNS(ctx context.Context, egress Egress, resolvers []netip.AddrPort, timeout time.Duration) (bool, error) {
 	root := dnsmessage.Question{Name: dnsmessage.MustNewName("."), Type: dnsmessage.TypeNS, Class: dnsmessage.ClassINET}
 	return checkResolvers(ctx, egress, resolvers, timeout, root, func(dnsmessage.Header, *dnsmessage.Parser) error { return nil })
-}
-
-// CheckInternetDNS asks each resolver for an A record of a fresh name under com.: NXDOMAIN, or NOERROR without a LAN address, means up, and so does no resolver.
-func CheckInternetDNS(ctx context.Context, egress Egress, resolvers []netip.AddrPort, timeout time.Duration) (bool, error) {
-	var label [8]byte
-	_, _ = rand.Read(label[:])
-	// No cache holds a fresh name, and com.'s NSEC3 opt-out keeps resolvers from synthesizing its NXDOMAIN (RFC 8198).
-	fresh := dnsmessage.Question{Name: dnsmessage.MustNewName(hex.EncodeToString(label[:]) + ".com."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}
-	return checkResolvers(ctx, egress, resolvers, timeout, fresh, verifyInternetReply)
-}
-
-// A fresh name pointing at a LAN address is an offline router's catch-all; CGNAT and fake-ip (198.18.0.0/15) answers stay up.
-func verifyInternetReply(header dnsmessage.Header, parser *dnsmessage.Parser) error {
-	switch header.RCode {
-	case dnsmessage.RCodeNameError:
-		return nil
-	case dnsmessage.RCodeSuccess:
-	default:
-		return fmt.Errorf("rcode %d", header.RCode)
-	}
-	if err := parser.SkipAllQuestions(); err != nil {
-		return err
-	}
-	for {
-		answer, err := parser.AnswerHeader()
-		if errors.Is(err, dnsmessage.ErrSectionDone) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		var addr netip.Addr
-		switch answer.Type {
-		case dnsmessage.TypeA:
-			resource, err := parser.AResource()
-			if err != nil {
-				return err
-			}
-			addr = netip.AddrFrom4(resource.A)
-		case dnsmessage.TypeAAAA:
-			resource, err := parser.AAAAResource()
-			if err != nil {
-				return err
-			}
-			addr = netip.AddrFrom16(resource.AAAA).Unmap()
-		default:
-			if err := parser.SkipAnswer(); err != nil {
-				return err
-			}
-			continue
-		}
-		if addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsUnspecified() {
-			return fmt.Errorf("answered with %s", addr)
-		}
-	}
 }
 
 func checkResolvers(ctx context.Context, egress Egress, resolvers []netip.AddrPort, timeout time.Duration, question dnsmessage.Question, verify func(dnsmessage.Header, *dnsmessage.Parser) error) (bool, error) {

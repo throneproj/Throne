@@ -150,7 +150,7 @@ namespace RouteEditor {
     // value as attr stores it: a domain lowercased in ACE form without scheme or wildcard, a port range with ':'.
     QString TidyValue(const QString& attr, const QString& value);
     bool IpShape(const QString& text);
-    // A built-in rule-set name or an http(s) URL of a .srs file.
+    // A built-in rule-set name or an http(s) URL of a .srs or .json file.
     bool RuleSetShape(const QString& text);
     // The domain suffix a host name stands for, lowercased, "*.x" as ".x"; empty when text is not one.
     QString HostSuffix(const QString& text);

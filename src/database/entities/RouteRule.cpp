@@ -332,11 +332,11 @@ namespace Configs {
             return it != ruleSetList.end() && it->first == key;
         }
 
-        // The build downloads any URL naming a .srs file; only http(s) ones can succeed.
+        // The build downloads any URL naming a .srs or .json file; only http(s) ones can succeed.
         bool routeRuleRuleSetUrl(const QString& text) {
             const QUrl url(text);
             const QString scheme = url.scheme().toLower();
-            return url.isValid() && (scheme == "http" || scheme == "https") && !url.host().isEmpty() && url.fileName().contains(".srs");
+            return (scheme == "http" || scheme == "https") && !url.host().isEmpty() && !rule_set_url_format(url).isEmpty();
         }
 
         // Shared profiles travel between systems, so both path styles count.
@@ -430,7 +430,7 @@ namespace Configs {
 
         QString routeRuleRuleSetProblem(const QString& value, Validation::Severity*) {
             if (routeRuleKnownRuleSet(value) || routeRuleRuleSetUrl(value)) return {};
-            return QCoreApplication::translate("Validation", "Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a binary .srs file.");
+            return QCoreApplication::translate("Validation", "Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a .srs or .json rule-set file.");
         }
 
         bool routeRuleUnroutable(const std::shared_ptr<Profile>& ent) {

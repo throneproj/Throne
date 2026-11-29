@@ -6503,6 +6503,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Must be a string.</source>
         <translation>باید یک رشته باشد.</translation>
     </message>
+    <message>
+        <source>Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a .srs or .json rule-set file.</source>
+        <translation>مجموعه قوانین ناشناخته است. از یک نام داخلی مانند geosite-google یا نشانی http(s) یک فایل مجموعه قوانین .srs یا .json استفاده کنید.</translation>
+    </message>
 </context>
 <context>
     <name>GuiStartup</name>

@@ -14926,8 +14926,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Укажите полный путь, например C:\Program Files\App\app.exe или /usr/bin/app.</translation>
     </message>
     <message>
-        <source>Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a binary .srs file.</source>
-        <translation>Неизвестный набор правил. Используйте встроенное имя, например geosite-google, или http(s) URL бинарного файла .srs.</translation>
+        <source>Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a .srs or .json rule-set file.</source>
+        <translation>Неизвестный набор правил. Используйте встроенное имя, например geosite-google, или http(s) URL файла набора правил .srs или .json.</translation>
     </message>
     <message>
         <source>A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both.</source>

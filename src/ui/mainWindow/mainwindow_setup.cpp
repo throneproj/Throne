@@ -492,6 +492,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto execHeaderMenu = [&](QMenu& menu) -> QAction* {
             QAction *clearResults = nullptr;
             QAction *runTest = nullptr;
+            QAction *serviceCheck = nullptr;
             std::optional<Engine::TestKind> testKind;
             QString testLabel;
             switch (columnIndex) {
@@ -513,6 +514,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                 if (!menu.isEmpty()) menu.addSeparator();
                 runTest = menu.addAction(testLabel);
                 runTest->setEnabled(!tests()->isRunning() && !group->Profiles().isEmpty());
+                if (testKind == Engine::TestKind::Ip && group->show_services) {
+                    serviceCheck = menu.addAction(tr("Service check"));
+                    serviceCheck->setEnabled(runTest->isEnabled());
+                }
                 clearResults = menu.addAction(tr("Clear results"));
                 // Results still arriving from the test worker would immediately refill the column.
                 clearResults->setEnabled(!tests()->isRunning());
@@ -551,6 +556,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                     case Engine::TestKind::Speed: tests()->runSpeedTests(profileIds); break;
                     case Engine::TestKind::Service: break;
                 }
+                return nullptr;
+            }
+            if (chosen == serviceCheck) {
+                ui->actionService_Check_Group->trigger();
                 return nullptr;
             }
             if (chosen == clearResults) {

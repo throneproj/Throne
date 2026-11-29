@@ -6,6 +6,7 @@
 #include <QInputDialog>
 #include <QNetworkInterface>
 #include <QScreen>
+#include <QScrollBar>
 #include <QStandardItemModel>
 #include <QAbstractSocket>
 #include "include/configs/generate.h"
@@ -152,9 +153,15 @@ EditAdvanced::EditAdvanced(QWidget *parent, const std::shared_ptr<Configs::Profi
     ADD_ASTERISK(this)
     form->markAll();
 
-    // adjustSize() clamps to 2/3 of the screen.
+    // QScrollArea::sizeHint() caps at 36x24 font cells, so size the window off the content instead.
+    for (auto *nested: ui->scroll_content->findChildren<QLayout *>()) nested->activate();
+    const auto margins = layout()->contentsMargins();
+    const auto frame = 2 * ui->scroll->frameWidth();
+    const auto wanted = ui->scroll->widget()->sizeHint() +
+                        QSize(frame + ui->scroll->verticalScrollBar()->sizeHint().width() + margins.left() + margins.right(),
+                              frame + margins.top() + margins.bottom() + ui->buttonBox->sizeHint().height() + layout()->spacing());
     const auto *scr = screen() != nullptr ? screen() : QGuiApplication::primaryScreen();
-    if (scr != nullptr) resize(sizeHint().boundedTo(scr->availableGeometry().size()));
+    resize(scr != nullptr ? wanted.boundedTo(scr->availableGeometry().size()) : wanted);
 }
 
 EditAdvanced::~EditAdvanced()

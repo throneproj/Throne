@@ -101,11 +101,21 @@ namespace Configs {
         return custom;
     }
 
+    // The sing-box format of a remote rule-set URL; empty when it names neither a .srs nor a .json file.
+    inline QString rule_set_url_format(const QUrl &url)
+    {
+        if (!url.isValid()) return {};
+        const QString name = url.fileName();
+        if (name.contains(".srs")) return QStringLiteral("binary");
+        if (name.endsWith(".json", Qt::CaseInsensitive)) return QStringLiteral("source");
+        return {};
+    }
+
     inline QString get_rule_set_name(QString ruleSet)
     {
-        if (auto url = QUrl(ruleSet); url.isValid() && url.fileName().contains(".srs"))
+        if (auto url = QUrl(ruleSet); !rule_set_url_format(url).isEmpty())
         {
-            return url.fileName().replace(".srs", "-srs") + "-" + QString::number(qHash(url.toEncoded()));
+            return url.fileName().replace(".srs", "-srs").replace(".json", "-json", Qt::CaseInsensitive) + "-" + QString::number(qHash(url.toEncoded()));
         }
         return ruleSet;
     }
