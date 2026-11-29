@@ -12248,6 +12248,10 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RuntimeStatsWidget</name>
     <message>
+        <source>Routing</source>
+        <translation>路由</translation>
+    </message>
+    <message>
         <source>Process</source>
         <translation>进程</translation>
     </message>

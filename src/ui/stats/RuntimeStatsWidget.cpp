@@ -11,7 +11,9 @@
 #include "include/stats/traffic/TrafficLooper.hpp"
 #include "include/database/DatabaseManager.h"
 #include "include/database/ProfilesRepo.h"
+#include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
+#include "include/global/RunningProfiles.hpp"
 #include "include/global/Utils.hpp"
 #include "include/global/ExitLookup.hpp"
 #include "include/ui/setting/ThemeManager.hpp"
@@ -112,8 +114,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     ui->rootGrid->setRowStretch(0, 1);
     ui->processLayout->setStretch(1, 1);
     // Without this the slack spreads over the label columns too, stranding each value far from its caption.
-    ui->formRunning->setColumnStretch(1, 1);
-    ui->formRunning->setColumnStretch(3, 1);
+    for (const int valueColumn : {1, 3, 5}) ui->formRunning->setColumnStretch(valueColumn, 1);
 
     const QList<LiveChartRow> processRows{
         LiveChartRow{QStringLiteral("throne"), QStringLiteral("Throne"), {}, kRuntimeThroneColor, 0, true},
@@ -132,6 +133,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     // A lookup service's answer: as AutoText a tag in it would render as HTML.
     ui->vOutIp->setTextFormat(Qt::PlainText);
     ui->vCountry->setTextFormat(Qt::PlainText);
+    ui->vRoute->setTextFormat(Qt::PlainText);
     // Rich text built by ServiceCheckHtml::ipKind, which escapes everything it did not write itself.
     ui->vServices->setTextFormat(Qt::RichText);
     ui->vServices->setWordWrap(true);
@@ -304,6 +306,7 @@ void RuntimeStatsWidget::refreshLive() {
     const qint64 nowSecs = QDateTime::currentSecsSinceEpoch();
     if (cfgName.isEmpty()) {
         ui->vCfgName->setText(tr("No active config"));
+        ui->vRoute->setText(QStringLiteral("—"));
         ui->vOutIp->setText(QStringLiteral("—"));
         ui->vCountry->setText(QStringLiteral("—"));
         ui->vPing->setText(QStringLiteral("—"));
@@ -311,6 +314,7 @@ void RuntimeStatsWidget::refreshLive() {
         egressSnapshotDone_ = false;
     } else {
         ui->vCfgName->setText(cfgName);
+        ui->vRoute->setText(Configs::dataManager->routesRepo->GetRouteProfileName(Configs::ActiveRouteId()).value_or(QStringLiteral("—")));
         if (cfgName != lastProbedConfig_) {
             lastProbedConfig_ = cfgName;
             egressSnapshotDone_ = false;

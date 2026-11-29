@@ -12310,6 +12310,10 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RuntimeStatsWidget</name>
     <message>
+        <source>Routing</source>
+        <translation>Маршруты</translation>
+    </message>
+    <message>
         <source>%1 active   ·   %2 TCP   ·   %3 UDP</source>
         <translation>Активных: %1   ·   TCP: %2   ·   UDP: %3</translation>
     </message>

@@ -6579,6 +6579,10 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RuntimeStatsWidget</name>
     <message>
+        <source>Routing</source>
+        <translation>مسیریابی</translation>
+    </message>
+    <message>
         <source>Services</source>
         <translation>سرویس‌ها</translation>
     </message>
