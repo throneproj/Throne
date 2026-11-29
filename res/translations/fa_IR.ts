@@ -5234,6 +5234,10 @@ Error: %2</source>
         <translation>قوانین</translation>
     </message>
     <message>
+        <source>Quick lists</source>
+        <translation>فهرست‌های سریع</translation>
+    </message>
+    <message>
         <source>DNS</source>
         <translation>DNS</translation>
     </message>

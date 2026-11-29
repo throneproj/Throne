@@ -12097,6 +12097,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>规则</translation>
     </message>
     <message>
+        <source>Quick lists</source>
+        <translation>快速列表</translation>
+    </message>
+    <message>
         <source>DNS</source>
         <translation>DNS</translation>
     </message>

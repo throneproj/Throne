@@ -12155,6 +12155,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Правила</translation>
     </message>
     <message>
+        <source>Quick lists</source>
+        <translation>Быстрые списки</translation>
+    </message>
+    <message>
         <source>Preview</source>
         <translation>Предпросмотр</translation>
     </message>

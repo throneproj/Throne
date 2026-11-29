@@ -16,6 +16,7 @@ class QCloseEvent;
 class QKeyEvent;
 class QLabel;
 class RouteDnsEditor;
+class RouteQuickListsPage;
 class RouteRulesPage;
 
 namespace Validation {
@@ -59,6 +60,8 @@ private:
     Validation::Form* form = nullptr;
 
     RouteRulesPage* rulesPage = nullptr;
+
+    RouteQuickListsPage* quickListsPage = nullptr;
 
     RouteDnsEditor* dnsEditor = nullptr;
 

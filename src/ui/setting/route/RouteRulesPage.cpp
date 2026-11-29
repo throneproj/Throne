@@ -22,7 +22,6 @@
 #include <QStackedWidget>
 #include <QStyleOption>
 #include <QTimer>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <utility>
@@ -40,6 +39,12 @@ namespace {
             label->setFont(font);
         }
         return label;
+    }
+
+    QPushButton* rulesPageButton(const QString& text, QWidget* parent) {
+        auto* button = new QPushButton(text, parent);
+        button->setAutoDefault(false);
+        return button;
     }
 
     // Plain text, as names come from profiles. An empty accept asks Yes or No.
@@ -123,14 +128,7 @@ RouteRulesPage::RouteRulesPage(std::shared_ptr<Configs::RouteProfile> routeProfi
     leftLayout->setSpacing(6);
     auto* toolbar = new QHBoxLayout;
     toolbar->setSpacing(6);
-    auto* newButton = new QToolButton(left);
-    newButton->setText(tr("New rule"));
-    newButton->setPopupMode(QToolButton::MenuButtonPopup);
-    auto* quickMenu = new QMenu(newButton);
-    quickMenu->addSection(RouteRuleList::tr("Quick list"));
-    for (const auto kind : RouteEditor::QuickListOrder())
-        quickMenu->addAction(RouteEditor::ListName(kind), this, [this, kind] { openQuickList(kind); });
-    newButton->setMenu(quickMenu);
+    newButton = rulesPageButton(tr("New rule"), left);
     duplicateButton = new RulesPageIconButton(QStringLiteral("copy"), tr("Duplicate"), left);
     deleteButton = new RulesPageIconButton(QStringLiteral("trash"), tr("Delete"), left);
     filterEdit = new QLineEdit(left);
@@ -183,7 +181,7 @@ RouteRulesPage::RouteRulesPage(std::shared_ptr<Configs::RouteProfile> routeProfi
     // Weights until the handle is dragged; without them the list's size hint takes most of the width.
     splitter->setSizes({700, 1300});
 
-    connect(newButton, &QToolButton::clicked, this, &RouteRulesPage::addRule);
+    connect(newButton, &QPushButton::clicked, this, &RouteRulesPage::addRule);
     connect(duplicateButton, &QPushButton::clicked, this, [this] { duplicateRow(list->selectedRow()); });
     connect(deleteButton, &QPushButton::clicked, this, [this] { deleteRow(list->selectedRow()); });
     connect(filterEdit, &QLineEdit::textChanged, list, &RouteRuleList::setFilter);
@@ -412,26 +410,6 @@ void RouteRulesPage::addRule() {
     rebuild(rule, false);
     ruleEditor->focusName();
     emit changed();
-}
-
-void RouteRulesPage::openQuickList(Configs::simpleAction kind) {
-    filterEdit->clear();
-    const auto& shown = list->rows();
-    for (int i = 0; i < shown.size(); ++i) {
-        if (shown[i].kind == RouteEditor::RowKind::QuickList && shown[i].list == kind) {
-            list->setSelectedRow(i);
-            return;
-        }
-    }
-    for (const auto& row : RouteEditor::BuildRows(*profile, true)) {
-        if (row.kind != RouteEditor::RowKind::QuickList || row.list != kind) continue;
-        list->setSelectedRow(-1);
-        selected = profile->Rules.at(row.first);
-        quickListEditor->setRow(row, shown);
-        showPage(quickListEditor);
-        updateActions();
-        return;
-    }
 }
 
 void RouteRulesPage::duplicateRow(int row) {

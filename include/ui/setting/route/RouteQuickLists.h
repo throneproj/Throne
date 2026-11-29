@@ -58,6 +58,9 @@ public:
     void setRow(const RouteEditor::Row& row, const QList<RouteEditor::Row>& rows);
     bool hasPendingEntry() const;
 
+    // A body-sized title, for a cell among the other lists rather than a page of its own.
+    void setCompact(bool compact);
+
     // Selects that entry; returns the widget to focus.
     QWidget* revealEntry(const QuickLists::Entry& entry);
 

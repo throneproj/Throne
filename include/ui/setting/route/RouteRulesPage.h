@@ -63,7 +63,6 @@ private:
     void runQuickListRebuild();
 
     void addRule();
-    void openQuickList(Configs::simpleAction kind);
     void duplicateRow(int row);
     void deleteRow(int row);
     void deleteRule(int row);
@@ -80,6 +79,7 @@ private:
     // The selected row's first rule: rows are rebuilt, rules keep their identity.
     std::shared_ptr<Configs::RouteRule> selected;
 
+    QPushButton* newButton = nullptr;
     QPushButton* duplicateButton = nullptr;
     QPushButton* deleteButton = nullptr;
     QLineEdit* filterEdit = nullptr;
