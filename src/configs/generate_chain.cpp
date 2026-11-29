@@ -390,15 +390,15 @@ namespace Configs {
                     {"destOverride", QJsonArray{"http", "tls", "quic"}},
                     {"routeOnly", false}
                 };
+                // Reads the listener inbounds, so it must run before they are dropped.
                 RouteXrayListenerRulesViaBridge(userXrayConfig);
-                if (req.xrayRuleTarget) {
-                    // A second instance must not reopen the subscription's listeners or process-wide services.
+                if (req.sideXrayInstance) {
+                    // Only what clashes with another instance goes; routing, balancers and observatories stay.
                     static const QSet<QString> isolated = {"inbounds", "api", "metrics", "reverse", "env", "geodata"};
                     for (const auto &key : userXrayConfig.keys())
                         if (isolated.contains(key.toLower())) userXrayConfig.remove(key);
                 }
-                auto inbounds = (!ctx.policy.listeners || req.soleXrayInbound) ? QJsonArray()
-                                                                               : userXrayConfig["inbounds"].toArray();
+                auto inbounds = ctx.policy.listeners ? userXrayConfig["inbounds"].toArray() : QJsonArray();
                 inbounds.prepend(bridgeInbound);
                 userXrayConfig["inbounds"] = inbounds;
                 if (dataManager->settingsRepo->xray_use_system_ca) {

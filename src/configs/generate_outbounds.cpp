@@ -207,7 +207,7 @@ namespace Configs {
                     .singToXrayPort = singToXrayPort,
                     .xrayToSingPort = xrayToSingPort,
                     .xrayFullConfigPort = xrayFullConfigPort,
-                    .soleXrayInbound = bridges.xrayFullConfig,
+                    .sideXrayInstance = bridges.xrayFullConfig,
                     .tailDetour = req.upstreamTag,
                     .tailResolvesViaDns = req.upstreamResolvesViaDns,
                 });
@@ -486,7 +486,7 @@ namespace Configs {
                     .link = routeGroup.hopIDs.size() > 1,
                     .startSuffix = routeSuffix,
                     .xrayFullConfigPort = ownInstance ? ports.takeFirst() : -1,
-                    .xrayRuleTarget = ownInstance,
+                    .sideXrayInstance = ownInstance,
                 });
                 absorbChain(ctx, out);
                 if (!ctx.error.isEmpty()) return;
