@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include "include/configs/common/utils.h"
 #include "include/configs/ParseDiagnostics.h"
+#include "include/database/entities/Profile.h"
 #include "include/database/entities/RouteProfile.h"
 #include "include/global/Utils.hpp"
 
@@ -2239,6 +2240,30 @@ namespace Configs {
     bool xrayStreamSetting::IsXdns() const
     {
         return NormalizeXrayNetwork(network) == "kcp" && XrayFinalmaskHasXdns(finalmask);
+    }
+
+    int XrayXdnsOutboundCount(const Profile& profile)
+    {
+        if (const auto* vless = profile.XrayVLESS(); vless && vless->streamSetting) {
+            const auto& stream = *vless->streamSetting;
+            if (XrayFinalmaskHasXdns(stream.finalmask) ||
+                (NormalizeXrayNetwork(stream.network) == "xhttp" && stream.xhttp &&
+                 XrayFinalmaskHasXdns(QString2QJsonObject(stream.xhttp->downloadSettings).value("finalmask").toObject())))
+                return 1;
+        }
+        auto* custom = profile.Custom();
+        if (!custom || !(custom->IsXray() || custom->IsXrayFullConfig())) return 0;
+        const auto config = QString2QJsonObject(custom->config);
+        const auto outs = custom->IsXrayFullConfig() ? config.value("outbounds").toArray() : QJsonArray{config};
+        int count = 0;
+        for (const auto& out : outs) {
+            const auto ob = out.toObject();
+            const auto legs = XrayDownloadLeg(ob);
+            if (XrayFinalmaskHasXdns(ob.value("streamSettings").toObject().value("finalmask").toObject()) ||
+                std::any_of(legs.cbegin(), legs.cend(), [](const QJsonObject& leg) { return XrayFinalmaskHasXdns(leg.value("finalmask").toObject()); }))
+                ++count;
+        }
+        return count;
     }
 
 
