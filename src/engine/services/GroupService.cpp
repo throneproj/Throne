@@ -182,6 +182,14 @@ namespace Engine::GroupService {
         const auto profileIds = group->Profiles();
         const QSet<int> deletedProfiles(profileIds.cbegin(), profileIds.cend());
         const bool usedByRunning = std::any_of(profileIds.cbegin(), profileIds.cend(), [](int id) { return Configs::RunningUsesProfile(id); });
+        // The tab before it takes over, or the one after when it is the first.
+        int neighbour = -1;
+        {
+            const auto tabGroups = groupServiceTabGroups();
+            const auto index = tabGroups.indexOf(groupId);
+            if (index > 0) neighbour = tabGroups.at(index - 1);
+            else if (index == 0 && tabGroups.size() > 1) neighbour = tabGroups.at(1);
+        }
         if (!Configs::dataManager->groupsRepo->DeleteGroup(groupId)) {
             return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not delete the group")};
         }
@@ -195,8 +203,11 @@ namespace Engine::GroupService {
         // The caller stopped a running profile of the group, but a non-manual stop leaves it as the resume target.
         if (const int target = Lifecycle::ResumeTargetId(); deletedProfiles.contains(target)) Lifecycle::ForgetResumeTarget(target);
         if (settings->current_group == groupId) {
-            const auto tabGroups = groupServiceTabGroups();
-            settings->current_group = tabGroups.isEmpty() ? -1 : tabGroups.first();
+            if (neighbour < 0) {
+                const auto tabGroups = groupServiceTabGroups();
+                neighbour = tabGroups.isEmpty() ? -1 : tabGroups.first();
+            }
+            settings->current_group = neighbour;
             settings->Save();
         }
 
