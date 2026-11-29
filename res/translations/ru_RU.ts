@@ -1605,12 +1605,12 @@ Throne will restart to complete the restore.</source>
         <translation>Копировать ссылки профилей (deep links)</translation>
     </message>
     <message>
-        <source>Default (%1)</source>
-        <translation>По умолчанию (%1)</translation>
+        <source>Global (%1)</source>
+        <translation>Глобальный (%1)</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>По умолчанию</translation>
+        <source>Global</source>
+        <translation>Глобальный</translation>
     </message>
     <message>
         <source>%1 (from this subscription)</source>
@@ -1625,8 +1625,8 @@ Throne will restart to complete the restore.</source>
         <translation>Использовать профиль маршрутизации из подписки</translation>
     </message>
     <message>
-        <source>Routing profile this group&apos;s profiles use. Default: the Routing menu&apos;s choice.</source>
-        <translation>Профиль маршрутизации для профилей этой группы. По умолчанию: выбор в меню «Маршруты».</translation>
+        <source>Routing profile this group&apos;s profiles use. Global: the Routing menu&apos;s choice.</source>
+        <translation>Профиль маршрутизации для профилей этой группы. Глобальный: выбор в меню «Маршруты».</translation>
     </message>
     <message>
         <source>Each update saves the subscription&apos;s Happ routing profile for this group.</source>
@@ -9931,23 +9931,15 @@ Error: %2</source>
         <translation>Профиль тем временем был удалён.</translation>
     </message>
     <message>
-        <source>Network unavailable</source>
-        <translation>Сеть недоступна</translation>
-    </message>
-    <message>
-        <source>Retest</source>
-        <translation>Повторить тест</translation>
-    </message>
-    <message>
-        <source>Ignore</source>
-        <translation>Игнорировать</translation>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
     </message>
     <message numerus="yes">
-        <source>%n profile(s) could not be tested because the network was unavailable. Their earlier results were kept.</source>
+        <source>%n profile(s) could not be tested because the network was unavailable.</source>
         <translation>
-            <numerusform>%n профиль не удалось протестировать: сеть была недоступна. Прежние результаты сохранены.</numerusform>
-            <numerusform>%n профиля не удалось протестировать: сеть была недоступна. Прежние результаты сохранены.</numerusform>
-            <numerusform>%n профилей не удалось протестировать: сеть была недоступна. Прежние результаты сохранены.</numerusform>
+            <numerusform>%n профиль не удалось протестировать: сеть была недоступна.</numerusform>
+            <numerusform>%n профиля не удалось протестировать: сеть была недоступна.</numerusform>
+            <numerusform>%n профилей не удалось протестировать: сеть была недоступна.</numerusform>
         </translation>
     </message>
 </context>
@@ -10034,6 +10026,10 @@ Error: %2</source>
     <message>
         <source>Traffic</source>
         <translation>Трафик</translation>
+    </message>
+    <message>
+        <source>The network was down during the test, so it says nothing about this profile.</source>
+        <translation>Во время теста сеть была недоступна, поэтому о профиле ничего не известно.</translation>
     </message>
 </context>
 <context>
@@ -12350,6 +12346,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Недоступен</translation>
     </message>
     <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+    <message>
         <source>N/A</source>
         <translation>Недоступно</translation>
     </message>
@@ -13197,6 +13197,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The kill switch needs the core to run as administrator.</source>
         <translation>Для kill switch ядро должно работать от имени администратора.</translation>
+    </message>
+    <message>
+        <source>Throne was updated: grant the core administrator rights again to turn the kill switch back on.</source>
+        <translation>Throne обновлён: выдайте ядру права администратора ещё раз, чтобы снова включить kill switch.</translation>
     </message>
     <message>
         <source>The kill switch needs the core to have root privileges.</source>
@@ -15985,6 +15989,87 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Select All</source>
         <translation>Выделить всё</translation>
+    </message>
+</context>
+<context>
+    <name>QKeySequenceEdit</name>
+    <message>
+        <source>Press shortcut</source>
+        <translation>Нажмите сочетание клавиш</translation>
+    </message>
+    <message>
+        <source>%1, ...</source>
+        <translation>%1, ...</translation>
+    </message>
+</context>
+<context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>&amp;Выделить всё</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>Увеличить &amp;на шаг</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>Уменьшить на &amp;шаг</translation>
+    </message>
+</context>
+<context>
+    <name>QScrollBar</name>
+    <message>
+        <source>Scroll here</source>
+        <translation>Прокрутить сюда</translation>
+    </message>
+    <message>
+        <source>Left edge</source>
+        <translation>К левому краю</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>В начало</translation>
+    </message>
+    <message>
+        <source>Right edge</source>
+        <translation>К правому краю</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>В конец</translation>
+    </message>
+    <message>
+        <source>Page left</source>
+        <translation>Страница влево</translation>
+    </message>
+    <message>
+        <source>Page up</source>
+        <translation>Страница вверх</translation>
+    </message>
+    <message>
+        <source>Page right</source>
+        <translation>Страница вправо</translation>
+    </message>
+    <message>
+        <source>Page down</source>
+        <translation>Страница вниз</translation>
+    </message>
+    <message>
+        <source>Scroll left</source>
+        <translation>Прокрутить влево</translation>
+    </message>
+    <message>
+        <source>Scroll up</source>
+        <translation>Прокрутить вверх</translation>
+    </message>
+    <message>
+        <source>Scroll right</source>
+        <translation>Прокрутить вправо</translation>
+    </message>
+    <message>
+        <source>Scroll down</source>
+        <translation>Прокрутить вниз</translation>
     </message>
 </context>
 <context>

@@ -3,7 +3,7 @@ module ThroneCore
 go 1.27
 
 require (
-	github.com/Mahdi-zarei/speedtest-go v1.7.13-0.20261125001431-254983598f6d
+	github.com/Mahdi-zarei/speedtest-go v1.7.13-0.20261127160606-f658d6e5ea1c
 	github.com/andybalholm/brotli v1.2.7
 	github.com/dustin/go-humanize v1.0.1
 	github.com/go-ole/go-ole v1.3.0
@@ -27,7 +27,7 @@ require (
 	google.golang.org/protobuf v1.36.12
 )
 
-replace github.com/xtls/xray-core => github.com/FizzVPN/Xray-core v0.0.0-20261124101853-695b28c386a7
+replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261113120537-eea0cb078b79
 
 replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261126130245-d1ea6bc3293e
 
