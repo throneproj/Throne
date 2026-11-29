@@ -13270,6 +13270,10 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>Validation</name>
     <message>
+        <source>An Xray full config used in a routing rule cannot have a group front or landing proxy.</source>
+        <translation>用于路由规则的完整 Xray 配置不能带有组的前置或落地代理。</translation>
+    </message>
+    <message>
         <source>Add at least one profile to the chain.</source>
         <translation>添加至少一个配置档到链。</translation>
     </message>
