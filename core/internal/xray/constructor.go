@@ -3,19 +3,20 @@ package xray
 import (
 	"bytes"
 	"context"
+
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf/serial"
 )
 
 func CreateXrayInstance(config string) (*core.Instance, error) {
-	b, err := parseConfig(config)
+	b, err := buildConfig(config)
 	if err != nil {
 		return nil, err
 	}
 	return core.New(b)
 }
 
-func parseConfig(config string) (*core.Config, error) {
+func buildConfig(config string) (*core.Config, error) {
 	conf, err := serial.DecodeJSONConfig(bytes.NewReader([]byte(config)))
 	if err != nil {
 		return nil, err
@@ -23,38 +24,71 @@ func parseConfig(config string) (*core.Config, error) {
 	return conf.Build()
 }
 
-// prepare runs between core.New and Start; an instance that fails either is closed.
-func StartInstance(config string, prepare func(*core.Instance) error) (*core.Instance, error) {
-	return RestartInstance(nil, config, prepare)
+// Closing a probe closes this feature too, which ends the probe's lifetime: its pending dials abort and its sockets close.
+type probeLifetime context.CancelFunc
+
+func (probeLifetime) Type() interface{} { return (*probeLifetime)(nil) }
+func (probeLifetime) Start() error      { return nil }
+func (l probeLifetime) Close() error {
+	l()
+	return nil
 }
 
-func newProbe(ctx context.Context, config string) (*core.Instance, error) {
-	b, err := parseConfig(config)
+func createProbe(config string) (*core.Instance, error) {
+	b, err := buildConfig(config)
 	if err != nil {
 		return nil, err
 	}
-	return core.NewProbe(ctx, b)
+	ctx, cancel := context.WithCancel(context.Background())
+	instance, err := core.NewProbe(ctx, b)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if err = instance.AddFeature(probeLifetime(cancel)); err != nil {
+		cancel()
+		_ = instance.Close()
+		return nil, err
+	}
+	return instance, nil
 }
 
-// On failure the ones already started are closed; on success the caller must close them.
-func StartInstances(ctx context.Context, configs []string, prepare func(*core.Instance) error) ([]*core.Instance, error) {
+// prepare runs between core.New and Start; an instance that fails either is closed.
+func StartInstance(config string, prepare func(*core.Instance) error) (*core.Instance, error) {
+	return startWith(CreateXrayInstance, config, prepare)
+}
+
+// For tests only: closing the instance also stops whatever it is still dialing, unlike StartInstance.
+func StartProbe(config string, prepare func(*core.Instance) error) (*core.Instance, error) {
+	return startWith(createProbe, config, prepare)
+}
+
+func startWith(create func(string) (*core.Instance, error), config string, prepare func(*core.Instance) error) (*core.Instance, error) {
+	instance, err := create(config)
+	if err != nil {
+		return nil, err
+	}
+	if err = prepare(instance); err != nil {
+		_ = instance.Close()
+		return nil, err
+	}
+	if err = instance.Start(); err != nil {
+		_ = instance.Close()
+		return nil, err
+	}
+	return instance, nil
+}
+
+// Probes, as StartProbe; on failure the ones already started are closed, on success the caller must close them.
+func StartProbes(configs []string, prepare func(*core.Instance) error) ([]*core.Instance, error) {
 	instances := make([]*core.Instance, 0, len(configs))
 	for _, config := range configs {
-		if err := ctx.Err(); err != nil {
-			CloseInstances(instances)
-			return nil, err
-		}
-		instance, err := newProbe(ctx, config)
-		if err == nil {
-			instances = append(instances, instance)
-			if err = prepare(instance); err == nil {
-				err = instance.Start()
-			}
-		}
+		instance, err := StartProbe(config, prepare)
 		if err != nil {
 			CloseInstances(instances)
 			return nil, err
 		}
+		instances = append(instances, instance)
 	}
 	return instances, nil
 }
@@ -95,6 +129,6 @@ func RestartInstance(running *core.Instance, config string, prepare func(*core.I
 
 // Stops short of core.New on purpose: bulk validation runs concurrently while a live Xray instance is up.
 func CheckXrayConfig(config string) error {
-	_, err := parseConfig(config)
+	_, err := buildConfig(config)
 	return err
 }

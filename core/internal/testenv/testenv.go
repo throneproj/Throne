@@ -42,55 +42,44 @@ type Request struct {
 }
 
 // The Xray instances start first and resolve through build's box, so build must publish its context between New and Start.
-func Prepare[B probe.Box](parent context.Context, request Request, egress func() (string, uint32),
+func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 	build func(publish func(context.Context)) (B, func(), error)) (*Env[B], error) {
-	if err := parent.Err(); err != nil {
-		return nil, err
-	}
 	var boxCtx xray.BoxContext
 	prepare := xray.Preparer(egress, request.XrayDNSStrategy, boxCtx.Get)
 
-	configs := request.XrayFullConfigs
-	if request.NeedXray {
-		configs = append([]string{request.XrayConfig}, configs...)
-	}
-	ctx, cancel := context.WithCancel(parent)
-	instances, err := xray.StartInstances(ctx, configs, prepare)
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	var closeBox func()
-	var cancelDNS context.CancelFunc
-	closeEnv := func() {
-		cancel()
-		if cancelDNS != nil {
-			cancelDNS()
-		}
-		xray.CloseInstances(instances)
-		if closeBox != nil {
-			closeBox()
+	var cleanups []func()
+	unwind := func() {
+		for i := len(cleanups) - 1; i >= 0; i-- {
+			cleanups[i]()
 		}
 	}
 
-	box, closeBox, err := build(func(box context.Context) {
-		// LookupIP has no request context; retire in-flight resolver calls with the sidecars.
-		var dnsCtx context.Context
-		dnsCtx, cancelDNS = context.WithCancel(box)
-		context.AfterFunc(ctx, cancelDNS)
-		boxCtx.Publish(dnsCtx)
-	})
-	if err == nil {
-		err = ctx.Err()
+	if request.NeedXray {
+		instance, err := xray.StartProbe(request.XrayConfig, prepare)
+		if err != nil {
+			return nil, err
+		}
+		cleanups = append(cleanups, func() { _ = instance.Close() })
 	}
+
+	fullXray, err := xray.StartProbes(request.XrayFullConfigs, prepare)
 	if err != nil {
-		closeEnv()
+		unwind()
 		return nil, err
 	}
+	cleanups = append(cleanups, func() { xray.CloseInstances(fullXray) })
+
+	box, closeBox, err := build(boxCtx.Publish)
+	if err != nil {
+		unwind()
+		return nil, err
+	}
+	// Unwound last: the Xray instances resolve through this box.
+	cleanups = append([]func(){closeBox}, cleanups...)
 
 	outTags := request.Tags
 	if request.UseDefaultOutbound {
 		outTags = []string{box.Outbound().Default().Tag()}
 	}
-	return &Env[B]{Box: box, Tags: outTags, close: closeEnv}, nil
+	return &Env[B]{Box: box, Tags: outTags, close: unwind}, nil
 }
