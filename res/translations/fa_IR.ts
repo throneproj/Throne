@@ -5833,6 +5833,10 @@ Remove that endpoint from this routing profile as well?</source>
         </translation>
     </message>
     <message>
+        <source>Nothing confirmed yet; searching again with longer timeouts</source>
+        <translation>هنوز چیزی تأیید نشده؛ جستجوی دوباره با زمان انتظار بیشتر</translation>
+    </message>
+    <message>
         <source>Trying AmneziaWG junk</source>
         <translation>در حال امتحان بسته‌های زائد AmneziaWG</translation>
     </message>

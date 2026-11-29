@@ -12815,6 +12815,10 @@ Remove that endpoint from this routing profile as well?</source>
         </translation>
     </message>
     <message>
+        <source>Nothing confirmed yet; searching again with longer timeouts</source>
+        <translation>尚未确认任何端点；正在以更长的超时时间重新搜索</translation>
+    </message>
+    <message>
         <source>Trying AmneziaWG junk</source>
         <translation>正在尝试 AmneziaWG 垃圾数据包</translation>
     </message>

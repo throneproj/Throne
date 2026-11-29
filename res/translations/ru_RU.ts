@@ -12903,6 +12903,10 @@ Remove that endpoint from this routing profile as well?</source>
         </translation>
     </message>
     <message>
+        <source>Nothing confirmed yet; searching again with longer timeouts</source>
+        <translation>Пока ничего не подтверждено; повторный поиск с увеличенным временем ожидания</translation>
+    </message>
+    <message>
         <source>Trying AmneziaWG junk</source>
         <translation>Проверка с мусорными пакетами AmneziaWG</translation>
     </message>

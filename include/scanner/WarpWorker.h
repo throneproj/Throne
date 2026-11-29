@@ -15,7 +15,8 @@
 
 namespace Scanner {
     // A WARP finder run for one profile, with no database access: port discovery over the seeds, sampled rounds, then a data
-    // check that confirms handshake winners. It counts seconds of its time budget as tested/total; hits stay in LiveState().hits.
+    // check that confirms handshake winners. A fast pass that confirms nothing hands the rest of the budget to a slow pass with
+    // longer timeouts and more attempts. It counts seconds of its time budget as tested/total; hits stay in LiveState().hits.
     class WarpWorker : public ScanRun, public std::enable_shared_from_this<WarpWorker> {
     public:
         WarpWorker(int finderId, std::shared_ptr<Configs::Profile> base, QList<Configs::IpListEntry> seeds, ScanRunHooks hooks);
@@ -84,13 +85,17 @@ namespace Scanner {
         [[nodiscard]] QList<Pool> buildPools(const QList<Configs::IpListEntry> &entries) const;
         QString loadPools();
         QString search();
+        QString searchPass();
+        QString slowPass();
         QString discoverPorts(QList<Target> &seeds);
+        [[nodiscard]] QStringList slowDiscoveryAddresses() const;
         QString tryJunk(const QList<Target> &targets, QList<Candidate> &found);
         void tryHttp2(const QList<Target> &targets, QList<Candidate> &found);
         void useHttp2(const std::shared_ptr<Configs::Profile> &copy, const QString &json);
         QString sampleRounds(const QList<Target> &seeds);
-        QString probeTargets(const QList<Target> &targets, int attempts, bool confirm, QList<Candidate> *winners);
-        ProbeBatch probe(const QList<Target> &targets, int attempts);
+        // Discovery only collects winners; sampling sends them to the data check.
+        QString probeTargets(const QList<Target> &targets, bool discovery, QList<Candidate> *winners);
+        ProbeBatch probe(const QList<Target> &targets, bool discovery);
         QString guard(const ProbeBatch &batch);
         void addPending(const QList<Candidate> &winners);
         QString drainPending();
@@ -113,8 +118,12 @@ namespace Scanner {
         void notifyProgress() const;
         [[nodiscard]] static QString networkDownError();
         [[nodiscard]] bool isMasque() const { return carrier_ == QLatin1String("masque"); }
-        [[nodiscard]] int concurrencyFor(int attempts) const;
-        [[nodiscard]] int chunkFor(int attempts) const;
+        [[nodiscard]] int concurrencyFor(bool discovery) const;
+        [[nodiscard]] int chunkFor(bool discovery) const;
+        [[nodiscard]] int attemptsFor(bool discovery) const;
+        [[nodiscard]] int handshakeTimeoutMs() const;
+        [[nodiscard]] int dataTimeoutMs() const;
+        [[nodiscard]] qint64 budgetLeftMs() const;
 
         static bool better(const Candidate &a, const Candidate &b);
         static int lossPct(const Candidate &candidate);
@@ -134,7 +143,13 @@ namespace Scanner {
         QList<Pool> pools_;
         QList<int> ports_;
         int portCursor_ = 0;
+        // The fast pass's discovery addresses; the slow pass retries some of them.
+        QStringList discoveryHosts_;
         QList<Candidate> pending_;
+        // Handshake winners whose data check failed.
+        QList<Candidate> unconfirmed_;
+        // Addresses data-checked at the current pace.
+        QSet<QString> dataChecked_;
         // The best confirmation of each address, best first.
         QList<Candidate> hits_;
         QSet<QString> confirmedAddresses_;
@@ -145,6 +160,7 @@ namespace Scanner {
         bool answeredAny_ = false;
         bool junkMode_ = false;
         bool ipv6Allowed_ = true;
+        bool slow_ = false;
 
         // Also read by the ticker and LiveState().
         std::atomic<qint64> clockStartMs_{0};
