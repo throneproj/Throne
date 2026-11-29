@@ -62,7 +62,11 @@ func maskRoute(mask *conf.FinalMask, udp bool) xrayProbeRoute {
 	return xrayProbeRoute{floor: finalMaskMinTimeout}
 }
 
-func streamRoute(s *conf.StreamConfig) xrayProbeRoute {
+func streamRoute(protocol string, s *conf.StreamConfig) xrayProbeRoute {
+	if strings.EqualFold(protocol, "wireguard") {
+		// Xray's WireGuard dials through the UDP masks whatever the stream network.
+		return maskRoute(s.FinalMask, true)
+	}
 	if network := cmp.Or(s.Method, s.Network); network != nil {
 		switch strings.ToLower(string(*network)) {
 		case "mkcp", "kcp", "hysteria":
@@ -125,7 +129,7 @@ func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig 
 			Port                  json.RawMessage
 		}
 		Outbounds []struct {
-			Tag            string
+			Tag, Protocol  string
 			StreamSettings conf.StreamConfig
 		}
 		Routing struct {
@@ -145,7 +149,7 @@ func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig 
 		if out.Tag != "" {
 			byTag[out.Tag] = i
 		}
-		hops[i] = streamRoute(&out.StreamSettings)
+		hops[i] = streamRoute(out.Protocol, &out.StreamSettings)
 		anyMasked = anyMasked || hops[i].floor != 0
 	}
 	if !anyMasked {

@@ -23,6 +23,10 @@ namespace Configs {
 
     bool XrayFinalmaskHasXdns(const QJsonObject& finalmask);
 
+    class Profile;
+    // Outbounds of a VLESS, custom Xray or Xray full-config profile that carry an xdns mask, XHTTP download legs included.
+    int XrayXdnsOutboundCount(const Profile& profile);
+
     // Go's strings.ToLower, for comparing against ASCII names: Qt lowercases U+0130 to two characters, Go to 'i'.
     QString XrayLower(const QString& text);
 
