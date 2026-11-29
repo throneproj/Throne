@@ -398,8 +398,8 @@ github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0 h1:OUAT4pL0I4+a8xw
 github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
 github.com/throneproj/wireguard-go v0.0.0-20261126125753-d7dafa30c13f h1:9cqwHz/SmIaujUGtcnrUNg2dC8Ff4++qllrQz9fn020=
 github.com/throneproj/wireguard-go v0.0.0-20261126125753-d7dafa30c13f/go.mod h1:oFNUuxfcUjcOOiWvQ5UeEAd2eA+TEnTWH636gQOVH3o=
-github.com/throneproj/xray-core v1.251015.1-0.20261113120537-eea0cb078b79 h1:yy6iCLn1oC0Ovp8Vd8CTfXQJla60v3Uyp72+2yUXAQs=
-github.com/throneproj/xray-core v1.251015.1-0.20261113120537-eea0cb078b79/go.mod h1:fIh0tt7IOR187LtLaHWTbgm2iHk7cbj14aKfUxY1I4k=
+github.com/throneproj/xray-core v1.251015.1-0.20261129132634-7db793fc3d1a h1:LklcS7te6Erc3yg5Dlz8Ei1THZwge1rch2+emU6fjmE=
+github.com/throneproj/xray-core v1.251015.1-0.20261129132634-7db793fc3d1a/go.mod h1:fIh0tt7IOR187LtLaHWTbgm2iHk7cbj14aKfUxY1I4k=
 github.com/tidwall/gjson v1.14.2/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
 github.com/tidwall/gjson v1.18.0 h1:FIDeeyB800efLX89e5a8Y0BNH+LOngJyGrIWxG2FKQY=
 github.com/tidwall/gjson v1.18.0/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
