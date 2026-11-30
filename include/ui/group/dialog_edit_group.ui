@@ -178,6 +178,16 @@
         </property>
        </widget>
       </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="hide_card">
+        <property name="toolTip">
+         <string>The band above the profile list with traffic, expiry and provider links.</string>
+        </property>
+        <property name="text">
+         <string>Hide subscription card</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>
@@ -229,6 +239,7 @@
   <tabstop>url</tabstop>
   <tabstop>skip_auto_update</tabstop>
   <tabstop>import_sub_route</tabstop>
+  <tabstop>hide_card</tabstop>
   <tabstop>copy_links</tabstop>
   <tabstop>copy_links_nkr</tabstop>
  </tabstops>

@@ -1577,6 +1577,14 @@ Included: %2</source>
         <source>Advanced</source>
         <translation>پیشرفته</translation>
     </message>
+    <message>
+        <source>Hide subscription card</source>
+        <translation>پنهان کردن کارت اشتراک</translation>
+    </message>
+    <message>
+        <source>The band above the profile list with traffic, expiry and provider links.</source>
+        <translation>نوار بالای فهرست نمایه‌ها با ترافیک، تاریخ انقضا و پیوندهای ارائه‌دهنده.</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroupAdvanced</name>
@@ -6107,6 +6115,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Website</source>
         <translation>وب‌سایت</translation>
+    </message>
+    <message>
+        <source>Hide card</source>
+        <translation>پنهان کردن کارت</translation>
+    </message>
+    <message>
+        <source>Hide this card; the group&apos;s settings can show it again</source>
+        <translation>پنهان کردن این کارت؛ در تنظیمات گروه می‌توان دوباره نمایشش داد</translation>
     </message>
 </context>
 <context>

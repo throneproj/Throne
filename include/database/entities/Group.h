@@ -109,6 +109,8 @@ namespace Configs
         QStringList type_exclude;
         // "HK,JP" keeps, "!RU" drops; judged by an IP test after each update.
         QString country_filter;
+        // The info card above the profile list; closed from its own button.
+        bool hide_card = false;
 
         [[nodiscard]] bool SameFilters(const SubscriptionOptions &other) const;
 

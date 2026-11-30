@@ -41,6 +41,7 @@ namespace {
         Warn,
         Info,
         Sync,
+        Close,
     };
 
     // Drawn at 3x on a 12-unit grid; QLabel (scaled contents) and QIcon smooth-scale it to the screen.
@@ -124,6 +125,10 @@ namespace {
             p.drawArc(QRectF(1.5, 1.5, 9.0, 9.0), 30 * 16, 270 * 16);
             p.drawLine(QPointF(8.0, 2.0), QPointF(10.5, 4.0));
             p.drawLine(QPointF(8.0, 6.0), QPointF(10.5, 4.0));
+            break;
+        case Glyph::Close:
+            p.drawLine(QPointF(3.0, 3.0), QPointF(9.0, 9.0));
+            p.drawLine(QPointF(9.0, 3.0), QPointF(3.0, 9.0));
             break;
         }
 
@@ -351,6 +356,18 @@ void SubscriptionInfoCard::setupUi() {
     connect(m_btnSupport, &QPushButton::clicked, this, [this] { QDesktopServices::openUrl(m_supportUrl); });
     row->addWidget(m_btnSupport);
 
+    m_btnClose = createLink(tr("Hide card"));
+    m_btnClose->setObjectName(QStringLiteral("subClose"));
+    m_btnClose->setToolTip(tr("Hide this card; the group's settings can show it again"));
+    m_btnClose->show();
+    connect(m_btnClose, &QPushButton::clicked, this, [this] {
+        if (m_group == nullptr) return;
+        m_group->sub_options.hide_card = true;
+        Configs::dataManager->groupsRepo->Save(m_group);
+        updateData();
+    });
+    row->addWidget(m_btnClose);
+
     applyMetrics();
 }
 
@@ -365,9 +382,10 @@ void SubscriptionInfoCard::applyMetrics() {
         icon->setFixedSize(m_iconSize, m_iconSize);
     for (QFrame *sep : {m_sepQuota, m_sepExpiry, m_sepInterval, m_sepActions})
         sep->setFixedSize(1, fm.height() - 2);
-    for (QPushButton *btn : {m_btnInfo, m_btnPortal, m_btnSupport})
+    for (QPushButton *btn : {m_btnInfo, m_btnPortal, m_btnSupport, m_btnClose})
         btn->setIconSize(QSize(m_iconSize, m_iconSize));
     m_btnInfo->setFixedSize(m_chipHeight, m_chipHeight);
+    m_btnClose->setFixedSize(m_chipHeight, m_chipHeight);
     setLinksCompact(true);
 
     m_progressBar->setFixedHeight(std::max(10, fm.height() - 4));
@@ -524,7 +542,7 @@ void SubscriptionInfoCard::updateLayout() {
 }
 
 void SubscriptionInfoCard::updateData() {
-    if (!hasSubscription()) {
+    if (!hasSubscription() || m_group->sub_options.hide_card) {
         hide();
         reportGeometry();
         return;
@@ -692,9 +710,11 @@ void SubscriptionInfoCard::applyTheme() {
                         "QProgressBar#subQuotaBar::chunk { border-radius: %5px; background-color: %6; }"
                         "QProgressBar#subQuotaBar[level=\"danger\"]::chunk { background-color: %7; }"
                         "QFrame#subExpiryBadge, QFrame#subIntervalBadge { background: transparent; border: none; }"
-                        "QPushButton#subLink { padding: 0px 6px; }")
+                        "QPushButton#subLink { padding: 0px 6px; }"
+                        "QPushButton#subClose { padding: 0px; border: none; border-radius: 4px; background: transparent; }"
+                        "QPushButton#subClose:hover { background-color: %8; }")
                         .arg(surface.name(), line, QString::number(radius), solid(pal.color(QPalette::Active, QPalette::AlternateBase)),
-                             QString::number(std::max(1, radius - 1)), tk.success.name(), tk.danger.name());
+                             QString::number(std::max(1, radius - 1)), tk.success.name(), tk.danger.name(), solid(hover));
     if (themeDrawsChips()) {
         sheet += QStringLiteral(
                      "QFrame#subExpiryBadge, QFrame#subIntervalBadge, QPushButton#subLink {"
@@ -708,4 +728,5 @@ void SubscriptionInfoCard::applyTheme() {
     updateInfoButton();
     m_btnPortal->setIcon(QIcon(renderGlyph(Glyph::Globe, tk.onSurface, m_iconSize)));
     m_btnSupport->setIcon(QIcon(renderGlyph(Glyph::Chat, tk.onSurface, m_iconSize)));
+    m_btnClose->setIcon(QIcon(renderGlyph(Glyph::Close, tk.muted, m_iconSize)));
 }

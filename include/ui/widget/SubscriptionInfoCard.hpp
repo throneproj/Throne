@@ -75,4 +75,5 @@ private:
     QPushButton *m_btnInfo = nullptr;
     QPushButton *m_btnPortal = nullptr;
     QPushButton *m_btnSupport = nullptr;
+    QPushButton *m_btnClose = nullptr;
 };

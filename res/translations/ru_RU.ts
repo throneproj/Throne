@@ -1644,6 +1644,14 @@ Throne will restart to complete the restore.</source>
         <source>Missing profile (#%1)</source>
         <translation>Отсутствующий профиль (#%1)</translation>
     </message>
+    <message>
+        <source>Hide subscription card</source>
+        <translation>Скрыть карточку подписки</translation>
+    </message>
+    <message>
+        <source>The band above the profile list with traffic, expiry and provider links.</source>
+        <translation>Полоса над списком профилей с трафиком, сроком действия и ссылками провайдера.</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroupAdvanced</name>
@@ -13151,6 +13159,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Website</source>
         <translation>Веб-сайт</translation>
+    </message>
+    <message>
+        <source>Hide card</source>
+        <translation>Скрыть карточку</translation>
+    </message>
+    <message>
+        <source>Hide this card; the group&apos;s settings can show it again</source>
+        <translation>Скрыть эту карточку; вернуть её можно в настройках группы</translation>
     </message>
 </context>
 <context>

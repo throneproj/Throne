@@ -95,6 +95,7 @@ namespace Configs
         if (!name_exclude.isEmpty()) json["name_exclude"] = name_exclude;
         if (!type_exclude.isEmpty()) json["type_exclude"] = QJsonArray::fromStringList(type_exclude);
         if (!country_filter.isEmpty()) json["country_filter"] = country_filter;
+        if (hide_card) json["hide_card"] = true;
         return json;
     }
 
@@ -139,6 +140,7 @@ namespace Configs
             options.type_exclude << id;
         }
         options.country_filter = json["country_filter"].toString();
+        options.hide_card = json["hide_card"].toBool();
         return options;
     }
 

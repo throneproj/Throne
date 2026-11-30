@@ -1608,6 +1608,14 @@ Included: %2</source>
         <source>Missing profile (#%1)</source>
         <translation>缺少配置档 (#%1)</translation>
     </message>
+    <message>
+        <source>Hide subscription card</source>
+        <translation>隐藏订阅卡片</translation>
+    </message>
+    <message>
+        <source>The band above the profile list with traffic, expiry and provider links.</source>
+        <translation>配置档列表上方显示流量、到期时间和提供商链接的横栏。</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroupAdvanced</name>
@@ -13051,6 +13059,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Website</source>
         <translation>网站</translation>
+    </message>
+    <message>
+        <source>Hide card</source>
+        <translation>隐藏卡片</translation>
+    </message>
+    <message>
+        <source>Hide this card; the group&apos;s settings can show it again</source>
+        <translation>隐藏此卡片；可在分组设置中重新显示</translation>
     </message>
 </context>
 <context>

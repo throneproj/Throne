@@ -56,6 +56,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     ui->auto_clear_unavailable->setChecked(ent->auto_clear_unavailable);
     ui->skip_auto_update->setChecked(ent->skip_auto_update);
     ui->import_sub_route->setChecked(ent->import_sub_route);
+    ui->hide_card->setChecked(ent->sub_options.hide_card);
 
     const auto &routesRepo = Configs::dataManager->routesRepo;
     const auto globalRoute = routesRepo->GetRouteProfile(Configs::dataManager->settingsRepo->current_route_id);
@@ -294,6 +295,7 @@ void DialogEditGroup::accept() {
     ent->url = newUrl;
     ent->skip_auto_update = ui->skip_auto_update->isChecked();
     refreshNeeded = ent->id >= 0 && !newUrl.isEmpty() && !ent->archive && !ent->sub_options.SameFilters(subOptions);
+    subOptions.hide_card = ui->hide_card->isChecked();
     ent->sub_options = subOptions;
     restartNeeded = endpoint != ent->endpoint && editGroupRunningProfileInherits(ent->Profiles());
     ent->endpoint = endpoint;
