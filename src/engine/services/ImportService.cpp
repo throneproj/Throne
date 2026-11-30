@@ -27,10 +27,6 @@ namespace Engine::ImportService {
         if (group->archive) {
             return ServiceError{409, QStringLiteral("group_archived"), QStringLiteral("The group is archived")};
         }
-        if (!group->url.isEmpty()) {
-            return ServiceError{409, QStringLiteral("subscription_group"),
-                                QStringLiteral("Profiles imported into a subscription group are removed by its next update")};
-        }
         return std::nullopt;
     }
 

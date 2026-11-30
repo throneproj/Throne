@@ -27,9 +27,6 @@ namespace {
     QString moveRefusalText(const Engine::ServiceError &error) {
         if (error.code == QLatin1String("editing")) return MainWindow::tr("A selected profile is open in an editor. Close it first.");
         if (error.code == QLatin1String("busy")) return QObject::tr("This group's subscription is being updated. Try again when it finishes.");
-        if (error.code == QLatin1String("subscription_group")) {
-            return MainWindow::tr("A subscription group's next update removes profiles moved into it. Choose another group.");
-        }
         return ImportTargetRefusalText(error);
     }
 
@@ -93,7 +90,7 @@ void MainWindow::showProfilesContextMenu(const QPoint &pos) {
     moveMenu->clear();
     const int currentGid = Configs::dataManager->settingsRepo->current_group;
     for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
-        // Lists only the targets the service accepts: no subscription or archived groups.
+        // Lists only the targets the service accepts: no archived groups.
         const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
         if (group == nullptr || gid == currentGid || Engine::ImportService::CheckTarget(gid)) continue;
         connect(moveMenu->addAction(QString(group->name).replace(QLatin1Char('&'), QStringLiteral("&&"))), &QAction::triggered, this,

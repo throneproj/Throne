@@ -9847,10 +9847,6 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Выбранный профиль открыт в редакторе. Сначала закройте его.</translation>
     </message>
     <message>
-        <source>A subscription group&apos;s next update removes profiles moved into it. Choose another group.</source>
-        <translation>Следующее обновление группы-подписки удалит перемещенные в нее профили. Выберите другую группу.</translation>
-    </message>
-    <message>
         <source>Select profile</source>
         <translation>Выбрать профиль</translation>
     </message>
@@ -11693,10 +11689,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>%1 (landing proxy)</source>
         <translation>%1 (выходной прокси)</translation>
-    </message>
-    <message>
-        <source>This group is a subscription: its next update removes profiles imported into it. Select another group, then import again.</source>
-        <translation>Эта группа — подписка: при следующем обновлении импортированные в неё профили будут удалены. Выберите другую группу и импортируйте снова.</translation>
     </message>
     <message>
         <source>This group is archived. Select another group, then import again.</source>

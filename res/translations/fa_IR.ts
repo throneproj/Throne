@@ -890,10 +890,6 @@ How to update?</source>
         <translation>%1 (پروکسی مقصد)</translation>
     </message>
     <message>
-        <source>This group is a subscription: its next update removes profiles imported into it. Select another group, then import again.</source>
-        <translation>این گروه یک اشتراک است: به‌روزرسانی بعدی، نمایه‌هایی را که در آن وارد شده‌اند حذف می‌کند. گروه دیگری را انتخاب کنید و سپس دوباره وارد کنید.</translation>
-    </message>
-    <message>
         <source>This group is archived. Select another group, then import again.</source>
         <translation>این گروه آرشیو شده است. گروه دیگری را انتخاب کنید و سپس دوباره وارد کنید.</translation>
     </message>
@@ -4767,10 +4763,6 @@ Error: %1</source>
     <message>
         <source>A selected profile is open in an editor. Close it first.</source>
         <translation>یکی از نمایه‌های انتخاب‌شده در ویرایشگر باز است. ابتدا آن را ببندید.</translation>
-    </message>
-    <message>
-        <source>A subscription group&apos;s next update removes profiles moved into it. Choose another group.</source>
-        <translation>به‌روزرسانی بعدی گروه اشتراک، نمایه‌های منتقل‌شده به آن را حذف می‌کند. گروه دیگری انتخاب کنید.</translation>
     </message>
     <message>
         <source>Select profile</source>

@@ -9761,10 +9761,6 @@ Error: %1</source>
         <translation>有一个选定的配置档正在编辑器中打开。先关闭它。</translation>
     </message>
     <message>
-        <source>A subscription group&apos;s next update removes profiles moved into it. Choose another group.</source>
-        <translation>订阅组的下次更新会移除移入该组的配置档。选择另一个组。</translation>
-    </message>
-    <message>
         <source>Select profile</source>
         <translation>选择配置档</translation>
     </message>
@@ -11628,10 +11624,6 @@ How to update?</source>
     <message>
         <source>%1 (landing proxy)</source>
         <translation>%1 (落地代理)</translation>
-    </message>
-    <message>
-        <source>This group is a subscription: its next update removes profiles imported into it. Select another group, then import again.</source>
-        <translation>这个分组是一个订阅：它的下次更新将删除导入到其中的配置档。选择另一个组，然后再次导入。</translation>
     </message>
     <message>
         <source>This group is archived. Select another group, then import again.</source>

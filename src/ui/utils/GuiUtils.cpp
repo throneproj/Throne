@@ -9,8 +9,6 @@
 #include "include/database/GroupsRepo.h"
 
 QString ImportTargetRefusalText(const Engine::ServiceError &error) {
-    if (error.code == QLatin1String("subscription_group"))
-        return QObject::tr("This group is a subscription: its next update removes profiles imported into it. Select another group, then import again.");
     if (error.code == QLatin1String("group_archived")) return QObject::tr("This group is archived. Select another group, then import again.");
     if (error.code == QLatin1String("not_found")) return QObject::tr("This group no longer exists.");
     return error.message;
