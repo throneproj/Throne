@@ -394,6 +394,7 @@ private:
 
     QList<int> get_now_selected_list();
     void refresh_startstop_button();
+    void refresh_window_title();
     void refresh_tray_tooltip();
     void refresh_pin_action();
     void refresh_action_states();

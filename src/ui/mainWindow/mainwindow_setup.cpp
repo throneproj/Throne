@@ -207,6 +207,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
     themeManager()->ApplyTheme(Configs::dataManager->settingsRepo->theme);
     ui->setupUi(this);
+    refresh_window_title();
 
     ui->stats_widget->setAutoFillBackground(false);
     for (auto *tabs : {ui->tabWidget, ui->stats_widget}) {

@@ -1,4 +1,5 @@
 #include "include/ui/mainwindow.h"
+#include "NkrVersion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -284,11 +285,18 @@ void MainWindow::refresh_status(const QString &traffic_update) {
         ui->label_running->setToolTip({});
     }
 
+    refresh_window_title();
     refresh_tray_tooltip();
     refresh_startstop_button();
 }
 
-// The window title stays the plain "Throne" from the .ui: this status shows in the window itself.
+void MainWindow::refresh_window_title() {
+    QString title = software_name;
+    if (const auto version = QStringLiteral(NKR_VERSION); !version.isEmpty()) title += QLatin1Char(' ') + version;
+    if (Configs::KnownAdmin().value_or(false)) title += QStringLiteral(" [Admin]");
+    setWindowTitle(title);
+}
+
 void MainWindow::refresh_tray_tooltip() {
     if (tray == nullptr) return;
     const auto* settings = Configs::dataManager->settingsRepo.get();
