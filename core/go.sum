@@ -390,8 +390,8 @@ github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261126125156-0e8a9f8b2
 github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261126125156-0e8a9f8b2c2f/go.mod h1:kojvtUc29KKnk8hs2QIANynVR59921SnGWA9kXohHc0=
 github.com/throneproj/sing v0.9.4-0.20261201175423-6d72dec7be91 h1:2ECo+LQzaTOQwV8g0PGIPf7YO60AcG0F5ZLXNjRkFCA=
 github.com/throneproj/sing v0.9.4-0.20261201175423-6d72dec7be91/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
-github.com/throneproj/sing-box v1.11.16-0.20261201180400-85575198edd2 h1:fnsB4GlnZXTZZh6QIsHkVBNtMx5sgG1AjU7xhS5nH1s=
-github.com/throneproj/sing-box v1.11.16-0.20261201180400-85575198edd2/go.mod h1:hKzrObsvngFIe5HOWdRwa+OSmH3SJj8X3lE6oSls1c4=
+github.com/throneproj/sing-box v1.11.16-0.20261201181346-3e2a350b6320 h1:4bip4WdfhacH0Gn9/qpR6JoW3ogpJ3eDiv2FQTsRYO4=
+github.com/throneproj/sing-box v1.11.16-0.20261201181346-3e2a350b6320/go.mod h1:hKzrObsvngFIe5HOWdRwa+OSmH3SJj8X3lE6oSls1c4=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261125171531-a4fa5f58f661 h1:CSl8LAjrBAAJFu8OlgQsRJZRsFG3nZAyayzvocwUxk4=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261125171531-a4fa5f58f661/go.mod h1:PWX7WygD8jpwfqfaGNySXpJYTn0SOwjBI1BKHHC2+Bw=
 github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0 h1:OUAT4pL0I4+a8xwB4p2lbOSiqrvgsL4LXOaISJWbaxk=
