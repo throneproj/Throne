@@ -5,6 +5,9 @@
 #include "include/ui/setting/route/RouteEditorCommon.h"
 
 #include <QFrame>
+#include <QGuiApplication>
+#include <QInputMethod>
+#include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
@@ -143,7 +146,9 @@ namespace {
             connect(search, &QLineEdit::textChanged, this, [this] {
                 rebuild();
                 fit();
+                syncInputMethod(Qt::ImQueryInput);
             });
+            connect(search, &QLineEdit::cursorPositionChanged, this, [this] { syncInputMethod(Qt::ImQueryInput); });
             connect(list, &QListWidget::entered, this, [this](const QModelIndex& index) {
                 if (thenPickerKindOf(index) == ThenPickerKind::Option) list->setCurrentRow(index.row());
             });
@@ -152,13 +157,30 @@ namespace {
         }
 
         void popUp() {
+            if (!anchor->hasFocus()) anchor->setFocus(Qt::OtherFocusReason);
             fit();
             show();
             search->setFocus(Qt::PopupFocusReason);
+            bridgeInputMethod(true);
         }
 
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override {
+            if (bridged && watched == anchor.data()) {
+                if (event->type() == QEvent::InputMethod) {
+                    QCoreApplication::sendEvent(search, event);
+                    syncInputMethod(Qt::ImQueryInput);
+                    return true;
+                }
+                if (event->type() == QEvent::InputMethodQuery) {
+                    auto* query = static_cast<QInputMethodQueryEvent*>(event);
+                    QCoreApplication::sendEvent(search, query);
+                    for (const auto rectQuery : {Qt::ImCursorRectangle, Qt::ImAnchorRectangle, Qt::ImInputItemClipRectangle}) {
+                        if (query->queries().testFlag(rectQuery)) query->setValue(rectQuery, toInputItem(query->value(rectQuery).toRectF()));
+                    }
+                    return true;
+                }
+            }
             if (watched == search && event->type() == QEvent::KeyPress) {
                 switch (static_cast<QKeyEvent*>(event)->key()) {
                     case Qt::Key_Up: moveCurrent(-1); return true;
@@ -182,7 +204,38 @@ namespace {
             QFrame::mousePressEvent(event);
         }
 
+        void hideEvent(QHideEvent* event) override {
+            bridgeInputMethod(false);
+            QFrame::hideEvent(event);
+        }
+
     private:
+        // A popup never becomes the focus window, so input methods compose into the picker that opened it; relay that to the search field.
+        void bridgeInputMethod(bool on) {
+            if (anchor == nullptr || bridged == on) return;
+            bridged = on;
+            if (on) {
+                anchorTookInput = anchor->testAttribute(Qt::WA_InputMethodEnabled);
+                anchor->installEventFilter(this);
+                anchor->setAttribute(Qt::WA_InputMethodEnabled);
+                syncInputMethod(Qt::ImQueryAll);
+            } else {
+                anchor->removeEventFilter(this);
+                anchor->setAttribute(Qt::WA_InputMethodEnabled, anchorTookInput);
+            }
+        }
+
+        void syncInputMethod(Qt::InputMethodQueries queries) const {
+            if (bridged && anchor != nullptr && QGuiApplication::focusObject() == anchor.data()) QGuiApplication::inputMethod()->update(queries);
+        }
+
+        // Input methods apply the item transform in the picker's window coordinates, but the search field's focus-in set it from the popup.
+        [[nodiscard]] QRectF toInputItem(const QRectF& rect) const {
+            if (!rect.isValid() || anchor == nullptr) return rect;
+            const QPointF inWindow = anchor->window()->mapFromGlobal(search->mapToGlobal(rect.topLeft()));
+            return QGuiApplication::inputMethod()->inputItemTransform().inverted().mapRect(QRectF(inWindow, rect.size()));
+        }
+
         void addSection(const QString& title) {
             auto* item = new QListWidgetItem(title, list);
             item->setFlags(Qt::NoItemFlags);
@@ -330,6 +383,8 @@ namespace {
         bool offerBypass = false;
         bool placed = false;
         bool above = false;
+        bool bridged = false;
+        bool anchorTookInput = false;
     };
 } // namespace
 
