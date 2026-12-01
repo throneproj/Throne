@@ -22,6 +22,8 @@ public:
 
     void bindValidation(Validation::Form &form) override;
 
+    QString lockedAddressText() override;
+
 private:
     Ui::EditSocks *ui;
     std::shared_ptr<Configs::Profile> ent;

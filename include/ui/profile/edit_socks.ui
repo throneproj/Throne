@@ -64,12 +64,23 @@
      </item>
     </widget>
    </item>
+   <item row="4" column="1">
+    <widget class="QCheckBox" name="use_gateway">
+     <property name="toolTip">
+      <string>Connect to the current network's gateway instead of the server address</string>
+     </property>
+     <property name="text">
+      <string>Use network gateway</string>
+     </property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <tabstops>
   <tabstop>version</tabstop>
   <tabstop>username</tabstop>
   <tabstop>password</tabstop>
+  <tabstop>use_gateway</tabstop>
  </tabstops>
  <resources/>
  <connections/>

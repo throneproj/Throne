@@ -7498,6 +7498,18 @@ Close without saving?</source>
         <source>Username</source>
         <translation>Имя пользователя</translation>
     </message>
+    <message>
+        <source>Connect to the current network&apos;s gateway instead of the server address</source>
+        <translation>Подключаться к шлюзу текущей сети вместо адреса сервера</translation>
+    </message>
+    <message>
+        <source>Use network gateway</source>
+        <translation>Использовать шлюз сети</translation>
+    </message>
+    <message>
+        <source>Network gateway</source>
+        <translation>Шлюз сети</translation>
+    </message>
 </context>
 <context>
     <name>EditTailScale</name>
@@ -10399,6 +10411,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>У профилей Hysteria2 с realm нет фиксированного сервера для сканирования</translation>
     </message>
     <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server to scan</source>
+        <translation>У профилей SOCKS, использующих шлюз сети, нет фиксированного сервера для сканирования</translation>
+    </message>
+    <message>
         <source>The chain has no hops</source>
         <translation>В цепочке нет звеньев</translation>
     </message>
@@ -10437,6 +10453,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Hysteria2 realm profiles have no fixed server address to replace</source>
         <translation>У профилей Hysteria2 с realm нет фиксированного адреса сервера, который можно заменить</translation>
+    </message>
+    <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server address to replace</source>
+        <translation>У профилей SOCKS, использующих шлюз сети, нет фиксированного адреса сервера, который можно заменить</translation>
     </message>
     <message>
         <source>The profile could not be copied for the scan</source>

@@ -3583,6 +3583,18 @@ Close without saving?</source>
         <source>Username</source>
         <translation type="unfinished">نام کاربری</translation>
     </message>
+    <message>
+        <source>Connect to the current network&apos;s gateway instead of the server address</source>
+        <translation>اتصال به درگاه شبکهٔ کنونی به‌جای نشانی سرور</translation>
+    </message>
+    <message>
+        <source>Use network gateway</source>
+        <translation>استفاده از درگاه شبکه</translation>
+    </message>
+    <message>
+        <source>Network gateway</source>
+        <translation>درگاه شبکه</translation>
+    </message>
 </context>
 <context>
     <name>EditTailScale</name>
@@ -5108,6 +5120,14 @@ Error: %2</source>
     <message>
         <source>After the country test of %1:</source>
         <translation>پس از آزمایش کشور %1:</translation>
+    </message>
+    <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server to scan</source>
+        <translation>نمایه‌های SOCKS که از درگاه شبکه استفاده می‌کنند سرور ثابتی برای اسکن ندارند</translation>
+    </message>
+    <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server address to replace</source>
+        <translation>نمایه‌های SOCKS که از درگاه شبکه استفاده می‌کنند نشانی سرور ثابتی برای جایگزینی ندارند</translation>
     </message>
 </context>
 <context>

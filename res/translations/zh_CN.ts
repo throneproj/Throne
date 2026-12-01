@@ -7444,6 +7444,18 @@ Close without saving?</source>
         <source>Username</source>
         <translation>用户名</translation>
     </message>
+    <message>
+        <source>Connect to the current network&apos;s gateway instead of the server address</source>
+        <translation>连接到当前网络的网关，而不是服务器地址</translation>
+    </message>
+    <message>
+        <source>Use network gateway</source>
+        <translation>使用网络网关</translation>
+    </message>
+    <message>
+        <source>Network gateway</source>
+        <translation>网络网关</translation>
+    </message>
 </context>
 <context>
     <name>EditTailScale</name>
@@ -10212,6 +10224,10 @@ Error: %2</source>
         <translation>Hysteria2 realm (领域)配置的那个没有要扫描的固定服务器</translation>
     </message>
     <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server to scan</source>
+        <translation>使用网络网关的 SOCKS 配置档没有要扫描的固定服务器</translation>
+    </message>
+    <message>
         <source>The chain has no hops</source>
         <translation>该（代理）链没有跳（点）</translation>
     </message>
@@ -10250,6 +10266,10 @@ Error: %2</source>
     <message>
         <source>Hysteria2 realm profiles have no fixed server address to replace</source>
         <translation>Hysteria2 realm 配置档没有要替换的固定服务器地址</translation>
+    </message>
+    <message>
+        <source>SOCKS profiles that use the network gateway have no fixed server address to replace</source>
+        <translation>使用网络网关的 SOCKS 配置档没有要替换的固定服务器地址</translation>
     </message>
     <message>
         <source>The profile could not be copied for the scan</source>
