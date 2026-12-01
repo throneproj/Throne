@@ -1231,6 +1231,23 @@ namespace Configs {
         });
     }
 
+    QStringList XrayDialerProxyTags(const QJsonObject& outbound)
+    {
+        QStringList tags;
+        auto copy = outbound;
+        const auto collect = [&](const QList<XrayStreamNode>& holders) {
+            xrayStreamEditLive(holders, QStringLiteral("sockopt"), false, [&](const QList<XrayStreamNode>& sockopts) {
+                const auto tag = xrayStreamLast(sockopts, QStringLiteral("dialerProxy"), false).toString();
+                if (!tag.isEmpty() && !tags.contains(tag)) tags << tag;
+            });
+        };
+        xrayStreamEditLive(xrayStreamRoot(copy), QStringLiteral("streamSettings"), false, [&](const QList<XrayStreamNode>& streams) {
+            collect(streams);
+            if (xrayStreamDialsXHTTP(streams)) xrayStreamEditDownloadLeg(streams, collect);
+        });
+        return tags;
+    }
+
     void BindXrayDownloadLeg(QJsonObject& outbound, const QString& iface)
     {
         if (iface.isEmpty()) return;

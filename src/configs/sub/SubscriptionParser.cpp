@@ -960,11 +960,46 @@ namespace Subscription {
             } else {
                 return;
             }
-            int index = 0;
-            for (const auto &o : outbounds) {
-                ++index;
-                if (!o.isObject()) continue;
-                xrayOutbound(o.toObject(), index);
+            // An outbound another one dials through is a link of that chain, not a server of its own.
+            QHash<QString, qsizetype> byTag;
+            QList<QStringList> dialers;
+            QSet<QString> linked;
+            for (qsizetype i = 0; i < outbounds.size(); ++i) {
+                const auto out = outbounds[i].toObject();
+                const auto tag = out["tag"].toString();
+                dialers << Configs::XrayDialerProxyTags(out);
+                for (const auto &next : std::as_const(dialers.last())) {
+                    if (next != tag) linked.insert(next);
+                }
+                if (!tag.isEmpty() && !byTag.contains(tag)) byTag.insert(tag, i);
+            }
+            for (qsizetype i = 0; i < outbounds.size(); ++i) {
+                const int index = static_cast<int>(i) + 1;
+                const auto out = outbounds[i].toObject();
+                const auto tag = out["tag"].toString();
+                if (out.isEmpty() || isXrayInfraProtocol(out["protocol"].toString())) continue;
+                if (!tag.isEmpty() && linked.contains(tag)) continue;
+                QJsonArray chain{out};
+                QSet<QString> seen{tag};
+                auto pending = dialers[i];
+                while (!pending.isEmpty()) {
+                    const auto next = pending.takeFirst();
+                    if (seen.contains(next) || !byTag.contains(next)) continue;
+                    seen.insert(next);
+                    const auto at = byTag.value(next);
+                    chain.append(outbounds[at]);
+                    pending << dialers[at];
+                }
+                if (chain.size() == 1) {
+                    xrayOutbound(out, index);
+                    continue;
+                }
+                // Only the outbounds go: with no routing Xray sends everything to the first one, the head of the chain.
+                auto ent = Configs::ProfilesRepo::NewProfile("custom");
+                ent->Custom()->type = Configs::Custom::CustomXrayFullConfig;
+                ent->Custom()->config = QJsonObject2QString(QJsonObject{{"outbounds", chain}}, false);
+                if (!tag.isEmpty()) ent->Custom()->name = tag;
+                accept(ent, true, {}, [&] { return xraySource(tag, index); });
             }
         }
 

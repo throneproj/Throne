@@ -43,6 +43,9 @@ namespace Configs {
     // Routes every leg of an Xray outbound through the outbound tagged tag, the XHTTP download leg included.
     void SetXrayDialerProxy(QJsonObject& outbound, const QString& tag);
 
+    // The tags of the outbounds an Xray outbound dials through, its XHTTP download leg included.
+    QStringList XrayDialerProxyTags(const QJsonObject& outbound);
+
     // Binds the XHTTP download leg of an Xray outbound to iface unless it names an interface of its own.
     void BindXrayDownloadLeg(QJsonObject& outbound, const QString& iface);
 
