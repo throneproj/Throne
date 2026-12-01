@@ -7,12 +7,14 @@
 #include <memory>
 
 #include "include/database/entities/IpList.h"
+#include "include/scanner/ScanManager.h"
 
 namespace Configs {
     class Profile;
 }
 
 class QLabel;
+class QLineEdit;
 class QProgressBar;
 class QPushButton;
 class QTimer;
@@ -42,7 +44,10 @@ private:
     int runId = 0;
     QString startError;
     QElapsedTimer clock;
-    QList<Configs::IpListEntry> shownHits;
+    // In row order: hits outside the node filter last.
+    QList<Scanner::WarpHit> shownHits;
+    Scanner::NodeFilter nodeFilter;
+    Scanner::NodeFilter shownFilter;
     bool selectionByUser = false;
     bool populating = false;
 
@@ -52,6 +57,7 @@ private:
     QProgressBar *progressBar;
     QLabel *foundLabel;
     QLabel *noticeLabel;
+    QLineEdit *filterEdit;
     QTreeWidget *resultsView;
     QLabel *placeholderLabel;
     QPushButton *runButton;
@@ -66,7 +72,9 @@ private:
 
     void refresh();
 
-    void showHits(const QList<Configs::IpListEntry> &hits);
+    void showHits(const QList<Scanner::WarpHit> &hits);
+
+    void filterChanged();
 
     void runClicked();
 

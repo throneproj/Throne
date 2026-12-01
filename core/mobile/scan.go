@@ -123,6 +123,7 @@ type scanURLTestResult struct {
 	OutboundTag string `json:"outbound_tag"`
 	LatencyMs   int32  `json:"latency_ms"`
 	Error       string `json:"error"`
+	Colo        string `json:"colo"`
 }
 
 type scanVPNStatus struct {
@@ -411,7 +412,7 @@ func ScanURLTest(platform PlatformInterface, sessionID string, request *TestRequ
 		session.RecordURL(labelOf[result.Tag], result.Duration, result.Error)
 	}
 	results := probe.BatchURLTestTo(scanCtx, env.Box, env.Tags, request.URL, int(request.MaxConcurrency),
-		warmLatency, milliseconds(request.TimeoutMs), publish)
+		warmLatency, milliseconds(request.TimeoutMs), request.TraceColo, publish)
 	if scanCtx.Err() == nil && egressLost() {
 		return "", scan.ErrEgressLost
 	}
@@ -436,6 +437,7 @@ func ScanURLTest(platform PlatformInterface, sessionID string, request *TestRequ
 			OutboundTag: env.Tags[idx],
 			LatencyMs:   int32(data.Duration.Milliseconds()),
 			Error:       errText,
+			Colo:        data.Colo,
 		})
 	}
 	// A snapshot before the box closes, as StartURLTest takes it.

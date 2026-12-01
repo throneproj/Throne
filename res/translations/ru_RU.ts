@@ -4950,6 +4950,26 @@ Close without saving?</source>
         <source>Search again</source>
         <translation>Искать снова</translation>
     </message>
+    <message>
+        <source>Nodes, e.g. FRA or !DME</source>
+        <translation>Узлы, например FRA или !DME</translation>
+    </message>
+    <message>
+        <source>Endpoints outside the filter turn gray and the search goes on.</source>
+        <translation>Конечные точки вне фильтра становятся серыми, а поиск продолжается.</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Узел</translation>
+    </message>
+    <message>
+        <source>Every endpoint found is outside the node filter</source>
+        <translation>Все найденные конечные точки вне фильтра узлов</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Фильтр</translation>
+    </message>
 </context>
 <context>
     <name>DnsServerListEdit</name>

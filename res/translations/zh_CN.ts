@@ -4900,6 +4900,26 @@ Close without saving?</source>
         <source>Search again</source>
         <translation>再次搜索</translation>
     </message>
+    <message>
+        <source>Nodes, e.g. FRA or !DME</source>
+        <translation>节点，例如 FRA 或 !DME</translation>
+    </message>
+    <message>
+        <source>Endpoints outside the filter turn gray and the search goes on.</source>
+        <translation>不符合筛选条件的端点显示为灰色，搜索继续进行。</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>节点</translation>
+    </message>
+    <message>
+        <source>Every endpoint found is outside the node filter</source>
+        <translation>找到的端点都不符合节点筛选条件</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>筛选</translation>
+    </message>
 </context>
 <context>
     <name>DnsServerListEdit</name>

@@ -112,6 +112,13 @@ namespace Scanner {
             return error.contains(QStringLiteral("test aborted")) || error.contains(QStringLiteral("context canceled"));
         }
 
+        // A colo is three letters; anything else from the core is dropped.
+        QString warpWorkerNode(const QString &colo) {
+            if (colo.size() != 3) return {};
+            const bool letters = std::all_of(colo.cbegin(), colo.cend(), [](QChar c) { return c >= u'A' && c <= u'Z'; });
+            return letters ? colo : QString();
+        }
+
         bool warpWorkerIsIpv6(const QString &address) {
             return address.contains(QLatin1Char(':'));
         }
@@ -200,6 +207,16 @@ namespace Scanner {
         state.stopping = stop_.load();
         if (searching_.load()) state.tested = budgetCursor();
         return state;
+    }
+
+    void WarpWorker::SetNodeFilter(const NodeFilter &filter) {
+        QMutexLocker locker(&mutex_);
+        nodeFilter_ = filter;
+    }
+
+    NodeFilter WarpWorker::nodeFilter() const {
+        QMutexLocker locker(&mutex_);
+        return nodeFilter_;
     }
 
     void WarpWorker::run() {
@@ -713,9 +730,10 @@ namespace Scanner {
         request.test = std::move(req);
         // One cold request: the latency stored is the handshake's, so a warm-up only costs time.
         request.warm_latency = false;
+        request.trace_colo = true;
 
-        // The whole batch runs at once, so one handshake, one request and one startup bound it.
-        const qint64 timeout = kWarpWorkerTunnelHandshakeMs + requestMs + kWarpWorkerTunnelStartupMs +
+        // The whole batch runs at once, so one handshake, one request, one colo trace and one startup bound it.
+        const qint64 timeout = kWarpWorkerTunnelHandshakeMs + 2 * qint64(requestMs) + kWarpWorkerTunnelStartupMs +
                                Configs::DnsTunnelStartupAllowanceMs(base_) + kWarpWorkerRpcSlackMs;
         bool ok = false;
         QString coreError;
@@ -733,8 +751,11 @@ namespace Scanner {
             if (index < 0 || index >= batch.size() || reported.contains(index)) continue;
             reported.insert(index);
             const auto error = warpWorkerText(item.error.value());
-            if (error.isEmpty()) confirmed << batch[index];
-            else if (warpWorkerIsAborted(error)) aborted = true;
+            if (error.isEmpty()) {
+                auto candidate = batch[index];
+                candidate.node = warpWorkerNode(warpWorkerText(item.colo.value()));
+                confirmed << candidate;
+            } else if (warpWorkerIsAborted(error)) aborted = true;
             else unconfirmed_ << batch[index];
         }
         for (auto it = build.tag2target.cbegin(); it != build.tag2target.cend(); ++it) {
@@ -746,44 +767,61 @@ namespace Scanner {
 
     void WarpWorker::storeConfirmed(const QList<Candidate> &confirmed) {
         if (confirmed.isEmpty()) return;
-        for (const auto &candidate : confirmed) {
-            if (!confirmedAddresses_.contains(candidate.address)) {
-                confirmedAddresses_.insert(candidate.address);
-                lastConfirmMs_ = elapsedMs();
-            }
+        const qint64 now = elapsedMs();
+        QList<Candidate> stamped;
+        stamped.reserve(confirmed.size());
+        for (auto candidate : confirmed) {
+            confirmedAddresses_.insert(candidate.address);
+            candidate.confirmedMs = now;
+            stamped << candidate;
         }
         pushLog(ScanManager::tr("Confirmed %n endpoint(s)", nullptr, static_cast<int>(confirmed.size())));
-        addHits(confirmed);
+        addHits(stamped);
     }
 
     void WarpWorker::addHits(const QList<Candidate> &confirmed) {
         for (const auto &candidate : confirmed) {
             const auto it = std::find_if(hits_.begin(), hits_.end(),
                                          [&candidate](const Candidate &hit) { return hit.address == candidate.address; });
-            if (it == hits_.end()) hits_ << candidate;
-            else if (better(candidate, *it)) *it = candidate;
+            if (it == hits_.end()) {
+                hits_ << candidate;
+            } else if (better(candidate, *it)) {
+                const qint64 firstMs = it->confirmedMs;
+                *it = candidate;
+                it->confirmedMs = firstMs;
+            }
         }
         std::stable_sort(hits_.begin(), hits_.end(), &WarpWorker::better);
-        QList<Configs::IpListEntry> entries;
-        entries.reserve(hits_.size());
-        for (const auto &hit : std::as_const(hits_)) entries << entryOf(hit);
+        QList<WarpHit> hits;
+        hits.reserve(hits_.size());
+        for (const auto &hit : std::as_const(hits_)) hits << hitOf(hit);
         {
             QMutexLocker locker(&mutex_);
-            live_.found = static_cast<int>(entries.size());
-            live_.hits = std::move(entries);
+            live_.found = static_cast<int>(hits.size());
+            live_.hits = std::move(hits);
         }
         if (hooks_.results) hooks_.results();
     }
 
+    // The filter can change mid-run, so hits outside it are counted out on every check.
     bool WarpWorker::stopRuleMet() const {
-        if (confirmedAddresses_.size() >= kWarpWorkerStopAfter) return true;
+        const auto filter = nodeFilter();
+        int usable = 0;
+        qint64 lastUsableMs = -1;
+        for (const auto &hit : hits_) {
+            if (!NodePasses(filter, hit.node)) continue;
+            ++usable;
+            lastUsableMs = std::max(lastUsableMs, hit.confirmedMs);
+        }
+        if (usable >= kWarpWorkerStopAfter) return true;
         const qint64 elapsed = elapsedMs();
         if (elapsed >= kWarpWorkerBudgetMs) return true;
+        // A hit outside the filter still shows the fast pace works here.
         if (!slow_ && confirmedAddresses_.isEmpty() &&
             (elapsed >= kWarpWorkerFastPassMs || unconfirmed_.size() >= kWarpWorkerFastDataFailures))
             return true;
         // Quiet only once every handshake winner has had its data check.
-        return lastConfirmMs_ >= 0 && pending_.isEmpty() && elapsed - lastConfirmMs_ >= kWarpWorkerQuietMs;
+        return lastUsableMs >= 0 && pending_.isEmpty() && elapsed - lastUsableMs >= kWarpWorkerQuietMs;
     }
 
     qint64 WarpWorker::elapsedMs() const {
@@ -1017,12 +1055,13 @@ namespace Scanner {
         return static_cast<int>(std::lround(100.0 * std::max(0, candidate.sent - candidate.answered) / candidate.sent));
     }
 
-    Configs::IpListEntry WarpWorker::entryOf(const Candidate &candidate) {
-        Configs::IpListEntry entry;
-        entry.cidr = candidate.address;
-        entry.port = candidate.port;
-        entry.latencyMs = std::max(candidate.handshakeMs, 0);
-        entry.lossPct = lossPct(candidate);
-        return entry;
+    WarpHit WarpWorker::hitOf(const Candidate &candidate) {
+        WarpHit hit;
+        hit.entry.cidr = candidate.address;
+        hit.entry.port = candidate.port;
+        hit.entry.latencyMs = std::max(candidate.handshakeMs, 0);
+        hit.entry.lossPct = lossPct(candidate);
+        hit.node = candidate.node;
+        return hit;
     }
 } // namespace Scanner

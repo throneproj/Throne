@@ -45,6 +45,9 @@ type TestRequest struct {
 	ServiceChecks string
 	SkipIPInfo    bool
 
+	// ScanURLTest: when the URL's answer has no CF-RAY, ask Cloudflare's trace for the colo.
+	TraceColo bool
+
 	tags            []string
 	xrayFullConfigs []string
 	vpnEndpointTags []string

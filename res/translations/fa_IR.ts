@@ -474,6 +474,26 @@
         <source>Search again</source>
         <translation>جستجوی دوباره</translation>
     </message>
+    <message>
+        <source>Nodes, e.g. FRA or !DME</source>
+        <translation>گره‌ها، مثلاً FRA یا !DME</translation>
+    </message>
+    <message>
+        <source>Endpoints outside the filter turn gray and the search goes on.</source>
+        <translation>نقاط پایانی بیرون از فیلتر خاکستری می‌شوند و جستجو ادامه می‌یابد.</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>گره</translation>
+    </message>
+    <message>
+        <source>Every endpoint found is outside the node filter</source>
+        <translation>همهٔ نقاط پایانی پیداشده بیرون از فیلتر گره‌ها هستند</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>فیلتر</translation>
+    </message>
 </context>
 <context>
     <name>DnsServerListEdit</name>

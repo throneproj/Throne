@@ -38,6 +38,8 @@ namespace Scanner {
 
         [[nodiscard]] QString SessionId() const override { return sessionId_; }
 
+        void SetNodeFilter(const NodeFilter &filter) override;
+
     private:
         struct Target {
             QString address;
@@ -53,6 +55,9 @@ namespace Scanner {
             int sent = 0;
             int answered = 0;
             int handshakeMs = 0;
+            // Set by the data check.
+            QString node;
+            qint64 confirmedMs = -1;
         };
 
         // One /24, a smaller IPv4 range, or an IPv6 prefix sampled at random.
@@ -102,6 +107,7 @@ namespace Scanner {
         QString dataCheck(const QList<Candidate> &batch, QList<Candidate> &confirmed);
         void storeConfirmed(const QList<Candidate> &confirmed);
         void addHits(const QList<Candidate> &confirmed);
+        [[nodiscard]] NodeFilter nodeFilter() const;
         [[nodiscard]] bool stopRuleMet() const;
         [[nodiscard]] qint64 elapsedMs() const;
         [[nodiscard]] quint64 budgetCursor() const;
@@ -127,7 +133,7 @@ namespace Scanner {
 
         static bool better(const Candidate &a, const Candidate &b);
         static int lossPct(const Candidate &candidate);
-        static Configs::IpListEntry entryOf(const Candidate &candidate);
+        static WarpHit hitOf(const Candidate &candidate);
 
         const QString sessionId_;
         const ScanRunHooks hooks_;
@@ -152,8 +158,8 @@ namespace Scanner {
         QSet<QString> dataChecked_;
         // The best confirmation of each address, best first.
         QList<Candidate> hits_;
+        // Hits outside the node filter included: any of them proves data flows on this network.
         QSet<QString> confirmedAddresses_;
-        qint64 lastConfirmMs_ = -1;
         qint64 networkUpAtMs_ = -1;
         // Budget spent when the search ended.
         qint64 searchMs_ = 0;
@@ -172,5 +178,6 @@ namespace Scanner {
 
         mutable QMutex mutex_;
         ScanLiveState live_;
+        NodeFilter nodeFilter_;
     };
 } // namespace Scanner

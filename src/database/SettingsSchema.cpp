@@ -241,6 +241,7 @@ namespace Configs::SettingsSchema {
                 {"warp_api_tls_fragment", &SettingsValues::warp_api_tls_fragment},
                 {"warp_api_tls_record_fragment", &SettingsValues::warp_api_tls_record_fragment},
                 {"warp_api_tls_fragment_fallback_delay", &SettingsValues::warp_api_tls_fragment_fallback_delay},
+                {"warp_finder_node_filter", &SettingsValues::warp_finder_node_filter},
                 {"hk_mw", &SettingsValues::hotkey_mainwindow, Host},
                 {"hk_group", &SettingsValues::hotkey_group, Host},
                 {"hk_route", &SettingsValues::hotkey_route, Host},

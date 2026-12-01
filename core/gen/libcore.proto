@@ -100,6 +100,8 @@ message URLTestResp {
   optional string error = 3 [default = ""];
   // Failed because the local network did, so the error says nothing about the server.
   optional bool inconclusive = 4 [default = false];
+  // ScanURLTest only: the Cloudflare data center that served the request, e.g. "FRA"; empty when unknown.
+  optional string colo = 5 [default = ""];
 }
 
 message TestReq {
@@ -684,6 +686,8 @@ message ScanURLTestRequest {
   optional bool warm_latency = 4 [default = true];
   reserved 5;
   reserved "body_bytes";
+  // When the test URL's answer carries no CF-RAY, one more request asks Cloudflare's trace for the colo.
+  optional bool trace_colo = 6 [default = false];
 }
 
 message ScanCheckNetworkRequest {

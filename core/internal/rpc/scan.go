@@ -172,7 +172,7 @@ func (s *server) ScanURLTest(ctx context.Context, in *gen.ScanURLTestRequest) (*
 		session.RecordURL(labelOf[result.Tag], result.Duration, result.Error)
 	}
 	results := probe.BatchURLTestTo(scanCtx, env.Box, env.Tags, test.GetUrl(), int(test.GetMaxConcurrency()),
-		in.GetWarmLatency(), milliseconds(test.GetTestTimeoutMs()), publish)
+		in.GetWarmLatency(), milliseconds(test.GetTestTimeoutMs()), in.GetTraceColo(), publish)
 	if scanCtx.Err() == nil && egressLost() {
 		return nil, scan.ErrEgressLost
 	}
@@ -194,6 +194,7 @@ func (s *server) ScanURLTest(ctx context.Context, in *gen.ScanURLTestRequest) (*
 			OutboundTag: To(env.Tags[idx]),
 			LatencyMs:   To(int32(data.Duration.Milliseconds())),
 			Error:       To(errStr),
+			Colo:        To(data.Colo),
 		})
 	}
 	out := &gen.TestResp{Results: res}

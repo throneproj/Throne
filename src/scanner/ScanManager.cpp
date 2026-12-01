@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QTimer>
 
 #include <algorithm>
@@ -107,6 +108,29 @@ namespace Scanner {
             return ids;
         }
     } // namespace
+
+    NodeFilter ParseNodeFilter(const QString &text) {
+        static const QRegularExpression separators(QStringLiteral("[\\s,;]+"));
+        NodeFilter filter;
+        for (auto word : text.toUpper().split(separators, Qt::SkipEmptyParts)) {
+            const bool exclude = word.startsWith(u'!');
+            while (word.startsWith(u'!')) word.remove(0, 1);
+            if (word.isEmpty()) continue;
+            auto &words = exclude ? filter.exclude : filter.include;
+            if (!words.contains(word)) words << word;
+        }
+        return filter;
+    }
+
+    bool NodePasses(const NodeFilter &filter, const QString &node) {
+        if (!filter.isActive()) return true;
+        // As with country filters, an exclude cannot vouch for a node nobody saw.
+        if (node.isEmpty()) return false;
+        const auto matches = [&node](const QStringList &words) {
+            return std::any_of(words.cbegin(), words.cend(), [&node](const QString &word) { return node.startsWith(word); });
+        };
+        return (filter.include.isEmpty() || matches(filter.include)) && !matches(filter.exclude);
+    }
 
     ScanManager::ScanManager(QObject *parent) : QObject(parent) {
         scanManagerDeleteDetached(Configs::dataManager->ipListsRepo->OrphanedIpLists(), true);
@@ -320,16 +344,21 @@ namespace Scanner {
         emit scansChanged();
     }
 
-    int ScanManager::StartWarpFinder(std::shared_ptr<Configs::Profile> base, QString *error) {
+    int ScanManager::StartWarpFinder(std::shared_ptr<Configs::Profile> base, const NodeFilter &nodeFilter, QString *error) {
         auto copy = CloneWarpScanBase(base, error);
         if (copy == nullptr) return 0;
         auto seeds = scanManagerWarpSeeds(WarpCarrier(*copy) == QLatin1String("masque"));
         const int id = nextFinderId--;
         const auto worker = std::make_shared<WarpWorker>(id, std::move(copy), std::move(seeds), hooksFor(id));
+        worker->SetNodeFilter(nodeFilter);
         workers.insert(id, worker);
         emit statusChanged(id);
         worker->Start();
         return id;
+    }
+
+    void ScanManager::SetWarpFinderNodeFilter(int id, const NodeFilter &nodeFilter) {
+        if (const auto worker = workers.value(id); id < 0 && worker != nullptr) worker->SetNodeFilter(nodeFilter);
     }
 
     void ScanManager::ForgetWarpFinder(int id) {
