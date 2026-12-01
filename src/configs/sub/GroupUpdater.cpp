@@ -1355,7 +1355,9 @@ namespace Subscription {
                 if (!restore(id)) continue;
                 if (const auto ent = profilesRepo->GetProfile(id); ent != nullptr) workingNames << ent->outbound->DisplayTypeAndName();
             }
-            // Deleted profiles leave the pins and the custom arrangement; the rest keep their order there.
+            // The subscription's order becomes the arrangement, otherwise a saved one would hold every arrival back at the end.
+            // Pins stay the user's: deleted ones drop out, the rest keep their place above it.
+            group->custom_order = group->profiles;
             group->NormalizePins();
             if (!outcome.kept.isEmpty() || !keptWorking.isEmpty()) groupsRepo->Save(group);
 

@@ -159,7 +159,7 @@ namespace Configs
         // Members; while a kept sort runs, in its order.
         QList<int> profiles;
         // The manual arrangement of the members, pinned ones included: unsorted rows follow it, members it lacks go last.
-        // Starting a kept sort saves the arrangement here for RestoreOriginalOrder.
+        // Starting a kept sort saves the arrangement here for RestoreOriginalOrder; a subscription refresh resets it to the subscription's order.
         QList<int> custom_order;
         // Shown first, in this order, whatever the sort; each keeps its place in the arrangement for when it is unpinned.
         QList<int> pinned;
