@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QCheckBox>
+#include <QPointer>
 #include <QWidget>
 #include "profile_editor.h"
 #include "ui_edit_socks.h"
@@ -24,7 +26,11 @@ public:
 
     QString lockedAddressText() override;
 
+    QWidget *commonRowWidget() override;
+
 private:
     Ui::EditSocks *ui;
+    // Lives in the dialog's Common box, so it can be destroyed before this editor.
+    QPointer<QCheckBox> useGateway;
     std::shared_ptr<Configs::Profile> ent;
 };

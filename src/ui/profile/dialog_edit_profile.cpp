@@ -331,11 +331,15 @@ void DialogEditProfile::mountEditor(QWidget *widget, ProfileEditor *editor) {
     innerWidget = widget;
     innerEditor = editor;
 
+    auto *commonRow = editor->commonRowWidget();
+    if (commonRow != nullptr) ui->gridLayout_2->addWidget(commonRow, 4, 1);
+
     const auto innerTabOrder = collectTabOrder(this, widget);
-    if (!innerTabOrder.isEmpty() && innerTabOrderIndex >= 0 && innerTabOrderIndex <= outerTabOrder.size()) {
+    if ((!innerTabOrder.isEmpty() || commonRow != nullptr) && innerTabOrderIndex >= 0 && innerTabOrderIndex <= outerTabOrder.size()) {
         auto tabOrder = outerTabOrder.mid(0, innerTabOrderIndex);
         tabOrder.append(innerTabOrder);
         tabOrder.append(outerTabOrder.mid(innerTabOrderIndex));
+        if (commonRow != nullptr) tabOrder.insert(tabOrder.indexOf(ui->port) + 1, commonRow);
         rebuildTabOrder(tabOrder);
     }
 
