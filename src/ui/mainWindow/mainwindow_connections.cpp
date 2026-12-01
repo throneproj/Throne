@@ -81,6 +81,7 @@ namespace
         // An unnamed profile shows as its type and address, as in the tray.
         for (const auto& [id, name] : FixProfileDisplayName(mapped)) names.insert(id, name);
         for (const int id : repo->GetProfileIdsByType("extracore")) names.remove(id);
+        for (const int id : repo->GetProfileIdsByType("autoselector")) names.remove(id);
         for (const auto& profile : repo->GetProfileBatch(repo->GetProfileIdsByType("custom")))
             if (UnroutableProfile(profile)) names.remove(profile->id);
 

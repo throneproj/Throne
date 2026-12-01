@@ -454,6 +454,8 @@ namespace Configs {
             }
             if (routeRuleUnroutable(ent))
                 return QCoreApplication::translate("Validation", "Routing rules cannot use \"%1\": extra core profiles and full configs are not supported. Pick another outbound.").arg(name);
+            if (ent->type == "autoselector")
+                return QCoreApplication::translate("Validation", "Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.");
             if (ent->type != "chain") return {};
             const auto chain = ent->Chain();
             if (chain == nullptr || chain->list.isEmpty())

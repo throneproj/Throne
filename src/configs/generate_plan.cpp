@@ -220,6 +220,11 @@ namespace Configs {
                     ctx.error = "Outbounds used in routing profile cannot use an extra core or be a custom full config";
                     return;
                 }
+                // Only rules saved before the editor refused selectors, or raw routes, get here.
+                if (neededEnt->type == "autoselector") {
+                    ctx.error = QCoreApplication::translate("Validation", "Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.");
+                    return;
+                }
                 QList<int> hopIDs;
                 if (neededEnt->type == "chain") {
                     auto chain = neededEnt->Chain();

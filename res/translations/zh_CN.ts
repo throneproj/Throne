@@ -15490,6 +15490,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>路由规则不能使用链“%1”：它包含自动选择器，所以只能被启动。选择其它出站（配置档）。</translation>
     </message>
     <message>
+        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
+        <translation>自动选择器配置档不能用作路由规则出站。它们本身太重，无法用作辅助出站。</translation>
+    </message>
+    <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>
         <translation>不是有效的正则表达式： %1 (位于字符 %2)。</translation>
     </message>

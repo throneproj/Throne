@@ -82,6 +82,9 @@ namespace RouteEditor {
 
             ProfileCache next;
             for (const auto& [id, name] : Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped()) next.names.insert(id, displayName(id, name));
+            // A selector moves between servers on its own, so a rule cannot pin traffic to it; existing rules still show its name.
+            const auto selectorIDs = Configs::dataManager->profilesRepo->GetProfileIdsByType(QStringLiteral("autoselector"));
+            const QSet<int> selectors(selectorIDs.cbegin(), selectorIDs.cend());
             for (const int groupId : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
                 const auto group = Configs::dataManager->groupsRepo->GetGroup(groupId);
                 if (group == nullptr) continue;
@@ -89,7 +92,7 @@ namespace RouteEditor {
                     const auto it = next.names.constFind(profileId);
                     if (it == next.names.cend()) continue;
                     const QString label = QStringLiteral("[%1] %2").arg(group->name, it.value());
-                    next.choices.append({label, profileId});
+                    if (!selectors.contains(profileId)) next.choices.append({label, profileId});
                     if (!next.labels.contains(profileId)) next.labels.insert(profileId, label);
                 }
             }

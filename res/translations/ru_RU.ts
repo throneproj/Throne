@@ -15606,6 +15606,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>В правилах маршрутизации нельзя использовать цепочку &quot;%1&quot;: в ней есть автовыбор, поэтому ее можно только запустить. Выберите другой outbound.</translation>
     </message>
     <message>
+        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
+        <translation>Профили автовыбора нельзя использовать как outbound правила маршрутизации. Они по своей природе слишком тяжелые для вспомогательных outbound.</translation>
+    </message>
+    <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>
         <translation>Некорректное регулярное выражение: %1 (символ %2).</translation>
     </message>
