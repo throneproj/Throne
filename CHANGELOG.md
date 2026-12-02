@@ -1,3 +1,17 @@
+#### 1.4.6
+
+* Allow custom Xray configs as routing rule outbounds
+* Allow importing and moving profiles into subscription groups
+* Allow reordering profile list columns
+* Add a network gateway option to SOCKS profiles
+* Bring back the Quick Lists tab in the route editor
+* Improve Find WARP endpoint and profile tests
+* Keep the subscription's profile order on refresh
+* Keep dialerProxy chains when importing an Xray config
+* Fix a startup crash on Windows PCs without AVX
+* Update sing-box
+* Fixes and Improvements
+
 #### 1.4.5
 
 * Add Find WARP endpoint **1**
