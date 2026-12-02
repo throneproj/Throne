@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"ThroneCore/internal/pfctl"
@@ -220,7 +221,7 @@ func retryRelease(gen int) {
 
 // dropMissingServicesLocked forgets services deleted or renamed since they were pointed, which no retry can put back.
 func dropMissingServicesLocked() {
-	output, err := shell.Exec("/usr/sbin/networksetup", "-listnetworkserviceorder").ReadOutput()
+	output, err := networksetup("-listnetworkserviceorder").ReadOutput()
 	if err != nil {
 		return
 	}
@@ -316,23 +317,13 @@ func pointLocked(service string) error {
 	return setDNSServers(service, []string{Address})
 }
 
-// restoreLocked reads the servers back: only what networksetup reports afterwards proves the change was committed.
 func restoreLocked(service string) error {
-	previous := owned.Services[service]
 	var err error
 	for attempt := range restoreAttempts {
 		if attempt > 0 {
 			time.Sleep(restoreAttemptGap)
 		}
-		if err = setDNSServers(service, previous); err != nil {
-			continue
-		}
-		var current []string
-		if current, err = dnsServers(service); err != nil {
-			continue
-		}
-		if !slices.Equal(current, previous) {
-			err = E.New("the servers read back as [", strings.Join(current, " "), "]")
+		if err = putBack(service, owned.Services[service]); err != nil {
 			continue
 		}
 		delete(owned.Services, service)
@@ -344,6 +335,23 @@ func restoreLocked(service string) error {
 	return err
 }
 
+// putBack reads the servers back: only what networksetup reports afterwards proves the change was committed,
+// and a service whose pointing failed still holds its servers even when this set fails too.
+func putBack(service string, previous []string) error {
+	setErr := setDNSServers(service, previous)
+	current, err := dnsServers(service)
+	if err == nil && slices.Equal(current, previous) {
+		return nil
+	}
+	if setErr != nil {
+		return setErr
+	}
+	if err != nil {
+		return err
+	}
+	return E.New("the servers read back as [", strings.Join(current, " "), "]")
+}
+
 // restoreStaleLocked replays the record of a dead core and returns the services it could not put back.
 func restoreStaleLocked() map[string][]string {
 	var leftovers map[string][]string
@@ -353,7 +361,7 @@ func restoreStaleLocked() map[string][]string {
 			return nil
 		}
 		for service, previous := range stored.Services {
-			if err = setDNSServers(service, previous); err != nil {
+			if err = putBack(service, previous); err != nil {
 				log.Println("system DNS: restore", service+":", err)
 				continue
 			}
@@ -651,7 +659,7 @@ type networkService struct {
 
 // listServices includes disabled services, which can be enabled while the Tun runs, and skips deviceless ones such as other VPNs.
 func listServices() ([]networkService, error) {
-	output, err := shell.Exec("/usr/sbin/networksetup", "-listnetworkserviceorder").ReadOutput()
+	output, err := networksetup("-listnetworkserviceorder").ReadOutput()
 	if err != nil {
 		return nil, err
 	}
@@ -665,7 +673,7 @@ func listServices() ([]networkService, error) {
 }
 
 func dnsServers(service string) ([]string, error) {
-	output, err := shell.Exec("/usr/sbin/networksetup", "-getdnsservers", service).ReadOutput()
+	output, err := networksetup("-getdnsservers", service).ReadOutput()
 	if err != nil {
 		return nil, err
 	}
@@ -686,9 +694,16 @@ func setDNSServers(service string, servers []string) error {
 	if len(servers) == 0 {
 		args = append(args, "Empty")
 	}
-	// networksetup commits through configd; only its plist backup needs root, so its "Permission denied" is noise.
-	output, err := shell.Exec("/usr/sbin/networksetup", args...).Read()
+	output, err := networksetup(args...).Read()
 	return withOutput(err, output)
+}
+
+// networksetup runs with root as its real user too, as under sudo: it judges the real user, which a setuid core keeps,
+// and it may refuse that user as not an admin; its plist backup also runs through a shell that drops to the real user.
+func networksetup(args ...string) *shell.Shell {
+	command := shell.Exec("/usr/sbin/networksetup", args...)
+	command.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 0, Gid: 0}}
+	return command
 }
 
 func withOutput(err error, output string) error {
