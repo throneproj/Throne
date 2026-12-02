@@ -100,7 +100,8 @@ func (b *pfBackend) arm() error {
 	if err = checkMainRuleset(); err != nil {
 		return err
 	}
-	// pf states bypass rule evaluation; a replacing guard keeps them (the API pass's) only if its predecessor never stopped blocking.
+	// pf states bypass rule evaluation; a replacing guard keeps them (the API pass's and Throne's flows) only if its predecessor
+	// never stopped blocking. A flush also ends Throne's live TCP flows, since S/SA never picks a connection up mid-stream.
 	if !b.cfg.KeepStates || !liveGuardAnchor(b.id) {
 		if _, err = pfctl.Run(nil, "-F", "states"); err != nil {
 			return newError(CodeInternal, "flush the pf states: %w", err)
@@ -246,26 +247,32 @@ func pfRuleset(cfg *config, tuns []string) string {
 	for _, tun := range tuns {
 		add("pass out quick on %s all no state", tun)
 	}
-	// pf ignores group on non-TCP/UDP packets and on fragments: proto and the port range keep both off this rule.
-	add("pass out quick proto { tcp udp } from any to any port 0:65535 group %d no state", GID)
 	add("pass out quick inet proto udp from any port 68 to any port 67 no state")
 	add("pass out quick inet6 proto udp from any port 546 to any port 547 no state")
 	add("pass out quick inet6 proto 58 all icmp6-type { 130 131 132 133 134 135 136 137 143 } no state")
 	add("pass out quick inet proto 2 from any to 224.0.0.0/4 no state")
-	if cfg.APIPort != 0 {
-		// The state an inbound connection creates carries the API's replies past the final block.
-		add("pass in quick proto tcp from any to any port %d keep state", cfg.APIPort)
-	}
+	// A group match looks the socket up under pf's global lock, against XNU's pcb lock order (#2217): states confine it
+	// to a flow's first packet, S/SA, checked before the group, keeps it off every other TCP packet, and every rule
+	// that passes without one sits ahead of the group rules.
+	// pf ignores group on non-TCP/UDP packets and on fragments: proto and a port clause keep both off these rules.
 	if cfg.AllowLAN {
 		var ports []string
 		for _, port := range lanDNSPorts {
 			ports = append(ports, strconv.Itoa(int(port)))
 		}
-		lan4, lan6 := pfHosts(lanPrefixes4), pfHosts(lanPrefixes6)
-		add("block drop out quick inet proto { tcp udp } from any to { %s } port { %s }", lan4, strings.Join(ports, " "))
-		add("block drop out quick inet6 proto { tcp udp } from any to { %s } port { %s }", lan6, strings.Join(ports, " "))
-		add("pass out quick inet from any to { %s } no state", lan4)
-		add("pass out quick inet6 from any to { %s } no state", lan6)
+		dnsPorts := strings.Join(ports, " ")
+		for _, lan := range []struct{ af, hosts string }{{"inet", pfHosts(lanPrefixes4)}, {"inet6", pfHosts(lanPrefixes6)}} {
+			add("pass out quick %s proto tcp from any to { %s } port { %s } group %d flags S/SA keep state", lan.af, lan.hosts, dnsPorts, GID)
+			add("pass out quick %s proto udp from any to { %s } port { %s } group %d keep state", lan.af, lan.hosts, dnsPorts, GID)
+			add("block drop out quick %s proto { tcp udp } from any to { %s } port { %s }", lan.af, lan.hosts, dnsPorts)
+			add("pass out quick %s from any to { %s } no state", lan.af, lan.hosts)
+		}
+	}
+	add("pass out quick proto tcp from any to any port 0:65535 group %d flags S/SA keep state", GID)
+	add("pass out quick proto udp from any to any port 0:65535 group %d keep state", GID)
+	if cfg.APIPort != 0 {
+		// The state an inbound connection creates carries the API's replies past the final block.
+		add("pass in quick proto tcp from any to any port %d keep state", cfg.APIPort)
 	}
 	add("block drop out quick all")
 	return rules.String()
