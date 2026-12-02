@@ -4813,8 +4813,8 @@ Error: %1</source>
         <translation>هیچ سرویسی برای بررسی سرویس‌ها انتخاب نشده است. آن‌ها را در تنظیمات پایه انتخاب کنید.</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>پروکسی بدون خروجی</translation>
+        <source>Bypass WARP</source>
+        <translation>دور زدن WARP</translation>
     </message>
     <message>
         <source>[VPN] %1 rejected its sign-in; it stays down until the profile restarts.</source>
@@ -7757,8 +7757,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>مستقیم</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>پروکسی بدون خروجی</translation>
+        <source>Bypass WARP</source>
+        <translation>دور زدن WARP</translation>
     </message>
     <message>
         <source>Block</source>
@@ -8059,8 +8059,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>%1 خطا</translation>
     </message>
     <message>
-        <source>Only differs from Proxy while an exit is on (Routing Settings &gt; Exit): these sites skip it and leave through the selected profile.</source>
-        <translation>فقط وقتی یک خروجی روشن است با «پروکسی» فرق دارد (تنظیمات مسیریابی &gt; خروجی): این سایت‌ها آن را دور می‌زنند و از طریق نمایهٔ انتخاب‌شده خارج می‌شوند.</translation>
+        <source>Like Proxy, but skips WARP while it is on.</source>
+        <translation>مانند «پروکسی»، اما وقتی WARP روشن است آن را دور می‌زند.</translation>
     </message>
 </context>
 <context>
@@ -8068,10 +8068,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Off: kept in the profile but left out of the config.</source>
         <translation>خاموش: در نمایه می‌ماند اما در پیکربندی نمی‌آید.</translation>
-    </message>
-    <message>
-        <source>No entries. An empty list is left out of the config.</source>
-        <translation>موردی نیست. فهرست خالی در پیکربندی نمی‌آید.</translation>
     </message>
     <message>
         <source>example.com, 10.0.0.0/8, app.exe or ruleset:name</source>

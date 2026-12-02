@@ -9809,8 +9809,8 @@ Error: %1</source>
         <translation>未为服务检查选择任何服务。在“基本设置”中选择它们。</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>无出口代理</translation>
+        <source>Bypass WARP</source>
+        <translation>绕过 WARP</translation>
     </message>
     <message>
         <source>[VPN] %1 rejected its sign-in; it stays down until the profile restarts.</source>
@@ -16486,8 +16486,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>直连</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>无出口代理</translation>
+        <source>Bypass WARP</source>
+        <translation>绕过 WARP</translation>
     </message>
     <message>
         <source>Block</source>
@@ -16788,8 +16788,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>%1 个错误</translation>
     </message>
     <message>
-        <source>Only differs from Proxy while an exit is on (Routing Settings &gt; Exit): these sites skip it and leave through the selected profile.</source>
-        <translation>仅当启用了出口时，才与“代理”模式有所不同（“路由设置 &gt; 出口”）：这些站点会绕过该出口，改由选定的配置档离开。</translation>
+        <source>Like Proxy, but skips WARP while it is on.</source>
+        <translation>与“代理”相同，但在 WARP 开启时绕过 WARP。</translation>
     </message>
 </context>
 <context>
@@ -16797,10 +16797,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Off: kept in the profile but left out of the config.</source>
         <translation>关闭: 保留在配置档中，但排除在配置外。</translation>
-    </message>
-    <message>
-        <source>No entries. An empty list is left out of the config.</source>
-        <translation>无条目。空列表会排除在配置之外。</translation>
     </message>
     <message>
         <source>example.com, 10.0.0.0/8, app.exe or ruleset:name</source>

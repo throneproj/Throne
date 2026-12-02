@@ -2,7 +2,6 @@
 
 #include "include/ui/setting/ProcessPicker.h"
 #include "include/ui/setting/ThemeManager.hpp"
-#include "include/ui/setting/route/RouteEditorWidgets.h"
 
 #include <srslist.h>
 
@@ -370,7 +369,7 @@ namespace QuickListsDetail {
     }
 
     QString noWarpHint() {
-        return QCoreApplication::translate("QuickLists", "Only differs from Proxy while an exit is on (Routing Settings > Exit): these sites skip it and leave through the selected profile.");
+        return QCoreApplication::translate("QuickLists", "Like Proxy, but skips WARP while it is on.");
     }
 
     const QStringList& ruleSetLines() {
@@ -582,7 +581,6 @@ namespace QuickListsDetail {
         std::function<void(const QList<int>&)> onRemove;
         std::function<void(int)> onEdit;
         std::function<void(const QPoint&)> onMenu;
-        QString emptyText;
         int hoverRow = -1;
         bool hoverRemove = false;
 
@@ -715,15 +713,6 @@ namespace QuickListsDetail {
         void leaveEvent(QEvent* event) override {
             setHover(-1, false);
             QListView::leaveEvent(event);
-        }
-
-        void paintEvent(QPaintEvent* event) override {
-            QListView::paintEvent(event);
-            if (model() == nullptr || model()->rowCount() > 0 || emptyText.isEmpty()) return;
-            const auto& m = delegate->metrics(font());
-            QPainter painter(viewport());
-            painter.setPen(themeManager()->tokens.muted);
-            painter.drawText(viewport()->rect().adjusted(m.pad, m.vpad, -m.pad, -m.vpad), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, emptyText);
         }
 
     private:
@@ -932,8 +921,6 @@ struct QuickListEditor::Private {
     // Finds the row again after rules were inserted before it.
     std::shared_ptr<Configs::RouteRule> firstRule;
     QLabel* title = nullptr;
-    RouteEditor::ThenPill* pill = nullptr;
-    QLabel* intro = nullptr;
     QLabel* offNote = nullptr;
     QLabel* rowsNote = nullptr;
     EntryModel* model = nullptr;
@@ -971,14 +958,10 @@ QuickListEditor::QuickListEditor(std::shared_ptr<Configs::RouteProfile> profile,
     auto* header = new QHBoxLayout();
     d->title = makeLabel(this, Tone::Text, false);
     boldFont(d->title, 1.3);
-    d->pill = new RouteEditor::ThenPill(this);
     header->addWidget(d->title);
-    header->addWidget(d->pill);
     header->addStretch(1);
     layout->addLayout(header);
 
-    d->intro = makeLabel(this, Tone::Muted, true);
-    layout->addWidget(d->intro);
     d->offNote = makeLabel(this, Tone::Muted, true, tr("Off: kept in the profile but left out of the config."));
     layout->addWidget(d->offNote);
     d->rowsNote = makeLabel(this, Tone::Muted, true);
@@ -987,7 +970,6 @@ QuickListEditor::QuickListEditor(std::shared_ptr<Configs::RouteProfile> profile,
     d->model = new EntryModel(this);
     d->view = new EntryView(this);
     d->view->setModel(d->model);
-    d->view->emptyText = tr("No entries. An empty list is left out of the config.");
     d->view->onRemove = [this](const QList<int>& rows) { removeEntries(rows); };
     d->view->onEdit = [this](int row) { editEntry(row); };
     d->view->onMenu = [this](const QPoint& pos) { showEntryMenu(pos); };
@@ -1082,12 +1064,8 @@ QWidget* QuickListEditor::revealEntry(const QuickLists::Entry& entry) {
 
 void QuickListEditor::reload(int current, int scroll) {
     const auto list = d->row.list;
-    const auto then = RouteEditor::ThenOfList(list);
     d->title->setText(tr("%1 list").arg(RouteEditor::ListName(list)));
-    d->pill->setPill(RouteEditor::ThenLabel(then), RouteEditor::ToneOf(then));
-    // The pill already says where entries go; only Proxy without exit needs a word on when it differs from Proxy.
-    d->intro->setText(list == Configs::warpBypass ? noWarpHint() : QString());
-    d->intro->setVisible(list == Configs::warpBypass);
+    d->title->setToolTip(list == Configs::warpBypass ? noWarpHint() : QString());
 
     d->offNote->setVisible(d->allOff());
 

@@ -10,7 +10,7 @@
 
 class QuickListEditor;
 
-// The Quick lists tab: Direct, Proxy, Block and Proxy without exit side by side, each editing its list's first run.
+// The Quick lists tab: Direct, Proxy, Block and Bypass WARP side by side, each editing its list's first run.
 class RouteQuickListsPage : public QWidget {
     Q_OBJECT
 

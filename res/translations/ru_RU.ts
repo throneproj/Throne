@@ -9895,8 +9895,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Для проверки сервисов не выбрано ни одного сервиса. Выберите их в «Основных настройках».</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>Прокси без выхода</translation>
+        <source>Bypass WARP</source>
+        <translation>В обход WARP</translation>
     </message>
     <message>
         <source>[VPN] %1 rejected its sign-in; it stays down until the profile restarts.</source>
@@ -16744,8 +16744,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Напрямую</translation>
     </message>
     <message>
-        <source>Proxy without exit</source>
-        <translation>Прокси без выхода</translation>
+        <source>Bypass WARP</source>
+        <translation>В обход WARP</translation>
     </message>
     <message>
         <source>Block</source>
@@ -17046,8 +17046,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Ошибок: %1</translation>
     </message>
     <message>
-        <source>Only differs from Proxy while an exit is on (Routing Settings &gt; Exit): these sites skip it and leave through the selected profile.</source>
-        <translation>Отличается от «Прокси» только при включенном выходе (Настройки маршрутизации &gt; Выход): эти сайты идут в обход него и выходят через выбранный профиль.</translation>
+        <source>Like Proxy, but skips WARP while it is on.</source>
+        <translation>Как «Прокси», но в обход WARP, пока он включен.</translation>
     </message>
 </context>
 <context>
@@ -17055,10 +17055,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Off: kept in the profile but left out of the config.</source>
         <translation>Выключено: остается в профиле, но не попадает в конфигурацию.</translation>
-    </message>
-    <message>
-        <source>No entries. An empty list is left out of the config.</source>
-        <translation>Записей нет. Пустой список не попадает в конфигурацию.</translation>
     </message>
     <message>
         <source>example.com, 10.0.0.0/8, app.exe or ruleset:name</source>
