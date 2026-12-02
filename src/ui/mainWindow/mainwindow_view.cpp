@@ -30,6 +30,7 @@
 #include "include/global/RunningProfiles.hpp"
 #include "include/stats/autoselector/AutoSelectorMonitor.hpp"
 #include "include/sys/KillSwitch.hpp"
+#include "include/ui/app/GuiStartup.h"
 #include "include/ui/setting/Icon.hpp"
 #include "include/ui/stats/dialog_auto_selector.h"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
@@ -51,11 +52,8 @@ namespace {
     }
 }
 
-// Mirrors the language switch in main.cpp; QLocale() alone follows the system, not an explicit setting.
 bool MainWindow::usesTightLabels() const {
-    static const QStringList byLanguageSetting = {"", "en", "zh_CN", "fa_IR", "ru_RU"};
-    const int language = Configs::dataManager->settingsRepo->language;
-    const QString locale = language == 0 ? QLocale().name() : byLanguageSetting.value(language);
+    const QString locale = GuiStartup::TranslationLocale();
     return locale.startsWith("zh") || locale.startsWith("ru");
 }
 
