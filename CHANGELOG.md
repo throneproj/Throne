@@ -7,7 +7,7 @@
 * Bring back the Quick Lists tab in the route editor
 * Improve Find WARP endpoint and profile tests
 * Keep the subscription's profile order on refresh
-* Keep dialerProxy chains when importing an Xray config
+* Keep chains when importing an Xray config
 * Fix a startup crash on Windows PCs without AVX
 * Update sing-box
 * Fixes and Improvements
