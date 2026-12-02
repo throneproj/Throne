@@ -20,21 +20,6 @@
 
 #define ADJUST_SIZE runOnThread([=,this] { adjustSize(); adjustPosition(mainwindow); }, this);
 
-namespace {
-    bool editGroupRunningProfileInherits(const QList<int> &profileIds) {
-        const int startedId = Engine::Lifecycle::ResumeTargetId();
-        if (startedId < 0) return false;
-        QList<int> running;
-        for (const int id : profileIds) {
-            if (id == startedId || Configs::RunningUsesProfile(id)) running << id;
-        }
-        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(running)) {
-            if (profile != nullptr && profile->endpoint.mode == Configs::EndpointSource::Mode::Inherit) return true;
-        }
-        return false;
-    }
-}
-
 DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWidget *parent) : QDialog(parent), ui(new Ui::DialogEditGroup) {
     ui->setupUi(this);
     this->ent = ent;
@@ -44,6 +29,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
 
     connect(ui->type, &QComboBox::currentIndexChanged, this, [=,this](int index) {
         ui->cat_sub->setHidden(index == 0);
+        ui->advanced->setHidden(index == 0);
         ADJUST_SIZE
     });
     form->bind(ui->url, [](const QString &text) {
@@ -68,14 +54,10 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     // A dangling id builds with the global routing profile, so it shows as Global.
     ui->route->setCurrentIndex(std::max(0, ui->route->findData(QVariant(ent->route_id))));
     subOptions = ent->sub_options;
-    endpoint = ent->endpoint;
     connect(ui->advanced, &QPushButton::clicked, this, [this] {
-        auto dialog = new DialogEditGroupAdvanced(subOptions, this->ent->sub_info.server_interval, endpoint, ui->type->currentIndex() == 1,
+        auto dialog = new DialogEditGroupAdvanced(subOptions, this->ent->sub_info.server_interval,
                                                   static_cast<int>(this->ent->Profiles().size()), this);
-        connect(dialog, &QDialog::accepted, this, [this, dialog] {
-            subOptions = dialog->Options();
-            endpoint = dialog->Endpoint();
-        });
+        connect(dialog, &QDialog::accepted, this, [this, dialog] { subOptions = dialog->Options(); });
         connect(dialog, &QDialog::finished, dialog, &QDialog::deleteLater);
         dialog->open();
     });
@@ -297,8 +279,6 @@ void DialogEditGroup::accept() {
     refreshNeeded = ent->id >= 0 && !newUrl.isEmpty() && !ent->archive && !ent->sub_options.SameFilters(subOptions);
     subOptions.hide_card = ui->hide_card->isChecked();
     ent->sub_options = subOptions;
-    restartNeeded = endpoint != ent->endpoint && editGroupRunningProfileInherits(ent->Profiles());
-    ent->endpoint = endpoint;
     const int routeId = ui->route->currentData().toInt();
     if (const auto started = Configs::dataManager->profilesRepo->GetProfile(Engine::Lifecycle::ResumeTargetId());
         ent->id >= 0 && started != nullptr && started->gid == ent->id && Configs::RunningRouteId() >= 0 &&

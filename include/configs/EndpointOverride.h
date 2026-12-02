@@ -27,9 +27,6 @@ namespace Configs
     // What `source` makes a profile dial; Inherit and Own supply nothing.
     EndpointResolution ResolveEndpointSource(const EndpointSource &source);
 
-    // The profile's own source, or its group's while it inherits.
-    EndpointSource EffectiveEndpointSource(const Profile &profile);
-
     // Non-empty when the profile has no single server address an endpoint source could replace.
     QString EndpointOverrideBlocker(const std::shared_ptr<Profile> &profile);
 

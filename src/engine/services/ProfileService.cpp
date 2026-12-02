@@ -264,7 +264,7 @@ namespace Engine::ProfileService {
         if (moved != nullptr) *moved = static_cast<int>(movedIds.size());
 
         Configs::ResortLater(targetGid);
-        // The running config was built with the old group's proxies, routing and endpoint.
+        // The running config was built with the old group's proxies and routing.
         if (auto *engine = host(); engine != nullptr && usedByRunning) engine->noteRestartNeeded(RestartReason::Group);
         for (const int gid : std::as_const(sources)) EngineEvents::SubscriptionGroupChanged(gid, leaving.value(gid));
         EngineEvents::ProfilesChanged(movedIds);

@@ -1648,14 +1648,6 @@ Included: %2</source>
         <translation>高级分组设置</translation>
     </message>
     <message>
-        <source>Server Address</source>
-        <translation>服务器地址</translation>
-    </message>
-    <message>
-        <source>Host or IP address</source>
-        <translation>主机或 IP 地址</translation>
-    </message>
-    <message>
         <source>TLS versions offered when fetching; TLS 1.2 often gets past blocks.</source>
         <translation>获取时提供的 TLS 版本；TLS 1.2 通常能绕过阻挡。</translation>
     </message>
@@ -1804,36 +1796,8 @@ Included: %2</source>
         <translation>使用订阅服务器发送的更新时间间隔（现为 %1 小时）。</translation>
     </message>
     <message>
-        <source>Enter a host name or an IP address, without a port.</source>
-        <translation>输入一个主机名或 IP 地址，不带端口。</translation>
-    </message>
-    <message>
-        <source>Fixed address</source>
-        <translation>固定地址</translation>
-    </message>
-    <message>
         <source>Must be at least 30 minutes, or 0 to keep the default.</source>
         <translation>必须至少 30 分钟，或者 0 表示保持默认值。</translation>
-    </message>
-    <message>
-        <source>Profiles&apos; own addresses</source>
-        <translation>配置档的自身地址</translation>
-    </message>
-    <message>
-        <source>IP list</source>
-        <translation>IP 列表</translation>
-    </message>
-    <message>
-        <source>Missing list</source>
-        <translation>缺少的列表</translation>
-    </message>
-    <message>
-        <source>Profiles connect to %1 (%2).</source>
-        <translation>连接到 %1 的配置档 (%2)。</translation>
-    </message>
-    <message>
-        <source>%1, so profiles use their own addresses.</source>
-        <translation>%1，所以配置档使用它们自身的地址。</translation>
     </message>
     <message>
         <source>Filter</source>
@@ -5209,10 +5173,6 @@ Close without saving?</source>
     <message>
         <source>A dhcp:// resolver cannot fetch the ECH config. Use a udp://, tls:// or https:// address.</source>
         <translation>dhcp:// 解析器无法获取 ECH 配置。请使用 udp://、tls:// 或 https:// 地址。</translation>
-    </message>
-    <message>
-        <source>Inherit from group</source>
-        <translation>从分组中继承</translation>
     </message>
     <message>
         <source>Own address</source>
@@ -10242,10 +10202,6 @@ Error: %2</source>
     <message>
         <source>Skipped testing %1: %2</source>
         <translation>跳过了正在测试的 %1: %2</translation>
-    </message>
-    <message>
-        <source>the group&apos;s fixed address</source>
-        <translation>该分组的固定地址</translation>
     </message>
     <message>
         <source>The IP list no longer exists</source>

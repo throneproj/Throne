@@ -1660,14 +1660,6 @@ Throne will restart to complete the restore.</source>
         <translation>Доп. настройки группы</translation>
     </message>
     <message>
-        <source>Server Address</source>
-        <translation>Адрес сервера</translation>
-    </message>
-    <message>
-        <source>Host or IP address</source>
-        <translation>Хост или IP-адрес</translation>
-    </message>
-    <message>
         <source>Request</source>
         <translation>Запрос</translation>
     </message>
@@ -1836,40 +1828,12 @@ Throne will restart to complete the restore.</source>
         <translation>Использовать интервал обновления, присылаемый сервером подписки (сейчас %1 ч).</translation>
     </message>
     <message>
-        <source>Profiles&apos; own addresses</source>
-        <translation>Собственные адреса профилей</translation>
-    </message>
-    <message>
-        <source>Fixed address</source>
-        <translation>Фиксированный адрес</translation>
-    </message>
-    <message>
         <source>Must be shorter than 1000 characters, on a single line.</source>
         <translation>Должно быть короче 1000 символов и в одну строку.</translation>
     </message>
     <message>
         <source>Must be at least 30 minutes, or 0 to keep the default.</source>
         <translation>Должно быть не меньше 30 минут или 0, чтобы оставить значение по умолчанию.</translation>
-    </message>
-    <message>
-        <source>IP list</source>
-        <translation>Список IP</translation>
-    </message>
-    <message>
-        <source>Missing list</source>
-        <translation>Список не найден</translation>
-    </message>
-    <message>
-        <source>Profiles connect to %1 (%2).</source>
-        <translation>Профили подключаются к %1 (%2).</translation>
-    </message>
-    <message>
-        <source>%1, so profiles use their own addresses.</source>
-        <translation>%1, поэтому профили используют собственные адреса.</translation>
-    </message>
-    <message>
-        <source>Enter a host name or an IP address, without a port.</source>
-        <translation>Введите имя хоста или IP-адрес без порта.</translation>
     </message>
     <message>
         <source>Filter</source>
@@ -5259,10 +5223,6 @@ Close without saving?</source>
     <message>
         <source>A dhcp:// resolver cannot fetch the ECH config. Use a udp://, tls:// or https:// address.</source>
         <translation>Резолвер dhcp:// не может получить конфигурацию ECH. Используйте адрес udp://, tls:// или https://.</translation>
-    </message>
-    <message>
-        <source>Inherit from group</source>
-        <translation>Наследовать от группы</translation>
     </message>
     <message>
         <source>Own address</source>
@@ -10429,10 +10389,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Skipped testing %1: %2</source>
         <translation>Тестирование %1 пропущено: %2</translation>
-    </message>
-    <message>
-        <source>the group&apos;s fixed address</source>
-        <translation>фиксированный адрес группы</translation>
     </message>
     <message>
         <source>The IP list no longer exists</source>

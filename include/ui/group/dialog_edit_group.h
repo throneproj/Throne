@@ -29,8 +29,7 @@ public:
 
     void StartAsSubscription();
 
-    // The accepted edit changed the endpoint of a group whose inheriting profile the running config uses,
-    // or the routing profile the running profile of this group is built with.
+    // The accepted edit changed the routing profile the running profile of this group is built with.
     [[nodiscard]] bool RestartNeeded() const { return restartNeeded; }
 
     // The accepted edit changed the profile filters of an existing subscription, which apply only when it is fetched again.
@@ -55,8 +54,6 @@ private:
     int loadedLandingProxy = -1;
 
     Configs::SubscriptionOptions subOptions;
-
-    Configs::EndpointSource endpoint;
 
     bool restartNeeded = false;
 

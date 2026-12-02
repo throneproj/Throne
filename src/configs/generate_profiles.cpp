@@ -16,7 +16,6 @@
 #include <QThreadPool>
 
 
-#include "include/database/GroupsRepo.h"
 #include "include/database/IpListsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
@@ -77,7 +76,7 @@ namespace Configs {
             }
             std::shared_ptr<Profile> clone;
             if (generateServerlessReason(ent) == GenerateServerless::None) {
-                const auto source = EffectiveEndpointSource(*ent);
+                const auto &source = ent->endpoint;
                 const auto resolution = ResolveEndpointSource(source);
                 if (!resolution.address.isEmpty()) {
                     clone = CloneProfileWithServer(ent, resolution.address, resolution.port);
@@ -364,8 +363,6 @@ namespace Configs {
 
     EndpointResolution ResolveEndpointSource(const EndpointSource &source)
     {
-        if (source.mode == EndpointSource::Mode::Address)
-            return {source.address.trimmed(), 0, QObject::tr("the group's fixed address"), {}};
         if (source.mode != EndpointSource::Mode::IpList) return {};
 
         auto *cache = generateEndpointCache;
@@ -385,13 +382,6 @@ namespace Configs {
         }
         if (cache != nullptr) cache->lists.insert(source.ipListId, res);
         return res;
-    }
-
-    EndpointSource EffectiveEndpointSource(const Profile &profile)
-    {
-        if (profile.endpoint.mode != EndpointSource::Mode::Inherit) return profile.endpoint;
-        const auto group = dataManager->groupsRepo->GetGroup(profile.gid);
-        return group != nullptr ? group->endpoint : EndpointSource{};
     }
 
     QString EndpointOverrideBlocker(const std::shared_ptr<Profile> &profile)
@@ -418,8 +408,7 @@ namespace Configs {
         EndpointResolution generateDisplayEndpoint(const std::shared_ptr<Profile> &profile)
         {
             if (generateServerlessReason(profile) != GenerateServerless::None) return {};
-            const auto source = EffectiveEndpointSource(*profile);
-            if (source.mode == EndpointSource::Mode::Address) return {source.address.trimmed()};
+            const auto &source = profile->endpoint;
             if (source.mode != EndpointSource::Mode::IpList) return {};
             {
                 QMutexLocker locker(&generateDisplayListsMutex);

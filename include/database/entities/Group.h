@@ -9,7 +9,6 @@
 
 #include <optional>
 
-#include "include/database/entities/EndpointSource.h"
 #include "include/database/entities/GroupSort.h"
 
 namespace Configs
@@ -149,8 +148,6 @@ namespace Configs
         int route_id = -1;
         // Keep a routing profile from what the subscription ships (RouteProfile::source_gid names the group).
         bool import_sub_route = false;
-        // Inherit (profiles keep their own addresses), Address or IpList.
-        EndpointSource endpoint;
 
         QList<int> column_width;
         // Bits of ProfilesTableModel::Column; type, address, name, latency and traffic by default.

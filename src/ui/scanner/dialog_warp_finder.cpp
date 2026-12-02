@@ -188,7 +188,7 @@ DialogWarpFinder::~DialogWarpFinder() {
 
 QString DialogWarpFinder::OverrideOrigin(const std::shared_ptr<Configs::Profile> &profile) {
     if (profile == nullptr || !Configs::EndpointOverrideBlocker(profile).isEmpty()) return {};
-    const auto endpoint = Configs::ResolveEndpointSource(Configs::EffectiveEndpointSource(*profile));
+    const auto endpoint = Configs::ResolveEndpointSource(profile->endpoint);
     return endpoint.address.isEmpty() ? QString() : endpoint.origin;
 }
 

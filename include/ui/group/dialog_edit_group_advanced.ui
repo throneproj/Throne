@@ -37,58 +37,6 @@
         <number>0</number>
        </property>
        <item>
-        <widget class="QGroupBox" name="endpoint_box">
-         <property name="title">
-          <string>Server Address</string>
-         </property>
-         <layout class="QVBoxLayout" name="endpoint_layout">
-          <item>
-           <layout class="QHBoxLayout" name="endpoint_row" stretch="0,1,1,0">
-            <item>
-             <widget class="QComboBox" name="endpoint_mode"/>
-            </item>
-            <item>
-             <widget class="MyLineEdit" name="endpoint_address">
-              <property name="placeholderText">
-               <string>Host or IP address</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QComboBox" name="endpoint_list"/>
-            </item>
-            <item>
-             <spacer name="endpoint_spacer">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
-              </property>
-              <property name="sizeHint" stdset="0">
-               <size>
-                <width>0</width>
-                <height>0</height>
-               </size>
-              </property>
-             </spacer>
-            </item>
-           </layout>
-          </item>
-          <item>
-           <widget class="QLabel" name="endpoint_hint">
-            <property name="textFormat">
-             <enum>Qt::TextFormat::PlainText</enum>
-            </property>
-            <property name="wordWrap">
-             <bool>true</bool>
-            </property>
-            <property name="colorRole" stdset="0">
-             <string notr="true">muted</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
         <widget class="QGroupBox" name="request_box">
          <property name="title">
           <string>Request</string>
@@ -493,9 +441,6 @@
   </customwidget>
  </customwidgets>
  <tabstops>
-  <tabstop>endpoint_mode</tabstop>
-  <tabstop>endpoint_address</tabstop>
-  <tabstop>endpoint_list</tabstop>
   <tabstop>user_agent</tabstop>
   <tabstop>tls_version</tabstop>
   <tabstop>http_version</tabstop>

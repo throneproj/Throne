@@ -115,7 +115,7 @@ bool serverFieldsEditable(const QString &type, ProfileEditor *editor) {
 // What an endpoint source makes the profile dial instead of its own address.
 Configs::EndpointResolution endpointOverride(const std::shared_ptr<Configs::Profile> &ent, bool editable) {
     if (!editable || !Configs::EndpointOverrideBlocker(ent).isEmpty()) return {};
-    return Configs::ResolveEndpointSource(Configs::EffectiveEndpointSource(*ent));
+    return Configs::ResolveEndpointSource(ent->endpoint);
 }
 
 QWidget *effectiveFocusWidget(QWidget *widget) {

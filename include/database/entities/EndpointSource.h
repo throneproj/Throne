@@ -6,12 +6,10 @@
 namespace Configs {
     // Where a profile's server address comes from when its config is built.
     struct EndpointSource {
-        // Inherit: a profile follows its group; on a group it changes nothing.
-        enum class Mode { Inherit, Own, Address, IpList };
+        // Inherit and Own both dial the profile's own address; Own is what escapes an IP list.
+        enum class Mode { Inherit, Own, IpList };
 
         Mode mode = Mode::Inherit;
-        // Mode::Address only (groups); a host without a port.
-        QString address;
         // Mode::IpList only.
         int ipListId = -1;
 
