@@ -788,6 +788,9 @@ QToolButton::menu-indicator {
     <addaction name="separator"/>
     <addaction name="menu_reset_traffic"/>
     <addaction name="menu_delete"/>
+    <addaction name="separator"/>
+    <addaction name="menu_add_from_clipboard"/>
+    <addaction name="menu_select_all"/>
    </widget>
    <widget class="QMenu" name="menu_profiles_space">
     <property name="title">
