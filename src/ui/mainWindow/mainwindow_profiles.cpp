@@ -703,7 +703,6 @@ void MainWindow::clearUnavailableProfiles(bool confirm, QList<int> profileIDs) {
         return;
     }
     QList<int> del_ids;
-    int remove_display_count = 0;
     QString remove_display;
 
     auto group = Configs::dataManager->groupsRepo->CurrentGroup();
@@ -711,15 +710,15 @@ void MainWindow::clearUnavailableProfiles(bool confirm, QList<int> profileIDs) {
 
     if (profileIDs.isEmpty()) profileIDs = group->Profiles();
 
-    auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(profileIDs);
-    for (const auto &profile: profiles) {
-        if (profile->IsUnavailable()) {
-            del_ids += profile->id;
-            if (++remove_display_count == removeListPreviewLimit) {
-                remove_display += "...";
-            }else if (remove_display_count < removeListPreviewLimit) remove_display += profile->outbound->DisplayTypeAndName() + "\n";
-        }
+    const auto latencies = Configs::dataManager->profilesRepo->GetLatencies(profileIDs);
+    if (!latencies) return;
+    for (const int id : std::as_const(profileIDs)) {
+        if (const auto it = latencies->constFind(id); it != latencies->cend() && Configs::Profile::IsUnavailable(*it)) del_ids += id;
     }
+    for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(del_ids.mid(0, removeListPreviewLimit - 1))) {
+        remove_display += profile->outbound->DisplayTypeAndName() + "\n";
+    }
+    if (del_ids.size() >= removeListPreviewLimit) remove_display += "...";
 
     auto clearFunc = [&] {
         // Never stops the running profile, which Delete would refuse.

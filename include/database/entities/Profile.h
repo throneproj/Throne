@@ -78,9 +78,11 @@ namespace Configs {
         // Untested profiles are neither; a kLatencyConnectOnly tunnel counts as working.
         [[nodiscard]] bool IsWorking() const { return latency > 0 || latency == kLatencyConnectOnly; }
 
-        [[nodiscard]] bool IsUnavailable() const {
-            return latency < 0 && latency != kLatencyConnectOnly && latency != kLatencyInconclusive;
+        [[nodiscard]] static bool IsUnavailable(int ms) {
+            return ms < 0 && ms != kLatencyConnectOnly && ms != kLatencyInconclusive;
         }
+
+        [[nodiscard]] bool IsUnavailable() const { return IsUnavailable(latency); }
 
         // Untested and inconclusive profiles have none: a no-network result counts as never measured.
         [[nodiscard]] bool HasLatencyResult() const { return latency != 0 && latency != kLatencyInconclusive; }
