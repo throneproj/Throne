@@ -124,16 +124,22 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             break;
     }
     runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
-    if (column < 0) return;
+    if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
-        QSet<int> groups;
-        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(profileIds)) groups.insert(profile->gid);
+        QSet<int> tested;
         bool currentChanged = false;
-        for (int gid : groups) {
+        for (int gid : Configs::dataManager->groupsRepo->GetAllGroupIds()) {
             const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
             if (!group || (group->visible_columns & (1 << column))) continue;
             // Service icons show in the Exit IP column only while the group includes them.
             if (kind == Engine::TestKind::Service && !group->show_services) continue;
+            if (tested.isEmpty()) tested = QSet<int>(profileIds.cbegin(), profileIds.cend());
+            QList<int> members;
+            {
+                QMutexLocker lock(&group->mutex);
+                members = group->profiles;
+            }
+            if (std::ranges::none_of(members, [&tested](int id) { return tested.contains(id); })) continue;
             group->visible_columns |= 1 << column;
             Configs::dataManager->groupsRepo->Save(group);
             currentChanged |= gid == Configs::dataManager->settingsRepo->current_group;
