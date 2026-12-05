@@ -23,6 +23,13 @@ namespace Stats
     static constexpr unsigned long kActivePollMs = 1000;
     static constexpr unsigned long kRelaxedPollMs = 5000;
 
+    // The core keeps a closed connection for about 10 s and reports it up to two polls after it left the live list.
+    static constexpr qint64 kBaselineCarryMs = 30000;
+    static constexpr qint64 kAccountedClosedMs = 15000;
+
+    static constexpr qint64 kApiClosedKeepMs = 60000;
+    static constexpr qsizetype kApiClosedMaxRows = 1000;
+
     ConnectionLister* connection_lister = new ConnectionLister();
 
     void ConnectionLister::ForceUpdate()
@@ -49,7 +56,12 @@ namespace Stats
 
             if (stop) return;
             // A forced poll is a user action on the table, so it runs even while stats are off.
-            if (!forced && (suspend || !Configs::dataManager->settingsRepo->enable_stats)) continue;
+            if (!forced && (suspend || !Configs::dataManager->settingsRepo->enable_stats))
+            {
+                // The API's closed rows belong to the run that closed them.
+                apiClosed_ = {};
+                continue;
+            }
 
             mu.lock();
             update(forced || inView_.load(), apiWatch_.load());
@@ -184,7 +196,15 @@ namespace Stats
 
     void ConnectionLister::update(const bool pushToUi, const bool pushToApi)
     {
-        libcore::QueryConnectionsResp resp = API::defaultClient->QueryConnections();
+        // A new API watch starts from every closed connection the core still keeps.
+        const bool seedApi = pushToApi && !apiSeeded_;
+        libcore::QueryConnectionsResp resp = API::defaultClient->QueryConnections(seedApi ? 0 : closedSeq_);
+        // 0 only when the call failed.
+        if (resp.closed_seq.value() != 0)
+        {
+            closedSeq_ = resp.closed_seq.value();
+            if (seedApi) apiSeeded_ = true;
+        }
         const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
         const QString localLabel = QObject::tr("Local");
         QHash<QString, QString> outboundNames;
@@ -237,18 +257,14 @@ namespace Stats
         }
         speedSamples_ = newSamples; // drop ids for connections that have closed
 
-        // Credits the live set plus the recently-closed ring (deduped by id), so a connection that opened and closed between polls still counts.
-        QHash<QString, QPair<qint64, qint64>> newLast;
-        QSet<QString> currentClosed;
-
-        auto credit = [&](const libcore::ConnectionMetaData& cm, qint64 curUp, qint64 curDown)
+        // Credits the live set plus the newly closed (deduped by id), so a connection that opened and closed between polls still counts.
+        auto credit = [&](const libcore::ConnectionMetaData& cm, const QString& id, qint64 curUp, qint64 curDown)
         {
-            const QString id = QString::fromStdString(cm.id.value());
             qint64 baseUp = 0, baseDown = 0;
             if (const auto it = lastBytes_.constFind(id); it != lastBytes_.constEnd())
             {
-                baseUp = it->first;
-                baseDown = it->second;
+                baseUp = it->upload;
+                baseDown = it->download;
             }
             qint64 dUp = curUp - baseUp;
             qint64 dDown = curDown - baseDown;
@@ -262,38 +278,41 @@ namespace Stats
 
         for (const auto& cm : resp.active)
         {
+            const QString id = QString::fromStdString(cm.id.value());
             const qint64 up = cm.upload.value();
             const qint64 down = cm.download.value();
-            credit(cm, up, down);
-            newLast.insert(QString::fromStdString(cm.id.value()), {up, down});
+            credit(cm, id, up, down);
+            lastBytes_.insert(id, {up, down, nowMs});
         }
         for (const auto& cm : resp.closed)
         {
             const QString id = QString::fromStdString(cm.id.value());
-            currentClosed.insert(id);
-            if (accountedClosed_.contains(id)) continue;
-            credit(cm, cm.upload.value(), cm.download.value());
+            const bool accounted = accountedClosed_.contains(id);
+            if (pushToApi && (seedApi || !accounted)) apiClosed_.append(metaFromProto(cm, localLabel, outboundNames));
+            if (accounted) continue;
+            credit(cm, id, cm.upload.value(), cm.download.value());
+            lastBytes_.remove(id);
+            accountedClosed_.insert(id, nowMs);
         }
-        lastBytes_ = newLast;             // drop evicted / now-closed live ids
-        accountedClosed_ = currentClosed; // everything in the ring is accounted
+        lastBytes_.removeIf([nowMs](const auto& it) { return nowMs - it.value().seenAtMs > kBaselineCarryMs; });
+        accountedClosed_.removeIf([nowMs](const auto& it) { return nowMs - it.value() > kAccountedClosedMs; });
 
         if (pushToApi)
         {
+            apiClosed_.removeIf([nowMs](const ConnectionMetadata& c) { return nowMs - c.closedAtMs > kApiClosedKeepMs; });
+            if (apiClosed_.size() > kApiClosedMaxRows) apiClosed_.remove(0, apiClosed_.size() - kApiClosedMaxRows);
             QList<ConnectionMetadata> apiRows = rows;
-            QSet<QString> openIds;
-            openIds.reserve(rows.size());
-            for (const auto& row : rows) openIds.insert(row.id);
-            for (const auto& conn : resp.closed)
-            {
-                auto c = metaFromProto(conn, localLabel, outboundNames);
-                // A connection that closed while the core listed it shows up in both lists.
-                if (!openIds.contains(c.id)) apiRows.append(std::move(c));
-            }
+            apiRows.append(apiClosed_);
             sortApiSnapshot(apiRows);
             if (apiRows.size() > kSnapshotMaxRows) apiRows.resize(kSnapshotMaxRows);
             runOnUiThread([this, apiRows = std::move(apiRows), nowMs] {
                 if (apiSink_) apiSink_(apiRows, nowMs);
             });
+        }
+        else
+        {
+            apiSeeded_ = false;
+            apiClosed_ = {};
         }
 
         if (!pushToUi) return;

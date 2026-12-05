@@ -126,9 +126,21 @@ namespace Stats
 
         bool asc = false;
 
-        // The core's closed ring is non-draining, so closed ids must be deduped; both are rebuilt each poll.
-        QHash<QString, QPair<qint64, qint64>> lastBytes_;
-        QSet<QString> accountedClosed_;
+        // A connection can leave the live list a poll before the core reports it closed, so its baseline outlives its last sighting.
+        struct Baseline
+        {
+            qint64 upload = 0;
+            qint64 download = 0;
+            qint64 seenAtMs = 0;
+        };
+        QHash<QString, Baseline> lastBytes_;
+        // The core reports a closed connection again to a read from 0, so credited ids are kept for longer than it keeps them.
+        QHash<QString, qint64> accountedClosed_;
+        quint64 closedSeq_ = 0;
+
+        // The core reports each closed connection once, so the API's closed rows are kept here while the API watches.
+        QList<ConnectionMetadata> apiClosed_;
+        bool apiSeeded_ = false;
 
         QMutex namesMu_;
         QHash<QString, QString> outboundNames_;

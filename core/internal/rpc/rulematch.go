@@ -74,7 +74,7 @@ func (m *ruleMatchCache) matched(c *trafficcontrol.TrackerMetadata) string {
 	return item
 }
 
-// end keeps only the connections this poll reported, so the ones gone from the closed ring do not pile up.
+// end keeps only the connections this poll reported, so closed ones do not pile up.
 func (m *ruleMatchCache) end() {
 	if m.seen != nil {
 		m.conns, m.seen = m.seen, nil

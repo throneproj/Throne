@@ -67,7 +67,8 @@ namespace API {
         // Empty checks describes the core's embedded definitions; a non-empty reply.error rejects the document.
         libcore::ParseServiceChecksResponse ParseServiceChecks(bool *rpcOK, const QByteArray &checks, QString *coreError = nullptr);
 
-        [[nodiscard]] libcore::QueryConnectionsResp QueryConnections() const;
+        // closedAfter: the previous reply's closed_seq; 0 gets every connection the core still keeps as closed.
+        [[nodiscard]] libcore::QueryConnectionsResp QueryConnections(quint64 closedAfter = 0) const;
 
         [[nodiscard]] libcore::QueryConnectionCountResp QueryConnectionCount(bool *rpcOK) const;
 
