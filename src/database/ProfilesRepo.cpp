@@ -496,6 +496,43 @@ namespace Configs {
         return result;
     }
 
+    QList<ProfilesRepo::Brief> ProfilesRepo::GetProfileBriefs(const QList<int>& ids) const {
+        QList<Brief> result;
+        if (ids.isEmpty()) return result;
+
+        std::map<int, Brief> byId;
+        QList<int> missingIds;
+        QMutexLocker locker(&mutex);
+        for (const int id : ids) {
+            if (const auto it = identityMap.find(id); it != identityMap.end()) {
+                if (const auto live = it->second.lock()) {
+                    byId[id] = {id, live->gid, live->outbound != nullptr ? live->outbound->name : live->name, live->type};
+                    continue;
+                }
+            }
+            missingIds.append(id);
+        }
+        for (qsizetype off = 0; off < missingIds.size(); off += Configs::BATCH_LIMIT_READ) {
+            QString idList;
+            for (const int id : missingIds.mid(off, Configs::BATCH_LIMIT_READ)) {
+                if (!idList.isEmpty()) idList += ",";
+                idList += QString::number(id);
+            }
+            const std::string sql = "SELECT id, gid, name, type FROM profiles WHERE id IN (" + idList.toStdString() + ")";
+            auto query = db.query(sql);
+            if (!query) continue;
+            while (query->executeStep()) {
+                const int id = query->getColumn(0).getInt();
+                byId[id] = {id, query->getColumn(1).getInt(), QString::fromStdString(query->getColumn(2).getText()),
+                            QString::fromStdString(query->getColumn(3).getText())};
+            }
+        }
+        for (const int id : ids) {
+            if (const auto it = byId.find(id); it != byId.end()) result.append(it->second);
+        }
+        return result;
+    }
+
     std::shared_ptr<Profile> ProfilesRepo::GetProfileByName(const QString& name) {
         auto query = db.query("SELECT id FROM profiles WHERE name = ? LIMIT 1", name.toStdString());
         if (!query || !query->executeStep()) {

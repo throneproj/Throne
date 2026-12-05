@@ -92,6 +92,16 @@ namespace Configs {
 
         QList<std::pair<int, QString> > GetProfileIDNameMappedBatch(QList<int> ids);
 
+        struct Brief {
+            int id = -1;
+            int gid = -1;
+            QString name;
+            QString type;
+        };
+
+        // The ids that exist, in ids order, without loading a profile: live objects as they are, the rest from their rows.
+        QList<Brief> GetProfileBriefs(const QList<int>& ids) const;
+
         std::shared_ptr<Profile> GetProfileByName(const QString &name);
 
         QList<std::pair<int, QString> > GetAllProfileIDNameMapped();
