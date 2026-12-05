@@ -56,7 +56,6 @@ EditDnstt::EditDnstt(QWidget *parent) : QWidget(parent), ui(new Ui::EditDnstt) {
     ui->backend->addItem(QStringLiteral("Shadowsocks"), QStringLiteral("shadowsocks"));
     ui->backend->addItem(QStringLiteral("SSH"), QStringLiteral("ssh"));
     ui->ss_method->addItems(Configs::shadowsocksMethods);
-    ui->resolvers->setFlavor(Configs::ResolverFlavor::Dnstt);
     ui->ssh_private_key->setVisibleLines(3);
     ui->ssh_host_key->setVisibleLines(3);
 
@@ -245,6 +244,7 @@ void EditDnstt::updateControls() {
     ui->max_qname_len->setPlaceholderText(native ? QStringLiteral("101") : QStringLiteral("253"));
     ui->idle_timeout->setPlaceholderText(native ? QStringLiteral("10s") : QStringLiteral("2m"));
     ui->keepalive_interval->setPlaceholderText(native ? QStringLiteral("2s") : QStringLiteral("10s"));
+    ui->resolvers->setFlavor(vay ? Configs::ResolverFlavor::VayDns : Configs::ResolverFlavor::Dnstt);
 
     const auto type = backend();
     for (auto *field: {static_cast<QWidget *>(ui->socks_username), static_cast<QWidget *>(ui->socks_password),

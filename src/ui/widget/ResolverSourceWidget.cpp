@@ -3,6 +3,7 @@
 #include "include/database/DatabaseManager.h"
 #include "include/database/IpListsRepo.h"
 #include "include/global/Utils.hpp"
+#include "include/scanner/DefaultIpLists.h"
 #include "include/ui/scanner/ScannerUi.h"
 #include "include/ui/utils/MyPlainTextEdit.h"
 #include "include/ui/utils/NoWheelComboBox.h"
@@ -19,6 +20,7 @@ namespace {
     QString resolverSourceLineCheck(Configs::ResolverFlavor flavor, const QString &line) {
         switch (flavor) {
             case Configs::ResolverFlavor::Dnstt:
+            case Configs::ResolverFlavor::VayDns:
                 return Configs::Checks::DnsttResolverLine(line);
             case Configs::ResolverFlavor::MasterDns:
                 return Configs::Checks::MasterDnsResolverLine(line);
@@ -32,6 +34,12 @@ namespace {
         if (id < 0 || Configs::dataManager == nullptr || Configs::dataManager->ipListsRepo == nullptr) return false;
         const auto list = Configs::dataManager->ipListsRepo->GetIpListHeader(id);
         return list == nullptr || list->IsHidden();
+    }
+
+    bool resolverSourceListOffered(Configs::ResolverFlavor flavor, const Configs::IpList &list) {
+        using namespace Scanner::DefaultIpLists;
+        if (flavor != Configs::ResolverFlavor::VayDns) return true;
+        return !IsSeeded(list, kIranResolversName) && !IsSeeded(list, kWarpWireGuardName) && !IsSeeded(list, kWarpMasqueName);
     }
 }
 
@@ -71,9 +79,11 @@ ResolverSourceWidget::ResolverSourceWidget(QWidget *parent) : QWidget(parent) {
 }
 
 void ResolverSourceWidget::setFlavor(Configs::ResolverFlavor flavor) {
+    const bool refill = flavor != m_flavor;
     m_flavor = flavor;
     m_lines->setPlaceholderText(flavor == Configs::ResolverFlavor::Xdns ? tr("One per line. Replaces the resolvers in Finalmask; empty keeps them.")
                                                                          : tr("One per line. Empty uses the system resolver."));
+    if (refill) setIpList(save().ipListId);
 }
 
 void ResolverSourceWidget::load(const Configs::ResolverSource &source) {
@@ -93,7 +103,9 @@ void ResolverSourceWidget::setIpList(int id) {
     m_ipList->clear();
     m_ipList->addItem(tr("None"), -1);
     if (Configs::dataManager != nullptr && Configs::dataManager->ipListsRepo != nullptr) {
-        for (const auto &list : Configs::dataManager->ipListsRepo->GetAllIpLists()) m_ipList->addItem(list->name, list->id);
+        for (const auto &list : Configs::dataManager->ipListsRepo->GetAllIpLists()) {
+            if (list->id == id || resolverSourceListOffered(m_flavor, *list)) m_ipList->addItem(list->name, list->id);
+        }
     }
     // A gone list stays selected, so saving never points the profile at another list by itself.
     if (id >= 0 && m_ipList->findData(id) < 0) m_ipList->insertItem(1, tr("Missing list"), id);
@@ -113,4 +125,10 @@ void ResolverSourceWidget::bindValidation(Validation::Form &form, QObject *owner
     form.addRule({m_ipList}, [this] {
         return resolverSourceListGone(save().ipListId) ? tr("This IP list no longer exists, so it adds no resolvers.") : QString();
     }, owner, Validation::Severity::Warning, m_ipListLabel->text());
+    form.addRule({m_lines, m_ipList}, [this] {
+        const int limit = Configs::ResolverLimit(m_flavor);
+        if (limit <= 0) return QString();
+        const auto built = Configs::BuildResolvers(save(), m_flavor, {});
+        return built.error.isEmpty() && built.skipped > 0 ? tr("Only the first %1 resolvers are used.").arg(limit) : QString();
+    }, owner, Validation::Severity::Warning, tr("Resolvers"));
 }

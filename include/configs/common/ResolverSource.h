@@ -20,6 +20,8 @@ namespace Configs {
 
     enum class ResolverFlavor {
         Dnstt,
+        // Dnstt resolvers for both VayDNS modes, under a lower limit.
+        VayDns,
         MasterDns,
         // Lines and list entries become xdns mask addresses: no scheme means udp://, no udp or tcp port means 53.
         Xdns,
@@ -28,10 +30,15 @@ namespace Configs {
     struct ResolverBuild {
         QJsonArray resolvers;
         QString error;
+        // Addresses past ResolverLimit(), left out.
+        qint64 skipped = 0;
     };
 
     // An empty source builds as system, except for Xdns, which builds as empty.
     ResolverBuild BuildResolvers(const ResolverSource &source, ResolverFlavor flavor, const QString &owner);
+
+    // The most resolvers a build keeps, in order: typed lines first, then the IP list; 0 for no limit.
+    int ResolverLimit(ResolverFlavor flavor);
 
     QString DnsttResolverObjectLine(const QJsonObject &object, bool *tcpFallback, QString *why);
 

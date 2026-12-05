@@ -33,6 +33,8 @@ namespace Configs {
         constexpr qint64 kResolverSourceDnsttRangeHosts = 256;
         constexpr qint64 kResolverSourceMasterDnsRangeHosts = 65536;
         constexpr int kResolverSourceMaxExpanded = 4096;
+        // VayDNS runs up to 100 exchange workers per UDP resolver.
+        constexpr int kResolverSourceMaxVayDns = 256;
         // Xray's xdns client opens a socket and a reader goroutine per resolver when it starts.
         constexpr int kResolverSourceMaxXdns = 256;
         constexpr int kResolverSourceMaxListEntries = 65536;
@@ -52,9 +54,14 @@ namespace Configs {
             QString error;
         };
 
+        bool resolverSourceDnstt(ResolverFlavor flavor) {
+            return flavor == ResolverFlavor::Dnstt || flavor == ResolverFlavor::VayDns;
+        }
+
         QString resolverSourceShapeMessage(ResolverFlavor flavor) {
             switch (flavor) {
                 case ResolverFlavor::Dnstt:
+                case ResolverFlavor::VayDns:
                     return QCoreApplication::translate("Validation", "Use system, an IP address with an optional port, a range such as 192.0.2.0/24, or a udp://, tcp://, tls:// or https:// address.");
                 case ResolverFlavor::MasterDns:
                     return QCoreApplication::translate("Validation", "Use system, an IP address or a range such as 192.0.2.0/24, each with an optional :port.");
@@ -155,7 +162,7 @@ namespace Configs {
                 return line;
             }
             if (text.contains(QLatin1String("://"))) {
-                if (flavor == ResolverFlavor::Dnstt) return resolverSourceParseUrl(text, flavor);
+                if (resolverSourceDnstt(flavor)) return resolverSourceParseUrl(text, flavor);
                 line.error = resolverSourceShapeMessage(flavor);
                 return line;
             }
@@ -331,13 +338,32 @@ namespace Configs {
         });
     }
 
+    int ResolverLimit(ResolverFlavor flavor) {
+        switch (flavor) {
+            case ResolverFlavor::Dnstt:
+                return kResolverSourceMaxExpanded;
+            case ResolverFlavor::VayDns:
+                return kResolverSourceMaxVayDns;
+            case ResolverFlavor::MasterDns:
+                return 0;
+            case ResolverFlavor::Xdns:
+                break;
+        }
+        return kResolverSourceMaxXdns;
+    }
+
     ResolverBuild BuildResolvers(const ResolverSource &source, ResolverFlavor flavor, const QString &owner) {
         ResolverBuild out;
         QSet<QString> seen;
-        const int cap = flavor == ResolverFlavor::MasterDns ? 0 : flavor == ResolverFlavor::Xdns ? kResolverSourceMaxXdns : kResolverSourceMaxExpanded;
-        const auto add = [&out, &seen, cap](const QJsonValue &value, const QString &key) {
+        const int cap = ResolverLimit(flavor);
+        const bool dnstt = resolverSourceDnstt(flavor);
+        const auto full = [&out, cap] { return cap > 0 && out.resolvers.size() >= cap; };
+        const auto add = [&out, &seen, &full](const QJsonValue &value, const QString &key) {
             if (seen.contains(key)) return true;
-            if (cap > 0 && out.resolvers.size() >= cap) return false;
+            if (full()) {
+                ++out.skipped;
+                return false;
+            }
             seen.insert(key);
             out.resolvers.append(value);
             return true;
@@ -360,7 +386,6 @@ namespace Configs {
                 }
                 continue;
             }
-            const bool dnstt = flavor == ResolverFlavor::Dnstt;
             const auto line = resolverSourceParse(raw, flavor);
             auto error = line.error;
             if (error.isEmpty()) error = resolverSourceRangeLimit(line, dnstt ? kResolverSourceDnsttRangeHosts : kResolverSourceMasterDnsRangeHosts);
@@ -388,6 +413,8 @@ namespace Configs {
                     } else if (line.kind == ResolverSourceLine::Kind::Host) {
                         const auto object = resolverSourceUdp(line.host, line.port);
                         add(object, resolverSourceKey(object));
+                    } else if (full()) {
+                        out.skipped += resolverSourceRangeHosts(line);
                     } else {
                         for (const auto &address : resolverSourceRangeAddresses(line)) {
                             const auto object = resolverSourceUdp(address, line.port);
@@ -421,10 +448,16 @@ namespace Configs {
                     ++skipped;
                     continue;
                 }
+                if (line.kind == ResolverSourceLine::Kind::Range && full()) {
+                    const auto hosts = resolverSourceRangeHosts(line);
+                    out.skipped += hosts;
+                    skipped += hosts;
+                    continue;
+                }
                 const auto addresses = line.kind == ResolverSourceLine::Kind::Range ? resolverSourceRangeAddresses(line) : QStringList{line.host};
                 for (const auto &address : addresses) {
                     bool kept;
-                    if (flavor == ResolverFlavor::Dnstt) {
+                    if (dnstt) {
                         const auto object = resolverSourceUdp(address, line.port);
                         kept = add(object, resolverSourceKey(object));
                     } else {
@@ -448,7 +481,7 @@ namespace Configs {
         }
 
         if (out.resolvers.isEmpty() && flavor != ResolverFlavor::Xdns) {
-            if (flavor == ResolverFlavor::Dnstt) out.resolvers.append(QJsonObject{{"type", "system"}});
+            if (dnstt) out.resolvers.append(QJsonObject{{"type", "system"}});
             else out.resolvers.append(QStringLiteral("system"));
         }
         return out;
@@ -492,7 +525,7 @@ namespace Configs {
                 break;
             }
             QString message;
-            if (flavor == ResolverFlavor::Dnstt) message = Checks::DnsttResolverLine(line);
+            if (resolverSourceDnstt(flavor)) message = Checks::DnsttResolverLine(line);
             else if (flavor == ResolverFlavor::MasterDns) message = Checks::MasterDnsResolverLine(line);
             else message = Checks::XdnsResolverLine(line);
             if (AcceptOptional(field, message, line)) kept << line;

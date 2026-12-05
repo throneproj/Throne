@@ -29,7 +29,7 @@ namespace {
 
     int defaultIpListFind(const QString &name) {
         for (const auto &list : Configs::dataManager->ipListsRepo->GetAllIpLists()) {
-            if (list->role == Configs::IpList::Role::User && list->name == name) return list->id;
+            if (Scanner::DefaultIpLists::IsSeeded(*list, name)) return list->id;
         }
         return -1;
     }
@@ -61,6 +61,10 @@ namespace {
 } // namespace
 
 namespace Scanner::DefaultIpLists {
+    bool IsSeeded(const Configs::IpList &list, const QString &name) {
+        return list.role == Configs::IpList::Role::User && list.name == name;
+    }
+
     int Ensure(const QString &name) {
         if (const int id = defaultIpListFind(name); id >= 0) return id;
         for (const auto &spec : defaultIpListSpecs()) {

@@ -497,7 +497,7 @@ namespace Configs {
         if (!base.error.isEmpty()) return {{}, base.error};
         mergeJsonObjects(object, base.object);
         dnsttWriteCommon(*this, object);
-        auto built = BuildResolvers(resolvers, ResolverFlavor::Dnstt, DisplayTypeAndName());
+        auto built = BuildResolvers(resolvers, mode == QLatin1String("vaydns") ? ResolverFlavor::VayDns : ResolverFlavor::Dnstt, DisplayTypeAndName());
         if (!built.error.isEmpty()) return {{}, built.error};
         if (tcp_fallback) {
             for (qsizetype i = 0; i < built.resolvers.size(); ++i) {

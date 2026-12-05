@@ -12107,6 +12107,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>Этот список IP больше не существует, поэтому резолверы из него не добавляются.</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>Используются только первые %1 резолверов.</translation>
+    </message>
 </context>
 <context>
     <name>RouteItem</name>

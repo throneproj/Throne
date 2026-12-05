@@ -5262,6 +5262,10 @@ Error: %2</source>
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>این فهرست IP دیگر وجود ندارد، بنابراین ریزالوری اضافه نمی‌کند.</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>فقط %1 ریزالور نخست به کار می‌روند.</translation>
+    </message>
 </context>
 <context>
     <name>RouteItem</name>

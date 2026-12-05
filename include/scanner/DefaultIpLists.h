@@ -2,12 +2,19 @@
 
 #include <QString>
 
+namespace Configs {
+    class IpList;
+}
+
 namespace Scanner::DefaultIpLists {
     // Untranslated on purpose: views find the default lists by name, whatever the UI language.
     inline const QString kWarpWireGuardName = QStringLiteral("Cloudflare WARP (WireGuard)");
     inline const QString kWarpMasqueName = QStringLiteral("Cloudflare WARP (MASQUE)");
     inline const QString kIranResolversName = QStringLiteral("Iran DNS resolvers");
     inline const QString kRussiaResolversName = QStringLiteral("Russia DNS resolvers");
+
+    // The list Ensure(name) finds: a user list of exactly that name.
+    bool IsSeeded(const Configs::IpList &list, const QString &name);
 
     int Ensure(const QString &name);
 

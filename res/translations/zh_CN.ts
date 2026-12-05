@@ -11974,6 +11974,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>这个 IP 列表不再存在，因此未添加解析器。</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>仅使用前 %1 个解析器。</translation>
+    </message>
 </context>
 <context>
     <name>RouteDnsEditor</name>
