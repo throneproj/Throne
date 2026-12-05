@@ -993,6 +993,7 @@ namespace Engine {
         profile->traffic_uplink += dUp;
         profile->traffic_downlink += dDown;
         Configs::dataManager->profilesRepo->SaveTraffic(profile);
+        runOnUiThread([this, id = profile->id] { observer_->testedProfilesChanged({id}); });
     }
 
     void TestRunner::pollSpeedTest(const QMap<QString, int>& tag2entID, bool testCurrent, quint64 gen)
