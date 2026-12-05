@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <map>
+#include <optional>
 #include <QFlags>
 #include <QSet>
 #include <QString>
@@ -78,6 +79,9 @@ namespace Configs {
         bool AddProfileBatch(QList<std::shared_ptr<Profile>>& profiles, int gid = -1);
         
         std::shared_ptr<Profile> GetProfile(int id) const;
+
+        // The ids GetProfile would not find, without loading the others; nullopt after a reported database error.
+        std::optional<QSet<int>> MissingIds(const QSet<int>& ids) const;
 
         QList<std::shared_ptr<Profile>> GetProfileBatch(QList<int> ids);
 

@@ -351,6 +351,25 @@ namespace Configs {
         return profile;
     }
 
+    std::optional<QSet<int>> ProfilesRepo::MissingIds(const QSet<int>& ids) const {
+        QSet<int> missing;
+        QMutexLocker locker(&mutex);
+        try {
+            std::unique_ptr<SQLite::Statement> exists;
+            for (const int id : ids) {
+                if (const auto it = identityMap.find(id); it != identityMap.end() && !it->second.expired()) continue;
+                if (!exists) exists = db.queryThrow("SELECT 1 FROM profiles WHERE id = ?");
+                exists->reset();
+                exists->bind(1, id);
+                if (!exists->executeStep()) missing.insert(id);
+            }
+        } catch (const std::exception& e) {
+            NotifyError("ProfilesRepo::MissingIds", e);
+            return std::nullopt;
+        }
+        return missing;
+    }
+
     std::map<int, std::shared_ptr<Profile>> ProfilesRepo::loadProfilesByIdsChunk(const QList<int>& chunkIds) const {
         std::map<int, std::shared_ptr<Profile>> result;
         if (chunkIds.isEmpty()) return result;
