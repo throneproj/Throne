@@ -496,7 +496,12 @@ namespace RemoteApi {
             return false;
         }
         if (pattern.value_or(QString()).isEmpty()) {
-            for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(group->DisplayedProfiles())) ids->append(brief.id);
+            QSet<int> seen;
+            for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(group->DisplayedProfiles())) {
+                if (seen.contains(brief.id)) continue;
+                seen.insert(brief.id);
+                ids->append(brief.id);
+            }
             return true;
         }
         for (const auto &profile : groupProfiles(*gid, nameFilter)) ids->append(profile->id);
@@ -735,8 +740,14 @@ namespace RemoteApi {
 
         const auto groupIds = [&] {
             QList<int> ids;
-            if (const auto group = Configs::dataManager->groupsRepo->GetGroup(*gid)) ids = group->DisplayedProfiles();
-            if (wanted) ids.removeIf([&wanted](int id) { return !wanted->contains(id); });
+            QSet<int> seen;
+            if (const auto group = Configs::dataManager->groupsRepo->GetGroup(*gid)) {
+                for (const int id : group->DisplayedProfiles()) {
+                    if (seen.contains(id) || (wanted && !wanted->contains(id))) continue;
+                    seen.insert(id);
+                    ids.append(id);
+                }
+            }
             return ids;
         };
 
@@ -747,9 +758,9 @@ namespace RemoteApi {
             const auto add = [&](QList<int> ids) {
                 ids.removeIf([&seen](int id) { return seen.contains(id); });
                 for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(ids)) {
-                    if (!nameFilter.match(brief.name).hasMatch()) continue;
+                    if (seen.contains(brief.id)) continue;
                     seen.insert(brief.id);
-                    list.append(RouterImpl::briefJson(brief, fields));
+                    if (nameFilter.match(brief.name).hasMatch()) list.append(RouterImpl::briefJson(brief, fields));
                 }
             };
             if (gid) {
