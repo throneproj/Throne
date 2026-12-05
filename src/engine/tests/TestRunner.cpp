@@ -168,19 +168,46 @@ namespace Engine {
             });
         }
 
-        // An Xray full config that does not start fails only its own profiles, so a missing geo file comes back per profile.
-        void testRunnerLogError(EnginePolicy* policy, bool interactive, const QString& text, const std::shared_ptr<Configs::Profile>& ent,
-                                const QString& error) {
+        // A poll and the final reply can both carry a finished profile; whichever comes first applies it.
+        class TestRunnerClaimedTags {
+        public:
+            bool claim(const QString& tag) {
+                QMutexLocker locker(&mu_);
+                if (tags_.contains(tag)) return false;
+                tags_.insert(tag);
+                return true;
+            }
+
+            // Every profile behind an Xray full config that does not start fails with its geo error; the first one reports it.
+            bool claimGeoNotice(const AssetUpdates::GeoError& geo) {
+                const auto key = geo.missingCategory ? geo.whichFile + QLatin1Char(':') + geo.needed : QString();
+                QMutexLocker locker(&mu_);
+                if (geoNotices_.contains(key)) return false;
+                geoNotices_.insert(key);
+                return true;
+            }
+
+        private:
+            QMutex mu_;
+            QSet<QString> tags_;
+            QSet<QString> geoNotices_;
+        };
+
+        void testRunnerLogError(EnginePolicy* policy, bool interactive, TestRunnerClaimedTags& claimed, const QString& text,
+                                const std::shared_ptr<Configs::Profile>& ent, const QString& error) {
             const auto name = ent->outbound->DisplayTypeAndName();
-            if (AssetUpdates::HandleXrayGeoError(policy, error, name, interactive)) return;
+            if (const auto geo = AssetUpdates::ClassifyGeoError(error); geo.isGeo) {
+                if (claimed.claimGeoNotice(geo)) AssetUpdates::HandleXrayGeoError(policy, error, name, interactive);
+                return;
+            }
             MW_show_log(text.arg(name, error));
         }
 
         // For a result that is not aborted; a failed lookup clears the old exit.
         TestRunnerUpdate testRunnerIpUpdate(const std::shared_ptr<Configs::Profile>& ent, const libcore::IPTestRes& res,
-                                            EnginePolicy* policy, bool interactive) {
+                                            EnginePolicy* policy, bool interactive, TestRunnerClaimedTags& claimed) {
             if (const auto error = QString::fromStdString(res.error.value()); !error.isEmpty()) {
-                testRunnerLogError(policy, interactive, MainWindowTr::tr("[%1] Exit IP test error: %2"), ent, error);
+                testRunnerLogError(policy, interactive, claimed, MainWindowTr::tr("[%1] Exit IP test error: %2"), ent, error);
                 return {ent, [](Configs::Profile& p) {
                     p.ip_out.clear();
                     p.test_country.clear();
@@ -194,9 +221,10 @@ namespace Engine {
 
         // For a check that is not aborted.
         TestRunnerUpdate testRunnerServiceUpdate(const std::shared_ptr<Configs::Profile>& ent, const libcore::ServiceTestResult& res,
-                                                 const QList<ServiceChecks::Category>& categories, EnginePolicy* policy, bool interactive) {
+                                                 const QList<ServiceChecks::Category>& categories, EnginePolicy* policy, bool interactive,
+                                                 TestRunnerClaimedTags& claimed) {
             if (const auto error = QString::fromStdString(res.error.value()); !error.isEmpty()) {
-                testRunnerLogError(policy, interactive, MainWindowTr::tr("[%1] service check error: %2"), ent, error);
+                testRunnerLogError(policy, interactive, claimed, MainWindowTr::tr("[%1] service check error: %2"), ent, error);
             }
             return {ent, [json = ServiceChecks::ResultJson(res, categories, QDateTime::currentSecsSinceEpoch())](Configs::Profile& p) {
                 p.service_checks = json;
@@ -213,21 +241,6 @@ namespace Engine {
             const qint64 rounds = (qMax<qsizetype>(tagCount, 1) + kTestRunnerServiceConcurrency - 1) / kTestRunnerServiceConcurrency;
             return static_cast<int>(qMin<qint64>(rounds * kTestRunnerServiceRoundMs + kTestRunnerServiceSlackMs, std::numeric_limits<int>::max()));
         }
-
-        // A poll and the final reply can both carry a finished profile; whichever comes first applies it.
-        class TestRunnerClaimedTags {
-        public:
-            bool claim(const QString& tag) {
-                QMutexLocker locker(&mu_);
-                if (tags_.contains(tag)) return false;
-                tags_.insert(tag);
-                return true;
-            }
-
-        private:
-            QMutex mu_;
-            QSet<QString> tags_;
-        };
 
         // Target is deduced, not named: access control applies to naming a private type.
         template <typename Req, typename Target>
@@ -417,7 +430,7 @@ namespace Engine {
                 inconclusive.append({ent, [](Configs::Profile& p) { p.SetLatency(Configs::kLatencyInconclusive); }});
                 continue;
             } else {
-                testRunnerLogError(policy_, interactive_.load(), MainWindowTr::tr("[%1] test error: %2"), ent, error);
+                testRunnerLogError(policy_, interactive_.load(), *claimed, MainWindowTr::tr("[%1] test error: %2"), ent, error);
             }
             updates.append({ent, [latency](Configs::Profile& p) { p.SetLatency(latency); }});
         }
@@ -461,7 +474,7 @@ namespace Engine {
                     if (entid == -1) continue;
                     auto ent = Configs::dataManager->profilesRepo->GetProfile(entid);
                     if (ent == nullptr || !claimed->claim(QString::fromStdString(res.outbound_tag.value()))) continue;
-                    updates << testRunnerIpUpdate(ent, res, policy_, interactive_.load());
+                    updates << testRunnerIpUpdate(ent, res, policy_, interactive_.load(), *claimed);
                 }
                 if (updates.isEmpty()) return;
                 observer_->testViewChanged(true);
@@ -492,7 +505,7 @@ namespace Engine {
             }
             if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
             if (!claimed->claim(QString::fromStdString(res.outbound_tag.value()))) continue;
-            updates << testRunnerIpUpdate(ent, res, policy_, interactive_.load());
+            updates << testRunnerIpUpdate(ent, res, policy_, interactive_.load(), *claimed);
         }
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::ExitIp);
     }
@@ -536,7 +549,7 @@ namespace Engine {
                     observer_->testViewChanged(false);
                     // An aborted check says nothing about the profile, so its previous one stays.
                     if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
-                    updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load());
+                    updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load(), *claimed);
                 }
                 if (updates.isEmpty()) return;
                 observer_->testViewChanged(true);
@@ -568,7 +581,7 @@ namespace Engine {
             if (!claimed->claim(QString::fromStdString(res.outbound_tag.value()))) continue;
             observer_->testProgressed();
             if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
-            updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load());
+            updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load(), *claimed);
         }
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::ServiceChecks);
     }
@@ -1080,6 +1093,7 @@ namespace Engine {
 
         TestRunnerUpdates updates;
         QSet<int> stored;
+        TestRunnerClaimedTags claimed;
         for (const auto& res : result.results) {
             const int entid = target.testCurrent
                                   ? runningProfileId()
@@ -1108,7 +1122,7 @@ namespace Engine {
                 dl = QString::fromStdString(res.dl_speed.value());
                 ul = QString::fromStdString(res.ul_speed.value());
             } else {
-                testRunnerLogError(policy_, interactive_.load(), MainWindowTr::tr("[%1] speed test error: %2"), ent, error);
+                testRunnerLogError(policy_, interactive_.load(), claimed, MainWindowTr::tr("[%1] speed test error: %2"), ent, error);
             }
             updates.append({ent, [dl, ul](Configs::Profile& p) {
                 p.dl_speed = dl;
