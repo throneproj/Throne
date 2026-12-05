@@ -22,6 +22,7 @@
 namespace Configs_network {
     namespace {
         constexpr int kDownloadAssetIdleTimeoutMs = 30000;
+        constexpr int kDownloadAssetBatchBytes = 1024 * 1024;
 
         QMutex downloadProgressSinkMutex;
         NetworkRequestHelper::DownloadProgressSink downloadProgressSink;
@@ -176,42 +177,74 @@ namespace Configs_network {
         {
             reportDownloadProgress(DownloadProgressReport{fileName, bytesReceived, bytesTotal}, true);
         });
+
+        const auto filePath = Configs::GetBasePath() + "/" + fileName;
+        QFile tmp(filePath + ".tmp");
+        QByteArray batch;
+        qint64 written = 0;
+        bool openFailed = false;
+        bool writeFailed = false;
+        const auto drain = [&](qint64 least) {
+            const int status = _reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (openFailed || writeFailed || (status != 0 && (status < 200 || status >= 300))) return;
+            while (_reply->bytesAvailable() >= least) {
+                if (!tmp.isOpen() && !tmp.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Unbuffered)) {
+                    openFailed = true;
+                    _reply->abort();
+                    return;
+                }
+                if (batch.isEmpty()) batch.resize(kDownloadAssetBatchBytes);
+                const qint64 n = _reply->read(batch.data(), batch.size());
+                if (n <= 0) return;
+                if (tmp.write(batch.constData(), n) != n) {
+                    writeFailed = true;
+                    _reply->abort();
+                    return;
+                }
+                written += n;
+            }
+        };
+        connect(_reply, &QNetworkReply::readyRead, _reply, [&] { drain(kDownloadAssetBatchBytes); });
         QEventLoop loop;
         connect(_reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
         loop.exec();
         reportDownloadProgress({}, false);
+        if (_reply->error() == QNetworkReply::NetworkError::NoError) drain(1);
         auto netErr = _reply->error();
         const QString netErrStr = _reply->errorString();
         const int httpStatus = _reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray body = _reply->readAll();
+        const QVariant contentLength = _reply->header(QNetworkRequest::ContentLengthHeader);
         _reply->deleteLater();
 
-        // Nothing else aborts this reply, so a cancel is the idle transfer timeout firing.
+        const auto fail = [&tmp](const QString &error) {
+            tmp.remove();
+            return error;
+        };
+        if (openFailed) {
+            return fail(QObject::tr("Could not open file."));
+        }
+        if (writeFailed) {
+            return fail(QObject::tr("Could not write file."));
+        }
+        // Our own aborts are reported above, so a cancel is the idle transfer timeout firing.
         if (netErr == QNetworkReply::NetworkError::OperationCanceledError) {
-            return QObject::tr("Download stalled: no data arrived for %1 seconds.").arg(kDownloadAssetIdleTimeoutMs / 1000);
+            return fail(QObject::tr("Download stalled: no data arrived for %1 seconds.").arg(kDownloadAssetIdleTimeoutMs / 1000));
         }
         if (netErr != QNetworkReply::NetworkError::NoError) {
-            return netErrStr;
+            return fail(netErrStr);
         }
 
         if (httpStatus != 0 && (httpStatus < 200 || httpStatus >= 300)) {
-            return QObject::tr("Download failed: server returned HTTP status %1.").arg(httpStatus);
+            return fail(QObject::tr("Download failed: server returned HTTP status %1.").arg(httpStatus));
         }
-        if (body.isEmpty()) {
-            return QObject::tr("Download failed: the server returned an empty response.");
+        if (written == 0) {
+            return fail(QObject::tr("Download failed: the server returned an empty response."));
+        }
+        // Qt strips it from a body it decompresses itself.
+        if (contentLength.isValid() && contentLength.toLongLong() != written) {
+            return fail(QObject::tr("Download failed: the file arrived incomplete."));
         }
 
-        const auto filePath = Configs::GetBasePath() + "/" + fileName;
-        const auto tmpPath = filePath + ".tmp";
-        QFile tmp(tmpPath);
-        if (!tmp.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            return QObject::tr("Could not open file.");
-        }
-        if (tmp.write(body) != body.size() || !tmp.flush()) {
-            tmp.close();
-            tmp.remove();
-            return QObject::tr("Could not write file.");
-        }
         tmp.close();
         QFile::remove(filePath);
         if (!tmp.rename(filePath)) {

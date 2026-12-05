@@ -10069,6 +10069,10 @@ Error: %2</source>
         <translation>Загрузка не удалась: сервер вернул пустой ответ.</translation>
     </message>
     <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>Загрузка не удалась: файл получен не полностью.</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>Не удалось открыть файл.</translation>
     </message>

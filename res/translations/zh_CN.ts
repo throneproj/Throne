@@ -10734,6 +10734,10 @@ Deleted %5 Profiles:
         <translation>下载失败： 服务器返回一个空响应。</translation>
     </message>
     <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>下载失败： 文件接收不完整。</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>无法打开文件。</translation>
     </message>

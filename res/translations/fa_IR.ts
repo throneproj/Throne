@@ -1041,6 +1041,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Settings</source>
         <translation>تنظیمات</translation>
     </message>
+    <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>دانلود ناموفق بود: فایل به‌طور کامل دریافت نشد.</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
