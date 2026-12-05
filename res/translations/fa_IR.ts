@@ -5266,6 +5266,10 @@ Error: %2</source>
         <source>Only the first %1 resolvers are used.</source>
         <translation>فقط %1 ریزالور نخست به کار می‌روند.</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>فقط %1 ریزالور نخست به کار می‌روند: MasterDNS حداکثر %2 جفت دامنه و ریزالور را به کار می‌گیرد.</translation>
+    </message>
 </context>
 <context>
     <name>RouteItem</name>

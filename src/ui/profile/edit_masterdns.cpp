@@ -137,7 +137,7 @@ void EditMasterDns::bindValidation(Validation::Form &form) {
         return MasterDnsEncryptionKey(method(), ui->encryption_key->text());
     }, this);
 
-    ui->resolvers->bindValidation(form, this);
+    ui->resolvers->bindValidation(form, this, ui->domains);
     form.addRule({ui->balancing_strategy}, [this] {
         return OneOf(editMasterDnsData(ui->balancing_strategy), Configs::masterDnsBalancingStrategies);
     }, this);

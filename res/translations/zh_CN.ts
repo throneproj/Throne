@@ -11978,6 +11978,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>Only the first %1 resolvers are used.</source>
         <translation>仅使用前 %1 个解析器。</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>仅使用前 %1 个解析器：MasterDNS 最多使用 %2 个域名与解析器的组合。</translation>
+    </message>
 </context>
 <context>
     <name>RouteDnsEditor</name>

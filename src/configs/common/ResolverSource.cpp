@@ -37,6 +37,8 @@ namespace Configs {
         constexpr int kResolverSourceMaxVayDns = 256;
         // Xray's xdns client opens a socket and a reader goroutine per resolver when it starts.
         constexpr int kResolverSourceMaxXdns = 256;
+        // The core's cap on domain and resolver pairs, each a connection of its balancer.
+        constexpr int kResolverSourceMaxMasterDnsPairs = 65536;
         constexpr int kResolverSourceMaxListEntries = 65536;
         constexpr int kResolverSourceMaxImportLines = 4096;
 
@@ -338,25 +340,29 @@ namespace Configs {
         });
     }
 
-    int ResolverLimit(ResolverFlavor flavor) {
+    int ResolverLimit(ResolverFlavor flavor, int domains) {
         switch (flavor) {
             case ResolverFlavor::Dnstt:
                 return kResolverSourceMaxExpanded;
             case ResolverFlavor::VayDns:
                 return kResolverSourceMaxVayDns;
             case ResolverFlavor::MasterDns:
-                return 0;
+                return std::max(kResolverSourceMaxMasterDnsPairs / std::max(domains, 1), 1);
             case ResolverFlavor::Xdns:
                 break;
         }
         return kResolverSourceMaxXdns;
     }
 
-    ResolverBuild BuildResolvers(const ResolverSource &source, ResolverFlavor flavor, const QString &owner) {
+    ResolverBuild BuildResolvers(const ResolverSource &source, ResolverFlavor flavor, const QString &owner, int domains) {
         ResolverBuild out;
         QSet<QString> seen;
-        const int cap = ResolverLimit(flavor);
+        const bool masterDns = flavor == ResolverFlavor::MasterDns;
+        // MasterDNS gets its ranges whole and the core keeps the first resolvers, so its build only counts them.
+        const int cap = masterDns ? 0 : ResolverLimit(flavor);
         const bool dnstt = resolverSourceDnstt(flavor);
+        QSet<QString> masterDnsHosts;
+        qint64 masterDnsCount = 0;
         const auto full = [&out, cap] { return cap > 0 && out.resolvers.size() >= cap; };
         const auto add = [&out, &seen, &full](const QJsonValue &value, const QString &key) {
             if (seen.contains(key)) return true;
@@ -368,9 +374,17 @@ namespace Configs {
             out.resolvers.append(value);
             return true;
         };
-        const auto masterDnsText = [](const ResolverSourceLine &line) {
+        const auto addMasterDns = [&](const ResolverSourceLine &line) {
             const auto target = line.kind == ResolverSourceLine::Kind::Range ? line.host + QLatin1Char('/') + QString::number(line.bits) : line.host;
-            return resolverSourceHostPort(target, line.v6, line.port);
+            const auto text = resolverSourceHostPort(target, line.v6, line.port);
+            if (seen.contains(text)) return;
+            add(text, text);
+            if (line.kind == ResolverSourceLine::Kind::Range) {
+                masterDnsCount += resolverSourceRangeHosts(line);
+            } else if (!masterDnsHosts.contains(line.host)) {
+                masterDnsHosts.insert(line.host);
+                ++masterDnsCount;
+            }
         };
 
         for (const auto &raw : source.lines) {
@@ -408,8 +422,7 @@ namespace Configs {
                 case ResolverSourceLine::Kind::Host:
                 case ResolverSourceLine::Kind::Range:
                     if (!dnstt) {
-                        const auto text = masterDnsText(line);
-                        add(text, text);
+                        addMasterDns(line);
                     } else if (line.kind == ResolverSourceLine::Kind::Host) {
                         const auto object = resolverSourceUdp(line.host, line.port);
                         add(object, resolverSourceKey(object));
@@ -435,13 +448,12 @@ namespace Configs {
                     continue;
                 }
                 line.port = entry.port > 0 && entry.port <= 65535 ? entry.port : 0;
-                if (flavor == ResolverFlavor::MasterDns) {
+                if (masterDns) {
                     if (!resolverSourceRangeLimit(line, kResolverSourceMasterDnsRangeHosts).isEmpty()) {
                         ++skipped;
                         continue;
                     }
-                    const auto text = masterDnsText(line);
-                    add(text, text);
+                    addMasterDns(line);
                     continue;
                 }
                 if (!resolverSourceRangeLimit(line, kResolverSourceDnsttRangeHosts).isEmpty()) {
@@ -480,6 +492,7 @@ namespace Configs {
             }
         }
 
+        if (masterDns) out.skipped = std::max<qint64>(masterDnsCount - ResolverLimit(flavor, domains), 0);
         if (out.resolvers.isEmpty() && flavor != ResolverFlavor::Xdns) {
             if (dnstt) out.resolvers.append(QJsonObject{{"type", "system"}});
             else out.resolvers.append(QStringLiteral("system"));

@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QSet>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -40,6 +41,17 @@ namespace {
         using namespace Scanner::DefaultIpLists;
         if (flavor != Configs::ResolverFlavor::VayDns) return true;
         return !IsSeeded(list, kIranResolversName) && !IsSeeded(list, kWarpWireGuardName) && !IsSeeded(list, kWarpMasqueName);
+    }
+
+    // As the core counts them: lower case, without the trailing dot, each once.
+    int resolverSourceDomainCount(const QString &text) {
+        QSet<QString> domains;
+        for (auto name : text.split(u'\n')) {
+            name = name.trimmed().toLower();
+            if (name.endsWith(u'.')) name.chop(1);
+            if (!name.isEmpty()) domains.insert(name);
+        }
+        return std::max(int(domains.size()), 1);
     }
 }
 
@@ -119,16 +131,23 @@ void ResolverSourceWidget::setProfileId(int id) {
                                : tr("Save the profile first; the scan tests the saved profile."));
 }
 
-void ResolverSourceWidget::bindValidation(Validation::Form &form, QObject *owner) {
+void ResolverSourceWidget::bindValidation(Validation::Form &form, QObject *owner, QPlainTextEdit *domains) {
     if (owner == nullptr) owner = this;
     form.bindLines(m_lines, [this](const QString &line) { return resolverSourceLineCheck(m_flavor, line); }, owner).label(tr("Resolvers"));
     form.addRule({m_ipList}, [this] {
         return resolverSourceListGone(save().ipListId) ? tr("This IP list no longer exists, so it adds no resolvers.") : QString();
     }, owner, Validation::Severity::Warning, m_ipListLabel->text());
-    form.addRule({m_lines, m_ipList}, [this] {
-        const int limit = Configs::ResolverLimit(m_flavor);
-        if (limit <= 0) return QString();
-        const auto built = Configs::BuildResolvers(save(), m_flavor, {});
-        return built.error.isEmpty() && built.skipped > 0 ? tr("Only the first %1 resolvers are used.").arg(limit) : QString();
+    QList<QWidget *> participants{m_lines, m_ipList};
+    if (domains != nullptr) participants << domains;
+    form.addRule(participants, [this, domains] {
+        const int domainCount = domains != nullptr ? resolverSourceDomainCount(domains->toPlainText()) : 1;
+        const int limit = Configs::ResolverLimit(m_flavor, domainCount);
+        const auto built = Configs::BuildResolvers(save(), m_flavor, {}, domainCount);
+        if (!built.error.isEmpty() || built.skipped <= 0) return QString();
+        if (m_flavor == Configs::ResolverFlavor::MasterDns)
+            return tr("Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.")
+                .arg(limit)
+                .arg(Configs::ResolverLimit(m_flavor));
+        return tr("Only the first %1 resolvers are used.").arg(limit);
     }, owner, Validation::Severity::Warning, tr("Resolvers"));
 }

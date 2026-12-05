@@ -12111,6 +12111,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>Only the first %1 resolvers are used.</source>
         <translation>Используются только первые %1 резолверов.</translation>
     </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>Используются только первые %1 резолверов: MasterDNS берёт не более %2 пар из домена и резолвера.</translation>
+    </message>
 </context>
 <context>
     <name>RouteItem</name>
