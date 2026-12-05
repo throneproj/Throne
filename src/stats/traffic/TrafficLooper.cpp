@@ -52,6 +52,7 @@ namespace Stats {
                     profile->traffic_uplink += up;
                     profile->traffic_downlink += down;
                     trafficStatsManager->AddConfigDelta(profile->id, up, down);
+                    changedIds.insert(profile->id);
                 }
                 group.dirty = true;
             }
@@ -161,7 +162,8 @@ namespace Stats {
                     direct->downlink_rate = directDown;
                     direct->uplink_rate = directUp;
                     status = QObject::tr("Proxy: %1\nDirect: %2").arg(DisplaySpeed(proxy), DisplaySpeed(direct));
-                    ids = creditedIds;
+                    ids = changedIds.values();
+                    changedIds.clear();
                 }
             }
 
@@ -249,17 +251,6 @@ namespace Stats {
         newLines << TrafficLine{QStringLiteral("direct"), QObject::tr("Direct"), TrafficLineKind::Direct};
         for (qsizetype i = 0; i < newGroups.size(); ++i) newGroups[i].line = lineOf.value(groupKeys[i], 0);
 
-        QList<int> ids;
-        QSet<int> seen;
-        for (const auto& group : newGroups) {
-            for (const auto& profile : group.profiles) {
-                if (!profile || profile->id < 0) continue;
-                if (seen.contains(profile->id)) continue;
-                seen.insert(profile->id);
-                ids << profile->id;
-            }
-        }
-
         {
             QMutexLocker lk(&loop_mutex);
             if (!proxy) proxy = std::make_shared<TrafficLooperEntry>();
@@ -268,7 +259,7 @@ namespace Stats {
             *direct = TrafficLooperEntry{QStringLiteral("direct")};
             groups = newGroups;
             lines = newLines;
-            creditedIds = ids;
+            changedIds.clear();
             rateWindow.clear();
             lastProbeMs = MonotonicMs();
         }

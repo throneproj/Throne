@@ -88,6 +88,8 @@ namespace Engine {
 
         void connectionsUpdated(const QList<Stats::ConnectionMetadata> &rows);
 
+        void profileRowsChanged(const QList<int> &profileIds);
+
     private:
         void onTrafficLines(const QList<Stats::TrafficLine> &lines) override;
 
@@ -96,6 +98,8 @@ namespace Engine {
         void onTrafficStopped() override;
 
         void onConnections(const QList<Stats::ConnectionMetadata> &rows) override;
+
+        void onProfileRowsChanged(const QList<int> &profileIds) override;
 
         void onApiConnections(const QList<Stats::ConnectionMetadata> &rows, qint64 polledAtMs);
 

@@ -34,6 +34,8 @@ namespace Stats {
         virtual void onTrafficStopped() = 0;
         // Whole snapshot in the lister's order, never a delta.
         virtual void onConnections(const QList<ConnectionMetadata> &rows) = 0;
+        // Saved profile values the profile list shows, outside a traffic tick.
+        virtual void onProfileRowsChanged(const QList<int> &profileIds) = 0;
     };
 
     // Main thread only.

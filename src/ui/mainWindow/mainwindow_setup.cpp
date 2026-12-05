@@ -113,6 +113,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     connect(host->stats(), &Engine::StatsService::trafficStopped, this, [this] { refresh_status("STOP"); });
     connect(host->stats(), &Engine::StatsService::connectionsUpdated, this, &MainWindow::UpdateConnectionList);
+    connect(host->stats(), &Engine::StatsService::profileRowsChanged, this, [this](const QList<int> &ids) { refresh_proxy_list(ids); });
     connect(host->connection(), &Engine::ConnectionManager::statusChanged, this, [this] { refresh_status(); });
     connect(host->connection(), &Engine::ConnectionManager::statusChanged, this, &MainWindow::refresh_action_states);
     connect(host->connection(), &Engine::ConnectionManager::busyChanged, this, &MainWindow::refresh_startstop_button);
@@ -699,6 +700,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         if (!ui->profilesTableView->isVisible()) return;
         refresh_proxy_list_column_size();
     });
+    // The dynamic filter can move rows into view without a scroll.
+    connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, this, [this] { refresh_proxy_list_column_size(); });
+    connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, this, [this] { refresh_proxy_list_column_size(); });
+    connect(profilesFilterModel, &QAbstractItemModel::layoutChanged, this, [this] { refresh_proxy_list_column_size(); });
     ui->profilesTableView->viewport()->installEventFilter(this);
 
     auto *filterHeader = static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader());

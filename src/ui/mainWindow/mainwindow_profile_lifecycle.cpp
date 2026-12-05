@@ -5,11 +5,20 @@
 #include "include/engine/connection/ConnectionManager.h"
 
 int MainWindow::get_profile_to_start() {
-    const auto ents = get_now_selected_list();
-    if (ents.size() == 1) {
-        return ents.first();
+    qsizetype selectedRows = 0;
+    QModelIndex selected;
+    if (const auto *selection = ui->profilesTableView->selectionModel()) {
+        // The view selects whole rows and the ranges never overlap, so their heights add up to the row count.
+        for (const auto &range : selection->selection()) {
+            selectedRows += range.height();
+            if (selectedRows > 1) break;
+            selected = range.topLeft();
+        }
     }
-    if (ents.isEmpty()) {
+    if (selectedRows == 1) {
+        return selected.data(ProfilesTableModel::ProfileIdRole).toInt();
+    }
+    if (selectedRows == 0) {
         if (connection()->lastProfileId() >= 0 && Configs::dataManager->profilesRepo->GetProfile(connection()->lastProfileId()) != nullptr) {
             return connection()->lastProfileId();
         }
