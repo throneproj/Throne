@@ -10,6 +10,7 @@
 #include <utility>
 
 #include <QApplication>
+#include <QBackingStore>
 #include <QUrlQuery>
 #include <QTcpServer>
 #include <QTimer>
@@ -521,6 +522,23 @@ void HideWindow(QWidget *w) {
     ProcessSerialNumber psn = { 0, kCurrentProcess };
     TransformProcessType(&psn, kProcessTransformToUIElementApplication);
 #endif
+    // The shrink frees nothing on macOS or Wayland, and on Wayland it costs a buffer allocation per show.
+    static const bool trimsStore = QGuiApplication::platformName() == QStringLiteral("windows") ||
+                                   QGuiApplication::platformName() == QStringLiteral("xcb");
+    if (!trimsStore) return;
+    auto *trim = w->findChild<QTimer *>(QStringLiteral("backingStoreTrim"), Qt::FindDirectChildrenOnly);
+    if (trim == nullptr) {
+        trim = new QTimer(w);
+        trim->setObjectName(QStringLiteral("backingStoreTrim"));
+        trim->setSingleShot(true);
+        trim->setInterval(30000);
+        QObject::connect(trim, &QTimer::timeout, w, [w] {
+            // A minimized window counts as visible, and its restore flushes the store without repainting it.
+            if (w->isVisible()) return;
+            if (auto *store = w->backingStore()) store->resize(QSize(1, 1));
+        });
+    }
+    trim->start();
 }
 
 QStringList LogFontFamilies(const QString &preferred) {
