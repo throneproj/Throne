@@ -3,6 +3,7 @@ package testenv
 
 import (
 	"context"
+	"net/netip"
 
 	"ThroneCore/internal/probe"
 	"ThroneCore/internal/xray"
@@ -62,12 +63,21 @@ func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 		cleanups = append(cleanups, func() { _ = instance.Close() })
 	}
 
-	fullXray, err := xray.StartProbes(request.XrayFullConfigs, prepare)
-	if err != nil {
-		unwind()
-		return nil, err
-	}
+	fullXray, fullErrs := xray.StartProbes(request.XrayFullConfigs, prepare)
 	cleanups = append(cleanups, func() { xray.CloseInstances(fullXray) })
+	// A full config that did not start fails only the tags that dial through its bridge.
+	failed := make(map[netip.AddrPort]error)
+	for i, err := range fullErrs {
+		if err == nil {
+			continue
+		}
+		bridge, found := probe.FullConfigBridge(request.XrayFullConfigs[i])
+		if !found {
+			unwind()
+			return nil, err
+		}
+		failed[bridge] = err
+	}
 
 	box, closeBox, err := build(boxCtx.Publish)
 	if err != nil {
@@ -80,6 +90,14 @@ func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 	outTags := request.Tags
 	if request.UseDefaultOutbound {
 		outTags = []string{box.Outbound().Default().Tag()}
+	}
+	if len(failed) > 0 {
+		failures, err := probe.MapXrayFailures(box, outTags, failed)
+		if err != nil {
+			unwind()
+			return nil, err
+		}
+		failures.Register(box.Context())
 	}
 	return &Env[B]{Box: box, Tags: outTags, close: unwind}, nil
 }

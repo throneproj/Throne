@@ -79,18 +79,19 @@ func startWith(create func(string) (*core.Instance, error), config string, prepa
 	return instance, nil
 }
 
-// Probes, as StartProbe; on failure the ones already started are closed, on success the caller must close them.
-func StartProbes(configs []string, prepare func(*core.Instance) error) ([]*core.Instance, error) {
-	instances := make([]*core.Instance, 0, len(configs))
-	for _, config := range configs {
+// Probes, as StartProbe; errs[i] is why configs[i] did not start. The caller must close the instances that did.
+func StartProbes(configs []string, prepare func(*core.Instance) error) (instances []*core.Instance, errs []error) {
+	instances = make([]*core.Instance, 0, len(configs))
+	errs = make([]error, len(configs))
+	for i, config := range configs {
 		instance, err := StartProbe(config, prepare)
 		if err != nil {
-			CloseInstances(instances)
-			return nil, err
+			errs[i] = err
+			continue
 		}
 		instances = append(instances, instance)
 	}
-	return instances, nil
+	return instances, errs
 }
 
 func CloseInstances(instances []*core.Instance) {

@@ -82,6 +82,7 @@ func countryTest(ctx context.Context, dialer func(ctx context.Context, network s
 
 func BatchSpeedTest(ctx context.Context, i Box, outboundTags []string, testDl, testUl bool, simpleDL bool, simpleAddress string, timeout time.Duration, countryOnly bool, countryConcurrency int32) []*SpeedTestResult {
 	outbounds := service.FromContext[adapter.OutboundManager](i.Context())
+	xrayFailures := service.FromContext[XrayFailures](i.Context())
 	results := make([]*SpeedTestResult, 0, len(outboundTags))
 	var queuer chan struct{}
 	wg := &sync.WaitGroup{}
@@ -103,9 +104,12 @@ func BatchSpeedTest(ctx context.Context, i Box, outboundTags []string, testDl, t
 		results = append(results, res)
 
 		outbound, exists := outbounds.Outbound(tag)
+		res.Error = xrayFailures[tag]
 		if !exists {
 			// Report rather than panic: a tag can vanish between building the box and testing.
 			res.Error = fmt.Errorf("no outbound with tag %s found", tag)
+		}
+		if res.Error != nil {
 			if countryOnly {
 				CountryResults.AddResult(res)
 			}

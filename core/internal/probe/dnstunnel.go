@@ -25,12 +25,13 @@ const (
 )
 
 type xrayProbeRoute struct {
-	floor, startup time.Duration
+	floor, startup   time.Duration
+	fullConfigBridge netip.AddrPort
 }
 
 // Alternative paths don't start in series; budget for the slower one.
 func (r xrayProbeRoute) either(other xrayProbeRoute) xrayProbeRoute {
-	return xrayProbeRoute{max(r.floor, other.floor), max(r.startup, other.startup)}
+	return xrayProbeRoute{floor: max(r.floor, other.floor), startup: max(r.startup, other.startup)}
 }
 
 type XrayProbeRoutes map[string]xrayProbeRoute
@@ -57,7 +58,7 @@ func maskRoute(mask *conf.FinalMask, udp bool) xrayProbeRoute {
 		return xrayProbeRoute{}
 	}
 	if slices.ContainsFunc(mask.Udp, func(m conf.Mask) bool { return strings.EqualFold(m.Type, "xdns") }) {
-		return xrayProbeRoute{finalMaskMinTimeout, DNSTunnelStartupTimeout}
+		return xrayProbeRoute{floor: finalMaskMinTimeout, startup: DNSTunnelStartupTimeout}
 	}
 	return xrayProbeRoute{floor: finalMaskMinTimeout}
 }
@@ -103,9 +104,9 @@ func streamRoute(protocol string, s *conf.StreamConfig) xrayProbeRoute {
 // A batch can have several independent Xray instances. Match the generated bridge endpoint exactly.
 func CollectXrayProbeRoutes(options *option.Options, config string, fullConfigs []string) XrayProbeRoutes {
 	bridges := make(map[netip.AddrPort]xrayProbeRoute)
-	collectMaskedBridges(bridges, config)
+	collectBridges(bridges, config)
 	for _, full := range fullConfigs {
-		collectMaskedBridges(bridges, full)
+		collectBridges(bridges, full)
 	}
 	if len(bridges) == 0 {
 		return nil
@@ -122,7 +123,8 @@ func CollectXrayProbeRoutes(options *option.Options, config string, fullConfigs 
 	return routes
 }
 
-func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig string) {
+// Masked bridges, and the bridge in front of a full config.
+func collectBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig string) {
 	var config struct {
 		Inbounds []struct {
 			Tag, Listen, Protocol string
@@ -152,9 +154,6 @@ func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig 
 		hops[i] = streamRoute(out.Protocol, &out.StreamSettings)
 		anyMasked = anyMasked || hops[i].floor != 0
 	}
-	if !anyMasked {
-		return
-	}
 	chain := func(start int) (route xrayProbeRoute) {
 		seen := make(map[int]bool)
 		for i, found := start, true; found && !seen[i]; {
@@ -177,6 +176,9 @@ func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig 
 			continue
 		}
 		tag := in.Tag
+		if !anyMasked && tag != "throne-bridge" {
+			continue
+		}
 		route := fallback
 		for _, rule := range config.Routing.Rules {
 			if len(rule.InboundTag) != 0 && !slices.Contains(rule.InboundTag, tag) {
@@ -199,8 +201,12 @@ func collectMaskedBridges(bridges map[netip.AddrPort]xrayProbeRoute, xrayConfig 
 				route = route.either(candidate)
 			}
 		}
-		if route.floor != 0 {
-			bridges[netip.AddrPortFrom(ip.Unmap(), uint16(port))] = route
+		bridge := netip.AddrPortFrom(ip.Unmap(), uint16(port))
+		if tag == "throne-bridge" {
+			route.fullConfigBridge = bridge
+		}
+		if route.floor != 0 || route.fullConfigBridge.IsValid() {
+			bridges[bridge] = route
 		}
 	}
 }

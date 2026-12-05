@@ -114,7 +114,9 @@ func StartGate(config string, idle time.Duration, prepare func(*core.Instance) e
 	for i, bridge := range gate.bridges {
 		go gate.serve(bridge, i)
 	}
-	go gate.sweep()
+	if idle > 0 {
+		go gate.sweep()
+	}
 	return gate, nil
 }
 
