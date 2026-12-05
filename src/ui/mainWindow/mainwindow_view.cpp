@@ -141,7 +141,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             }
             if (std::ranges::none_of(members, [&tested](int id) { return tested.contains(id); })) continue;
             group->visible_columns |= 1 << column;
-            Configs::dataManager->groupsRepo->Save(group);
+            Configs::dataManager->groupsRepo->SaveView(group);
             currentChanged |= gid == Configs::dataManager->settingsRepo->current_group;
         }
         if (currentChanged) refresh_proxy_list_column_size();

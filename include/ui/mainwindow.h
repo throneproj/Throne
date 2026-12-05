@@ -323,6 +323,11 @@ private:
 
     QTimer *m_filterRefreshDebounce = nullptr;
 
+    // The group whose dragged column widths are not in the database yet.
+    std::shared_ptr<Configs::Group> m_columnWidthGroup;
+    QTimer *m_columnWidthSave = nullptr;
+    void saveColumnWidths();
+
     bool m_profilesTableHadFocus = false;
     int m_profilesScrollValue = 0;
 

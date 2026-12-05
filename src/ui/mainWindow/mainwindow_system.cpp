@@ -143,8 +143,18 @@ void MainWindow::saveWindowState() {
     settings->splitter_state = ui->splitter->saveState().toBase64();
 }
 
+void MainWindow::saveColumnWidths() {
+    const auto group = std::exchange(m_columnWidthGroup, nullptr);
+    if (group == nullptr) return;
+    m_columnWidthSave->stop();
+    // A backup restore leaves this group older than its row until the restart.
+    if (Configs::dataManager->settingsRepo->noSave) return;
+    Configs::dataManager->groupsRepo->SaveView(group);
+}
+
 void MainWindow::on_commitDataRequest() {
     saveWindowState();
+    saveColumnWidths();
     exitController()->persistSessionState();
 }
 
