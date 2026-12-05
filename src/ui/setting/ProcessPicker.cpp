@@ -415,6 +415,7 @@ ProcessPicker::ProcessPicker(QWidget* parent, const QList<Match>& allowed, bool 
     connect(view, &QTreeView::doubleClicked, this, [this] {
         if (chooseOne ? !chosenProgram().isEmpty() : !values().isEmpty()) accept();
     });
+    connect(this, &QDialog::finished, this, [] { ProcessIcon::DropCachedPixmaps(); });
 
     applyFilter();
     updateSummary();
@@ -590,6 +591,7 @@ void ProcessPicker::updateSummary() {
 
 ProcessCompletionModel::ProcessCompletionModel(Layout layout, QObject* parent) : QAbstractListModel(parent), config(std::move(layout)) {
     processCatalog().models << this;
+    connect(this, &QObject::destroyed, [] { ProcessIcon::DropCachedPixmaps(); });
     rebuild();
     processCatalogRequest();
 }

@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include "include/engine/connection/ConnectionManager.h"
+#include "include/ui/utils/ProcessIcon.h"
 #include "include/ui/widget/TrayOtpCodes.hpp"
 #include "include/ui/widget/TrayProfileSelector.hpp"
 
@@ -121,6 +122,7 @@ void MainWindow::syncConnectionViewState() {
     const bool inView = isVisible() && !isMinimized()
         && ui->stats_widget->currentWidget() == ui->connections_tab;
     Stats::connection_lister->SetInView(inView);
+    if (!inView) ProcessIcon::DropCachedPixmaps();
 }
 
 void MainWindow::scheduleProxyListRefresh() {
