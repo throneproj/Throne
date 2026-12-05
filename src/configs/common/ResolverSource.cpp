@@ -234,6 +234,53 @@ namespace Configs {
             return line.bits < 127 ? total - 1 : total;
         }
 
+        // A MasterDNS line's addresses as the core walks them. IPv4 sits in the IPv4-mapped space, as the core unmaps it.
+        struct ResolverSourceSpan {
+            quint64 high = 0;
+            quint64 first = 0;
+            quint64 last = 0;
+        };
+
+        bool resolverSourceSpan(const ResolverSourceLine &line, ResolverSourceSpan &span) {
+            const QHostAddress address(line.host);
+            if (address.isNull()) return false;
+            const int hostBits = line.kind == ResolverSourceLine::Kind::Range ? (line.v6 ? 128 : 32) - line.bits : 0;
+            if (hostBits < 0 || hostBits > 16) return false;
+            bool v4 = address.protocol() == QAbstractSocket::IPv4Protocol;
+            if (v4) {
+                span.first = quint64(0xFFFF) << 32 | address.toIPv4Address();
+            } else {
+                const auto bytes = address.toIPv6Address();
+                for (int i = 0; i < 8; ++i) span.high = span.high << 8 | bytes[i];
+                for (int i = 8; i < 16; ++i) span.first = span.first << 8 | bytes[i];
+                v4 = span.high == 0 && span.first >> 32 == 0xFFFF;
+            }
+            const quint64 hostMask = (quint64(1) << hostBits) - 1;
+            span.first &= ~hostMask;
+            span.last = span.first | hostMask;
+            if (hostBits > 1) {
+                ++span.first;
+                if (v4) --span.last;
+            }
+            return true;
+        }
+
+        // The core keeps the first resolvers by IP, whatever their port, so overlaps count once.
+        qint64 resolverSourceDistinct(QList<ResolverSourceSpan> spans) {
+            std::sort(spans.begin(), spans.end(), [](const ResolverSourceSpan &a, const ResolverSourceSpan &b) {
+                return a.high != b.high ? a.high < b.high : a.first < b.first;
+            });
+            qint64 count = 0;
+            for (qsizetype i = 0; i < spans.size();) {
+                const auto high = spans[i].high;
+                const auto first = spans[i].first;
+                auto last = spans[i].last;
+                for (++i; i < spans.size() && spans[i].high == high && spans[i].first <= last; ++i) last = std::max(last, spans[i].last);
+                count += qint64(last - first) + 1;
+            }
+            return count;
+        }
+
         QString resolverSourceRangeLimit(const ResolverSourceLine &line, qint64 limit) {
             if (line.kind != ResolverSourceLine::Kind::Range || resolverSourceRangeHosts(line) <= limit) return {};
             const bool small = limit <= kResolverSourceDnsttRangeHosts;
@@ -361,8 +408,7 @@ namespace Configs {
         // MasterDNS gets its ranges whole and the core keeps the first resolvers, so its build only counts them.
         const int cap = masterDns ? 0 : ResolverLimit(flavor);
         const bool dnstt = resolverSourceDnstt(flavor);
-        QSet<QString> masterDnsHosts;
-        qint64 masterDnsCount = 0;
+        QList<ResolverSourceSpan> masterDnsSpans;
         const auto full = [&out, cap] { return cap > 0 && out.resolvers.size() >= cap; };
         const auto add = [&out, &seen, &full](const QJsonValue &value, const QString &key) {
             if (seen.contains(key)) return true;
@@ -379,12 +425,7 @@ namespace Configs {
             const auto text = resolverSourceHostPort(target, line.v6, line.port);
             if (seen.contains(text)) return;
             add(text, text);
-            if (line.kind == ResolverSourceLine::Kind::Range) {
-                masterDnsCount += resolverSourceRangeHosts(line);
-            } else if (!masterDnsHosts.contains(line.host)) {
-                masterDnsHosts.insert(line.host);
-                ++masterDnsCount;
-            }
+            if (ResolverSourceSpan span; resolverSourceSpan(line, span)) masterDnsSpans << span;
         };
 
         for (const auto &raw : source.lines) {
@@ -492,7 +533,7 @@ namespace Configs {
             }
         }
 
-        if (masterDns) out.skipped = std::max<qint64>(masterDnsCount - ResolverLimit(flavor, domains), 0);
+        if (masterDns) out.skipped = std::max<qint64>(resolverSourceDistinct(std::move(masterDnsSpans)) - ResolverLimit(flavor, domains), 0);
         if (out.resolvers.isEmpty() && flavor != ResolverFlavor::Xdns) {
             if (dnstt) out.resolvers.append(QJsonObject{{"type", "system"}});
             else out.resolvers.append(QStringLiteral("system"));
