@@ -257,6 +257,7 @@ void MainWindow::setupRoutingMenu() {
 
     menu->addAction(ui->menu_routing_settings);
     menu->addAction(ui->menu_edit_route);
+    menu->addMenu(downloadMenu);
     menu->addMenu(exitMenu);
     menu->addAction(ui->actionAdblock);
     menu->addSeparator();
@@ -265,7 +266,6 @@ void MainWindow::setupRoutingMenu() {
     menu->addSeparator();
     menu->addAction(ui->actionRule_Tester);
     menu->addAction(ui->actionUpdate_Rule_Sets);
-    menu->addMenu(downloadMenu);
 
     auto *routeGroup = new QActionGroup(menu);
     const auto syncRouteChecks = [routeGroup] {
