@@ -898,6 +898,9 @@ QToolButton::menu-indicator {
    <property name="text">
     <string>Quit</string>
    </property>
+   <property name="shortcut">
+    <string notr="true">Ctrl+Q</string>
+   </property>
   </action>
   <action name="actionShow_window">
    <property name="text">
