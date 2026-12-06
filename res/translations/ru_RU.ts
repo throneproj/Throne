@@ -17052,6 +17052,18 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
+    <message>
+        <source>%1 (text)</source>
+        <translation>%1 (текст)</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>Добавить: %1</translation>
+    </message>
+    <message>
+        <source>Edit %1 as text</source>
+        <translation>Редактировать как текст: %1</translation>
+    </message>
 </context>
 <context>
     <name>EndpointRulePanel</name>
