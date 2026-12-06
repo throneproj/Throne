@@ -77,6 +77,9 @@ namespace RouteEditor {
     QString ProfileLabel(int profileId);
     // The name alone, for pills.
     QString ProfileName(int profileId);
+    // Each routing profile editor calls both on the GUI thread; with none open, a stale profile cache is freed within a minute.
+    void EditorOpened();
+    void EditorClosed();
     // The listed endpoint whose inner hops include endpointId, or -1.
     int InnerHopOwner(const Configs::RouteProfile& profile, int endpointId);
 

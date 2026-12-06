@@ -56,28 +56,35 @@ func connMetaToProto(c *trafficcontrol.TrackerMetadata, ruleItem string) *gen.Co
 	}
 }
 
-// Non-draining: the recently-closed ring is re-reported every poll and the client dedups by id.
-func (s *server) QueryConnections(ctx context.Context, in *gen.EmptyReq) (*gen.QueryConnectionsResp, error) {
-	box := currentBox()
+// Non-draining: asking again with the same cursor reports the same closed connections while the core keeps them.
+func (s *server) QueryConnections(ctx context.Context, in *gen.QueryConnectionsReq) (*gen.QueryConnectionsResp, error) {
+	box, history := currentConnections()
 	if box == nil {
-		return &gen.QueryConnectionsResp{}, nil
+		return &gen.QueryConnectionsResp{ClosedSeq: To(closedSeq.Load())}, nil
 	}
 	tm := service.PtrFromContext[trafficcontrol.Manager](box.Context())
 	if tm == nil {
 		return &gen.QueryConnectionsResp{}, errors.New("no traffic manager found")
 	}
 
+	// Closed before live: the manager drops a connection from its live set before it reports the close.
+	var recentlyClosed []*trafficcontrol.TrackerMetadata
+	seq := closedSeq.Load()
+	if history != nil {
+		recentlyClosed, seq = history.after(in.GetClosedAfter())
+	}
+
 	connRules.begin(box)
 	defer connRules.end()
+	closed := make([]*gen.ConnectionMetaData, 0, len(recentlyClosed))
+	for _, c := range recentlyClosed {
+		closed = append(closed, connMetaToProto(c, connRules.matched(c)))
+	}
 	active := make([]*gen.ConnectionMetaData, 0)
 	for _, c := range tm.Connections() {
 		active = append(active, connMetaToProto(c, connRules.matched(c)))
 	}
-	closed := make([]*gen.ConnectionMetaData, 0)
-	for _, c := range tm.ClosedConnections() {
-		closed = append(closed, connMetaToProto(c, connRules.matched(c)))
-	}
-	return &gen.QueryConnectionsResp{Active: active, Closed: closed}, nil
+	return &gen.QueryConnectionsResp{Active: active, Closed: closed, ClosedSeq: To(seq)}, nil
 }
 
 func (s *server) QueryConnectionCount(ctx context.Context, in *gen.EmptyReq) (*gen.QueryConnectionCountResp, error) {

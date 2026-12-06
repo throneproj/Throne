@@ -10734,6 +10734,10 @@ Deleted %5 Profiles:
         <translation>下载失败： 服务器返回一个空响应。</translation>
     </message>
     <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>下载失败： 文件接收不完整。</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>无法打开文件。</translation>
     </message>
@@ -11969,6 +11973,14 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>这个 IP 列表不再存在，因此未添加解析器。</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>仅使用前 %1 个解析器。</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>仅使用前 %1 个解析器：MasterDNS 最多使用 %2 个域名与解析器的组合。</translation>
     </message>
 </context>
 <context>

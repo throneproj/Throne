@@ -184,6 +184,11 @@ protected:
         adjustPositions();
     }
 
+    void mouseReleaseEvent(QMouseEvent *event) override {
+        QHeaderView::mouseReleaseEvent(event);
+        emit mouseReleased();
+    }
+
     bool eventFilter(QObject *obj, QEvent *event) override {
         // WA_NoMousePropagation stops the wheel at the band too.
         if (obj == m_subCard && event->type() == QEvent::Wheel) {
@@ -284,6 +289,7 @@ signals:
     void focusTableRequested(bool selectFirst);
     void lastFilterColumnChanged(int column);
     void columnOrderChanged();
+    void mouseReleased();
     // The checkable toolbutton owns the visible state, so it has to be the one to untoggle us.
     void closeRequested();
 

@@ -152,6 +152,11 @@ namespace Engine {
         emit connectionsUpdated(rows);
     }
 
+    void StatsService::onProfileRowsChanged(const QList<int> &profileIds) {
+        ENGINE_CHECK_MAIN_THREAD();
+        emit profileRowsChanged(profileIds);
+    }
+
     void StatsService::onApiConnections(const QList<Stats::ConnectionMetadata> &rows, qint64 polledAtMs) {
         ENGINE_CHECK_MAIN_THREAD();
         // A poll that was in flight when the watch lapsed.

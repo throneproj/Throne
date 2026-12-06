@@ -68,6 +68,9 @@ namespace Configs
     // Any thread: plans from a normalised copy of ent's settings and never writes ent.
     AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent);
 
+    // PlanAutoSelector, then, when the plan needs no sweep, RerankAutoSelectorPool from the plan's read of the members.
+    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent);
+
     QList<int> AutoSelectorRankingCandidates(const std::shared_ptr<Profile> &ent);
 
     // `stale` = members whose stored result no longer reflects reality; they are re-measured.
@@ -84,8 +87,9 @@ namespace Configs
     // Working members a selector needs before it may start while its ranking sweep still runs.
     int AutoSelectorStartQuorum(const std::shared_ptr<Profile> &ent);
 
-    // Whether the build the plan takes now would drop a member of lastBuilt or add one that works.
-    bool AutoSelectorBuildChanged(const std::shared_ptr<Profile> &ent);
+    // RerankAutoSelectorPool into `ranked`, then whether the build the new pool takes would drop a member of lastBuilt or add
+    // one that works, from the same read of the members.
+    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, QList<int> *ranked);
 
     // `untrusted` members rank as untested whatever their stored result says.
     QList<int> RerankAutoSelectorPool(const std::shared_ptr<Profile> &ent, const QList<int> &untrusted = {});

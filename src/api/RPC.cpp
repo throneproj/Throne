@@ -537,9 +537,10 @@ namespace API {
         }
     }
 
-    libcore::QueryConnectionsResp Client::QueryConnections() const
+    libcore::QueryConnectionsResp Client::QueryConnections(const quint64 closedAfter) const
     {
-        libcore::EmptyReq request;
+        libcore::QueryConnectionsReq request;
+        request.closed_after = closedAfter;
         libcore::QueryConnectionsResp reply;
         std::vector<uint8_t> resp;
         auto status = channel->Call("QueryConnections", spb::pb::serialize<std::string>(request), resp);

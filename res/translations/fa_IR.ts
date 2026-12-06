@@ -1041,6 +1041,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Settings</source>
         <translation>تنظیمات</translation>
     </message>
+    <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>دانلود ناموفق بود: فایل به‌طور کامل دریافت نشد.</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -5257,6 +5261,14 @@ Error: %2</source>
     <message>
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>این فهرست IP دیگر وجود ندارد، بنابراین ریزالوری اضافه نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>فقط %1 ریزالور نخست به کار می‌روند.</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>فقط %1 ریزالور نخست به کار می‌روند: MasterDNS حداکثر %2 جفت دامنه و ریزالور را به کار می‌گیرد.</translation>
     </message>
 </context>
 <context>

@@ -199,9 +199,11 @@ namespace Engine::ProfileService {
 
         if (profileIds.isEmpty()) profileIds = group->Profiles();
 
+        const auto latencies = Configs::dataManager->profilesRepo->GetLatencies(profileIds);
+        if (!latencies) return 0;
         QList<int> del_ids;
-        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(profileIds)) {
-            if (profile->IsUnavailable()) del_ids += profile->id;
+        for (const int id : std::as_const(profileIds)) {
+            if (const auto it = latencies->constFind(id); it != latencies->cend() && Configs::Profile::IsUnavailable(*it)) del_ids += id;
         }
         if (del_ids.isEmpty()) return 0;
 

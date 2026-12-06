@@ -34,7 +34,8 @@ public:
     void setProfileId(int id);
     [[nodiscard]] int profileId() const { return m_profileId; }
 
-    void bindValidation(Validation::Form &form, QObject *owner = nullptr);
+    // MasterDNS passes its domains edit: the core's limit counts pairs of domain and resolver.
+    void bindValidation(Validation::Form &form, QObject *owner = nullptr, QPlainTextEdit *domains = nullptr);
 
     [[nodiscard]] QPlainTextEdit *linesEdit() const { return m_lines; }
     [[nodiscard]] QComboBox *ipListCombo() const { return m_ipList; }

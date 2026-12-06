@@ -6,6 +6,7 @@
 #include "include/database/ProfilesRepo.h"
 #include "include/configs/outbounds/autoselector.h"
 #include "include/database/entities/Profile.h"
+#include "include/stats/StatsSink.hpp"
 
 #include <QDateTime>
 #include <QThread>
@@ -175,6 +176,11 @@ namespace Stats
         if (dirty.isEmpty()) return;
         Configs::dataManager->profilesRepo->SaveColumns(dirty, Configs::ProfileColumn::Latency);
         Configs::RepositionLater(dirty, Configs::SortInput::TestResult);
+        QList<int> ids;
+        for (const auto &profile : dirty) ids << profile->id;
+        runOnUiThread([ids] {
+            if (auto *sink = CurrentStatsSink()) sink->onProfileRowsChanged(ids);
+        });
     }
 
     void AutoSelectorMonitor::Clear()

@@ -10069,6 +10069,10 @@ Error: %2</source>
         <translation>Загрузка не удалась: сервер вернул пустой ответ.</translation>
     </message>
     <message>
+        <source>Download failed: the file arrived incomplete.</source>
+        <translation>Загрузка не удалась: файл получен не полностью.</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>Не удалось открыть файл.</translation>
     </message>
@@ -12102,6 +12106,14 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>This IP list no longer exists, so it adds no resolvers.</source>
         <translation>Этот список IP больше не существует, поэтому резолверы из него не добавляются.</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used.</source>
+        <translation>Используются только первые %1 резолверов.</translation>
+    </message>
+    <message>
+        <source>Only the first %1 resolvers are used: MasterDNS takes at most %2 pairs of domain and resolver.</source>
+        <translation>Используются только первые %1 резолверов: MasterDNS берёт не более %2 пар из домена и резолвера.</translation>
     </message>
 </context>
 <context>

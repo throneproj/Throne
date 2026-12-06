@@ -121,6 +121,7 @@ func normalizeConcurrency(maxConcurrency int) int {
 // One result per tag, in the order given. Cancelling ctx aborts tags not yet started.
 func runBatch[T any](ctx context.Context, i Box, outboundTags []string, maxConcurrency int, probe batchProbe[T]) []*T {
 	outbounds := service.FromContext[adapter.OutboundManager](i.Context())
+	xrayFailures := service.FromContext[XrayFailures](i.Context())
 	resMap := make(map[string]*T, len(outboundTags))
 	var resAccess sync.Mutex
 	limiter := make(chan struct{}, normalizeConcurrency(maxConcurrency))
@@ -150,9 +151,13 @@ func runBatch[T any](ctx context.Context, i Box, outboundTags []string, maxConcu
 			defer func() { <-limiter }()
 
 			outbound, found := outbounds.Outbound(t)
+			err := xrayFailures[t]
 			if !found {
 				// A tag can vanish between building the box and probing it; a panic here is out of reach of the dispatcher's recover.
-				res := probe.fail(t, fmt.Errorf("no outbound with tag %s found", t))
+				err = fmt.Errorf("no outbound with tag %s found", t)
+			}
+			if err != nil {
+				res := probe.fail(t, err)
 				store(t, res)
 				probe.publish(res)
 				return

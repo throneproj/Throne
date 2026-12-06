@@ -23,6 +23,8 @@ var boxInstance *boxmain.Box
 
 var instanceCancel context.CancelFunc
 
+var closedConnections *closedHistory
+
 // Published before its sidecars start, so each one is visible as soon as it is up.
 var xrayStack *xray.Stack
 
@@ -45,10 +47,22 @@ func currentInstance() (*boxmain.Box, context.CancelFunc) {
 	return boxInstance, instanceCancel
 }
 
+func currentConnections() (*boxmain.Box, *closedHistory) {
+	stateMu.RLock()
+	defer stateMu.RUnlock()
+	return boxInstance, closedConnections
+}
+
 func setBoxInstance(box *boxmain.Box, cancel context.CancelFunc, routeRules []option.Rule) {
+	var history *closedHistory
+	if box != nil {
+		history = watchClosed(box)
+	}
 	stateMu.Lock()
 	defer stateMu.Unlock()
 	boxInstance, instanceCancel = box, cancel
+	closedConnections.close()
+	closedConnections = history
 	connRules.reset(box, routeRules)
 }
 

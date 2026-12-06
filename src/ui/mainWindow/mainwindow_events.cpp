@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include "include/engine/connection/ConnectionManager.h"
+#include "include/ui/utils/ProcessIcon.h"
 #include "include/ui/widget/TrayOtpCodes.hpp"
 #include "include/ui/widget/TrayProfileSelector.hpp"
 
@@ -94,6 +95,7 @@ void MainWindow::changeEvent(QEvent *event) {
     }
     if (type == QEvent::WindowStateChange) {
         syncConnectionViewState();
+        if (m_columnRefitPending) refresh_proxy_list_column_size();
     }
     if (type == QEvent::ActivationChange) {
         // Not stamped from WindowDeactivate in eventFilter(): that only reaches visible filtered children.
@@ -108,6 +110,7 @@ void MainWindow::showEvent(QShowEvent *event) {
     applyNativeWindowTitle(this);
     syncConnectionViewState();
     scheduleProxyListRefresh();
+    if (m_columnRefitPending) refresh_proxy_list_column_size();
 }
 
 void MainWindow::hideEvent(QHideEvent *event) {
@@ -119,6 +122,7 @@ void MainWindow::syncConnectionViewState() {
     const bool inView = isVisible() && !isMinimized()
         && ui->stats_widget->currentWidget() == ui->connections_tab;
     Stats::connection_lister->SetInView(inView);
+    if (!inView) ProcessIcon::DropCachedPixmaps();
 }
 
 void MainWindow::scheduleProxyListRefresh() {
@@ -223,7 +227,10 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
     // The viewport, not the window: splitter moves and scrollbar toggles change its width too.
     if (type == QEvent::Resize && obj == ui->profilesTableView->viewport()) {
         const auto *resize = static_cast<QResizeEvent *>(event);
-        if (resize->size().width() != resize->oldSize().width()) refresh_proxy_list_column_size();
+        // A taller viewport shows rows no refit has measured yet.
+        if (resize->size().width() != resize->oldSize().width() || resize->size().height() > resize->oldSize().height()) {
+            refresh_proxy_list_column_size();
+        }
     }
     // QMenu triggers an action on a right-button release too, which would switch to the profile instead of editing it.
     auto *routeMenu = qobject_cast<QMenu *>(obj);

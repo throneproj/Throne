@@ -532,6 +532,18 @@ namespace Subscription {
             return normalized.toStdString();
         }
 
+        // Text the sanitize would return unchanged is read in place.
+        fkyaml::node parseClashYaml(std::string_view text) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
+            if (!text.starts_with("\xEF\xBB\xBF") && QByteArrayView(text.data(), static_cast<qsizetype>(text.size())).isValidUtf8()
+                && text.find('\0') == npos) {
+                return fkyaml::node::deserialize(text.data(), text.data() + text.size());
+            }
+#endif
+            const std::string sanitized = sanitizeClashYaml(text);
+            return fkyaml::node::deserialize(sanitized.data(), sanitized.data() + sanitized.size());
+        }
+
         // Diagnostics only: a hostile entry can make even the name lookup throw.
         QString clashEntryName(const fkyaml::node &node) {
             try {
@@ -1056,7 +1068,7 @@ namespace Subscription {
 
         void Parser::clash(std::string_view text) {
             try {
-                const fkyaml::node root = fkyaml::node::deserialize(sanitizeClashYaml(text));
+                const fkyaml::node root = parseClashYaml(text);
                 ClashMerges merges(text);
                 const bool mapping = root.is_mapping();
                 const fkyaml::node *proxies = mapping ? merges.rootValue(root, "proxies") : nullptr;

@@ -499,6 +499,31 @@ namespace Configs {
         return false;
     }
 
+    bool GroupsRepo::SaveView(const std::shared_ptr<Group>& group) {
+        if (!group || group->id < 0) return false;
+        {
+            QMutexLocker locker(&mutex);
+            if (!tombstones.contains(group->id)) {
+                db.exec(R"(
+                    UPDATE groups SET column_width_json = ?, visible_columns = ?, show_services = ?, scroll_last_profile = ?,
+                        updated_at = strftime('%s', 'now')
+                    WHERE id = ?
+                )",
+                    QJsonDocument(QListInt2QJsonArray(group->column_width)).toJson(QJsonDocument::Compact).toStdString(),
+                    group->visible_columns,
+                    group->show_services ? 1 : 0,
+                    group->scroll_last_profile,
+                    group->id
+                );
+                memMap[group->id] = group;
+                ++revision;
+                return true;
+            }
+        }
+        LOG_DEBUG(QString("Group %1 was deleted; not saving it").arg(group->id));
+        return false;
+    }
+
     QList<HopReference> GroupsRepo::HopReferences(const QSet<int>& profileIds, int exceptGroup) const {
         QList<HopReference> refs;
         if (profileIds.isEmpty()) return refs;

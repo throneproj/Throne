@@ -151,6 +151,7 @@ static QJsonObject routeItemRuleJson(Configs::RouteRule& rule) {
 
 RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfile>& routeChain)
     : QDialog(parent), ui(new Ui::RouteItem) {
+    RouteEditor::EditorOpened();
     ui->setupUi(this);
 
     chain = std::make_shared<Configs::RouteProfile>(*routeChain);
@@ -225,6 +226,7 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
 
 RouteItem::~RouteItem() {
     delete ui;
+    RouteEditor::EditorClosed();
 }
 
 void RouteItem::setupHeader() {

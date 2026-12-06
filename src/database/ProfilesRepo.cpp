@@ -351,6 +351,55 @@ namespace Configs {
         return profile;
     }
 
+    std::optional<QSet<int>> ProfilesRepo::MissingIds(const QSet<int>& ids) const {
+        QSet<int> missing;
+        QMutexLocker locker(&mutex);
+        try {
+            std::unique_ptr<SQLite::Statement> exists;
+            for (const int id : ids) {
+                if (const auto it = identityMap.find(id); it != identityMap.end() && !it->second.expired()) continue;
+                if (!exists) exists = db.queryThrow("SELECT 1 FROM profiles WHERE id = ?");
+                exists->reset();
+                exists->bind(1, id);
+                if (!exists->executeStep()) missing.insert(id);
+            }
+        } catch (const std::exception& e) {
+            NotifyError("ProfilesRepo::MissingIds", e);
+            return std::nullopt;
+        }
+        return missing;
+    }
+
+    std::optional<QHash<int, int>> ProfilesRepo::GetLatencies(const QList<int>& ids) const {
+        QHash<int, int> latencies;
+        QList<int> misses;
+        QMutexLocker locker(&mutex);
+        for (const int id : ids) {
+            if (const auto it = identityMap.find(id); it != identityMap.end()) {
+                if (const auto profile = it->second.lock()) {
+                    latencies.insert(id, profile->latency);
+                    continue;
+                }
+            }
+            misses.append(id);
+        }
+        try {
+            for (qsizetype off = 0; off < misses.size(); off += Configs::BATCH_LIMIT_READ) {
+                QString idList;
+                for (const int id : misses.mid(off, Configs::BATCH_LIMIT_READ)) {
+                    if (!idList.isEmpty()) idList += ',';
+                    idList += QString::number(id);
+                }
+                const auto query = db.queryThrow("SELECT id, latency FROM profiles WHERE id IN (" + idList.toStdString() + ")");
+                while (query->executeStep()) latencies.insert(query->getColumn(0).getInt(), query->getColumn(1).getInt());
+            }
+        } catch (const std::exception& e) {
+            NotifyError("ProfilesRepo::GetLatencies", e);
+            return std::nullopt;
+        }
+        return latencies;
+    }
+
     std::map<int, std::shared_ptr<Profile>> ProfilesRepo::loadProfilesByIdsChunk(const QList<int>& chunkIds) const {
         std::map<int, std::shared_ptr<Profile>> result;
         if (chunkIds.isEmpty()) return result;
@@ -443,6 +492,43 @@ namespace Configs {
             if (it != idToName.end()) {
                 result.append({it->first, it->second});
             }
+        }
+        return result;
+    }
+
+    QList<ProfilesRepo::Brief> ProfilesRepo::GetProfileBriefs(const QList<int>& ids) const {
+        QList<Brief> result;
+        if (ids.isEmpty()) return result;
+
+        std::map<int, Brief> byId;
+        QList<int> missingIds;
+        QMutexLocker locker(&mutex);
+        for (const int id : ids) {
+            if (const auto it = identityMap.find(id); it != identityMap.end()) {
+                if (const auto live = it->second.lock()) {
+                    byId[id] = {id, live->gid, live->outbound != nullptr ? live->outbound->name : live->name, live->type};
+                    continue;
+                }
+            }
+            missingIds.append(id);
+        }
+        for (qsizetype off = 0; off < missingIds.size(); off += Configs::BATCH_LIMIT_READ) {
+            QString idList;
+            for (const int id : missingIds.mid(off, Configs::BATCH_LIMIT_READ)) {
+                if (!idList.isEmpty()) idList += ",";
+                idList += QString::number(id);
+            }
+            const std::string sql = "SELECT id, gid, name, type FROM profiles WHERE id IN (" + idList.toStdString() + ")";
+            auto query = db.query(sql);
+            if (!query) continue;
+            while (query->executeStep()) {
+                const int id = query->getColumn(0).getInt();
+                byId[id] = {id, query->getColumn(1).getInt(), QString::fromStdString(query->getColumn(2).getText()),
+                            QString::fromStdString(query->getColumn(3).getText())};
+            }
+        }
+        for (const int id : ids) {
+            if (const auto it = byId.find(id); it != byId.end()) result.append(it->second);
         }
         return result;
     }
@@ -688,7 +774,7 @@ namespace Configs {
         if (columns.testFlag(ProfileColumn::ServiceChecks)) sql += "service_checks = ?, ";
         sql += "updated_at = strftime('%s', 'now') WHERE id = ?";
 
-        writer.start([this, rows = std::move(rows), sql = std::move(sql), columns] {
+        writer.start([this, rows = std::move(rows), sql = std::move(sql), columns, held = profiles] {
             int written = 0;
             const bool ok = db.transaction("ProfilesRepo::SaveColumns", [&] {
                 const auto stmt = db.queryThrow(sql);

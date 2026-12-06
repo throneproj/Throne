@@ -66,6 +66,26 @@ namespace RemoteApi::RouterImpl {
         return profile.outbound ? profile.outbound->name : profile.name;
     }
 
+    // The fields GET /v1/profiles can return alone; other names are ignored, and without one of these rows are complete.
+    QSet<QString> listingFields(const QString &value) {
+        static const QSet<QString> projectable{QStringLiteral("id"), QStringLiteral("group"), QStringLiteral("name"),
+                                               QStringLiteral("type")};
+        QSet<QString> fields;
+        for (const auto &part : value.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            if (projectable.contains(part.trimmed())) fields.insert(part.trimmed());
+        }
+        return fields;
+    }
+
+    QJsonObject briefJson(const Configs::ProfilesRepo::Brief &brief, const QSet<QString> &fields) {
+        QJsonObject json;
+        if (fields.contains(QStringLiteral("id"))) json.insert(QStringLiteral("id"), brief.id);
+        if (fields.contains(QStringLiteral("group"))) json.insert(QStringLiteral("group"), brief.gid);
+        if (fields.contains(QStringLiteral("name"))) json.insert(QStringLiteral("name"), brief.name);
+        if (fields.contains(QStringLiteral("type"))) json.insert(QStringLiteral("type"), brief.type);
+        return json;
+    }
+
     qint64 bitsPerSecond(const QString &speed) {
         const double bps = Configs::bitrateToBps(speed);
         return bps < 0 ? -1 : qRound64(bps);
@@ -454,7 +474,7 @@ namespace RemoteApi {
                 ids->append(id);
             }
             QSet<int> known;
-            for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(*ids)) known.insert(profile->id);
+            for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(*ids)) known.insert(brief.id);
             for (const int id : *ids) {
                 if (known.contains(id)) continue;
                 *error = notFound(QStringLiteral("Unknown profile %1").arg(id));
@@ -470,9 +490,19 @@ namespace RemoteApi {
             !readNameFilter(pattern.value_or(QString()), &nameFilter, error)) {
             return false;
         }
-        if (Configs::dataManager->groupsRepo->GetGroup(*gid) == nullptr) {
+        const auto group = Configs::dataManager->groupsRepo->GetGroup(*gid);
+        if (group == nullptr) {
             *error = notFound(QStringLiteral("Unknown group %1").arg(*gid));
             return false;
+        }
+        if (pattern.value_or(QString()).isEmpty()) {
+            QSet<int> seen;
+            for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(group->DisplayedProfiles())) {
+                if (seen.contains(brief.id)) continue;
+                seen.insert(brief.id);
+                ids->append(brief.id);
+            }
+            return true;
         }
         for (const auto &profile : groupProfiles(*gid, nameFilter)) ids->append(profile->id);
         return true;
@@ -708,10 +738,51 @@ namespace RemoteApi {
             }
         }
 
+        const auto groupIds = [&] {
+            QList<int> ids;
+            QSet<int> seen;
+            if (const auto group = Configs::dataManager->groupsRepo->GetGroup(*gid)) {
+                for (const int id : group->DisplayedProfiles()) {
+                    if (seen.contains(id) || (wanted && !wanted->contains(id))) continue;
+                    seen.insert(id);
+                    ids.append(id);
+                }
+            }
+            return ids;
+        };
+
+        const auto fields = RouterImpl::listingFields(request.query.value(QStringLiteral("fields")));
+        if (!fields.isEmpty()) {
+            QJsonArray list;
+            QSet<int> seen;
+            const auto add = [&](QList<int> ids) {
+                ids.removeIf([&seen](int id) { return seen.contains(id); });
+                for (const auto &brief : Configs::dataManager->profilesRepo->GetProfileBriefs(ids)) {
+                    if (seen.contains(brief.id)) continue;
+                    seen.insert(brief.id);
+                    if (nameFilter.match(brief.name).hasMatch()) list.append(RouterImpl::briefJson(brief, fields));
+                }
+            };
+            if (gid) {
+                add(groupIds());
+            } else if (wanted) {
+                add(wantedOrder);
+            } else {
+                for (const int groupId : RouterImpl::groupOrder()) {
+                    if (const auto group = Configs::dataManager->groupsRepo->GetGroup(groupId)) add(group->DisplayedProfiles());
+                }
+            }
+            respond(Response::Ok(QJsonObject{{"profiles", list}}));
+            return;
+        }
+
         QList<std::shared_ptr<Configs::Profile>> profiles;
-        if (gid) {
+        if (gid && wanted) {
+            for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(groupIds())) {
+                if (nameFilter.match(RouterImpl::profileDisplayName(*profile)).hasMatch()) profiles.append(profile);
+            }
+        } else if (gid) {
             profiles = groupProfiles(*gid, nameFilter);
-            if (wanted) profiles.removeIf([&wanted](const auto &profile) { return !wanted->contains(profile->id); });
         } else if (wanted) {
             for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(wantedOrder)) {
                 if (nameFilter.match(RouterImpl::profileDisplayName(*profile)).hasMatch()) profiles.append(profile);

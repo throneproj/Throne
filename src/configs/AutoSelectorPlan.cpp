@@ -350,17 +350,13 @@ namespace Configs
             return settings;
         }
 
-        MemberSnapshot planSelector(AutoSelectorPlan &plan, const std::shared_ptr<Profile> &ent, const autoSelector *selector)
+        // members must come from eligibleMembers with this plan, which filled plan.tierOf.
+        void planMembers(AutoSelectorPlan &plan, const MemberSnapshot &members, const autoSelector *selector)
         {
-            plan.poolCapUsed = autoSelector::kPoolCap;
-            plan.buildLimitUsed = selector->buildLimit;
-
-            auto members = eligibleMembers(ent, selector, QDateTime::currentSecsSinceEpoch(), &plan);
-            if (!plan.error.isEmpty()) return members;
             plan.eligible = static_cast<int>(members.ids.size());
             if (members.ids.isEmpty()) {
                 plan.error = "Auto selector has no usable members";
-                return members;
+                return;
             }
 
             auto ordered = orderMembers(members, selector->pool, selector);
@@ -391,7 +387,33 @@ namespace Configs
                 }
                 plan.needsRanking = unranked > 0;
             }
+        }
+
+        MemberSnapshot planSelector(AutoSelectorPlan &plan, const std::shared_ptr<Profile> &ent, const autoSelector *selector)
+        {
+            plan.poolCapUsed = autoSelector::kPoolCap;
+            plan.buildLimitUsed = selector->buildLimit;
+
+            auto members = eligibleMembers(ent, selector, QDateTime::currentSecsSinceEpoch(), &plan);
+            if (plan.error.isEmpty()) planMembers(plan, members, selector);
             return members;
+        }
+
+        // A copy: the caller's snapshot keeps the stored latencies.
+        QList<int> rerankPool(const std::shared_ptr<Profile> &ent, const autoSelector *settings, MemberSnapshot members,
+                              const QList<int> &untrusted)
+        {
+            for (int id : untrusted) {
+                if (const auto it = members.latency.find(id); it != members.latency.end()) *it = 0;
+            }
+            sortByLatency(members.ids, members.latency, settings);
+            if (members.ids.size() > autoSelector::kPoolCap) members.ids = members.ids.mid(0, autoSelector::kPoolCap);
+
+            auto *selector = ent->AutoSelector();
+            selector->pool = members.ids;
+            selector->poolRankedAt = QDateTime::currentSecsSinceEpoch();
+            dataManager->profilesRepo->Save(ent);
+            return members.ids;
         }
     } // namespace
 
@@ -432,6 +454,16 @@ namespace Configs
             return plan;
         }
         planSelector(plan, ent, &*settings);
+        return plan;
+    }
+
+    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent)
+    {
+        const auto settings = normalizedSettings(ent);
+        if (!settings) return PlanAutoSelector(ent);
+        AutoSelectorPlan plan;
+        auto members = planSelector(plan, ent, &*settings);
+        if (plan.error.isEmpty() && !plan.needsRanking) rerankPool(ent, &*settings, std::move(members), {});
         return plan;
     }
 
@@ -476,12 +508,15 @@ namespace Configs
         return settings ? settings->ActiveSize() : 0;
     }
 
-    bool AutoSelectorBuildChanged(const std::shared_ptr<Profile> &ent)
+    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, QList<int> *ranked)
     {
-        const auto settings = normalizedSettings(ent);
+        auto settings = normalizedSettings(ent);
         if (!settings) return false;
         AutoSelectorPlan plan;
-        const auto members = planSelector(plan, ent, &*settings);
+        const auto members = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), &plan);
+        settings->pool = rerankPool(ent, &*settings, members, {});
+        if (ranked != nullptr) *ranked = settings->pool;
+        if (plan.error.isEmpty()) planMembers(plan, members, &*settings);
         if (!plan.error.isEmpty()) return false;
 
         const QSet<int> next(plan.build.begin(), plan.build.end());
@@ -500,19 +535,8 @@ namespace Configs
     {
         const auto settings = normalizedSettings(ent);
         if (!settings) return {};
-
-        auto members = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), nullptr);
-        for (int id : untrusted) {
-            if (const auto it = members.latency.find(id); it != members.latency.end()) *it = 0;
-        }
-        sortByLatency(members.ids, members.latency, &*settings);
-        if (members.ids.size() > autoSelector::kPoolCap) members.ids = members.ids.mid(0, autoSelector::kPoolCap);
-
-        auto *selector = ent->AutoSelector();
-        selector->pool = members.ids;
-        selector->poolRankedAt = QDateTime::currentSecsSinceEpoch();
-        dataManager->profilesRepo->Save(ent);
-        return members.ids;
+        return rerankPool(ent, &*settings, eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), nullptr),
+                          untrusted);
     }
 
     void DemoteAutoSelectorMembers(const std::shared_ptr<Profile> &ent, const AutoSelectorPlan &plan, const QList<int> &members)

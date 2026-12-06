@@ -3,6 +3,7 @@
 #include <QString>
 #include <QList>
 #include <QMutex>
+#include <QSet>
 #include <QVector>
 
 #include <deque>
@@ -63,7 +64,8 @@ namespace Stats {
 
         QList<TrafficLooperGroup> groups;
         QList<TrafficLine> lines;
-        QList<int> creditedIds;
+        // Profiles credited a non-zero delta since the last emission.
+        QSet<int> changedIds;
         std::deque<RateProbe> rateWindow;
         qint64 lastProbeMs = 0;
     };

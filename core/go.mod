@@ -27,9 +27,9 @@ require (
 	google.golang.org/protobuf v1.36.12
 )
 
-replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261129132634-7db793fc3d1a
+replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261205222948-97a060343185
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261201185926-75157d5803e7
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261205222948-b022ff62e4f0
 
 replace github.com/sagernet/wireguard-go => github.com/throneproj/wireguard-go v0.0.0-20261126125753-d7dafa30c13f
 

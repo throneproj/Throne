@@ -113,6 +113,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     connect(host->stats(), &Engine::StatsService::trafficStopped, this, [this] { refresh_status("STOP"); });
     connect(host->stats(), &Engine::StatsService::connectionsUpdated, this, &MainWindow::UpdateConnectionList);
+    connect(host->stats(), &Engine::StatsService::profileRowsChanged, this, [this](const QList<int> &ids) { refresh_proxy_list(ids); });
     connect(host->connection(), &Engine::ConnectionManager::statusChanged, this, [this] { refresh_status(); });
     connect(host->connection(), &Engine::ConnectionManager::statusChanged, this, &MainWindow::refresh_action_states);
     connect(host->connection(), &Engine::ConnectionManager::busyChanged, this, &MainWindow::refresh_startstop_button);
@@ -131,6 +132,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         RegisterHiddenMenuShortcuts(true);
         RegisterHotkey(true);
         saveWindowState();
+        saveColumnWidths();
     });
     connect(host->exitController(), &Engine::ExitController::coreShutDown, this, [this] {
         HideWindow(this);
@@ -471,6 +473,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         if (sameColumn) action.descending = !group->sort.descending;
         sortCurrentGroup(action);
     });
+    m_columnWidthSave = new QTimer(this);
+    m_columnWidthSave->setSingleShot(true);
+    m_columnWidthSave->setInterval(300);
+    connect(m_columnWidthSave, &QTimer::timeout, this, &MainWindow::saveColumnWidths);
+    connect(static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::mouseReleased,
+            this, &MainWindow::saveColumnWidths);
     connect(ui->profilesTableView->horizontalHeader(), &QHeaderView::sectionResized, this, [=, this](int, int, int) {
         auto group = Configs::dataManager->groupsRepo->CurrentGroup();
         if (m_adjustingColumns || Configs::dataManager->settingsRepo->refreshing_group || group == nullptr) return;
@@ -480,7 +488,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         for (int i = 0; i < header->count(); i++) {
             group->column_width.push_back(header->isSectionHidden(i) ? savedWidths.value(i, 0) : header->sectionSize(i));
         }
-        Configs::dataManager->groupsRepo->Save(Configs::dataManager->groupsRepo->CurrentGroup());
+        if (m_columnWidthGroup != group) saveColumnWidths();
+        m_columnWidthGroup = group;
+        m_columnWidthSave->start();
     });
     ui->profilesTableView->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->profilesTableView->horizontalHeader(), &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
@@ -545,7 +555,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                 if (chosen != visibilityActions[column]) continue;
                 if (chosen->isChecked()) group->visible_columns |= 1 << column;
                 else group->visible_columns &= ~(1 << column);
-                Configs::dataManager->groupsRepo->Save(group);
+                Configs::dataManager->groupsRepo->SaveView(group);
                 if (group == Configs::dataManager->groupsRepo->CurrentGroup()) refresh_proxy_list_column_size();
                 return nullptr;
             }
@@ -622,7 +632,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             if (execHeaderMenu(menu) != actionShowServices) return;
 
             group->show_services = actionShowServices->isChecked();
-            Configs::dataManager->groupsRepo->Save(group);
+            Configs::dataManager->groupsRepo->SaveView(group);
             group->clearCalculatedColumnWidth();
             refresh_proxy_list();
             return;
@@ -690,6 +700,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         if (!ui->profilesTableView->isVisible()) return;
         refresh_proxy_list_column_size();
     });
+    // The dynamic filter can move rows into view without a scroll.
+    connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, this, [this] { refresh_proxy_list_column_size(); });
+    connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, this, [this] { refresh_proxy_list_column_size(); });
+    connect(profilesFilterModel, &QAbstractItemModel::layoutChanged, this, [this] { refresh_proxy_list_column_size(); });
     ui->profilesTableView->viewport()->installEventFilter(this);
 
     auto *filterHeader = static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader());
@@ -864,7 +878,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto ent = Configs::dataManager->groupsRepo->CurrentGroup();
         if (ent == nullptr) return;
         ent->column_width.clear();
-        Configs::dataManager->groupsRepo->Save(ent);
+        Configs::dataManager->groupsRepo->SaveView(ent);
         show_group(ent->id);
     });
 

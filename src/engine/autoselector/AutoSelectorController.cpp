@@ -83,10 +83,9 @@ namespace Engine {
 
         const auto resumeRanked = [=, this] { startRanked(ent->id, resume); };
         autoSelectorQueue([=, this] {
-            const auto plan = Configs::PlanAutoSelector(selectorEnt);
-            const bool sweep = plan.error.isEmpty() && plan.needsRanking;
             // Results stored since the last sweep (manual tests, persisted health) reorder the pool this build takes.
-            if (plan.error.isEmpty() && !plan.needsRanking) Configs::RerankAutoSelectorPool(selectorEnt);
+            const auto plan = Configs::PlanAndRerankAutoSelector(selectorEnt);
+            const bool sweep = plan.error.isEmpty() && plan.needsRanking;
             QMetaObject::invokeMethod(this, [=, this] {
                 if (!sweep || rankingInFlight_ > 0 || !wanted()) {
                     resumeRanked();
@@ -229,9 +228,9 @@ namespace Engine {
         }
         runOnNewThread([=, this] {
             const auto selectorEnt = Configs::RunningSelectorOf(ent);
-            const auto ranked = Configs::RerankAutoSelectorPool(selectorEnt);
+            QList<int> ranked;
+            const bool changed = Configs::RerankAutoSelectorPoolBuildChanged(selectorEnt, &ranked);
             MW_show_log(MainWindowTr::tr("[Auto selector] Ranked %1 profiles.").arg(ranked.size()));
-            const bool changed = Configs::AutoSelectorBuildChanged(selectorEnt);
             runOnUiThread([=, this] {
                 if (!changed || control_->connectionState() != ConnectionState::Running) return;
                 if (const auto running = control_->runningSnapshot(); running == nullptr || running->id != ent->id) return;
@@ -256,9 +255,11 @@ namespace Engine {
             auto selector = ent->AutoSelector();
             if (selector == nullptr || !selector->Tracks(gid)) continue;
 
-            const auto gone = [](int memberID) {
-                return Configs::dataManager->profilesRepo->GetProfile(memberID) == nullptr;
-            };
+            QSet<int> members(selector->pool.cbegin(), selector->pool.cend());
+            for (int memberID : selector->lastBuilt) members.insert(memberID);
+            // A failed lookup prunes nothing; the disturbed check below still runs.
+            const auto missing = Configs::dataManager->profilesRepo->MissingIds(members);
+            const auto gone = [&missing](int memberID) { return missing.has_value() && missing->contains(memberID); };
             const auto prunedPool = selector->pool.removeIf(gone);
             const auto prunedBuilt = selector->lastBuilt.removeIf(gone);
             if (prunedPool > 0 || prunedBuilt > 0) Configs::dataManager->profilesRepo->Save(ent);

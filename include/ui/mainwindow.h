@@ -323,6 +323,11 @@ private:
 
     QTimer *m_filterRefreshDebounce = nullptr;
 
+    // The group whose dragged column widths are not in the database yet.
+    std::shared_ptr<Configs::Group> m_columnWidthGroup;
+    QTimer *m_columnWidthSave = nullptr;
+    void saveColumnWidths();
+
     bool m_profilesTableHadFocus = false;
     int m_profilesScrollValue = 0;
 
@@ -455,6 +460,8 @@ private:
 
     void refresh_proxy_list_column_size();
 
+    [[nodiscard]] bool profileRowsNeedRefit(const QList<int> &ids) const;
+
     void editProfileColumnOrder();
 
     void refresh_sort_indicator();
@@ -504,6 +511,9 @@ private:
     void scheduleProxyListRefresh();
 
     bool m_adjustingColumns = false;
+    bool m_columnRefitQueued = false;
+    // Held back while hidden or minimized; showEvent and the restore's WindowStateChange run it.
+    bool m_columnRefitPending = false;
 
     void HotkeyEvent(const QString &id);
 

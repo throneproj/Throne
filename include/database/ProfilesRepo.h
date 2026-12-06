@@ -8,7 +8,9 @@
 #include <memory>
 #include <mutex>
 #include <map>
+#include <optional>
 #include <QFlags>
+#include <QHash>
 #include <QSet>
 #include <QString>
 #include <QJsonObject>
@@ -79,9 +81,26 @@ namespace Configs {
         
         std::shared_ptr<Profile> GetProfile(int id) const;
 
+        // The ids GetProfile would not find, without loading the others; nullopt after a reported database error.
+        std::optional<QSet<int>> MissingIds(const QSet<int>& ids) const;
+
+        // The latency of each id found, without loading the profiles; a live profile answers from memory, so results still
+        // queued on the writer count. nullopt after a reported database error.
+        std::optional<QHash<int, int>> GetLatencies(const QList<int>& ids) const;
+
         QList<std::shared_ptr<Profile>> GetProfileBatch(QList<int> ids);
 
         QList<std::pair<int, QString> > GetProfileIDNameMappedBatch(QList<int> ids);
+
+        struct Brief {
+            int id = -1;
+            int gid = -1;
+            QString name;
+            QString type;
+        };
+
+        // The ids that exist, in ids order, without loading a profile: live objects as they are, the rest from their rows.
+        QList<Brief> GetProfileBriefs(const QList<int>& ids) const;
 
         std::shared_ptr<Profile> GetProfileByName(const QString &name);
 
@@ -117,7 +136,7 @@ namespace Configs {
         void SaveBatch(const QList<std::shared_ptr<Profile>>& profiles);
 
         // Only these columns, with the values of now, in one transaction on the writer; skips null profiles, id < 0 and
-        // deleted ids, and leaves the identity map alone.
+        // deleted ids, and leaves the identity map alone. Holds the profiles until the commit, for GetLatencies.
         void SaveColumns(const QList<std::shared_ptr<Profile>>& profiles, ProfileColumns columns);
 
         // Returns once the writes queued before the call have landed, false after timeoutMs. The repo is never destroyed, so

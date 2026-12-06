@@ -356,7 +356,7 @@ namespace Configs {
                 auto resp = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(xrayConf, true), true);
                 if (!ok) return coreCallFailed(resp);
                 if (resp.isEmpty()) return true;
-                // Left to fail at test time so handleXrayGeoAssetError() can name the missing category.
+                // Left to fail in its own test, where HandleXrayGeoError() names the missing file or category.
                 if (resp.contains("geoip.dat") || resp.contains("geosite.dat")) return true;
                 MW_show_log("Invalid Xray ent " + ent->outbound->name + ": " + resp);
                 return false;

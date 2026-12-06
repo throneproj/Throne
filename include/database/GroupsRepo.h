@@ -72,6 +72,9 @@ namespace Configs {
         // No-op unless id >= 0; false for a deleted id, which is not written back.
         bool Save(const std::shared_ptr<Group>& group);
 
+        // Save for the view fields alone: column widths and visibility, show_services and scroll_last_profile.
+        bool SaveView(const std::shared_ptr<Group>& group);
+
         // Groups whose front or landing proxy is one of profileIds; exceptGroup (a group being deleted) is left out.
         QList<HopReference> HopReferences(const QSet<int>& profileIds, int exceptGroup = -1) const;
 
