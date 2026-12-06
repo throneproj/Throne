@@ -11518,6 +11518,10 @@ How to update?</source>
         <translation>额外核心配置档和自定义配置不能与自动选择器共享一条代理链</translation>
     </message>
     <message>
+        <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
+        <translation>自动选择器所在分组不能将额外核心配置档或自定义配置用作前置代理或落地代理</translation>
+    </message>
+    <message>
         <source>The group&apos;s front or landing proxy no longer exists</source>
         <translation>该分组的前置或落地代理不再存在</translation>
     </message>

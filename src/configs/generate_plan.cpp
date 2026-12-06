@@ -133,7 +133,7 @@ namespace Configs {
             return ids;
         }
 
-        // A selector member is wrapped in its own group's front/landing, never the selector group's.
+        // A selector member is wrapped in its own group's front/landing; the started profile's group wraps the whole selector.
         QList<int> memberGroupProxyIDs(const QList<int> &memberIDs)
         {
             QSet<int> groups;
@@ -312,11 +312,9 @@ namespace Configs {
                 }
                 const auto entHopIDs = unwrapChain(ctx.ent->id);
                 for (int hopID : entHopIDs) usedProfileIDs << hopID;
-                auto entGroupProxyIDs = ctx.ent->type == "autoselector"
-                                            ? memberGroupProxyIDs(selectorPlan(ctx, ctx.ent).build)
-                                            : groupProxyIDs(ctx.ent->gid);
-                if (const auto selectorHop = chainSelectorHop(ctx.ent); selectorHop != nullptr)
-                    entGroupProxyIDs << memberGroupProxyIDs(selectorPlan(ctx, selectorHop).build);
+                auto entGroupProxyIDs = groupProxyIDs(ctx.ent->gid);
+                if (const auto selectorEnt = ctx.ent->type == "autoselector" ? ctx.ent : chainSelectorHop(ctx.ent); selectorEnt != nullptr)
+                    entGroupProxyIDs << memberGroupProxyIDs(selectorPlan(ctx, selectorEnt).build);
                 for (int proxyID : entGroupProxyIDs) usedProfileIDs << proxyID;
                 int auxSuffix = 0;
                 for (int endpointID : routeChain->endpointProfileIDs) {
@@ -410,13 +408,9 @@ namespace Configs {
                     preReqs.dns.conditional << conditional;
                 }
             }
-            // proxyPathUsesXray already weighed a selector's member groups; its own group wraps nothing.
-            if (ctx.ent->type != "autoselector")
+            for (const auto &id : groupProxyIDs(ctx.ent->gid))
             {
-                for (const auto &id : groupProxyIDs(ctx.ent->gid))
-                {
-                    if (auto pe = getProfile(id); pe != nullptr && usesXrayCore(pe)) ctx.proxyUsesXray = true;
-                }
+                if (auto pe = getProfile(id); pe != nullptr && usesXrayCore(pe)) ctx.proxyUsesXray = true;
             }
 
             parseSelectorList(routeChain->get_direct_ips(), {

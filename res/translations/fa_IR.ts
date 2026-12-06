@@ -5078,6 +5078,10 @@ Error: %2</source>
         <translation>نمایه‌های هسته اضافی و پیکربندی‌های سفارشی نمی‌توانند با انتخابگر خودکار در یک زنجیره باشند</translation>
     </message>
     <message>
+        <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
+        <translation>گروه انتخابگر خودکار نمی‌تواند از نمایهٔ هستهٔ اضافی یا پیکربندی سفارشی به‌عنوان پروکسی front یا پروکسی مقصد استفاده کند</translation>
+    </message>
+    <message>
         <source>The group&apos;s front or landing proxy no longer exists</source>
         <translation>پروکسی جلویی یا خروجی گروه دیگر وجود ندارد</translation>
     </message>

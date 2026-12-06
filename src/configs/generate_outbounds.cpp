@@ -110,6 +110,8 @@ namespace Configs {
             QList<std::shared_ptr<Profile>> credited;
             // Set when a member's outermost hop looks hostnames up via DNS rules.
             bool *headsResolveViaDns = nullptr;
+            // The group whose landing (and, with an upstream, front) already wraps the whole selector.
+            int outerGid = -1;
         };
 
         QString buildAutoSelectorGroup(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt, const SelectorGroupRequest &req)
@@ -162,10 +164,12 @@ namespace Configs {
                 if (!memberGroups.contains(member->gid))
                     memberGroups.insert(member->gid, dataManager->groupsRepo->GetGroup(member->gid));
                 const auto group = memberGroups.value(member->gid);
+                // Wrapping it again would put the same hop in the path twice.
+                const bool outerGroup = member->gid == req.outerGid;
                 QList<int> hopIDs;
-                if (group != nullptr && group->landing_proxy_id >= 0) hopIDs.append(group->landing_proxy_id);
+                if (group != nullptr && group->landing_proxy_id >= 0 && !outerGroup) hopIDs.append(group->landing_proxy_id);
                 hopIDs.append(id);
-                if (group != nullptr && group->front_proxy_id >= 0) hopIDs.append(group->front_proxy_id);
+                if (group != nullptr && group->front_proxy_id >= 0 && !(outerGroup && viaUpstream)) hopIDs.append(group->front_proxy_id);
                 if (viaUpstream && !fitsBeforeUpstream(hopIDs))
                 {
                     unfitForUpstream++;
@@ -336,9 +340,11 @@ namespace Configs {
         }
 
         // The hops above the selector are built once and every member detours into them; the hops below detour into the group.
+        // A selector started on its own is a chain of one, wrapped only by its group's front and landing.
         void buildChainAroundSelector(BuildContext &ctx, const Group &group, const std::shared_ptr<Profile> &selectorEnt, bool warpWrap)
         {
-            const auto list = ctx.ent->Chain()->list;
+            const bool standalone = ctx.ent == selectorEnt;
+            const auto list = standalone ? QList<int>{selectorEnt->id} : ctx.ent->Chain()->list;
             const auto at = list.indexOf(selectorEnt->id);
             QList<int> exitIDs;
             if (warpWrap) exitIDs << warpProfileID;
@@ -346,7 +352,9 @@ namespace Configs {
             for (auto i = list.size() - 1; i > at; --i) exitIDs << list[i];
             QList<int> upstreamIDs;
             for (auto i = at - 1; i >= 0; --i) upstreamIDs << list[i];
-            if (group.front_proxy_id >= 0) upstreamIDs << group.front_proxy_id;
+            // Members of this group alone keep the front in their own wrap, which is how their tests reach them.
+            if (group.front_proxy_id >= 0 && (!upstreamIDs.isEmpty() || !SelectorDrawsOnlyFrom(selectorEnt, group.id)))
+                upstreamIDs << group.front_proxy_id;
 
             for (const int id : exitIDs + upstreamIDs) {
                 if (id == warpProfileID) continue;
@@ -360,12 +368,14 @@ namespace Configs {
                     return;
                 }
                 if ((hop->outbound != nullptr && hop->outbound->IsExtraCore()) || isCustomFullConfig(hop) || isXrayFullConfig(hop)) {
-                    ctx.error = QObject::tr("Extra Core profiles and custom configs cannot share a chain with an auto selector");
+                    ctx.error = standalone ? QObject::tr("An auto selector's group cannot use an Extra Core profile or a custom config as its front or landing proxy")
+                                           : QObject::tr("Extra Core profiles and custom configs cannot share a chain with an auto selector");
                     return;
                 }
             }
 
-            QList<std::shared_ptr<Profile>> credited{ctx.ent};
+            QList<std::shared_ptr<Profile>> credited;
+            if (!standalone) credited << ctx.ent;
             QString upstreamTag;
             bool upstreamResolvesViaDns = false;
             if (!upstreamIDs.isEmpty()) {
@@ -389,6 +399,7 @@ namespace Configs {
                 .memberTraffic = exitIDs.isEmpty(),
                 .credited = credited,
                 .headsResolveViaDns = &headsResolveViaDns,
+                .outerGid = group.id,
             });
             if (!ctx.error.isEmpty() || exitIDs.isEmpty()) return;
 
@@ -420,7 +431,11 @@ namespace Configs {
                 return;
             }
             const bool warpWrap = exitWrapperOn();
-            if (ctx.ent->type == "autoselector")
+            const bool selector = ctx.ent->type == "autoselector";
+            // Members of the selector's own group carry its front themselves, so only a landing or other groups need a wrap.
+            const bool groupWrapsSelector = selector && (group->landing_proxy_id >= 0
+                                                         || (group->front_proxy_id >= 0 && !SelectorDrawsOnlyFrom(ctx.ent, group->id)));
+            if (selector && !groupWrapsSelector)
             {
                 // With an exit in front every member sits behind the single "proxy"-tagged exit outbound, so the group takes warp-bypass.
                 buildAutoSelectorGroup(ctx, ctx.ent, {.groupTag = warpWrap ? tags::warpBypass : tags::proxy, .warpWrap = warpWrap});
@@ -431,7 +446,7 @@ namespace Configs {
                     if (!ctx.error.isEmpty()) return;
                 }
             }
-            else if (const auto selectorHop = chainSelectorHop(ctx.ent); selectorHop != nullptr)
+            else if (const auto selectorHop = selector ? ctx.ent : chainSelectorHop(ctx.ent); selectorHop != nullptr)
             {
                 buildChainAroundSelector(ctx, *group, selectorHop, warpWrap);
                 if (!ctx.error.isEmpty()) return;

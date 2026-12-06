@@ -564,14 +564,19 @@ namespace Configs
         return nullptr;
     }
 
+    bool SelectorDrawsOnlyFrom(const std::shared_ptr<Profile> &selectorEnt, int gid)
+    {
+        const auto *selector = selectorEnt != nullptr ? selectorEnt->AutoSelector() : nullptr;
+        if (selector == nullptr || selector->gids.isEmpty()) return false;
+        return std::all_of(selector->gids.cbegin(), selector->gids.cend(), [gid](int tracked) { return tracked == gid; });
+    }
+
     bool SelectorBehindHops(const std::shared_ptr<Profile> &ent)
     {
-        const auto *chain = ent != nullptr ? ent->Chain() : nullptr;
-        if (chain == nullptr) return false;
         const auto selector = RunningSelectorOf(ent);
         if (selector == nullptr) return false;
-        if (chain->list.indexOf(selector->id) > 0) return true;
+        if (const auto *chain = ent->Chain(); chain != nullptr && chain->list.indexOf(selector->id) > 0) return true;
         const auto group = dataManager->groupsRepo->GetGroup(ent->gid);
-        return group != nullptr && group->front_proxy_id >= 0;
+        return group != nullptr && group->front_proxy_id >= 0 && !SelectorDrawsOnlyFrom(selector, ent->gid);
     }
 }

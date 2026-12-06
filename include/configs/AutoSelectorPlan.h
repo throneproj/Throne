@@ -100,6 +100,9 @@ namespace Configs
     // The auto selector a started profile runs: the profile itself, or the selector hop of a chain.
     std::shared_ptr<Profile> RunningSelectorOf(const std::shared_ptr<Profile> &ent);
 
-    // A chain whose selector members dial through fixed hops, so a direct test says nothing about them.
+    // True when every group the selector tracks is gid: its members are then tested behind that group's front proxy too.
+    bool SelectorDrawsOnlyFrom(const std::shared_ptr<Profile> &selectorEnt, int gid);
+
+    // A started selector whose members dial through fixed hops their own tests leave out, so a direct test says nothing about them.
     bool SelectorBehindHops(const std::shared_ptr<Profile> &ent);
 }

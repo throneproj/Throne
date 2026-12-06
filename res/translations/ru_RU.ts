@@ -11467,6 +11467,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Профили с доп. ядром и пользовательские конфигурации не могут находиться в одной цепочке с автовыбором</translation>
     </message>
     <message>
+        <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
+        <translation>Группа автовыбора не может использовать профиль с доп. ядром или пользовательскую конфигурацию как фронт-прокси или выходной прокси</translation>
+    </message>
+    <message>
         <source>The group&apos;s front or landing proxy no longer exists</source>
         <translation>Фронт-прокси или выходной прокси группы больше не существует</translation>
     </message>
