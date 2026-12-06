@@ -11,6 +11,8 @@ namespace Configs
         QString WireguardKeepalive(const QString &text);
         // wireguard-go UintRange: n or lo-hi, both uint32.
         QString AmneziaRange(const QString &text);
+        // S1-S4 caps of wireguard-go (device/uapi.go): each padded handshake message stays within 1700 bytes.
+        inline constexpr qint64 kAmneziaPaddingMax[] = {1544, 1600, 1628, 1660};
         // H1-H4 in order; unset ones are 1, 2, 3 and 4 in wireguard-go.
         QString AmneziaHeaders(const QStringList &headers);
         QString AmneziaHeaderProtection(const QString &key, const QList<qint64> &paddings);

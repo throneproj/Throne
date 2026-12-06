@@ -154,7 +154,7 @@ namespace Configs {
         outbound::ParseFromLink(link);
         uuid = url.userName();
         encryption = xrayVlessImportEncryption(GetQueryValue(query, "encryption", "none"));
-        flow = xrayVlessImportFlow(query.queryItemValue("flow"));
+        flow = xrayVlessImportFlow(query.queryItemValue("flow", QUrl::FullyDecoded));
         if (!streamSetting->ParseFromLink(link)) return false;
         multiplex->ParseFromLink(link);
         dropUnusableXrayVlessFlow(*this);
@@ -212,15 +212,15 @@ namespace Configs {
         url.setUserName(uuid);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        query.addQueryItem("encryption", encryption);
-        if (!flow.isEmpty()) query.addQueryItem("flow", flow);
+        query.addQueryItem("encryption", queryText(encryption));
+        if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, streamSetting->ExportToLink());
         mergeUrlQuery(query, multiplex->ExportToLink());
         // The one dial field Xray takes (withBindInterface); ParseFromLink reads it back through outbound::ParseFromLink.
-        if (!dialFields->bind_interface.isEmpty()) query.addQueryItem("bind_interface", dialFields->bind_interface);
+        if (!dialFields->bind_interface.isEmpty()) query.addQueryItem("bind_interface", queryText(dialFields->bind_interface));
 
         if (!query.isEmpty()) url.setQuery(query.toString(QUrl::FullyEncoded).replace('+', "%2B"), QUrl::TolerantMode);
         return url.toString(QUrl::FullyEncoded);

@@ -209,14 +209,14 @@ namespace Configs {
         username = url.userName();
         password = url.password();
         
-        if (query.hasQueryItem("health_check")) health_check = query.queryItemValue("health_check") == "true";
+        if (query.hasQueryItem("health_check")) health_check = query.queryItemValue("health_check", QUrl::FullyDecoded) == "true";
         if (query.hasQueryItem("congestion_control")) {
             quic = true;
-            congestion_control = trustTunnelImportCongestion(query.queryItemValue("congestion_control"));
+            congestion_control = trustTunnelImportCongestion(query.queryItemValue("congestion_control", QUrl::FullyDecoded));
         }
-        if (query.hasQueryItem("custom_sni")) custom_sni = query.queryItemValue("custom_sni").trimmed();
-        if (query.hasQueryItem("client_random")) client_random = query.queryItemValue("client_random").trimmed();
-        if (query.hasQueryItem("client_random_auth_key")) client_random_auth_key = query.queryItemValue("client_random_auth_key").trimmed();
+        if (query.hasQueryItem("custom_sni")) custom_sni = query.queryItemValue("custom_sni", QUrl::FullyDecoded).trimmed();
+        if (query.hasQueryItem("client_random")) client_random = query.queryItemValue("client_random", QUrl::FullyDecoded).trimmed();
+        if (query.hasQueryItem("client_random_auth_key")) client_random_auth_key = query.queryItemValue("client_random_auth_key", QUrl::FullyDecoded).trimmed();
         
         tls->ParseFromLink(link);
         tls->enabled = true; // TrustTunnel always uses tls
@@ -251,14 +251,14 @@ namespace Configs {
         url.setPassword(password);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         if (health_check) query.addQueryItem("health_check", "true");
         // The link carries QUIC only through congestion_control; sing-trusttunnel treats "" and "bbr" the same.
-        if (quic) query.addQueryItem("congestion_control", congestion_control.isEmpty() ? "bbr" : congestion_control);
-        if (!custom_sni.isEmpty()) query.addQueryItem("custom_sni", custom_sni);
-        if (!client_random.isEmpty()) query.addQueryItem("client_random", client_random);
-        if (!client_random_auth_key.isEmpty()) query.addQueryItem("client_random_auth_key", client_random_auth_key);
+        if (quic) query.addQueryItem("congestion_control", congestion_control.isEmpty() ? QStringLiteral("bbr") : queryText(congestion_control));
+        if (!custom_sni.isEmpty()) query.addQueryItem("custom_sni", queryText(custom_sni));
+        if (!client_random.isEmpty()) query.addQueryItem("client_random", queryText(client_random));
+        if (!client_random_auth_key.isEmpty()) query.addQueryItem("client_random_auth_key", queryText(client_random_auth_key));
         
         mergeUrlQuery(query, tls->ExportToLink());
         mergeUrlQuery(query, outbound::ExportToLink());

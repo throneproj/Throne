@@ -15,9 +15,9 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        const auto linkType = SingBoxTransportType(query.queryItemValue("type"));
+        const auto linkType = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
         const bool rawHttp = (linkType.isEmpty() || linkType == "tcp" || linkType == "raw")
-                             && query.queryItemValue("headerType") == "http";
+                             && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
         if (query.hasQueryItem("type")) type = linkType == "raw" ? QStringLiteral("tcp") : linkType;
         if (rawHttp || type == "h2") {
             type = "http";
@@ -28,7 +28,7 @@ namespace Configs {
         // the raw header's server accepts any of its comma-listed paths, while sing-box sends exactly one
         if (rawHttp) path = path.section(',', 0, 0, QString::SectionSkipEmpty).trimmed();
         if (query.hasQueryItem("method")) {
-            if (const auto value = query.queryItemValue("method").trimmed(); AcceptOptional("method", Validation::HttpToken(value), value)) method = value;
+            if (const auto value = query.queryItemValue("method", QUrl::FullyDecoded).trimmed(); AcceptOptional("method", Validation::HttpToken(value), value)) method = value;
         }
         if (const auto raw = query.queryItemValue("headers", QUrl::FullyDecoded); !raw.isEmpty()) {
             headers = raw.split('|');
@@ -39,10 +39,10 @@ namespace Configs {
         }
         for (const auto& [key, target] : {std::pair{QStringLiteral("idle_timeout"), &idle_timeout}, std::pair{QStringLiteral("ping_timeout"), &ping_timeout}}) {
             if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
+            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
         }
         ReadQueryInt(query, "max_early_data", max_early_data);
-        if (query.hasQueryItem("early_data_header_name")) early_data_header_name = query.queryItemValue("early_data_header_name");
+        if (query.hasQueryItem("early_data_header_name")) early_data_header_name = query.queryItemValue("early_data_header_name", QUrl::FullyDecoded);
         if (query.hasQueryItem("serviceName")) service_name = query.queryItemValue("serviceName", QUrl::FullyDecoded);
         return true;
     }
@@ -118,9 +118,10 @@ namespace Configs {
             path = QString::fromStdString(object.ws_opts.path);
             return true;
         }
-        if (!object.grpc_opts.grpc_service_name.empty()) {
+        if (!object.grpc_opts.grpc_service_name.empty() || object.network == "grpc") {
             type = "grpc";
-            service_name = QString::fromStdString(object.grpc_opts.grpc_service_name);
+            // mihomo dials /GunService/Tun without a name, sing-box would dial //Tun.
+            service_name = object.grpc_opts.grpc_service_name.empty() ? QStringLiteral("GunService") : QString::fromStdString(object.grpc_opts.grpc_service_name);
             return true;
         }
         if (!object.h2_opts.path.empty() || object.network == "h2") {
@@ -131,7 +132,7 @@ namespace Configs {
             path = QString::fromStdString(object.h2_opts.path);
             return true;
         }
-        if (!object.http_opts.method.empty()) {
+        if (!object.http_opts.method.empty() || object.network == "http") {
             type = "http";
             if (object.http_opts.headers.contains("Host") && !object.http_opts.headers.at("Host").empty()) {
                 host = QString::fromStdString(object.http_opts.headers.at("Host")[0]);
@@ -139,8 +140,12 @@ namespace Configs {
             if (!object.http_opts.path.empty()) {
                 path = QString::fromStdString(object.http_opts.path[0]);
             }
-            method = QString::fromStdString(object.http_opts.method);
+            // mihomo sends GET without a method, sing-box would send PUT.
+            method = object.http_opts.method.empty() ? QStringLiteral("GET") : QString::fromStdString(object.http_opts.method);
             return true;
+        }
+        if (!object.network.empty() && object.network != "tcp") {
+            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc."), QString::fromStdString(object.network));
         }
         return false;
     }
@@ -159,15 +164,15 @@ namespace Configs {
         } else {
             query.addQueryItem("type", type);
         }
-        if (!host.isEmpty()) query.addQueryItem("host", host);
-        if (!path.isEmpty()) query.addQueryItem("path", path);
-        if (!method.isEmpty()) query.addQueryItem("method", method);
-        if (!headers.isEmpty()) query.addQueryItem("headers", headers.join("|"));
-        if (!idle_timeout.isEmpty()) query.addQueryItem("idle_timeout", idle_timeout);
-        if (!ping_timeout.isEmpty()) query.addQueryItem("ping_timeout", ping_timeout);
+        if (!host.isEmpty()) query.addQueryItem("host", queryText(host));
+        if (!path.isEmpty()) query.addQueryItem("path", queryText(path));
+        if (!method.isEmpty()) query.addQueryItem("method", queryText(method));
+        if (!headers.isEmpty()) query.addQueryItem("headers", queryText(headers.join("|")));
+        if (!idle_timeout.isEmpty()) query.addQueryItem("idle_timeout", queryText(idle_timeout));
+        if (!ping_timeout.isEmpty()) query.addQueryItem("ping_timeout", queryText(ping_timeout));
         if (max_early_data > 0) query.addQueryItem("max_early_data", QString::number(max_early_data));
-        if (!early_data_header_name.isEmpty()) query.addQueryItem("early_data_header_name", early_data_header_name);
-        if (!service_name.isEmpty()) query.addQueryItem("serviceName", service_name);
+        if (!early_data_header_name.isEmpty()) query.addQueryItem("early_data_header_name", queryText(early_data_header_name));
+        if (!service_name.isEmpty()) query.addQueryItem("serviceName", queryText(service_name));
         return query.toString(QUrl::FullyEncoded);
     }
     QJsonObject Transport::ExportToJson()

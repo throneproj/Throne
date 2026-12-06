@@ -111,7 +111,7 @@ namespace Configs {
 
         QString dnstFormDecode(QString text) {
             text.replace(u'+', u' ');
-            return QUrl::fromPercentEncoding(text.toUtf8());
+            return PercentDecodeLenient(text);
         }
 
         bool dnstDecode(const QString &link, DnstLink &out, QString *error, bool full) {
@@ -125,7 +125,7 @@ namespace Configs {
             auto rest = link.mid(7).trimmed();
             QString fragment;
             if (const auto hash = rest.indexOf(u'#'); hash >= 0) {
-                fragment = QUrl::fromPercentEncoding(rest.mid(hash + 1).toUtf8()).trimmed();
+                fragment = PercentDecodeLenient(rest.mid(hash + 1)).trimmed();
                 rest = rest.left(hash);
             }
             QString query;
@@ -137,9 +137,9 @@ namespace Configs {
             if (rest.contains(u'/')) {
                 const auto parts = rest.split(u'/');
                 out.tag = fragment;
-                out.domain = QUrl::fromPercentEncoding(parts.value(0).toUtf8()).trimmed();
-                out.transport = QUrl::fromPercentEncoding(parts.value(1).toUtf8()).trimmed().toLower();
-                out.backend = QUrl::fromPercentEncoding(parts.value(2).toUtf8()).trimmed().toLower();
+                out.domain = PercentDecodeLenient(parts.value(0)).trimmed();
+                out.transport = PercentDecodeLenient(parts.value(1)).trimmed().toLower();
+                out.backend = PercentDecodeLenient(parts.value(2)).trimmed().toLower();
                 for (const auto &pair : query.split(u'&', Qt::SkipEmptyParts)) {
                     const auto eq = pair.indexOf(u'=');
                     const auto key = dnstFormDecode(eq < 0 ? pair : pair.left(eq)).trimmed().toLower();

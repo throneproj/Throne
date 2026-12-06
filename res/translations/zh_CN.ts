@@ -14362,10 +14362,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>通告自己为出口节点的节点不能使用另一个出口节点；清除该出口节点或取消勾选“通告出口节点”。</translation>
     </message>
     <message>
-        <source>The link sets neither security nor sni, so the profile connects without TLS, which most Trojan servers refuse.</source>
-        <translation>该链接未设置安全类型或 SNI，因此配置档将不用 TLS 连接；大多数 Trojan 服务器拒绝此类连接。</translation>
-    </message>
-    <message>
         <source>Use 1 to 32 bytes in hex, optionally followed by /mask of the same length, for example a0b0/f0f0.</source>
         <translation>使用 1 到 32 字节的十六进制，可选后跟同长度的“/掩码”，例如 a0b0/f0f0。</translation>
     </message>
@@ -15590,6 +15586,34 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Must be a string.</source>
         <translation>必须是一个字符串。</translation>
+    </message>
+    <message>
+        <source>Expected text; ignored.</source>
+        <translation>预期为文本；已忽略。</translation>
+    </message>
+    <message>
+        <source>Must not contain line breaks.</source>
+        <translation>不得包含换行符。</translation>
+    </message>
+    <message>
+        <source>Not a sing-box, Xray, SIP008 or Clash config.</source>
+        <translation>不是 sing-box、Xray、SIP008 或 Clash 配置。</translation>
+    </message>
+    <message>
+        <source>Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc.</source>
+        <translation>未知网络，因此不使用传输协议。请使用 tcp、ws、http、h2 或 grpc。</translation>
+    </message>
+    <message>
+        <source>Xray reads only host, path and mode next to extra, so these keys were ignored.</source>
+        <translation>Xray 在 extra 旁只读取 host、path 和 mode，因此这些键已被忽略。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot send the raw TCP HTTP header over TLS</source>
+        <translation>sing-box 无法通过 TLS 发送原始 TCP HTTP 头部</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s SOCKS outbound cannot run over TLS.</source>
+        <translation>sing-box 的 SOCKS 出站无法通过 TLS 运行。</translation>
     </message>
 </context>
 <context>

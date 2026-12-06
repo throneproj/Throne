@@ -5,8 +5,8 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
-#include <QUrl>
 
+#include <algorithm>
 #include <climits>
 #include <cmath>
 
@@ -143,15 +143,15 @@ namespace Configs {
         bool masterDnsParseYptun(masterdns& bean, QString rest)
         {
             if (const auto hash = rest.indexOf(u'#'); hash >= 0) {
-                bean.name = QUrl::fromPercentEncoding(rest.mid(hash + 1).toUtf8()).trimmed();
+                bean.name = PercentDecodeLenient(rest.mid(hash + 1)).trimmed();
                 rest = rest.left(hash);
             }
             if (rest.startsWith(u'?')) rest.remove(0, 1);
             QHash<QString, QString> query;
             for (const auto& pair : rest.split(u'&', Qt::SkipEmptyParts)) {
                 const auto eq = pair.indexOf(u'=');
-                const auto key = QUrl::fromPercentEncoding((eq < 0 ? pair : pair.left(eq)).toUtf8()).trimmed().toLower();
-                if (!query.contains(key)) query.insert(key, eq < 0 ? QString() : QUrl::fromPercentEncoding(pair.mid(eq + 1).toUtf8()));
+                const auto key = PercentDecodeLenient(eq < 0 ? pair : pair.left(eq)).trimmed().toLower();
+                if (!query.contains(key)) query.insert(key, eq < 0 ? QString() : PercentDecodeLenient(pair.mid(eq + 1)));
             }
             const auto& separators = masterDnsSeparators();
             bean.domains = masterDnsDomains(query.value("domains").split(separators, Qt::SkipEmptyParts));
@@ -254,6 +254,11 @@ namespace Configs {
                 return c == u',' || c == u']' || c == u'#' || c == u'\n' || c == u'\r' || c == u'\t' || c == u' ';
             }
 
+            static bool isHexDigit(QChar c)
+            {
+                return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f') || (c >= u'A' && c <= u'F');
+            }
+
             void skipSpace(bool newlines)
             {
                 while (!atEnd()) {
@@ -293,9 +298,10 @@ namespace Configs {
                         case u'u':
                         case u'U': {
                             const int digits = escape == u'u' ? 4 : 8;
-                            bool ok = false;
-                            const uint code = pos_ + digits <= text_.size() ? text_.mid(pos_, digits).toUInt(&ok, 16) : 0;
-                            if (!ok || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return false;
+                            const auto hex = text_.mid(pos_, digits);
+                            if (hex.size() != digits || !std::all_of(hex.cbegin(), hex.cend(), isHexDigit)) return false;
+                            const uint code = hex.toUInt(nullptr, 16);
+                            if (code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return false;
                             pos_ += digits;
                             const char32_t ucs4 = code;
                             out += QString::fromUcs4(&ucs4, 1);
@@ -367,7 +373,7 @@ namespace Configs {
         bool masterDnsParseToml(masterdns& bean, QString payload)
         {
             if (const auto hash = payload.indexOf(u'#'); hash >= 0) {
-                bean.name = QUrl::fromPercentEncoding(payload.mid(hash + 1).toUtf8()).trimmed();
+                bean.name = PercentDecodeLenient(payload.mid(hash + 1)).trimmed();
                 payload = payload.left(hash);
             }
             const auto bytes = DnsTunnelBase64(payload.trimmed());

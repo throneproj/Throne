@@ -24,7 +24,7 @@ namespace Configs
     void ReadQueryInt(const QUrlQuery& query, const QString& key, int& target, int min, int max)
     {
         if (!query.hasQueryItem(key)) return;
-        const auto text = query.queryItemValue(key).trimmed();
+        const auto text = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
         if (!AcceptOptional(key, Validation::Int(text, min, max), text)) return;
         if (const auto value = Validation::ToInt(text)) target = static_cast<int>(*value);
     }
@@ -133,6 +133,103 @@ namespace Configs
         return value.replace('%', QLatin1String("%25")).replace('+', QLatin1String("%2B"));
     }
 
+    QString queryText(QString value)
+    {
+        return value.replace('%', QLatin1String("%25"));
+    }
+
+    QPair<QString, QString> UserInfoPair(const QUrl& url)
+    {
+        const auto user = url.userName();
+        const auto pass = url.password();
+        if (!pass.isEmpty() || !user.contains(':')) return {user, pass};
+        return {user.section(':', 0, 0), user.section(':', 1)};
+    }
+
+    QString PercentDecodeLenient(const QString& text)
+    {
+        if (!text.contains('%')) return text;
+        const auto bytes = text.toUtf8();
+        const auto hex = [](char c) {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            return -1;
+        };
+        QByteArray out;
+        out.reserve(bytes.size());
+        for (qsizetype i = 0; i < bytes.size(); ++i) {
+            if (bytes[i] == '%' && i + 2 < bytes.size()) {
+                const int high = hex(bytes[i + 1]);
+                const int low = hex(bytes[i + 2]);
+                if (high >= 0 && low >= 0) {
+                    out += char(high << 4 | low);
+                    i += 2;
+                    continue;
+                }
+            }
+            out += bytes[i];
+        }
+        return QString::fromUtf8(out);
+    }
+
+    QString EscapeUserInfoAts(const QString& link)
+    {
+        const auto schemeEnd = link.indexOf(QStringLiteral("://"));
+        if (schemeEnd < 0) return link;
+        const qsizetype from = schemeEnd + 3;
+        qsizetype authEnd = link.size();
+        for (qsizetype i = from; i < link.size(); ++i) {
+            const auto c = link.at(i);
+            if (c == u'/' || c == u'?' || c == u'#') {
+                authEnd = i;
+                break;
+            }
+        }
+        const auto lastAt = link.lastIndexOf(u'@', authEnd - 1);
+        if (lastAt < from) return link;
+        auto userInfo = link.mid(from, lastAt - from);
+        if (!userInfo.contains(u'@')) return link;
+        return link.left(from) + userInfo.replace(u'@', QStringLiteral("%40")) + link.mid(lastAt);
+    }
+
+    QString StrictLinkAuthority(const QString& link)
+    {
+        const auto schemeEnd = link.indexOf(QStringLiteral("://"));
+        if (schemeEnd < 0) return link;
+        qsizetype from = schemeEnd + 3;
+        qsizetype end = link.size();
+        for (qsizetype i = from; i < link.size(); ++i) {
+            const auto c = link.at(i);
+            if (c == u'/' || c == u'?' || c == u'#') {
+                end = i;
+                break;
+            }
+        }
+        if (const auto at = link.lastIndexOf(u'@', end - 1); at >= from) from = at + 1;
+        if (from >= end) return link;
+        // QUrl's port separator: the last ':' of the host and port, unless it is inside an IPv6 literal's brackets.
+        auto colon = link.lastIndexOf(u':', end - 1);
+        if (colon < from) colon = -1;
+        if (colon >= 0 && link.at(from) == u'[') {
+            const auto closing = link.indexOf(u']', from);
+            if (closing < 0 || closing > colon) colon = -1;
+        }
+        auto result = link;
+        if (colon >= 0 && colon < end - 1) {
+            const auto port = QStringView(link).mid(colon + 1, end - colon - 1);
+            qsizetype zeros = 0;
+            while (zeros < port.size() && port.at(zeros) == u'0') ++zeros;
+            // A trailing ',' is not a digit, so QUrl reports the port as invalid instead of wrapping it; hysteria's port list skips the empty item.
+            if (std::all_of(port.begin(), port.end(), [](QChar c) { return c >= u'0' && c <= u'9'; }) && port.size() - zeros > 5) result.insert(end, u',');
+        }
+        const auto hostEnd = colon >= 0 ? colon : end;
+        if (hostEnd - from > 2 && link.at(from) == u'[' && (link.at(from + 1) == u'v' || link.at(from + 1) == u'V')) {
+            result.replace(from, hostEnd - from, QStringLiteral("[]"));
+        }
+        return result;
+    }
+
     void mergeJsonObjects(QJsonObject& baseObject, const QJsonObject& obj)
     {
         for (const auto& key : obj.keys())
@@ -169,11 +266,11 @@ namespace Configs
     namespace {
         // The TLS::ParseFromLink rule: a known security value, else an sni/peer unless security is explicitly off.
         bool linkEnablesTls(const QUrlQuery& query) {
-            const auto security = query.queryItemValue("security").trimmed().toLower();
+            const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
             if (security == "tls" || security == "true" || security == "1" || security == "reality") return true;
             if (security == "none" || security == "false" || security == "0") return false;
             // ParseFromLink reads sni first and lets peer overwrite it.
-            const auto serverName = query.hasQueryItem("peer") ? query.queryItemValue("peer") : query.queryItemValue("sni");
+            const auto serverName = query.queryItemValue(query.hasQueryItem("peer") ? "peer" : "sni", QUrl::FullyDecoded).trimmed();
             return !serverName.isEmpty();
         }
     }
@@ -201,10 +298,10 @@ namespace Configs
         auto url = QUrl(link);
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
-        const auto encryption = query.queryItemValue("encryption");
+        const auto encryption = query.queryItemValue("encryption", QUrl::FullyDecoded);
         VlessTraits traits;
-        traits.transport = NormalizeXrayNetwork(query.queryItemValue("type"));
-        traits.reality = query.queryItemValue("security").trimmed().toLower() == "reality";
+        traits.transport = NormalizeXrayNetwork(query.queryItemValue("type", QUrl::FullyDecoded).trimmed());
+        traits.reality = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower() == "reality";
         traits.xrayOnly = query.hasQueryItem("fm")
                           || query.hasQueryItem("finalmask")
                           // sing-box has no counterpart to verifyPeerCertByName
@@ -212,14 +309,14 @@ namespace Configs
                           // sing-box rejects the CBC suites `cs` is used for; Xray accepts them with fp=unsafe
                           || query.hasQueryItem("cs")
                           // sing-box VLESS takes only "" and xtls-rprx-vision
-                          || query.queryItemValue("flow").trimmed().toLower() == "xtls-rprx-vision-udp443"
+                          || query.queryItemValue("flow", QUrl::FullyDecoded).trimmed().toLower() == "xtls-rprx-vision-udp443"
                           || (!encryption.isEmpty() && encryption != "none")
-                          || !query.queryItemValue("extra").isEmpty()
+                          || !query.queryItemValue("extra", QUrl::FullyDecoded).isEmpty()
                           // sing-box REALITY cannot verify the ML-DSA-65 signature
-                          || (traits.reality && !query.queryItemValue("pqv").trimmed().isEmpty());
+                          || (traits.reality && !query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty());
         // sing-box's http transport speaks the raw HTTP header only in plaintext; TLS (which a bare sni also enables) turns it into h2
         traits.rawHttpOverTls = (traits.transport.isEmpty() || traits.transport == "raw")
-                                && query.queryItemValue("headerType") == "http"
+                                && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http"
                                 && linkEnablesTls(query);
         return useXrayVless(traits);
     }

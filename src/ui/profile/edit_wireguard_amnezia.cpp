@@ -130,7 +130,8 @@ void EditWireguardAmnezia::bindValidation() {
     constexpr qint64 kIntMax = std::numeric_limits<int>::max();
 
     for (auto *edit: {ui->jc, ui->jmin, ui->jmax}) form->bind(edit, Rules::Int(0, kIntMax));
-    for (auto *edit: {ui->s1, ui->s2, ui->s3, ui->s4}) form->bind(edit, Rules::Int(0, 65535));
+    const QList<QLineEdit *> paddingEdits = {ui->s1, ui->s2, ui->s3, ui->s4};
+    for (qsizetype i = 0; i < paddingEdits.size(); ++i) form->bind(paddingEdits[i], Rules::Int(0, Configs::Checks::kAmneziaPaddingMax[i]));
     for (auto *edit: {ui->h1, ui->h2, ui->h3, ui->h4, ui->content_padding_addition, ui->rekey_after_time, ui->rekey_timeout,
                       ui->reject_after_time, ui->keepalive_timeout, ui->max_handshake_attempts}) {
         form->bind(edit, Configs::Checks::AmneziaRange);
@@ -141,10 +142,10 @@ void EditWireguardAmnezia::bindValidation() {
     form->addRule({ui->h1, ui->h2, ui->h3, ui->h4}, [this] {
         return Configs::Checks::AmneziaHeaders({ui->h1->text(), ui->h2->text(), ui->h3->text(), ui->h4->text()});
     });
-    form->addRule({ui->header_protection_key, ui->s1, ui->s2, ui->s3, ui->s4}, [this] {
+    form->addRule({ui->header_protection_key, ui->s1, ui->s2, ui->s3, ui->s4}, [this, paddingEdits] {
         QList<qint64> paddings;
-        for (const auto *edit: {ui->s1, ui->s2, ui->s3, ui->s4}) {
-            const auto value = amneziaEditorNumber(edit, 65535);
+        for (qsizetype i = 0; i < paddingEdits.size(); ++i) {
+            const auto value = amneziaEditorNumber(paddingEdits[i], Configs::Checks::kAmneziaPaddingMax[i]);
             if (!value) return QString();
             paddings << *value;
         }

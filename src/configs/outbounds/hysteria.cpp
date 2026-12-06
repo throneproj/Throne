@@ -34,6 +34,13 @@ namespace Configs {
             return std::nullopt;
         }
 
+        // A bare number is seconds, as mihomo's hop-interval has it; sing-box refuses a duration without a unit.
+        QString hysteriaHopDuration(const QString &value) {
+            const auto trimmed = value.trimmed();
+            const bool digits = !trimmed.isEmpty() && std::all_of(trimmed.cbegin(), trimmed.cend(), [](QChar c) { return c >= u'0' && c <= u'9'; });
+            return digits ? trimmed + u's' : value;
+        }
+
         // The official client reads "" and "plain" as no obfuscation; panels also write "none".
         QString hysteriaObfsType(const QString &type) {
             const auto t = type.trimmed().toLower();
@@ -125,19 +132,23 @@ namespace Configs {
             return style ? Validation::PortRangeOrder(t, *style) : QString();
         }
 
+        QString HysteriaHopInterval(const QString &text) {
+            return Validation::Duration(hysteriaHopDuration(text));
+        }
+
         // sing-quic hysteria/hop.go: checked on every dial, never at start.
         QString HysteriaHopMinimum(bool hopping, const QString &interval) {
             if (!hopping) return {};
-            const auto ns = Validation::ParseDurationNs(interval);
+            const auto ns = Validation::ParseDurationNs(hysteriaHopDuration(interval));
             if (!ns || *ns <= 0 || *ns >= kHysteriaMinHopNs) return {};
             return QCoreApplication::translate("Validation", "Port hopping needs at least 5s between hops, for example 30s.");
         }
 
         QString HysteriaHopMaximum(bool hopping, const QString &interval, const QString &intervalMax) {
             if (!hopping || interval.trimmed().isEmpty()) return {};
-            const auto maxNs = Validation::ParseDurationNs(intervalMax);
+            const auto maxNs = Validation::ParseDurationNs(hysteriaHopDuration(intervalMax));
             if (!maxNs || *maxNs <= 0) return {};
-            const auto minNs = Validation::ParseDurationNs(interval);
+            const auto minNs = Validation::ParseDurationNs(hysteriaHopDuration(interval));
             if (!minNs) return {};
             if (*minNs == 0)
                 return QCoreApplication::translate("Validation", "Needs a Hop Interval above 0 as well, for example 30s with a maximum of 60s.");
@@ -148,7 +159,7 @@ namespace Configs {
         // Build() leaves the maximum out without an interval, so the core's 30s default applies.
         QString HysteriaHopMaximumIgnored(bool hopping, const QString &interval, const QString &intervalMax) {
             if (!hopping || !interval.trimmed().isEmpty()) return {};
-            const auto maxNs = Validation::ParseDurationNs(intervalMax);
+            const auto maxNs = Validation::ParseDurationNs(hysteriaHopDuration(intervalMax));
             if (!maxNs || *maxNs <= 0) return {};
             return QCoreApplication::translate("Validation", "Ignored without a Hop Interval; set one as well, for example 30s with a maximum of 60s.");
         }
@@ -286,6 +297,26 @@ namespace Configs {
         ParseDiag::Error(field, QCoreApplication::translate("Validation", "Only the udp protocol is supported, so this server cannot be reached."), transport);
     }
 
+    // A bare-number interval (empty when none) stays only while the hop checks pass; the bare maximum goes first when the pair is out of order.
+    static void hysteriaDropBadBareHops(hysteria &out, const QString &intervalField, const QString &bareInterval, const QString &bareMax)
+    {
+        if (!ParseDiag::Active() || (bareInterval.isEmpty() && bareMax.isEmpty())) return;
+        const bool hopping = !out.RealmActive() && !out.server_ports.isEmpty();
+        if (!bareInterval.isEmpty() && !AcceptOptional(intervalField, Checks::HysteriaHopMinimum(hopping, out.hop_interval), bareInterval)) {
+            out.hop_interval.clear();
+        }
+        if (out.protocol_version != "2") return;
+        const auto message = Checks::HysteriaHopMaximum(hopping, out.hop_interval, out.hop_interval_max);
+        if (message.isEmpty()) return;
+        if (!bareMax.isEmpty()) {
+            AcceptOptional("hop_interval_max", message, bareMax);
+            out.hop_interval_max.clear();
+        } else if (!bareInterval.isEmpty()) {
+            AcceptOptional(intervalField, message, bareInterval);
+            out.hop_interval.clear();
+        }
+    }
+
     bool hysteria::ParseFromLink(const QString& link)
     {
         auto url = QUrl(link);
@@ -304,16 +335,17 @@ namespace Configs {
 
         outbound::ParseFromLink(link);
 
+        QString bareMax;
         if (url.scheme() == "hysteria") {
             protocol_version = "1";
-            if (query.hasQueryItem("protocol")) hysteriaRejectTransport("protocol", query.queryItemValue("protocol"));
+            if (query.hasQueryItem("protocol")) hysteriaRejectTransport("protocol", query.queryItemValue("protocol", QUrl::FullyDecoded));
             if (query.hasQueryItem("obfsParam")) obfs = query.queryItemValue("obfsParam", QUrl::FullyDecoded);
             if (query.hasQueryItem("auth_base64")) {
                 auth = query.queryItemValue("auth_base64", QUrl::FullyDecoded);
                 auth_type = "BASE64";
             }
             if (query.hasQueryItem("auth")) {
-                auth = query.queryItemValue("auth");
+                auth = query.queryItemValue("auth", QUrl::FullyDecoded);
                 auth_type = "STRING";
             }
         } else {
@@ -327,7 +359,7 @@ namespace Configs {
                 obfs = query.queryItemValue("obfs-password", QUrl::FullyDecoded);
             }
             if (query.hasQueryItem("obfs")) {
-                obfs_type = hysteriaObfsType(query.queryItemValue("obfs"));
+                obfs_type = hysteriaObfsType(query.queryItemValue("obfs", QUrl::FullyDecoded));
             }
             else if (query.hasQueryItem("min_packet_size") || query.hasQueryItem("max_packet_size")) {
                 obfs_type = "gecko";
@@ -337,32 +369,42 @@ namespace Configs {
             }
             for (const auto &[key, target] : {std::pair{"min_packet_size", &min_packet_size}, std::pair{"max_packet_size", &max_packet_size}}) {
                 if (!query.hasQueryItem(key)) continue;
-                const auto value = query.queryItemValue(key).trimmed();
+                const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
                 if (hysteriaKeep(key, value, Validation::Rules::Int(0, 2048))) *target = value.toInt();
             }
             if (obfs_type == "gecko") hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
             if (query.hasQueryItem("hop_interval_max")) {
-                const auto value = query.queryItemValue("hop_interval_max").trimmed();
-                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) hop_interval_max = value;
+                const auto raw = query.queryItemValue("hop_interval_max", QUrl::FullyDecoded).trimmed();
+                const auto value = hysteriaHopDuration(raw);
+                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) {
+                    hop_interval_max = value;
+                    if (value != raw) bareMax = raw;
+                }
             }
             if (query.hasQueryItem("bbr_profile")) {
-                const auto value = query.queryItemValue("bbr_profile").trimmed();
+                const auto value = query.queryItemValue("bbr_profile", QUrl::FullyDecoded).trimmed();
                 if (hysteriaKeep("bbr_profile", value, Validation::Rules::OneOf(hysteriaBBRProfiles))) bbr_profile = value;
             }
-            if (query.hasQueryItem("disable_chrome_parrot")) disable_chrome_parrot = query.queryItemValue("disable_chrome_parrot") == "true";
+            if (query.hasQueryItem("disable_chrome_parrot")) disable_chrome_parrot = query.queryItemValue("disable_chrome_parrot", QUrl::FullyDecoded) == "true";
         }
 
         // The URI scheme says a bare number, but panels commonly write "55Mbps".
         for (const auto &[key, target] : {std::pair{"upmbps", &up_mbps}, std::pair{"downmbps", &down_mbps}}) {
             if (query.hasQueryItem(key)) *target = hysteriaBandwidth(key, query.queryItemValue(key, QUrl::FullyDecoded));
         }
+        QString bareInterval;
         if (query.hasQueryItem("hop_interval")) {
-            const auto value = query.queryItemValue("hop_interval").trimmed();
-            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) hop_interval = value;
+            const auto raw = query.queryItemValue("hop_interval", QUrl::FullyDecoded).trimmed();
+            const auto value = hysteriaHopDuration(raw);
+            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) {
+                hop_interval = value;
+                if (value != raw) bareInterval = raw;
+            }
         }
         if (query.hasQueryItem("mport")) {
             server_ports = portsToPorts(query.queryItemValue("mport", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts));
         }
+        hysteriaDropBadBareHops(*this, "hop_interval", bareInterval, bareMax);
 
         tls->ParseFromLink(link);
         tls->enabled = true; // Hysteria always uses tls
@@ -386,8 +428,8 @@ namespace Configs {
         }
         quic->ParseFromLink(link);
         if (protocol_version == "1") {
-            hysteriaFoldV1Quic(*quic, query.queryItemValue("recv_window_conn"), query.queryItemValue("recv_window"),
-                               query.queryItemValue("disable_mtu_discovery") == "true");
+            hysteriaFoldV1Quic(*quic, query.queryItemValue("recv_window_conn", QUrl::FullyDecoded), query.queryItemValue("recv_window", QUrl::FullyDecoded),
+                               query.queryItemValue("disable_mtu_discovery", QUrl::FullyDecoded) == "true");
         }
 
         if (server_port == 0 && server_ports.isEmpty()) server_port = 443;
@@ -410,9 +452,15 @@ namespace Configs {
             // LegacyListable: a bare string is a single range.
             server_ports = JsonStringList(object["server_ports"], "server_ports");
         }
+        QString bareInterval;
+        QString bareMax;
         if (object.contains("hop_interval")) {
-            const auto value = object["hop_interval"].toString().trimmed();
-            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) hop_interval = value;
+            const auto raw = object["hop_interval"].toVariant().toString().trimmed();
+            const auto value = hysteriaHopDuration(raw);
+            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) {
+                hop_interval = value;
+                if (value != raw) bareInterval = raw;
+            }
         }
         if (object.contains("up_mbps")) up_mbps = object["up_mbps"].toInt();
         if (object.contains("down_mbps")) down_mbps = object["down_mbps"].toInt();
@@ -453,8 +501,12 @@ namespace Configs {
             if (object.contains("obfsPassword")) obfs = object["obfsPassword"].toString();
             if (object.contains("password")) password = object["password"].toString();
             if (object.contains("hop_interval_max")) {
-                const auto value = object["hop_interval_max"].toString().trimmed();
-                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) hop_interval_max = value;
+                const auto raw = object["hop_interval_max"].toVariant().toString().trimmed();
+                const auto value = hysteriaHopDuration(raw);
+                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) {
+                    hop_interval_max = value;
+                    if (value != raw) bareMax = raw;
+                }
             }
             if (object.contains("bbr_profile")) {
                 const auto value = object["bbr_profile"].toString().trimmed();
@@ -486,6 +538,7 @@ namespace Configs {
                 realm_http_client = realmObj["http_client"].toObject();
             }
         }
+        hysteriaDropBadBareHops(*this, "hop_interval", bareInterval, bareMax);
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         quic->ParseFromJson(object);
         if (protocol_version == "1") {
@@ -510,6 +563,11 @@ namespace Configs {
         outbound::ParseFromClash(object);
 
         if (!object.ports.empty()) server_ports = portsToPorts(QString::fromStdString(object.ports).split(QRegularExpression("[,/]"), Qt::SkipEmptyParts));
+        const auto rawHop = QString::fromStdString(object.hop_interval).trimmed();
+        if (const auto hopInterval = hysteriaHopDuration(rawHop); !hopInterval.isEmpty() && hysteriaKeep("hop-interval", hopInterval, Validation::Rules::Duration())) {
+            hop_interval = hopInterval;
+            hysteriaDropBadBareHops(*this, "hop-interval", hopInterval != rawHop ? rawHop : QString(), {});
+        }
         if (!object.up.empty()) up_mbps = hysteriaBandwidth("up", QString::fromStdString(object.up));
         if (!object.down.empty()) down_mbps = hysteriaBandwidth("down", QString::fromStdString(object.down));
         if (protocol_version == "1") {
@@ -556,7 +614,7 @@ namespace Configs {
             }
         }
         const bool hopping = !realm && !server_ports.isEmpty();
-        if (!realm) hysteriaReport(issues, "hop_interval", Validation::Duration(hop_interval));
+        if (!realm) hysteriaReport(issues, "hop_interval", Checks::HysteriaHopInterval(hop_interval));
         hysteriaReport(issues, "hop_interval", Checks::HysteriaHopMinimum(hopping, hop_interval));
 
         if (protocol_version == "1") {
@@ -566,7 +624,7 @@ namespace Configs {
             return;
         }
 
-        if (!realm) hysteriaReport(issues, "hop_interval_max", Validation::Duration(hop_interval_max));
+        if (!realm) hysteriaReport(issues, "hop_interval_max", Checks::HysteriaHopInterval(hop_interval_max));
         hysteriaReport(issues, "hop_interval_max", Checks::HysteriaHopMaximum(hopping, hop_interval, hop_interval_max));
         hysteriaReport(issues, "hop_interval_max", Checks::HysteriaHopMaximumIgnored(hopping, hop_interval, hop_interval_max), Severity::Warning);
         if (ObfsActive()) {
@@ -593,7 +651,7 @@ namespace Configs {
         url.setScheme(protocol_version == "1" ? "hysteria" : "hysteria2");
         url.setHost(server);
         
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         QUrlQuery quicQuery(quic->ExportToLink());
         if (protocol_version == "1") {
@@ -602,8 +660,8 @@ namespace Configs {
             }
             if (!auth.isEmpty()) {
                 // The URI's auth is the string form; the base64 one has a key of its own.
-                if (auth_type == "STRING") query.addQueryItem("auth", auth);
-                if (auth_type == "BASE64") query.addQueryItem("auth_base64", auth);
+                if (auth_type == "STRING") query.addQueryItem("auth", queryText(auth));
+                if (auth_type == "BASE64") query.addQueryItem("auth_base64", queryText(auth));
             }
             // v1 links keep the deprecated keys that ParseFromLink folds into these QUIC fields.
             const auto keepV1 = [&query, &quicQuery](const QString &key, const QString &quicKey, const QString &bytes) {
@@ -630,15 +688,15 @@ namespace Configs {
                 if (min_packet_size > 0) query.addQueryItem("min_packet_size", QString::number(min_packet_size));
                 if (max_packet_size > 0) query.addQueryItem("max_packet_size", QString::number(max_packet_size));
             }
-            if (!hop_interval_max.isEmpty()) query.addQueryItem("hop_interval_max", hop_interval_max);
-            if (!bbr_profile.isEmpty()) query.addQueryItem("bbr_profile", bbr_profile);
+            if (!hop_interval_max.isEmpty()) query.addQueryItem("hop_interval_max", queryText(hysteriaHopDuration(hop_interval_max)));
+            if (!bbr_profile.isEmpty()) query.addQueryItem("bbr_profile", queryText(bbr_profile));
             if (disable_chrome_parrot) query.addQueryItem("disable_chrome_parrot", "true");
         }
         
         if (up_mbps > 0) query.addQueryItem("upmbps", QString::number(up_mbps));
         if (down_mbps > 0) query.addQueryItem("downmbps", QString::number(down_mbps));
         
-        if (!hop_interval.isEmpty()) query.addQueryItem("hop_interval", hop_interval);
+        if (!hop_interval.isEmpty()) query.addQueryItem("hop_interval", queryText(hysteriaHopDuration(hop_interval)));
         
         mergeUrlQuery(query, tls->ExportToLink());
         mergeUrlQuery(query, quicQuery.toString());
@@ -672,7 +730,7 @@ namespace Configs {
         object["type"] = protocol_version == "1" ? "hysteria" : "hysteria2";
         mergeJsonObjects(object, outbound::ExportToJson());
         if (!server_ports.isEmpty()) object["server_ports"] = QListStr2QJsonArray(portsToPorts(server_ports));
-        if (!hop_interval.isEmpty()) object["hop_interval"] = hop_interval;
+        if (!hop_interval.isEmpty()) object["hop_interval"] = hysteriaHopDuration(hop_interval);
         if (up_mbps > 0) object["up_mbps"] = up_mbps;
         if (down_mbps > 0) object["down_mbps"] = down_mbps;
         if (protocol_version == "1") {
@@ -691,7 +749,7 @@ namespace Configs {
                 };
             }
             if (!password.isEmpty()) object["password"] = password;
-            if (!hop_interval_max.isEmpty()) object["hop_interval_max"] = hop_interval_max;
+            if (!hop_interval_max.isEmpty()) object["hop_interval_max"] = hysteriaHopDuration(hop_interval_max);
             if (!bbr_profile.isEmpty()) object["bbr_profile"] = bbr_profile;
             if (disable_chrome_parrot) object["disable_chrome_parrot"] = true;
             if (RealmActive()) applyRealmObject(object, *this);
@@ -731,7 +789,7 @@ namespace Configs {
         const bool realm = RealmActive();
         if (!server_ports.isEmpty()) object["server_ports"] = QListStr2QJsonArray(portsToPorts(server_ports));
         // Unused under realm, where the editor stops checking it, yet the core would still parse it.
-        if (!hop_interval.isEmpty() && !realm) object["hop_interval"] = hop_interval;
+        if (!hop_interval.isEmpty() && !realm) object["hop_interval"] = hysteriaHopDuration(hop_interval);
         const bool v1 = protocol_version == "1";
         if (up_mbps > 0 || v1) object["up_mbps"] = up_mbps > 0 ? up_mbps : kHysteriaV1DefaultUpMbps;
         if (down_mbps > 0 || v1) object["down_mbps"] = down_mbps > 0 ? down_mbps : kHysteriaV1DefaultDownMbps;
@@ -767,7 +825,7 @@ namespace Configs {
             }
             if (!password.isEmpty()) object["password"] = password;
             // sing-box randomizes the hop interval within [hop_interval, hop_interval_max]; it rejects a max without a min.
-            if (!hop_interval_max.isEmpty() && !hop_interval.isEmpty() && !realm) object["hop_interval_max"] = hop_interval_max;
+            if (!hop_interval_max.isEmpty() && !hop_interval.isEmpty() && !realm) object["hop_interval_max"] = hysteriaHopDuration(hop_interval_max);
             // An unknown profile makes sing-box refuse to start, so drop anything a subscription made up.
             if (hysteriaBBRProfiles.contains(bbr_profile)) object["bbr_profile"] = bbr_profile;
             if (disable_chrome_parrot) object["disable_chrome_parrot"] = true;

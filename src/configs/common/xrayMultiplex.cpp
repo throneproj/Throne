@@ -10,7 +10,7 @@ namespace Configs {
     namespace {
         void readQueryCount(const QUrlQuery& query, const QString& key, std::optional<int>& target) {
             if (!query.hasQueryItem(key)) return;
-            const auto text = query.queryItemValue(key).trimmed();
+            const auto text = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
             if (!AcceptOptional(key, Validation::Int(text, -1, kXrayMuxMaxCount), text)) return;
             if (const auto value = Validation::ToInt(text)) target = static_cast<int>(*value);
         }
@@ -35,12 +35,12 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("mux")) enabled = query.queryItemValue("mux").replace("1", "true") == "true", useDefault = false;
+        if (query.hasQueryItem("mux")) enabled = query.queryItemValue("mux", QUrl::FullyDecoded).replace("1", "true") == "true", useDefault = false;
         readQueryCount(query, "mux_concurrency", concurrency);
         readQueryCount(query, "mux_max_connections", maxConnections);
         readQueryCount(query, "mux_xudp_concurrency", xudpConcurrency);
         if (query.hasQueryItem("mux_xudp_proxy_udp443")) {
-            const auto value = query.queryItemValue("mux_xudp_proxy_udp443").trimmed();
+            const auto value = query.queryItemValue("mux_xudp_proxy_udp443", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("mux_xudp_proxy_udp443", Checks::XrayXudpProxyUDP443(value), value)) xudpProxyUDP443 = value;
         }
         dropLegacyXudpDefault();
@@ -82,7 +82,7 @@ namespace Configs {
             if (concurrency) query.addQueryItem("mux_concurrency", QString::number(*concurrency));
             if (maxConnections) query.addQueryItem("mux_max_connections", QString::number(*maxConnections));
             if (xudpConcurrency) query.addQueryItem("mux_xudp_concurrency", QString::number(*xudpConcurrency));
-            if (!xudpProxyUDP443.isEmpty()) query.addQueryItem("mux_xudp_proxy_udp443", xudpProxyUDP443);
+            if (!xudpProxyUDP443.isEmpty()) query.addQueryItem("mux_xudp_proxy_udp443", queryText(xudpProxyUDP443));
         }
         return query.toString(QUrl::FullyEncoded);
     }

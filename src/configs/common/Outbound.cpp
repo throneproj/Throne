@@ -218,6 +218,10 @@ namespace Configs {
         if (url.hasFragment()) name = url.fragment(QUrl::FullyDecoded);
         // FullyEncoded keeps an IDN host in its xn-- form, which is what DNS carries
         server = url.host(QUrl::FullyEncoded);
+        // The core reads an IPv6 zone after a plain '%'; "%25" belongs to the URI form only.
+        if (const auto zone = server.indexOf(QStringLiteral("%25")); zone > 0 && server.contains(u':')) {
+            server = server.left(zone) + u'%' + PercentDecodeLenient(server.mid(zone + 3));
+        }
         dialFields->ParseFromLink(link);
         return true;
     }

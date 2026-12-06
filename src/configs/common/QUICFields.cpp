@@ -39,21 +39,21 @@ namespace Configs {
         for (const auto& [key, target] : {std::pair{QStringLiteral("quic_idle_timeout"), &idle_timeout},
                                           std::pair{QStringLiteral("quic_keep_alive_period"), &keep_alive_period}}) {
             if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
+            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
         }
         for (const auto& [key, target] : {std::pair{QStringLiteral("quic_stream_receive_window"), &stream_receive_window},
                                           std::pair{QStringLiteral("quic_connection_receive_window"), &connection_receive_window}}) {
             if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key).trimmed(); AcceptOptional(key, Validation::MemoryBytes(value, true), value)) *target = value;
+            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::MemoryBytes(value, true), value)) *target = value;
         }
         ReadQueryInt(query, "quic_max_concurrent_streams", max_concurrent_streams);
         if (query.hasQueryItem("quic_initial_packet_size")) {
-            const auto value = query.queryItemValue("quic_initial_packet_size").trimmed();
+            const auto value = query.queryItemValue("quic_initial_packet_size", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("quic_initial_packet_size", Checks::QuicInitialPacketSize(value), value)) initial_packet_size = value.toInt();
         }
         if (query.hasQueryItem("quic_disable_path_mtu_discovery"))
         {
-            disable_path_mtu_discovery = query.queryItemValue("quic_disable_path_mtu_discovery") == "true";
+            disable_path_mtu_discovery = query.queryItemValue("quic_disable_path_mtu_discovery", QUrl::FullyDecoded) == "true";
             disable_path_mtu_discovery_unspecified = false;
         }
         else disable_path_mtu_discovery_unspecified = true;
@@ -95,10 +95,10 @@ namespace Configs {
     QString QUICFields::ExportToLink()
     {
         QUrlQuery query;
-        if (!idle_timeout.isEmpty()) query.addQueryItem("quic_idle_timeout", idle_timeout);
-        if (!keep_alive_period.isEmpty()) query.addQueryItem("quic_keep_alive_period", keep_alive_period);
-        if (!stream_receive_window.isEmpty()) query.addQueryItem("quic_stream_receive_window", stream_receive_window);
-        if (!connection_receive_window.isEmpty()) query.addQueryItem("quic_connection_receive_window", connection_receive_window);
+        if (!idle_timeout.isEmpty()) query.addQueryItem("quic_idle_timeout", queryText(idle_timeout));
+        if (!keep_alive_period.isEmpty()) query.addQueryItem("quic_keep_alive_period", queryText(keep_alive_period));
+        if (!stream_receive_window.isEmpty()) query.addQueryItem("quic_stream_receive_window", queryText(stream_receive_window));
+        if (!connection_receive_window.isEmpty()) query.addQueryItem("quic_connection_receive_window", queryText(connection_receive_window));
         if (max_concurrent_streams > 0) query.addQueryItem("quic_max_concurrent_streams", QString::number(max_concurrent_streams));
         if (initial_packet_size > 0) query.addQueryItem("quic_initial_packet_size", QString::number(initial_packet_size));
         if (!disable_path_mtu_discovery_unspecified) query.addQueryItem("quic_disable_path_mtu_discovery", disable_path_mtu_discovery ? "true" : "false");

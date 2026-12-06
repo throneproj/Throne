@@ -53,13 +53,15 @@ namespace Configs {
         void buildNTPSection(BuildContext &ctx) {
             const auto &settings = *dataManager->settingsRepo;
             if (!settings.enable_ntp) return;
-            ctx.result->coreConfig["ntp"] = QJsonObject{
+            QJsonObject ntp{
                 {"enabled", true},
                 {"server", settings.ntp_server_address},
                 {"server_port", settings.ntp_server_port},
-                {"interval", settings.ntp_interval},
                 {"detour", (settings.ntp_outbound == tags::proxy && ctx.policy.ntpViaProxy) ? tags::proxy : tags::direct},
             };
+            // The core refuses an empty or malformed interval; without one it uses 30m.
+            if (const auto interval = settings.ntp_interval.trimmed(); IsValidDuration(interval)) ntp["interval"] = interval;
+            ctx.result->coreConfig["ntp"] = ntp;
         }
 
         void buildCertificateSection(BuildContext &ctx) {

@@ -7,6 +7,7 @@
 
 #include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/Protocols.h"
+#include "include/configs/common/utils.h"
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
@@ -352,7 +353,15 @@ namespace Engine::ProfileService {
         bool parsed = false;
         {
             Configs::ParseDiag::Scope scope;
-            parsed = input.link ? outbound->ParseFromLink(input.link->trimmed()) : outbound->ParseFromJson(input.outbound.value_or(QJsonObject()));
+            if (input.link) {
+                // Go splits the user-info at the last '@' and refuses a port QUrl would wrap; the DNS tunnel links are parsed by hand.
+                const auto link = input.link->trimmed();
+                parsed = outbound->ParseFromLink(Configs::Protocols::Is(type, Configs::Protocols::DnsTunnel)
+                                                     ? link
+                                                     : Configs::StrictLinkAuthority(Configs::EscapeUserInfoAts(link)));
+            } else {
+                parsed = outbound->ParseFromJson(input.outbound.value_or(QJsonObject()));
+            }
             issues << scope.take();
         }
         QStringList errors;

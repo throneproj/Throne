@@ -73,14 +73,14 @@ namespace Configs {
         password = url.password();
 
         // mieru pairs every port with its own protocol; we model one transport, so take the first.
-        const auto protocols = query.allQueryItemValues("protocol");
+        const auto protocols = query.allQueryItemValues("protocol", QUrl::FullyDecoded);
         if (!protocols.isEmpty()) transport = protocols.first().toUpper();
 
         // The core only accepts ranges in server_ports, so an extra single port becomes "N-N".
         QStringList ranges;
         bool haveSinglePort = false;
         server_port = 0;
-        for (auto port : query.allQueryItemValues("port")) {
+        for (auto port : query.allQueryItemValues("port", QUrl::FullyDecoded)) {
             port = port.trimmed();
             if (port.isEmpty()) continue;
             if (port.contains('-')) {
@@ -96,7 +96,7 @@ namespace Configs {
         }
         server_ports = ranges.join(",");
 
-        if (query.hasQueryItem("multiplexing")) multiplexing = query.queryItemValue("multiplexing");
+        if (query.hasQueryItem("multiplexing")) multiplexing = query.queryItemValue("multiplexing", QUrl::FullyDecoded);
         // mieru percent-encodes the base64 '+' and '/', which only FullyDecoded turns back.
         if (query.hasQueryItem("traffic-pattern")) traffic_pattern = query.queryItemValue("traffic-pattern", QUrl::FullyDecoded);
         mieruImportTuning(multiplexing, traffic_pattern);
@@ -132,8 +132,19 @@ namespace Configs {
 
     bool mieru::ParseFromClash(const clash::Proxies& object)
     {
-        // Clash does not support the mieru protocol.
-        return false;
+        if (object.type != "mieru") return false;
+        outbound::ParseFromClash(object);
+        username = QString::fromStdString(object.username);
+        password = QString::fromStdString(object.password);
+        // mihomo takes a port or a port-range; the core takes both.
+        if (const auto range = QString::fromStdString(object.port_range).trimmed(); !range.isEmpty() && AcceptOptional("port-range", mieruPortRange(range), range)) {
+            server_ports = range;
+        }
+        if (!object.transport.empty()) transport = QString::fromStdString(object.transport).trimmed().toUpper();
+        multiplexing = QString::fromStdString(object.multiplexing);
+        traffic_pattern = QString::fromStdString(object.traffic_pattern);
+        mieruImportTuning(multiplexing, traffic_pattern);
+        return true;
     }
 
     QString mieru::ExportToLink()
@@ -145,15 +156,15 @@ namespace Configs {
         url.setUserName(username);
         url.setPassword(password);
         url.setHost(server);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         // mieru requires a profile name; we don't model one, so use "default".
         query.addQueryItem("profile", "default");
 
         const auto protocol = transport.isEmpty() ? QStringLiteral("TCP") : transport.toUpper();
         auto addPort = [&](const QString& port) {
-            query.addQueryItem("port", port);
-            query.addQueryItem("protocol", protocol);
+            query.addQueryItem("port", queryText(port));
+            query.addQueryItem("protocol", queryText(protocol));
         };
         if (server_port > 0) addPort(QString::number(server_port));
         for (auto part : server_ports.split(',', Qt::SkipEmptyParts)) {
@@ -161,8 +172,8 @@ namespace Configs {
             if (!part.isEmpty()) addPort(part);
         }
 
-        if (!multiplexing.isEmpty()) query.addQueryItem("multiplexing", multiplexing);
-        if (!traffic_pattern.isEmpty()) query.addQueryItem("traffic-pattern", traffic_pattern);
+        if (!multiplexing.isEmpty()) query.addQueryItem("multiplexing", queryText(multiplexing));
+        if (!traffic_pattern.isEmpty()) query.addQueryItem("traffic-pattern", queryText(traffic_pattern));
 
         mergeUrlQuery(query, outbound::ExportToLink());
 

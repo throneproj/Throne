@@ -40,7 +40,7 @@ namespace Configs {
             username = password;
         }
 
-        if (query.hasQueryItem("path")) path = query.queryItemValue("path");
+        if (query.hasQueryItem("path")) path = query.queryItemValue("path", QUrl::FullyDecoded);
         if (const auto raw = query.queryItemValue("headers"); !raw.isEmpty()) {
             // A comma inside a name or value stays escaped in the PrettyDecoded value, so items decode after the split.
             headers.clear();
@@ -50,7 +50,7 @@ namespace Configs {
                 headers.clear();
             }
         }
-        if (url.scheme() == "https" || query.queryItemValue("security") == "tls")
+        if (url.scheme() == "https" || query.queryItemValue("security", QUrl::FullyDecoded) == "tls")
         {
             tls->ParseFromLink(link);
             tls->enabled = true; // force enable in case scheme is https and no security queryValue is set
@@ -75,6 +75,7 @@ namespace Configs {
         outbound::ParseFromClash(object);
         username = QString::fromStdString(object.username);
         password = QString::fromStdString(object.password);
+        for (const auto& [key, value] : object.headers) headers << QString::fromStdString(key) << QString::fromStdString(value);
 
         tls->ParseFromClash(object, object.tls);
         return true;
@@ -86,10 +87,10 @@ namespace Configs {
         url.setScheme(tls->enabled ? "https" : "http");
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
         if (!username.isEmpty()) url.setUserName(username);
         if (!password.isEmpty()) url.setPassword(password);
-        if (!path.isEmpty()) query.addQueryItem("path", path);
+        if (!path.isEmpty()) query.addQueryItem("path", queryText(path));
         // Bare commas separate the items, so a comma inside one goes out as %2C.
         if (!headers.empty()) {
             QStringList items;

@@ -32,6 +32,12 @@ namespace Configs {
 
         // The TLS::ExportToLink items the V2RayN fields already carry; the rest travels in throneExtra.
         const QStringList v2rayNTlsKeys = {"security", "sni", "allowInsecure", "alpn", "cs", "fp"};
+
+        // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
+        void reportRawHttpOverTls()
+        {
+            ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS"));
+        }
     }
 
     bool vmess::ParseFromLink(const QString& link)
@@ -93,11 +99,12 @@ namespace Configs {
                     if (tls->enabled) tls->ParseFromLink(extraLink);
                     dialFields->ParseFromLink(extraLink);
                     const auto extraQuery = QUrlQuery(extra);
-                    if (extraQuery.hasQueryItem("globalPadding")) global_padding = extraQuery.queryItemValue("globalPadding") == "true";
-                    if (extraQuery.hasQueryItem("authenticatedLength")) authenticated_length = extraQuery.queryItemValue("authenticatedLength") == "true";
-                    if (extraQuery.hasQueryItem("packetEncoding")) packet_encoding = vmessImportPacketEncoding(extraQuery.queryItemValue("packetEncoding"));
+                    if (extraQuery.hasQueryItem("globalPadding")) global_padding = extraQuery.queryItemValue("globalPadding", QUrl::FullyDecoded) == "true";
+                    if (extraQuery.hasQueryItem("authenticatedLength")) authenticated_length = extraQuery.queryItemValue("authenticatedLength", QUrl::FullyDecoded) == "true";
+                    if (extraQuery.hasQueryItem("packetEncoding")) packet_encoding = vmessImportPacketEncoding(extraQuery.queryItemValue("packetEncoding", QUrl::FullyDecoded));
                 }
 
+                if (rawHttp && transport->type == "http" && tls->enabled) reportRawHttpOverTls();
                 return !(uuid.isEmpty() || server.isEmpty());
             }
         }
@@ -111,7 +118,7 @@ namespace Configs {
         uuid = url.userName();
         if (server_port == 0) server_port = 443;
 
-        security = vmessImportSecurity(query.queryItemValue("encryption"));
+        security = vmessImportSecurity(query.queryItemValue("encryption", QUrl::FullyDecoded));
 
         transport->ParseFromLink(link);
         
@@ -119,11 +126,14 @@ namespace Configs {
 
         multiplex->ParseFromLink(link);
         
-        if (query.hasQueryItem("alterId")) alter_id = query.queryItemValue("alterId").toInt();
-        if (query.hasQueryItem("globalPadding")) global_padding = query.queryItemValue("globalPadding") == "true";
-        if (query.hasQueryItem("authenticatedLength")) authenticated_length = query.queryItemValue("authenticatedLength") == "true";
-        if (query.hasQueryItem("packetEncoding")) packet_encoding = vmessImportPacketEncoding(query.queryItemValue("packetEncoding"));
+        if (query.hasQueryItem("alterId")) alter_id = query.queryItemValue("alterId", QUrl::FullyDecoded).toInt();
+        if (query.hasQueryItem("globalPadding")) global_padding = query.queryItemValue("globalPadding", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("authenticatedLength")) authenticated_length = query.queryItemValue("authenticatedLength", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("packetEncoding")) packet_encoding = vmessImportPacketEncoding(query.queryItemValue("packetEncoding", QUrl::FullyDecoded));
 
+        const auto linkType = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
+        const bool rawHttp = (linkType.isEmpty() || linkType == "tcp" || linkType == "raw") && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
+        if (rawHttp && transport->type == "http" && tls->enabled) reportRawHttpOverTls();
         return !(uuid.isEmpty() || server.isEmpty());
     }
 
@@ -156,11 +166,17 @@ namespace Configs {
         uuid = QString::fromStdString(object.uuid);
         if (!object.cipher.empty()) security = vmessImportSecurity(QString::fromStdString(object.cipher));
         alter_id = object.alterId;
+        global_padding = object.global_padding;
+        authenticated_length = object.authenticated_length;
         packet_encoding = vmessImportPacketEncoding(QString::fromStdString(object.packet_encoding));
+        // mihomo turns packet-addr off when xudp is on.
+        if (object.xudp) packet_encoding = "xudp";
 
         tls->ParseFromClash(object, object.tls);
         transport->ParseFromClash(object);
         multiplex->ParseFromClash(object);
+        // Only network: http (http-opts) sets a method; h2-opts is the real HTTP/2 transport.
+        if (tls->enabled && transport->type == "http" && !transport->method.isEmpty()) reportRawHttpOverTls();
         return true;
     }
 
@@ -179,7 +195,7 @@ namespace Configs {
         if (global_padding) extra.addQueryItem("globalPadding", "true");
         if (authenticated_length) extra.addQueryItem("authenticatedLength", "true");
         if (packet_encoding != "xudp") {
-            extra.addQueryItem("packetEncoding", packet_encoding.isEmpty() ? "none" : packet_encoding);
+            extra.addQueryItem("packetEncoding", packet_encoding.isEmpty() ? "none" : queryText(packet_encoding));
         }
         for (const auto& item : QUrlQuery(tls->ExportToLink()).queryItems()) {
             if (!v2rayNTlsKeys.contains(item.first)) extra.addQueryItem(item.first, item.second);

@@ -34,10 +34,10 @@ namespace Configs {
 
         if (server_port == 0) server_port = 443;
 
-        if (query.hasQueryItem("idle_session_check_interval")) anyTlsImportDuration("idle_session_check_interval", query.queryItemValue("idle_session_check_interval"), idle_session_check_interval);
-        if (query.hasQueryItem("idle_session_timeout")) anyTlsImportDuration("idle_session_timeout", query.queryItemValue("idle_session_timeout"), idle_session_timeout);
+        if (query.hasQueryItem("idle_session_check_interval")) anyTlsImportDuration("idle_session_check_interval", query.queryItemValue("idle_session_check_interval", QUrl::FullyDecoded), idle_session_check_interval);
+        if (query.hasQueryItem("idle_session_timeout")) anyTlsImportDuration("idle_session_timeout", query.queryItemValue("idle_session_timeout", QUrl::FullyDecoded), idle_session_timeout);
         if (query.hasQueryItem("min_idle_session")) {
-            const auto value = query.queryItemValue("min_idle_session").trimmed();
+            const auto value = query.queryItemValue("min_idle_session", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("min_idle_session", Validation::Int(value, 0, std::numeric_limits<int>::max()), value)) min_idle_session = value.toInt();
         }
 
@@ -88,10 +88,10 @@ namespace Configs {
         url.setUserName(password);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        if (!idle_session_check_interval.isEmpty()) query.addQueryItem("idle_session_check_interval", idle_session_check_interval);
-        if (!idle_session_timeout.isEmpty()) query.addQueryItem("idle_session_timeout", idle_session_timeout);
+        if (!idle_session_check_interval.isEmpty()) query.addQueryItem("idle_session_check_interval", queryText(idle_session_check_interval));
+        if (!idle_session_timeout.isEmpty()) query.addQueryItem("idle_session_timeout", queryText(idle_session_timeout));
         // 0 is written too: a missing key reads back as the app default of 5, not the core's 0.
         if (min_idle_session >= 0) query.addQueryItem("min_idle_session", QString::number(min_idle_session));
         

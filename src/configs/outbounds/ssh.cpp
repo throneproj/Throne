@@ -126,15 +126,15 @@ namespace Configs {
         if (query.hasQueryItem("user")) user = query.queryItemValue("user", QUrl::FullyDecoded);
         if (query.hasQueryItem("password")) password = query.queryItemValue("password", QUrl::FullyDecoded);
         
-        QString privateKeyB64 = query.queryItemValue("private_key");
+        QString privateKeyB64 = query.queryItemValue("private_key", QUrl::FullyDecoded);
         if (!privateKeyB64.isEmpty()) {
             private_key = QByteArray::fromBase64(privateKeyB64.toUtf8(), QByteArray::OmitTrailingEquals);
         }
         if (query.hasQueryItem("private_key_path")) private_key_path = query.queryItemValue("private_key_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("private_key_passphrase")) private_key_passphrase = query.queryItemValue("private_key_passphrase", QUrl::FullyDecoded);
         
-        host_key << sshLinkItems(query.queryItemValue("host_key"), "host_key");
-        host_key_algorithms << sshLinkItems(query.queryItemValue("host_key_algorithms"), "host_key_algorithms");
+        host_key << sshLinkItems(query.queryItemValue("host_key", QUrl::FullyDecoded), "host_key");
+        host_key_algorithms << sshLinkItems(query.queryItemValue("host_key_algorithms", QUrl::FullyDecoded), "host_key_algorithms");
 
         if (query.hasQueryItem("client_version")) client_version = query.queryItemValue("client_version", QUrl::FullyDecoded).trimmed();
 
@@ -167,7 +167,12 @@ namespace Configs {
         outbound::ParseFromClash(object);
         user = QString::fromStdString(object.username);
         password = QString::fromStdString(object.password);
-        if (!object.private_key.empty()) private_key = QString::fromStdString(object.private_key);
+        // mihomo reads a value without "PRIVATE KEY" in it as a key file path.
+        if (const auto key = QString::fromStdString(object.private_key); key.contains("PRIVATE KEY")) {
+            private_key = key;
+        } else if (!key.isEmpty()) {
+            private_key_path = key;
+        }
         if (!object.private_key_passphrase.empty()) private_key_passphrase = QString::fromStdString(object.private_key_passphrase);
         for (const auto& s : object.host_key) {
             if (const auto key = QString::fromStdString(s).trimmed(); !key.isEmpty()) host_key.append(key);
@@ -186,15 +191,15 @@ namespace Configs {
         url.setScheme("ssh");
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        if (!user.isEmpty()) query.addQueryItem("user", user);
-        if (!password.isEmpty()) query.addQueryItem("password", password);
+        if (!user.isEmpty()) query.addQueryItem("user", queryText(user));
+        if (!password.isEmpty()) query.addQueryItem("password", queryText(password));
         if (!private_key.isEmpty()) {
             query.addQueryItem("private_key", private_key.toUtf8().toBase64(QByteArray::OmitTrailingEquals));
         }
-        if (!private_key_path.isEmpty()) query.addQueryItem("private_key_path", private_key_path);
-        if (!private_key_passphrase.isEmpty()) query.addQueryItem("private_key_passphrase", private_key_passphrase);
+        if (!private_key_path.isEmpty()) query.addQueryItem("private_key_path", queryText(private_key_path));
+        if (!private_key_passphrase.isEmpty()) query.addQueryItem("private_key_passphrase", queryText(private_key_passphrase));
         
         if (!host_key.isEmpty()) {
             QStringList b64HostKeys;
@@ -212,7 +217,7 @@ namespace Configs {
             query.addQueryItem("host_key_algorithms", b64HostKeyAlgs.join("-"));
         }
         
-        if (!client_version.isEmpty()) query.addQueryItem("client_version", client_version);
+        if (!client_version.isEmpty()) query.addQueryItem("client_version", queryText(client_version));
         
         mergeUrlQuery(query, outbound::ExportToLink());
         

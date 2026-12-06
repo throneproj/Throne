@@ -30,7 +30,7 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
 
         outbound::ParseFromLink(link);
-        if (const auto raw = query.queryItemValue("version").trimmed(); !raw.isEmpty())
+        if (const auto raw = query.queryItemValue("version", QUrl::FullyDecoded).trimmed(); !raw.isEmpty())
         {
             const auto parsed = Validation::ToInt(raw);
             if (!parsed || *parsed < 0 || *parsed > 3) {
@@ -67,7 +67,7 @@ namespace Configs {
         if (version > 1 && !password.isEmpty()) url.setPassword(password);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         query.addQueryItem("version", Int2String(version));
 

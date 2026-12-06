@@ -58,18 +58,18 @@ namespace Configs {
         psk = url.userName();
         if (psk.isEmpty() && query.hasQueryItem("psk")) psk = query.queryItemValue("psk", QUrl::FullyDecoded);
 
-        if (query.hasQueryItem("version")) version = query.queryItemValue("version").toInt();
+        if (query.hasQueryItem("version")) version = query.queryItemValue("version", QUrl::FullyDecoded).toInt();
         if (!supportedVersion(version)) return false;
 
         if (query.hasQueryItem("userkey")) userkey = query.queryItemValue("userkey", QUrl::FullyDecoded);
         if (query.hasQueryItem("reuse")) {
-            const auto raw = query.queryItemValue("reuse");
+            const auto raw = query.queryItemValue("reuse", QUrl::FullyDecoded);
             reuse = raw.isEmpty() || (raw != "0" && raw.compare("false", Qt::CaseInsensitive) != 0);
         }
-        if (query.hasQueryItem("network")) network = snellImportNetwork(query.queryItemValue("network"));
-        if (query.hasQueryItem("obfs")) obfs_mode = snellImportObfsMode(query.queryItemValue("obfs"));
+        if (query.hasQueryItem("network")) network = snellImportNetwork(query.queryItemValue("network", QUrl::FullyDecoded));
+        if (query.hasQueryItem("obfs")) obfs_mode = snellImportObfsMode(query.queryItemValue("obfs", QUrl::FullyDecoded));
         if (query.hasQueryItem("obfs-host")) obfs_host = query.queryItemValue("obfs-host", QUrl::FullyDecoded).trimmed();
-        if (query.hasQueryItem("mode")) mode = query.queryItemValue("mode").trimmed();
+        if (query.hasQueryItem("mode")) mode = query.queryItemValue("mode", QUrl::FullyDecoded).trimmed();
 
         return true;
     }
@@ -127,17 +127,17 @@ namespace Configs {
         url.setUserName(psk);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         query.addQueryItem("version", Int2String(version));
-        if (!userkey.isEmpty()) query.addQueryItem("userkey", userkey);
+        if (!userkey.isEmpty()) query.addQueryItem("userkey", queryText(userkey));
         if (reuse) query.addQueryItem("reuse", "1");
-        if (!network.isEmpty()) query.addQueryItem("network", network);
+        if (!network.isEmpty()) query.addQueryItem("network", queryText(network));
         if (version == 6) {
-            if (!mode.isEmpty()) query.addQueryItem("mode", mode);
+            if (!mode.isEmpty()) query.addQueryItem("mode", queryText(mode));
         } else {
-            if (!obfs_mode.isEmpty()) query.addQueryItem("obfs", obfs_mode);
-            if (!obfs_host.isEmpty()) query.addQueryItem("obfs-host", obfs_host);
+            if (!obfs_mode.isEmpty()) query.addQueryItem("obfs", queryText(obfs_mode));
+            if (!obfs_host.isEmpty()) query.addQueryItem("obfs-host", queryText(obfs_host));
         }
 
         mergeUrlQuery(query, outbound::ExportToLink());

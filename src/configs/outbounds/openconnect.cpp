@@ -753,7 +753,8 @@ namespace Configs {
         if (!parsed.isValid() || parsed.host().isEmpty()) return;
         server = parsed.host(QUrl::FullyEncoded);
         if (parsed.port() > 0) server_port = parsed.port();
-        server_path = parsed.path();
+        // ComposeServer re-emits the path, so escaped delimiters such as %3F and %2F stay escaped.
+        server_path = parsed.path(QUrl::EncodeDelimiters);
         if (server_path == "/") server_path.clear();
     }
 

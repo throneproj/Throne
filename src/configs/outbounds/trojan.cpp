@@ -12,16 +12,29 @@ namespace Configs {
     {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
+        const auto query = QUrlQuery(url.query());
 
         outbound::ParseFromLink(link);
-        password = url.userName();
+        // subconverter writes the password unescaped, so QUrl splits it at its first ':'.
+        password = url.password().isEmpty() ? url.userName() : url.userName() + ':' + url.password();
         if (server_port == 0) server_port = 443;
         tls->ParseFromLink(link);
-        if (!tls->enabled && QUrlQuery(url.query()).queryItemValue("security").trimmed().isEmpty()) {
-            ParseDiag::Warn("security", QCoreApplication::translate("Validation", "The link sets neither security nor sni, so the profile connects without TLS, which most Trojan servers refuse."));
-        }
+        // subconverter and trojan-gfw links leave security out; the core then takes the server address as the SNI.
+        if (!tls->enabled && query.queryItemValue("security", QUrl::FullyDecoded).trimmed().isEmpty()) tls->enabled = true;
         transport->ParseFromLink(link);
+        // subconverter's only WebSocket marker; mihomo sends the SNI as the Host, the core the server address.
+        if (const auto ws = query.queryItemValue("ws", QUrl::FullyDecoded); !query.hasQueryItem("type") && (ws == "1" || ws == "true")) {
+            transport->type = "ws";
+            if (query.hasQueryItem("wspath")) transport->path = query.queryItemValue("wspath", QUrl::FullyDecoded);
+            if (!query.hasQueryItem("host")) transport->host = tls->server_name;
+        }
         multiplex->ParseFromLink(link);
+        const auto linkType = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
+        const bool rawHttp = (linkType.isEmpty() || linkType == "tcp" || linkType == "raw") && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
+        // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
+        if (rawHttp && transport->type == "http" && tls->enabled) {
+            ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS"));
+        }
         return true;
     }
     bool Trojan::ParseFromJson(const QJsonObject& object)
@@ -53,9 +66,11 @@ namespace Configs {
         url.setHost(server);
         url.setPort(server_port);
         url.setScheme("trojan");
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
         url.setUserName(password);
+        // A link without security comes back with TLS on.
         if (tls->enabled) mergeUrlQuery(query, tls->ExportToLink());
+        else query.addQueryItem("security", "none");
         if (!transport->type.isEmpty()) mergeUrlQuery(query, transport->ExportToLink(tls->enabled));
         // An explicit multiplex Off goes out as mux=false.
         mergeUrlQuery(query, multiplex->ExportToLink());

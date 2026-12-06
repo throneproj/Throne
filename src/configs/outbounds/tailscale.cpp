@@ -60,17 +60,17 @@ namespace Configs {
 
         if (query.hasQueryItem("auth_key")) auth_key = query.queryItemValue("auth_key", QUrl::FullyDecoded);
         if (query.hasQueryItem("control_url")) control_url = query.queryItemValue("control_url", QUrl::FullyDecoded);
-        if (query.hasQueryItem("ephemeral")) ephemeral = query.queryItemValue("ephemeral") == "true";
+        if (query.hasQueryItem("ephemeral")) ephemeral = query.queryItemValue("ephemeral", QUrl::FullyDecoded) == "true";
         if (query.hasQueryItem("hostname")) hostname = query.queryItemValue("hostname", QUrl::FullyDecoded);
-        if (query.hasQueryItem("accept_routes")) accept_routes = query.queryItemValue("accept_routes") == "true";
-        if (query.hasQueryItem("exit_node")) exit_node = query.queryItemValue("exit_node");
-        if (query.hasQueryItem("exit_node_allow_lan_access")) exit_node_allow_lan_access = query.queryItemValue("exit_node_allow_lan_access") == "true";
+        if (query.hasQueryItem("accept_routes")) accept_routes = query.queryItemValue("accept_routes", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("exit_node")) exit_node = query.queryItemValue("exit_node", QUrl::FullyDecoded);
+        if (query.hasQueryItem("exit_node_allow_lan_access")) exit_node_allow_lan_access = query.queryItemValue("exit_node_allow_lan_access", QUrl::FullyDecoded) == "true";
         if (query.hasQueryItem("advertise_routes")) {
             advertise_routes = tailscaleKeepRoutes(SplitAndTrim(query.queryItemValue("advertise_routes", QUrl::FullyDecoded), ",", false));
         }
-        if (query.hasQueryItem("advertise_exit_node")) advertise_exit_node = query.queryItemValue("advertise_exit_node") == "true";
-        if (query.hasQueryItem("globalDNS")) globalDNS = query.queryItemValue("globalDNS") == "true";
-        if (query.hasQueryItem("global_dns")) globalDNS = query.queryItemValue("global_dns") == "true";
+        if (query.hasQueryItem("advertise_exit_node")) advertise_exit_node = query.queryItemValue("advertise_exit_node", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("globalDNS")) globalDNS = query.queryItemValue("globalDNS", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("global_dns")) globalDNS = query.queryItemValue("global_dns", QUrl::FullyDecoded) == "true";
 
         return true;
     }
@@ -99,14 +99,14 @@ namespace Configs {
         QUrlQuery query;
         url.setScheme("ts");
         url.setHost("tailscale");
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         if (!auth_key.isEmpty()) query.addQueryItem("auth_key", QUrl::toPercentEncoding(auth_key));
         if (!control_url.isEmpty()) query.addQueryItem("control_url", QUrl::toPercentEncoding(control_url));
         if (ephemeral) query.addQueryItem("ephemeral", "true");
         if (!hostname.isEmpty()) query.addQueryItem("hostname", QUrl::toPercentEncoding(hostname));
         if (accept_routes) query.addQueryItem("accept_routes", "true");
-        if (!exit_node.isEmpty()) query.addQueryItem("exit_node", exit_node);
+        if (!exit_node.isEmpty()) query.addQueryItem("exit_node", queryText(exit_node));
         if (exit_node_allow_lan_access) query.addQueryItem("exit_node_allow_lan_access", "true");
         if (!advertise_routes.isEmpty()) query.addQueryItem("advertise_routes", QUrl::toPercentEncoding(advertise_routes.join(",")));
         if (advertise_exit_node) query.addQueryItem("advertise_exit_node", "true");

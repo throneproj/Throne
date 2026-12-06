@@ -78,6 +78,19 @@ namespace Subscription {
                    || protocol == "dns" || protocol == "loopback";
         }
 
+        // The pinned Xray refuses proxySettings; its tag becomes the dialerProxy unless the outbound already has one.
+        QJsonArray xrayProxySettingsToDialers(QJsonArray outbounds) {
+            for (qsizetype i = 0; i < outbounds.size(); ++i) {
+                auto out = outbounds[i].toObject();
+                if (!out.contains("proxySettings")) continue;
+                const auto tag = out["proxySettings"].toObject()["tag"].toString();
+                out.remove("proxySettings");
+                if (!tag.isEmpty() && Configs::XrayDialerProxyTags(out).isEmpty()) Configs::SetXrayDialerProxy(out, tag);
+                outbounds[i] = out;
+            }
+            return outbounds;
+        }
+
         Validation::Issue parserIssue(Validation::Severity severity, const QString &message, const QString &field = {}) {
             return {severity, field, message, {}};
         }
@@ -105,6 +118,20 @@ namespace Subscription {
             return c == '{' || c == '[' || c == '"' || c == ']' || c == '-' || std::isdigit(static_cast<unsigned char>(c));
         }
 
+        // The column counts bytes; Qt's error texts stay English, as Throne ships no qtbase translations.
+        QString jsonSyntaxMessage(std::string_view text, const QJsonParseError &error) {
+            const auto offset = static_cast<std::size_t>(std::clamp<qsizetype>(error.offset, 0, static_cast<qsizetype>(text.size())));
+            int line = 1;
+            std::size_t lineStart = 0;
+            for (std::size_t i = 0; i < offset; ++i) {
+                if (text[i] != '\n') continue;
+                ++line;
+                lineStart = i + 1;
+            }
+            return QCoreApplication::translate("Validation", "Not valid JSON: %1 at line %2, column %3.")
+                .arg(error.errorString(), QString::number(line), QString::number(offset - lineStart + 1));
+        }
+
         // "ssr" for "ssr://...": the RFC 3986 scheme grammar, so plain text and "#key: value" metadata never qualify.
         std::string_view linkScheme(std::string_view line) {
             const auto sep = line.find("://");
@@ -130,7 +157,7 @@ namespace Subscription {
             int port = ob != nullptr ? ob->server_port : 0;
             QString name = ob != nullptr ? ob->name : QString();
             if (host.isEmpty() || name.trimmed().isEmpty()) {
-                const QUrl url(link);
+                const QUrl url(Configs::StrictLinkAuthority(link));
                 // Base64 bodies (vmess://, legacy ss://) parse as a host; only a host:port authority is an address.
                 if (host.isEmpty() && url.port() > 0 && !url.host().isEmpty()) {
                     host = url.host();
@@ -193,7 +220,32 @@ namespace Subscription {
 
         // Shared by document() and vpnLink() so both agree on what counts as a WireGuard conf.
         bool hasWireGuardSections(std::string_view text) {
-            return text.find("[Interface]") != npos && text.find("[Peer]") != npos;
+            bool iface = false;
+            bool peer = false;
+            for (auto at = text.find('['); at != npos && !(iface && peer); at = text.find('[', at + 1)) {
+                iface = iface || scan::startsWithNoCase(text.substr(at), "[interface]");
+                peer = peer || scan::startsWithNoCase(text.substr(at), "[peer]");
+            }
+            return iface && peer;
+        }
+
+        // AmneziaVPN keeps the MTU in last_config's "mtu" (a string in its exports), not in the INI it carries;
+        // the INI gets it as "MTU = <mtu>" after [Interface] unless it has one.
+        QString withLastConfigMtu(const QString &conf, const QJsonValue &mtuValue) {
+            const int mtu = mtuValue.isString() ? mtuValue.toString().toInt() : mtuValue.toInt();
+            if (mtu <= 0) return conf;
+            auto lines = conf.split(u'\n');
+            qsizetype interfaceLine = -1;
+            for (qsizetype i = 0; i < lines.size(); ++i) {
+                const auto comment = lines[i].indexOf(u'#');
+                const auto line = (comment < 0 ? lines[i] : lines[i].left(comment)).trimmed();
+                if (interfaceLine < 0 && line.compare("[Interface]", Qt::CaseInsensitive) == 0) interfaceLine = i;
+                const auto eq = line.indexOf(u'=');
+                if (eq > 0 && line.left(eq).trimmed().compare("MTU", Qt::CaseInsensitive) == 0) return conf;
+            }
+            if (interfaceLine < 0) return conf;
+            lines.insert(interfaceLine + 1, QStringLiteral("MTU = ") + QString::number(mtu));
+            return lines.join(u'\n');
         }
 
         // Filters dividers and boilerplate headers ("# WireGuard configuration", "# Peer 1") so only a real node name can become a profile name.
@@ -491,7 +543,7 @@ namespace Subscription {
         bool looksLikeOpenConnectProfile(std::string_view text) {
             if (text.find("<AnyConnectProfile") != npos || text.find("<ServerList") != npos) return true;
             static const QRegularExpression cliRe(R"((?:^|\s)--protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet)\b)");
-            static const QRegularExpression fileRe(R"(^[ \t]*protocol[ \t]*=[ \t]*(?:anyconnect|nc|gp|pulse|f5|fortinet)[ \t]*$)",
+            static const QRegularExpression fileRe(R"(^[ \t]*protocol(?:[ \t]*=[ \t]*|[ \t]+)(?:anyconnect|nc|gp|pulse|f5|fortinet)[ \t]*$)",
                                                    QRegularExpression::MultilineOption);
             bool matched = false;
             if (text.find("protocol") != npos) {
@@ -801,27 +853,35 @@ namespace Subscription {
             const auto text = scan::trim(raw);
             if (text.empty()) return;
 
-            if (allowBase64 && scan::looksLikeBase64(text)) {
-                if (const auto decoded = scan::decodeBase64(text); !decoded.isEmpty()) {
+            if (allowBase64) {
+                QByteArray decoded;
+                if (scan::looksLikeBase64(text)) decoded = scan::decodeBase64(text);
+                else if (scan::looksLikeUrlSafeBase64(text)) decoded = scan::decodeBase64(text, QByteArray::Base64UrlEncoding);
+                if (!decoded.isEmpty()) {
                     document(scan::view(decoded), false, true, depth + 1, overrideName);
                     return;
                 }
             }
 
-            if (text.front() == '{' || text.front() == '[') {
-                QJsonParseError error{};
-                const auto doc = QJsonDocument::fromJson(QByteArray::fromRawData(text.data(), static_cast<qsizetype>(text.size())), &error);
-                if (error.error == QJsonParseError::NoError) {
-                    json(doc, text);
-                    return;
-                }
-                // Whole documents only: the per-line split of a broken one would repeat the error for every brace line.
-                if (needParse && looksLikeJson(text)) {
-                    const int before = produced;
-                    const int reportedBefore = reported;
-                    documentBody(text, needParse, depth, overrideName);
-                    if (produced == before && reported == reportedBefore) reportJsonSyntax(text, error);
-                    return;
+            if (text.front() == '{' || text.front() == '[' || text.front() == '/') {
+                // sing-box and Xray read their configs through a comment filter.
+                const auto stripped = scan::stripJsonComments(text);
+                const auto body = scan::trim(scan::view(stripped));
+                if (!body.empty() && (body.front() == '{' || body.front() == '[')) {
+                    QJsonParseError error{};
+                    const auto doc = QJsonDocument::fromJson(stripped, &error);
+                    if (error.error == QJsonParseError::NoError) {
+                        json(doc, body);
+                        return;
+                    }
+                    // Whole documents only: the per-line split of a broken one would repeat the error for every brace line.
+                    if (needParse && looksLikeJson(body)) {
+                        const int before = produced;
+                        const int reportedBefore = reported;
+                        documentBody(text, needParse, depth, overrideName);
+                        if (produced == before && reported == reportedBefore) reportJsonSyntax(scan::view(stripped), error);
+                        return;
+                    }
                 }
             }
 
@@ -859,17 +919,7 @@ namespace Subscription {
         }
 
         void Parser::reportJsonSyntax(std::string_view text, const QJsonParseError &error) {
-            const auto offset = static_cast<std::size_t>(std::clamp<qsizetype>(error.offset, 0, static_cast<qsizetype>(text.size())));
-            int line = 1;
-            std::size_t lineStart = 0;
-            for (std::size_t i = 0; i < offset; ++i) {
-                if (text[i] != '\n') continue;
-                ++line;
-                lineStart = i + 1;
-            }
-            const auto message = QCoreApplication::translate("Validation", "Not valid JSON: %1 at line %2, column %3.")
-                                     .arg(error.errorString(), QString::number(line), QString::number(offset - lineStart + 1));
-            reportDocument({}, {parserError(message)});
+            reportDocument({}, {parserError(jsonSyntaxMessage(text, error))});
         }
 
         void Parser::json(const QJsonDocument &doc, std::string_view text) {
@@ -898,7 +948,16 @@ namespace Subscription {
                 return;
             }
 
-            if (text.find("version") != npos && text.find("servers") != npos) sip008(doc);
+            if (text.find("version") != npos && text.find("servers") != npos) {
+                sip008(doc);
+                return;
+            }
+            // mihomo loads JSON configs too: YAML is a superset of JSON.
+            if (doc.object()["proxies"].isArray()) {
+                clash(text);
+                return;
+            }
+            reportDocument({}, {parserError(QCoreApplication::translate("Validation", "Not a sing-box, Xray, SIP008 or Clash config."))});
         }
 
         void Parser::singBox(const QJsonDocument &doc, SingBoxSubType type) {
@@ -950,6 +1009,7 @@ namespace Subscription {
                     if (!c.isObject()) continue;
                     auto cfg = c.toObject();
                     if (!cfg.contains("outbounds")) continue;
+                    if (cfg["outbounds"].isArray()) cfg["outbounds"] = xrayProxySettingsToDialers(cfg["outbounds"].toArray());
                     // Throne injects its own bridge inbound; the bundled ones only risk port-bind conflicts.
                     // Their rules (often the only way into a balancer) must keep matching, now via the bridge.
                     Configs::RouteXrayListenerRulesViaBridge(cfg);
@@ -972,6 +1032,7 @@ namespace Subscription {
             } else {
                 return;
             }
+            outbounds = xrayProxySettingsToDialers(outbounds);
             // An outbound another one dials through is a link of that chain, not a server of its own.
             QHash<QString, qsizetype> byTag;
             QList<QStringList> dialers;
@@ -1243,8 +1304,10 @@ namespace Subscription {
             } else {
                 ent = Configs::ProfilesRepo::NewProfile(protocol->Id());
             }
+            // Go splits the user-info at the last '@' and refuses a port QUrl would wrap; the DNS tunnel links are parsed by hand.
+            const auto parseText = protocol->has(Configs::Protocols::DnsTunnel) ? str : Configs::StrictLinkAuthority(Configs::EscapeUserInfoAts(str));
             Validation::Issues issues;
-            const bool parsed = scoped([&] { return ent->outbound->ParseFromLink(str); }, issues);
+            const bool parsed = scoped([&] { return ent->outbound->ParseFromLink(parseText); }, issues);
 
             if (parsed && protocol->id == "wireguard") setNameIfEmpty(*ent, {overrideName});
 
@@ -1268,7 +1331,7 @@ namespace Subscription {
                 return;
             }
             auto dataBytes = throneAdd ? DecodeB64IfValid(link.path().mid(1))
-                                       : DecodeB64IfValid(link.fragment().toUtf8(), QByteArray::Base64UrlEncoding);
+                                       : DecodeB64IfValid(link.fragment(QUrl::FullyDecoded).toUtf8(), QByteArray::Base64UrlEncoding);
             // ExportJsonLink emits the url-safe alphabet, which the standard decoder rejects whenever '-' or '_' occurs.
             if (dataBytes.isEmpty() && throneAdd) dataBytes = DecodeB64IfValid(link.path().mid(1), QByteArray::Base64UrlEncoding);
             if (dataBytes.isEmpty()) {
@@ -1298,8 +1361,11 @@ namespace Subscription {
                                        : QCoreApplication::translate("Validation", "Unsupported profile type \"%1\".").arg(type));
                 return;
             }
+            // xrayVless::ParseFromJson reads flat settings: a vnext outbound is flattened first, silently as on Android.
+            Validation::Issues flattenNotes;
+            const auto flattened = normalizeXrayVlessForParse(data, flattenNotes);
             Validation::Issues issues;
-            const bool parsed = scoped([&] { return ent->outbound->ParseFromJson(data); }, issues);
+            const bool parsed = scoped([&] { return ent->outbound->ParseFromJson(flattened.isEmpty() ? data : flattened); }, issues);
             accept(ent, parsed, std::move(issues), source);
         }
 
@@ -1320,11 +1386,21 @@ namespace Subscription {
             }
             if (const auto uncompressed = uncompressVpnPayload(dataBytes); !uncompressed.isEmpty()) dataBytes = uncompressed;
 
+            const auto payload = scan::trim(scan::view(dataBytes));
+            QJsonObject root;
+            // A JSON payload is the export itself, so a broken one reports why instead of being read as a config.
+            if (!payload.empty() && payload.front() == '{') {
+                QJsonParseError error{};
+                const auto doc = QJsonDocument::fromJson(QByteArray::fromRawData(payload.data(), static_cast<qsizetype>(payload.size())), &error);
+                if (error.error != QJsonParseError::NoError) {
+                    report(source, false, {parserError(jsonSyntaxMessage(payload, error))});
+                    return;
+                }
+                root = doc.object();
+            }
             const int before = produced;
             const int reportedBefore = reported;
-            const auto doc = QJsonDocument::fromJson(dataBytes);
-            if (doc.isObject() && doc.object().contains("containers")) {
-                const auto root = doc.object();
+            if (root.contains("containers")) {
                 QString jsonName = root["description"].toString().trimmed();
                 if (jsonName.isEmpty()) jsonName = root["name"].toString().trimmed();
                 const QString targetName = !fragmentName.isEmpty() ? fragmentName : jsonName;
@@ -1346,21 +1422,20 @@ namespace Subscription {
                         if (!cObj[key].isObject()) continue;
                         const auto protoObj = cObj[key].toObject();
                         QString conf;
+                        QJsonObject settings;
                         if (protoObj["last_config"].isString()) {
                             const auto lc = protoObj["last_config"].toString();
-                            const auto innerDoc = QJsonDocument::fromJson(lc.toUtf8());
-                            if (innerDoc.isObject() && innerDoc.object().contains("config")) {
-                                conf = innerDoc.object()["config"].toString();
-                            } else {
-                                conf = lc;
-                            }
+                            settings = QJsonDocument::fromJson(lc.toUtf8()).object();
+                            conf = settings.contains("config") ? settings["config"].toString() : lc;
                         } else if (protoObj["last_config"].isObject()) {
-                            conf = protoObj["last_config"].toObject()["config"].toString();
+                            settings = protoObj["last_config"].toObject();
+                            conf = settings["config"].toString();
                         }
                         if (conf.isEmpty()) continue;
 
                         auto bytes = conf.toUtf8();
                         const bool isWg = hasWireGuardSections(scan::view(bytes));
+                        if (isWg) bytes = withLastConfigMtu(conf, settings["mtu"]).toUtf8();
                         wgCount += isWg;
                         entries.push_back(ConfigEntry{std::move(bytes), containerType, isWg});
                     }
@@ -1392,6 +1467,8 @@ namespace Subscription {
             if (auto decoded = scan::decodeBase64(scan::view(body)); !decoded.isEmpty()) body = std::move(decoded);
         } else if (scan::looksLikeWrappedBase64(scan::view(body))) {
             if (auto decoded = QByteArray::fromBase64(body); !decoded.isEmpty()) body = std::move(decoded);
+        } else if (scan::looksLikeUrlSafeBase64(scan::view(body))) {
+            if (auto decoded = scan::decodeBase64(scan::view(body), QByteArray::Base64UrlEncoding); !decoded.isEmpty()) body = std::move(decoded);
         }
 
         Parser parser(sink, fileName);
@@ -1406,6 +1483,8 @@ namespace Subscription {
             if (auto decoded = scan::decodeBase64(scan::view(body)); !decoded.isEmpty()) body = std::move(decoded);
         } else if (scan::looksLikeWrappedBase64(scan::view(body))) {
             if (auto decoded = QByteArray::fromBase64(body); !decoded.isEmpty()) body = std::move(decoded);
+        } else if (scan::looksLikeUrlSafeBase64(scan::view(body))) {
+            if (auto decoded = scan::decodeBase64(scan::view(body), QByteArray::Base64UrlEncoding); !decoded.isEmpty()) body = std::move(decoded);
         }
         QString found;
         scan::forEachLine(scan::view(body), [&](std::string_view line) {

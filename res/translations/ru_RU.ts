@@ -14334,10 +14334,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Узел, объявляющий себя выходным, не может использовать другой выходной узел; очистите «Выходной узел» или отключите «Объявлять выходной узел».</translation>
     </message>
     <message>
-        <source>The link sets neither security nor sni, so the profile connects without TLS, which most Trojan servers refuse.</source>
-        <translation>В ссылке не заданы ни security, ни sni, поэтому профиль подключается без TLS, а большинство серверов Trojan такие подключения отклоняют.</translation>
-    </message>
-    <message>
         <source>Use 1 to 32 bytes in hex, optionally followed by /mask of the same length, for example a0b0/f0f0.</source>
         <translation>Укажите от 1 до 32 байт в hex, при необходимости с /маской той же длины, например a0b0/f0f0.</translation>
     </message>
@@ -15708,6 +15704,34 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Must be a string.</source>
         <translation>Должно быть строкой.</translation>
+    </message>
+    <message>
+        <source>Expected text; ignored.</source>
+        <translation>Ожидался текст; игнорируется.</translation>
+    </message>
+    <message>
+        <source>Must not contain line breaks.</source>
+        <translation>Не должно содержать переносов строк.</translation>
+    </message>
+    <message>
+        <source>Not a sing-box, Xray, SIP008 or Clash config.</source>
+        <translation>Это не конфигурация sing-box, Xray, SIP008 или Clash.</translation>
+    </message>
+    <message>
+        <source>Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc.</source>
+        <translation>Неизвестная сеть, поэтому транспорт не используется. Используйте tcp, ws, http, h2 или grpc.</translation>
+    </message>
+    <message>
+        <source>Xray reads only host, path and mode next to extra, so these keys were ignored.</source>
+        <translation>Рядом с extra Xray читает только host, path и mode, поэтому эти ключи игнорируются.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot send the raw TCP HTTP header over TLS</source>
+        <translation>sing-box не может отправлять необработанный HTTP-заголовок TCP поверх TLS</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s SOCKS outbound cannot run over TLS.</source>
+        <translation>SOCKS outbound в sing-box не может работать поверх TLS.</translation>
     </message>
 </context>
 <context>

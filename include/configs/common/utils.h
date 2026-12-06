@@ -38,6 +38,23 @@ namespace Configs
     // A value for QUrlQuery::addQueryItem that keeps its '%' and '+': form decoders read a bare '+' as a space.
     QString queryLiteral(QString value);
 
+    // A stored value for QUrlQuery::addQueryItem, kept as plain text: '%' is escaped so QUrlQuery does not read %HH in it.
+    // '+' stays literal: released versions read most keys PrettyDecoded, which keeps %2B as is.
+    QString queryText(QString value);
+
+    // The user name and password of an "id:secret" user-info; a percent-encoded ':' (#91) is split after decoding.
+    QPair<QString, QString> UserInfoPair(const QUrl& url);
+
+    // Decodes %HH only with two hex digits and keeps any other '%'; QUrl::fromPercentEncoding eats "%" plus any two characters.
+    QString PercentDecodeLenient(const QString& text);
+
+    // Go's net/url splits the user-info at the last '@', QUrl at the first: escapes every '@' before the last one.
+    QString EscapeUserInfoAts(const QString& link);
+
+    // Makes QUrl refuse what Go refuses in a link's authority: a port of more than five digits after its leading zeros,
+    // which QUrl wraps (:4294967739 becomes 443), and an IPvFuture host ([v1.x]), which no core dials.
+    QString StrictLinkAuthority(const QString& link);
+
     void mergeJsonObjects(QJsonObject& baseObject, const QJsonObject& obj);
 
     QStringList jsonObjectToQStringList(const QJsonObject& obj);

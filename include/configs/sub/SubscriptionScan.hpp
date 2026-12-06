@@ -88,6 +88,38 @@ namespace Subscription::scan {
         return std::string_view::npos;
     }
 
+    // A copy without the `//` and `/* */` comments outside JSON strings, which sing-box and Xray skip. Each code point
+    // of a comment becomes one space and line breaks stay, so the Android port gives the same text and lines.
+    inline QByteArray stripJsonComments(std::string_view s) {
+        QByteArray out;
+        out.reserve(static_cast<qsizetype>(s.size()));
+        bool inString = false;
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            const char c = s[i];
+            if (inString) {
+                out += c;
+                if (c == '\\' && i + 1 < s.size()) out += s[++i];
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '/' && i + 1 < s.size() && (s[i + 1] == '/' || s[i + 1] == '*')) {
+                const bool block = s[i + 1] == '*';
+                const auto found = block ? s.find("*/", i + 2) : s.find('\n', i + 2);
+                const auto end = found == std::string_view::npos ? s.size() : block ? found + 2 : found;
+                for (std::size_t j = i; j < end; ++j) {
+                    const auto b = byteAt(s, j);
+                    if (b == '\n' || b == '\r') out += static_cast<char>(b);
+                    else if ((b & 0xC0) != 0x80) out += ' ';
+                }
+                i = end - 1;
+                continue;
+            }
+            if (c == '"') inString = true;
+            out += c;
+        }
+        return out;
+    }
+
     // Same segments as QString::split('\n'); `fn` returns false to stop.
     template <typename F>
     void forEachLine(std::string_view s, F &&fn) {
@@ -133,6 +165,16 @@ namespace Subscription::scan {
             if (!isBase64Char(c)) return false;
         }
         return true;
+    }
+
+    // The url-safe alphabet, which only counts when a '-' or '_' proves it is not standard base64.
+    inline bool looksLikeUrlSafeBase64(std::string_view s) {
+        bool urlSafe = false;
+        for (const char c : s) {
+            if (c == '-' || c == '_') urlSafe = true;
+            else if (c == '+' || c == '/' || !isBase64Char(c)) return false;
+        }
+        return urlSafe;
     }
 
     // A single base64 body wrapped at a fixed column, as `base64` and MIME emit it; several pasted blobs have ragged widths.

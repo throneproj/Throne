@@ -133,13 +133,25 @@ namespace Configs {
 
         std::shared_ptr<QList<int>> get_used_outbounds();
 
-        std::shared_ptr<QStringList> get_used_rule_sets();
+        // A rule's name in messages: its own, else "#" and its 1-based place in Rules.
+        [[nodiscard]] QString RuleLabel(qsizetype index) const;
 
+        // These three take only the rules that hold on every network for every app: not inverted, no app or Wi-Fi condition.
         QStringList get_direct_sites();
 
         QStringList get_proxy_sites();
 
         QStringList get_direct_ips();
+
+        // A direct or proxy route rule that holds only on some Wi-Fi networks: its wifi_ssid / wifi_bssid keys and its sites.
+        struct ConditionalSites {
+            int outboundID;
+            QJsonObject conditions;
+            QStringList sites;
+        };
+
+        // Those rules in rule order, for DNS rules narrowed by the same keys; they never become Tun exclusions.
+        QList<ConditionalSites> get_conditional_sites();
 
         // CIDRs pulled away from a direct exit, so Tun knows which ranges it must carry; rule-sets aren't resolvable at build time and are left out.
         QStringList get_hijacked_ips();

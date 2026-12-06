@@ -47,7 +47,7 @@ namespace Configs {
             constexpr auto tunIn = "tun-in";
             constexpr auto xrayFullConfigIn = XrayFullConfigBridgeTag;
 
-            constexpr auto adblockRuleSet = "throne-adblocksingbox";
+            constexpr auto adblockRuleSet = adblockRuleSetTag;
             constexpr auto privateRangesRuleSet = "throne-private-ranges";
 
             constexpr auto mainChainPrefix = "config";
@@ -82,6 +82,13 @@ namespace Configs {
             DomainSelectors direct;
             bool needProxyDnsRules = false;
             DomainSelectors proxy;
+            // The direct / proxy rules that hold only on some Wi-Fi networks, in rule order.
+            struct Conditional {
+                QString server;
+                QJsonObject conditions;
+                DomainSelectors selectors;
+            };
+            QList<Conditional> conditional;
         };
 
         struct TunDeps {
@@ -92,7 +99,8 @@ namespace Configs {
         };
 
         struct RoutingDeps {
-            QStringList neededRuleSets;
+            // tag -> download URL, in first-use order; the core refuses a repeated tag.
+            QList<QPair<QString, QString>> ruleSets;
             std::map<int, QString> outboundMap;
             struct RouteOutboundGroup {
                 QList<int> hopIDs;

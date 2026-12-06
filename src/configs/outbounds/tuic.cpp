@@ -57,14 +57,13 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
 
         outbound::ParseFromLink(link);
-        uuid = url.userName();
-        password = url.password();
+        std::tie(uuid, password) = UserInfoPair(url);
 
-        if (query.hasQueryItem("congestion_control")) congestion_control = tuicImportCongestion(query.queryItemValue("congestion_control"));
-        if (query.hasQueryItem("udp_relay_mode")) udp_relay_mode = tuicImportRelayMode(query.queryItemValue("udp_relay_mode"));
-        if (query.hasQueryItem("udp_over_stream")) udp_over_stream = query.queryItemValue("udp_over_stream") == "true";
-        if (query.hasQueryItem("zero_rtt_handshake")) zero_rtt_handshake = query.queryItemValue("zero_rtt_handshake") == "true";
-        if (query.hasQueryItem("heartbeat")) heartbeat = tuicImportHeartbeat(query.queryItemValue("heartbeat"));
+        if (query.hasQueryItem("congestion_control")) congestion_control = tuicImportCongestion(query.queryItemValue("congestion_control", QUrl::FullyDecoded));
+        if (query.hasQueryItem("udp_relay_mode")) udp_relay_mode = tuicImportRelayMode(query.queryItemValue("udp_relay_mode", QUrl::FullyDecoded));
+        if (query.hasQueryItem("udp_over_stream")) udp_over_stream = query.queryItemValue("udp_over_stream", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("zero_rtt_handshake")) zero_rtt_handshake = query.queryItemValue("zero_rtt_handshake", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("heartbeat")) heartbeat = tuicImportHeartbeat(query.queryItemValue("heartbeat", QUrl::FullyDecoded));
         
         tls->ParseFromLink(link);
         tls->enabled = true; // TUIC always uses tls
@@ -103,12 +102,14 @@ namespace Configs {
         password = QString::fromStdString(object.password);
         if (!object.congestion_controller.empty()) congestion_control = tuicImportCongestion(QString::fromStdString(object.congestion_controller));
         if (!object.udp_relay_mode.empty()) udp_relay_mode = tuicImportRelayMode(QString::fromStdString(object.udp_relay_mode));
+        udp_over_stream = object.udp_over_stream;
         zero_rtt_handshake = object.reduce_rtt;
         if (object.heartbeat_interval > 0) heartbeat = QString::number(object.heartbeat_interval) + "ms";
         if (!object.ip.empty()) server = QString::fromStdString(object.ip);
 
         tls->ParseFromClash(object);
         tls->enabled = true;
+        tls->disable_sni = object.disable_sni;
         return true;
     }
 
@@ -132,13 +133,13 @@ namespace Configs {
         if (!password.isEmpty()) url.setPassword(password);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        if (!congestion_control.isEmpty()) query.addQueryItem("congestion_control", congestion_control);
-        if (!udp_relay_mode.isEmpty() && !udp_over_stream) query.addQueryItem("udp_relay_mode", udp_relay_mode);
+        if (!congestion_control.isEmpty()) query.addQueryItem("congestion_control", queryText(congestion_control));
+        if (!udp_relay_mode.isEmpty() && !udp_over_stream) query.addQueryItem("udp_relay_mode", queryText(udp_relay_mode));
         if (udp_over_stream) query.addQueryItem("udp_over_stream", "true");
         if (zero_rtt_handshake) query.addQueryItem("zero_rtt_handshake", "true");
-        if (!heartbeat.isEmpty()) query.addQueryItem("heartbeat", heartbeat);
+        if (!heartbeat.isEmpty()) query.addQueryItem("heartbeat", queryText(heartbeat));
         
         mergeUrlQuery(query, tls->ExportToLink());
         mergeUrlQuery(query, quic->ExportToLink());

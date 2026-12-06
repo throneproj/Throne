@@ -42,7 +42,7 @@ namespace Configs {
         outbound::ParseFromLink(link);
         if (query.hasQueryItem("version"))
         {
-            parseSocksVersion(query.queryItemValue("version"), version, socks4a);
+            parseSocksVersion(query.queryItemValue("version", QUrl::FullyDecoded), version, socks4a);
         } else
         {
             if (url.scheme() == "socks4" || url.scheme() == "socks4a") version = 4;
@@ -64,8 +64,8 @@ namespace Configs {
             }
         }
 
-        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot") == "true" || query.queryItemValue("uot").toInt() > 0;
-        if (query.hasQueryItem("gateway")) use_gateway = query.queryItemValue("gateway") == "true" || query.queryItemValue("gateway").toInt() > 0;
+        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot", QUrl::FullyDecoded) == "true" || query.queryItemValue("uot", QUrl::FullyDecoded).toInt() > 0;
+        if (query.hasQueryItem("gateway")) use_gateway = query.queryItemValue("gateway", QUrl::FullyDecoded) == "true" || query.queryItemValue("gateway", QUrl::FullyDecoded).toInt() > 0;
         
         if (server_port == 0) server_port = 1080;
 
@@ -95,7 +95,8 @@ namespace Configs {
         outbound::ParseFromClash(object);
         username = QString::fromStdString(object.username);
         password = QString::fromStdString(object.password);
-
+        // mihomo wraps the connection in TLS; the core's SOCKS outbound has no TLS options.
+        if (object.tls) ParseDiag::Error("tls", QCoreApplication::translate("Validation", "sing-box's SOCKS outbound cannot run over TLS."));
         return true;
     }
 
@@ -108,7 +109,7 @@ namespace Configs {
         
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
         
         if (!username.isEmpty()) url.setUserName(username);
         if (!password.isEmpty()) url.setPassword(password);

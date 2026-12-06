@@ -6575,6 +6575,34 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a .srs or .json rule-set file.</source>
         <translation>مجموعه قوانین ناشناخته است. از یک نام داخلی مانند geosite-google یا نشانی http(s) یک فایل مجموعه قوانین .srs یا .json استفاده کنید.</translation>
     </message>
+    <message>
+        <source>Expected text; ignored.</source>
+        <translation>متن انتظار می‌رفت؛ نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>Must not contain line breaks.</source>
+        <translation>نباید شکست خط داشته باشد.</translation>
+    </message>
+    <message>
+        <source>Not a sing-box, Xray, SIP008 or Clash config.</source>
+        <translation>پیکربندی sing-box، Xray، SIP008 یا Clash نیست.</translation>
+    </message>
+    <message>
+        <source>Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc.</source>
+        <translation>شبکهٔ ناشناخته، بنابراین هیچ انتقالی استفاده نمی‌شود. از tcp، ws، http، h2 یا grpc استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Xray reads only host, path and mode next to extra, so these keys were ignored.</source>
+        <translation>Xray در کنار extra فقط host، path و mode را می‌خواند، بنابراین این کلیدها نادیده گرفته شدند.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot send the raw TCP HTTP header over TLS</source>
+        <translation>sing-box نمی‌تواند سرآیند خام HTTP روی TCP را از طریق TLS بفرستد</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s SOCKS outbound cannot run over TLS.</source>
+        <translation>خروجی SOCKS در sing-box نمی‌تواند روی TLS اجرا شود.</translation>
+    </message>
 </context>
 <context>
     <name>GuiStartup</name>

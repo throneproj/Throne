@@ -4581,6 +4581,11 @@ private:
                 break;
             }
             case ':':
+                // Throne local patch: a ':' that ends the input is a mapping value indicator ("key:" at EOF).
+                if (pos + 1 == sv.size()) {
+                    ends_loop = true;
+                    break;
+                }
                 if FK_YAML_LIKELY (pos + 1 < sv.size()) {
                     switch (sv[pos + 1]) {
                     case ' ':
@@ -9133,7 +9138,8 @@ private:
                     }
 
                     if (token.type == lexical_token_t::SEQUENCE_BLOCK_PREFIX) {
-                        if (m_context_stack.back().state == context_state_t::MAPPING_VALUE && defers_props() &&
+                        // Throne local patch: an empty value before a dedented "- " is null even without properties.
+                        if (m_context_stack.back().state == context_state_t::MAPPING_VALUE &&
                             indent < m_context_stack.back().indent) {
                             pop_to_parent_node(line, indent, [indent](const parse_context& c) {
                                 return c.state == context_state_t::BLOCK_SEQUENCE && indent == c.indent;

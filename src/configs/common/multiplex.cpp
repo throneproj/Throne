@@ -12,7 +12,7 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("brutal_enabled")) enabled = query.queryItemValue("brutal_enabled") == "true";
+        if (query.hasQueryItem("brutal_enabled")) enabled = query.queryItemValue("brutal_enabled", QUrl::FullyDecoded) == "true";
         ReadQueryInt(query, "brutal_up_mbps", up_mbps);
         ReadQueryInt(query, "brutal_down_mbps", down_mbps);
         return true;
@@ -55,16 +55,16 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("mux")) { enabled = query.queryItemValue("mux") == "true"; unspecified = false; }
+        if (query.hasQueryItem("mux")) { enabled = query.queryItemValue("mux", QUrl::FullyDecoded) == "true"; unspecified = false; }
         else unspecified = true;
         if (query.hasQueryItem("mux_protocol")) {
-            const auto value = query.queryItemValue("mux_protocol").trimmed();
+            const auto value = query.queryItemValue("mux_protocol", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("mux_protocol", Checks::MuxProtocol(value), value)) protocol = value;
         }
         ReadQueryInt(query, "mux_max_connections", max_connections);
         ReadQueryInt(query, "mux_min_streams", min_streams);
         ReadQueryInt(query, "mux_max_streams", max_streams);
-        if (query.hasQueryItem("mux_padding")) padding = query.queryItemValue("mux_padding") == "true";
+        if (query.hasQueryItem("mux_padding")) padding = query.queryItemValue("mux_padding", QUrl::FullyDecoded) == "true";
         brutal->ParseFromLink(link);
         return true;
     }
@@ -113,7 +113,7 @@ namespace Configs {
         query.addQueryItem("mux", enabled ? "true" : "false");
         if (enabled)
         {
-            if (!protocol.isEmpty()) query.addQueryItem("mux_protocol", protocol);
+            if (!protocol.isEmpty()) query.addQueryItem("mux_protocol", queryText(protocol));
             if (max_connections > 0) query.addQueryItem("mux_max_connections", QString::number(max_connections));
             if (min_streams > 0) query.addQueryItem("mux_min_streams", QString::number(min_streams));
             if (max_streams > 0) query.addQueryItem("mux_max_streams", QString::number(max_streams));

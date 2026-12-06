@@ -32,16 +32,6 @@
 #include <algorithm>
 #include <optional>
 #include <string_view>
-#include <srslist.h>
-
-namespace {
-    std::string_view ruleSetUrl(std::string_view key) {
-        auto it = std::lower_bound(ruleSetList.begin(), ruleSetList.end(), key,
-            [](const auto& e, std::string_view k) { return e.first < k; });
-        return (it != ruleSetList.end() && it->first == key) ? it->second : std::string_view{};
-    }
-
-}
 
 namespace Configs {
     using namespace gen;
@@ -289,33 +279,21 @@ namespace Configs {
 
         QJsonArray buildRuleSetArray(const BuildContext &ctx) {
             QJsonArray ruleSetArray;
-            for (const auto &item: ctx.prerequisites.routing.neededRuleSets) {
-                if (const auto format = rule_set_url_format(QUrl(item)); !format.isEmpty()) {
-                    ruleSetArray += QJsonObject{
-                                {"type", "remote"},
-                                {"tag", get_rule_set_name(item)},
-                                {"format", format},
-                                {"url", item},
-                            };
-                }
-                else
-                    if (auto url = ruleSetUrl(item.toStdString()); !url.empty()) {
-                        ruleSetArray += QJsonObject{
-                                    {"type", "remote"},
-                                    {"tag", item},
-                                    {"format", "binary"},
-                                    {"url", get_jsdelivr_link(QString::fromUtf8(url.data(), url.size()))},
-                                };
-                    }
-            }
+            const auto remoteRuleSet = [](const QString &tag, const QString &url) {
+                const QString format = rule_set_url_format(url);
+                return QJsonObject{
+                    {"type", "remote"},
+                    {"tag", tag},
+                    {"format", format.isEmpty() ? QStringLiteral("binary") : format},
+                    {"url", url},
+                };
+            };
+            const auto &sets = ctx.prerequisites.routing.ruleSets;
+            for (const auto &[tag, url] : sets) ruleSetArray += remoteRuleSet(tag, url);
 
-            if (dataManager->settingsRepo->adblock_enable) {
-                ruleSetArray += QJsonObject{
-                            {"type", "remote"},
-                            {"tag", tags::adblockRuleSet},
-                            {"format", "binary"},
-                            {"url", get_jsdelivr_link("https://raw.githubusercontent.com/217heidai/adblockfilters/main/rules/adblocksingbox.srs")},
-                        };
+            const bool adblockDefined = std::any_of(sets.cbegin(), sets.cend(), [](const auto &set) { return set.first == tags::adblockRuleSet; });
+            if (dataManager->settingsRepo->adblock_enable && !adblockDefined) {
+                ruleSetArray += remoteRuleSet(tags::adblockRuleSet, get_jsdelivr_link(adblockRuleSetUrl));
             }
 
             if (const auto &tun = ctx.prerequisites.tun; tun.privateRangesAsRuleSet) {

@@ -36,27 +36,6 @@ namespace Configs {
             return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
         }
 
-        // Go's net/url (Husi, naive's own tooling) splits the userinfo at the last '@', QUrl at the first.
-        QString escapeUserInfoAts(const QString& link)
-        {
-            const auto schemeEnd = link.indexOf(QStringLiteral("://"));
-            if (schemeEnd < 0) return link;
-            const qsizetype from = schemeEnd + 3;
-            qsizetype authEnd = link.size();
-            for (qsizetype i = from; i < link.size(); ++i) {
-                const auto c = link.at(i);
-                if (c == u'/' || c == u'?' || c == u'#') {
-                    authEnd = i;
-                    break;
-                }
-            }
-            const auto lastAt = link.lastIndexOf(u'@', authEnd - 1);
-            if (lastAt < from) return link;
-            auto userInfo = link.mid(from, lastAt - from);
-            if (!userInfo.contains(u'@')) return link;
-            return link.left(from) + userInfo.replace(u'@', QStringLiteral("%40")) + link.mid(lastAt);
-        }
-
         // Form-encoded like Go's url.Values (Husi), so '+' is a space; lines split by CRLF (spec) or LF (Husi).
         QStringList parseExtraHeaders(const QUrlQuery& query)
         {
@@ -102,7 +81,7 @@ namespace Configs {
 
     bool naive::ParseFromLink(const QString& rawLink)
     {
-        const auto link = escapeUserInfoAts(rawLink);
+        const auto link = EscapeUserInfoAts(rawLink);
         auto url = QUrl(link);
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
@@ -112,9 +91,9 @@ namespace Configs {
         password = url.password();
         if (server_port == 0) server_port = 443;
 
-        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot") == "true" || query.queryItemValue("uot").toInt() > 0;
+        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot", QUrl::FullyDecoded) == "true" || query.queryItemValue("uot", QUrl::FullyDecoded).toInt() > 0;
         if (query.hasQueryItem("insecure-concurrency")) {
-            const auto value = query.queryItemValue("insecure-concurrency").trimmed();
+            const auto value = query.queryItemValue("insecure-concurrency", QUrl::FullyDecoded).trimmed();
             if (naiveKeep("insecure-concurrency", value, Validation::Rules::Int(0, std::numeric_limits<int>::max()))) {
                 insecure_concurrency = qMax(0, value.toInt());
             }
@@ -124,17 +103,17 @@ namespace Configs {
         if (url.scheme() == "naive+quic") {
             quic = true;
             if (query.hasQueryItem("congestion_control")) {
-                const auto value = LegacyComboValue(query.queryItemValue("congestion_control"), naiveCongestionControls);
+                const auto value = LegacyComboValue(query.queryItemValue("congestion_control", QUrl::FullyDecoded), naiveCongestionControls);
                 if (naiveKeep("congestion_control", value, Validation::Rules::OneOf(naiveCongestionControls))) congestion_control = value;
             }
         }
 
         tls->enabled = true;
-        if (query.hasQueryItem("sni")) tls->server_name = query.queryItemValue("sni");
+        if (query.hasQueryItem("sni")) tls->server_name = query.queryItemValue("sni", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("tls_certificate")) tls->certificate = query.queryItemValue("tls_certificate", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts);
         if (query.hasQueryItem("tls_certificate_path")) tls->certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("tls_fragment")) {
-            tls->fragment = query.queryItemValue("tls_fragment") == "true";
+            tls->fragment = query.queryItemValue("tls_fragment", QUrl::FullyDecoded) == "true";
             tls->fragment_unspecified = false;
         }
         tls->ech->ParseFromLink(link);
@@ -193,20 +172,20 @@ namespace Configs {
         url.setPassword(password);
         url.setHost(server);
         if (server_port > 0) url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        if (!tls->server_name.isEmpty()) query.addQueryItem("sni", tls->server_name);
+        if (!tls->server_name.isEmpty()) query.addQueryItem("sni", queryText(tls->server_name));
         if (!extra_headers.isEmpty()) query.addQueryItem("extra-headers", exportExtraHeaders(extra_headers));
         if (insecure_concurrency > 0) query.addQueryItem("insecure-concurrency", QString::number(insecure_concurrency));
         if (uot) query.addQueryItem("uot", "1");
         if (quic) {
             url.setScheme("naive+quic");
-            if(!congestion_control.isEmpty()) query.addQueryItem("congestion_control", congestion_control);
+            if(!congestion_control.isEmpty()) query.addQueryItem("congestion_control", queryText(congestion_control));
         } else {
             url.setScheme("naive+https");
         }
-        if (!tls->certificate.isEmpty()) query.addQueryItem("tls_certificate", tls->certificate.join(","));
-        if (!tls->certificate_path.isEmpty()) query.addQueryItem("tls_certificate_path", tls->certificate_path);
+        if (!tls->certificate.isEmpty()) query.addQueryItem("tls_certificate", queryText(tls->certificate.join(",")));
+        if (!tls->certificate_path.isEmpty()) query.addQueryItem("tls_certificate_path", queryText(tls->certificate_path));
         if (!tls->fragment_unspecified) query.addQueryItem("tls_fragment", tls->fragment ? "true" : "false");
 
         mergeUrlQuery(query, tls->ech->ExportToLink());

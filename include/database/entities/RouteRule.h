@@ -101,24 +101,21 @@ namespace Configs {
         return custom;
     }
 
-    // The sing-box format of a remote rule-set URL; empty when it names neither a .srs nor a .json file.
-    inline QString rule_set_url_format(const QUrl &url)
-    {
-        if (!url.isValid()) return {};
-        const QString name = url.fileName();
-        if (name.contains(".srs")) return QStringLiteral("binary");
-        if (name.endsWith(".json", Qt::CaseInsensitive)) return QStringLiteral("source");
-        return {};
-    }
+    // Defined by the build while adblock is on; a rule may name it too.
+    inline constexpr auto adblockRuleSetTag = "throne-adblocksingbox";
+    inline constexpr auto adblockRuleSetUrl = "https://raw.githubusercontent.com/217heidai/adblockfilters/main/rules/adblocksingbox.srs";
 
-    inline QString get_rule_set_name(QString ruleSet)
-    {
-        if (auto url = QUrl(ruleSet); !rule_set_url_format(url).isEmpty())
-        {
-            return url.fileName().replace(".srs", "-srs").replace(".json", "-json", Qt::CaseInsensitive) + "-" + QString::number(qHash(url.toEncoded()));
-        }
-        return ruleSet;
-    }
+    // The sing-box format of a rule-set entry's file: "binary" (.srs), "source" (.json), else empty.
+    QString rule_set_url_format(const QString &entry);
+
+    // An http(s) URL naming a .srs or .json file; any other entry is a built-in rule-set name.
+    bool is_rule_set_url(const QString &entry);
+
+    // The tag of a rule_set entry: a name as is, a URL "<file name, .srs -> -srs, .json -> -json>-<CRC-32 hex of the URL>".
+    QString get_rule_set_name(const QString &entry);
+
+    // The download URL of a built-in rule-set name, before the mirror; empty when there is no such name.
+    QString rule_set_list_url(const QString &name);
 
     struct RouteRuleAttribute;
 
@@ -201,6 +198,8 @@ namespace Configs {
         [[nodiscard]] QString get_current_value_bool(const QString& fieldName) const;
         void set_field_value(const QString& fieldName, const QStringList& value);
         [[nodiscard]] bool isEmpty();
+        // A custom rule the build leaves out: one without match conditions would catch all traffic.
+        [[nodiscard]] bool build_skips() const;
         bool canEditAttr(const QString &attr);
 
         [[nodiscard]] static bool is_list_attribute(const QString& attr);

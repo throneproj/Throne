@@ -15,6 +15,8 @@ namespace Configs
         // One server_ports item as Throne stores it: n, a-b or a:b, open ends allowed.
         QString HysteriaPortItem(const QString &item);
         QString HysteriaPortItemOrder(const QString &item);
+        // A bare number is seconds.
+        QString HysteriaHopInterval(const QString &text);
         QString HysteriaHopMinimum(bool hopping, const QString &interval);
         QString HysteriaHopMaximum(bool hopping, const QString &interval, const QString &intervalMax);
         QString HysteriaHopMaximumIgnored(bool hopping, const QString &interval, const QString &intervalMax);

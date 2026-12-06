@@ -316,7 +316,7 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
 
         if (query.hasQueryItem("fp")) {
-            const auto value = query.queryItemValue("fp");
+            const auto value = query.queryItemValue("fp", QUrl::FullyDecoded);
             fingerPrint = supported ? ImportTlsFingerprint(value, "fp") : value;
         }
         if (!fingerPrint.isEmpty()) enabled = true;
@@ -346,7 +346,7 @@ namespace Configs {
     {
         QUrlQuery query;
         if (!enabled) return "";
-        if (!fingerPrint.isEmpty()) query.addQueryItem("fp", fingerPrint);
+        if (!fingerPrint.isEmpty()) query.addQueryItem("fp", queryText(fingerPrint));
         return query.toString();
     }
     QJsonObject uTLS::ExportToJson()
@@ -438,12 +438,12 @@ namespace Configs {
             }
         }
 
-        if (query.hasQueryItem("ech_enabled")) enabled = query.queryItemValue("ech_enabled") == "true";
+        if (query.hasQueryItem("ech_enabled")) enabled = query.queryItemValue("ech_enabled", QUrl::FullyDecoded) == "true";
         if (query.hasQueryItem("ech_config")) {
-            config = NormalizeConfig(query.queryItemValue("ech_config").split(",", Qt::SkipEmptyParts));
+            config = NormalizeConfig(query.queryItemValue("ech_config", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts));
         }
-        if (query.hasQueryItem("ech_config_path")) config_path = query.queryItemValue("ech_config_path");
-        if (query.hasQueryItem("ech_server_name")) serverName = query.queryItemValue("ech_server_name");
+        if (query.hasQueryItem("ech_config_path")) config_path = query.queryItemValue("ech_config_path", QUrl::FullyDecoded);
+        if (query.hasQueryItem("ech_server_name")) serverName = query.queryItemValue("ech_server_name", QUrl::FullyDecoded);
         return true;
     }
     bool ECH::ParseFromJson(const QJsonObject& object)
@@ -463,13 +463,13 @@ namespace Configs {
 
         const QString b64 = ConfigBase64();
         query.addQueryItem("ech_enabled", "true");
-        if (!b64.isEmpty()) query.addQueryItem("ech_config", b64);
-        if (!config_path.isEmpty()) query.addQueryItem("ech_config_path", config_path);
-        if (!serverName.isEmpty()) query.addQueryItem("ech_server_name", serverName);
+        if (!b64.isEmpty()) query.addQueryItem("ech_config", queryText(b64));
+        if (!config_path.isEmpty()) query.addQueryItem("ech_config_path", queryText(config_path));
+        if (!serverName.isEmpty()) query.addQueryItem("ech_server_name", queryText(serverName));
 
-        if (!serverName.isEmpty() && !resolver.isEmpty()) query.addQueryItem("ech", serverName + "+" + resolver);
-        else if (serverName.isEmpty() && !b64.isEmpty()) query.addQueryItem("ech", b64);
-        else if (serverName.isEmpty() && !resolver.isEmpty()) query.addQueryItem("ech", resolver);
+        if (!serverName.isEmpty() && !resolver.isEmpty()) query.addQueryItem("ech", queryText(serverName + "+" + resolver));
+        else if (serverName.isEmpty() && !b64.isEmpty()) query.addQueryItem("ech", queryText(b64));
+        else if (serverName.isEmpty() && !resolver.isEmpty()) query.addQueryItem("ech", queryText(resolver));
         return query.toString();
     }
     QJsonObject ECH::ExportToJson()
@@ -510,9 +510,9 @@ namespace Configs {
         if (query.hasQueryItem("pbk"))
         {
             enabled = true;
-            public_key = ImportRealityPublicKey(query.queryItemValue("pbk"), "pbk");
-            short_id = query.queryItemValue("sid").trimmed();
-            if (!query.queryItemValue("pqv").trimmed().isEmpty()) {
+            public_key = ImportRealityPublicKey(query.queryItemValue("pbk", QUrl::FullyDecoded), "pbk");
+            short_id = query.queryItemValue("sid", QUrl::FullyDecoded).trimmed();
+            if (!query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty()) {
                 ParseDiag::Error("pqv", QCoreApplication::translate("Validation", "sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Only VLESS profiles running on Xray support it."));
             }
         }
@@ -541,8 +541,8 @@ namespace Configs {
     {
         QUrlQuery query;
         if (!enabled) return "";
-        query.addQueryItem("pbk", public_key);
-        query.addQueryItem("sid", short_id);
+        query.addQueryItem("pbk", queryText(public_key));
+        query.addQueryItem("sid", queryText(short_id));
         return query.toString();
     }
     QJsonObject Reality::ExportToJson()
@@ -587,48 +587,48 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
 
         // An empty security= counts as absent, so an sni still turns TLS on.
-        const auto security = query.queryItemValue("security").trimmed().toLower();
+        const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
         const bool securityOff = security == "none" || security == "false" || security == "0";
         if (!security.isEmpty()) enabled = security == "tls" || security == "true" || security == "1" || security == "reality";
-        if (query.hasQueryItem("disable_sni")) disable_sni = query.queryItemValue("disable_sni").replace("1", "true") == "true";
-        if (query.hasQueryItem("sni")) server_name = query.queryItemValue("sni");
-        if (query.hasQueryItem("peer")) server_name = query.queryItemValue("peer");
-        if (query.hasQueryItem("allowInsecure")) insecure = query.queryItemValue("allowInsecure").replace("1", "true") == "true";
-        if (query.hasQueryItem("allow_insecure")) insecure = query.queryItemValue("allow_insecure").replace("1", "true") == "true";
-        if (query.hasQueryItem("insecure")) insecure = query.queryItemValue("insecure").replace("1", "true") == "true";
+        if (query.hasQueryItem("disable_sni")) disable_sni = query.queryItemValue("disable_sni", QUrl::FullyDecoded).replace("1", "true") == "true";
+        if (query.hasQueryItem("sni")) server_name = query.queryItemValue("sni", QUrl::FullyDecoded).trimmed();
+        if (query.hasQueryItem("peer")) server_name = query.queryItemValue("peer", QUrl::FullyDecoded).trimmed();
+        if (query.hasQueryItem("allowInsecure")) insecure = query.queryItemValue("allowInsecure", QUrl::FullyDecoded).replace("1", "true") == "true";
+        if (query.hasQueryItem("allow_insecure")) insecure = query.queryItemValue("allow_insecure", QUrl::FullyDecoded).replace("1", "true") == "true";
+        if (query.hasQueryItem("insecure")) insecure = query.queryItemValue("insecure", QUrl::FullyDecoded).replace("1", "true") == "true";
         if (query.hasQueryItem("alpn")) alpn = tlsLinkList(query.queryItemValue("alpn", QUrl::FullyDecoded));
         for (const auto& [key, target] : {std::pair{QStringLiteral("tls_min_version"), &min_version}, std::pair{QStringLiteral("tls_max_version"), &max_version}}) {
             if (!query.hasQueryItem(key)) continue;
-            if (const auto version = query.queryItemValue(key).trimmed(); AcceptOptional(key, Checks::TlsVersion(version), version)) *target = version;
+            if (const auto version = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Checks::TlsVersion(version), version)) *target = version;
         }
         if (query.hasQueryItem("tls_cipher_suites")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("tls_cipher_suites", QUrl::FullyDecoded)), "tls_cipher_suites");
         if (query.hasQueryItem("cs")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("cs", QUrl::FullyDecoded)), "cs");
-        if (query.hasQueryItem("tls_curve_preferences")) curve_preferences = tlsKnownCurves(query.queryItemValue("tls_curve_preferences").split(","), "tls_curve_preferences");
-        if (query.hasQueryItem("tls_certificate")) certificate = query.queryItemValue("tls_certificate").split(",");
-        if (query.hasQueryItem("tls_certificate_path")) certificate_path = query.queryItemValue("tls_certificate_path");
+        if (query.hasQueryItem("tls_curve_preferences")) curve_preferences = tlsKnownCurves(query.queryItemValue("tls_curve_preferences", QUrl::FullyDecoded).split(","), "tls_curve_preferences");
+        if (query.hasQueryItem("tls_certificate")) certificate = query.queryItemValue("tls_certificate", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_certificate_path")) certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("pcs")) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pcs", QUrl::FullyDecoded), "pcs");
         // Hysteria parses its own pinSHA256, which also takes base64 and dash-separated hex.
         else if (query.hasQueryItem("pinSHA256") && !QStringList{"hysteria", "hysteria2", "hy2"}.contains(url.scheme().toLower())) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pinSHA256", QUrl::FullyDecoded), "pinSHA256");
-        if (query.hasQueryItem("tls_certificate_public_key_sha256")) certificate_public_key_sha256 = tlsLinkList(query.queryItemValue("tls_certificate_public_key_sha256"));
-        if (query.hasQueryItem("tls_client_certificate")) client_certificate = query.queryItemValue("tls_client_certificate").split(",");
-        if (query.hasQueryItem("tls_client_certificate_path")) client_certificate_path = query.queryItemValue("tls_client_certificate_path");
-        if (query.hasQueryItem("tls_client_key")) client_key = query.queryItemValue("tls_client_key").split(",");
-        if (query.hasQueryItem("tls_client_key_path")) client_key_path = query.queryItemValue("tls_client_key_path");
-        if (query.hasQueryItem("tls_fragment")) { fragment = query.queryItemValue("tls_fragment") == "true"; fragment_unspecified = false; }
+        if (query.hasQueryItem("tls_certificate_public_key_sha256")) certificate_public_key_sha256 = tlsLinkList(query.queryItemValue("tls_certificate_public_key_sha256", QUrl::FullyDecoded));
+        if (query.hasQueryItem("tls_client_certificate")) client_certificate = query.queryItemValue("tls_client_certificate", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_client_certificate_path")) client_certificate_path = query.queryItemValue("tls_client_certificate_path", QUrl::FullyDecoded);
+        if (query.hasQueryItem("tls_client_key")) client_key = query.queryItemValue("tls_client_key", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_client_key_path")) client_key_path = query.queryItemValue("tls_client_key_path", QUrl::FullyDecoded);
+        if (query.hasQueryItem("tls_fragment")) { fragment = query.queryItemValue("tls_fragment", QUrl::FullyDecoded) == "true"; fragment_unspecified = false; }
         else fragment_unspecified = true;
         if (query.hasQueryItem("tls_fragment_fallback_delay")) {
-            const auto delay = query.queryItemValue("tls_fragment_fallback_delay").trimmed();
+            const auto delay = query.queryItemValue("tls_fragment_fallback_delay", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("tls_fragment_fallback_delay", Validation::Duration(delay), delay)) fragment_fallback_delay = delay;
         }
-        if (query.hasQueryItem("tls_record_fragment")) record_fragment = query.queryItemValue("tls_record_fragment") == "true";
-        if (query.hasQueryItem("tls_spoof")) spoof = query.queryItemValue("tls_spoof").trimmed();
+        if (query.hasQueryItem("tls_record_fragment")) record_fragment = query.queryItemValue("tls_record_fragment", QUrl::FullyDecoded) == "true";
+        if (query.hasQueryItem("tls_spoof")) spoof = query.queryItemValue("tls_spoof", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("tls_spoof_method")) {
-            const auto method = query.queryItemValue("tls_spoof_method").trimmed();
+            const auto method = query.queryItemValue("tls_spoof_method", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("tls_spoof_method", Checks::SpoofMethod(method), method)) spoof_method = method;
         }
-        if (query.hasQueryItem("tls_spoof_enabled")) { spoof_enabled = query.queryItemValue("tls_spoof_enabled") == "true"; spoof_unspecified = false; }
+        if (query.hasQueryItem("tls_spoof_enabled")) { spoof_enabled = query.queryItemValue("tls_spoof_enabled", QUrl::FullyDecoded) == "true"; spoof_unspecified = false; }
         else spoof_unspecified = true;
-        if (query.hasQueryItem("tls_tricks")) { tls_tricks = query.queryItemValue("tls_tricks") == "true"; tls_tricks_unspecified = false; }
+        if (query.hasQueryItem("tls_tricks")) { tls_tricks = query.queryItemValue("tls_tricks", QUrl::FullyDecoded) == "true"; tls_tricks_unspecified = false; }
         else tls_tricks_unspecified = true;
         if (!securityOff && !server_name.isEmpty()) enabled = true;
         ech->ParseFromLink(link);
@@ -731,28 +731,28 @@ namespace Configs {
         if (!enabled) return "";
         query.addQueryItem("security", reality->enabled ? "reality" : "tls");
         if (disable_sni) query.addQueryItem("disable_sni", "true");
-        if (!server_name.isEmpty()) query.addQueryItem("sni", server_name);
+        if (!server_name.isEmpty()) query.addQueryItem("sni", queryText(server_name));
         if (insecure) query.addQueryItem("allowInsecure", "true");
-        if (!alpn.isEmpty()) query.addQueryItem("alpn", alpn.join(","));
-        if (!min_version.isEmpty()) query.addQueryItem("tls_min_version", min_version);
-        if (!max_version.isEmpty()) query.addQueryItem("tls_max_version", max_version);
-        if (!cipher_suites.isEmpty()) query.addQueryItem("cs", cipher_suites.join(":"));
-        if (!curve_preferences.isEmpty()) query.addQueryItem("tls_curve_preferences", curve_preferences.join(","));
-        if (!certificate.isEmpty()) query.addQueryItem("tls_certificate", certificate.join(","));
-        if (!certificate_path.isEmpty()) query.addQueryItem("tls_certificate_path", certificate_path);
+        if (!alpn.isEmpty()) query.addQueryItem("alpn", queryText(alpn.join(",")));
+        if (!min_version.isEmpty()) query.addQueryItem("tls_min_version", queryText(min_version));
+        if (!max_version.isEmpty()) query.addQueryItem("tls_max_version", queryText(max_version));
+        if (!cipher_suites.isEmpty()) query.addQueryItem("cs", queryText(cipher_suites.join(":")));
+        if (!curve_preferences.isEmpty()) query.addQueryItem("tls_curve_preferences", queryText(curve_preferences.join(",")));
+        if (!certificate.isEmpty()) query.addQueryItem("tls_certificate", queryText(certificate.join(",")));
+        if (!certificate_path.isEmpty()) query.addQueryItem("tls_certificate_path", queryText(certificate_path));
         if (const auto pcs = pcsFromCertificateSha256(certificate_sha256); !pcs.isEmpty()) query.addQueryItem("pcs", pcs);
-        if (!certificate_public_key_sha256.isEmpty()) query.addQueryItem("tls_certificate_public_key_sha256", certificate_public_key_sha256.join(","));
-        if (!client_certificate.isEmpty()) query.addQueryItem("tls_client_certificate", client_certificate.join(","));
-        if (!client_certificate_path.isEmpty()) query.addQueryItem("tls_client_certificate_path", client_certificate_path);
-        if (!client_key.isEmpty()) query.addQueryItem("tls_client_key", client_key.join(","));
-        if (!client_key_path.isEmpty()) query.addQueryItem("tls_client_key_path", client_key_path);
+        if (!certificate_public_key_sha256.isEmpty()) query.addQueryItem("tls_certificate_public_key_sha256", queryText(certificate_public_key_sha256.join(",")));
+        if (!client_certificate.isEmpty()) query.addQueryItem("tls_client_certificate", queryText(client_certificate.join(",")));
+        if (!client_certificate_path.isEmpty()) query.addQueryItem("tls_client_certificate_path", queryText(client_certificate_path));
+        if (!client_key.isEmpty()) query.addQueryItem("tls_client_key", queryText(client_key.join(",")));
+        if (!client_key_path.isEmpty()) query.addQueryItem("tls_client_key_path", queryText(client_key_path));
         if (!fragment_unspecified) query.addQueryItem("tls_fragment", fragment ? "true" : "false");
-        if (!fragment_fallback_delay.isEmpty()) query.addQueryItem("tls_fragment_fallback_delay", fragment_fallback_delay);
+        if (!fragment_fallback_delay.isEmpty()) query.addQueryItem("tls_fragment_fallback_delay", queryText(fragment_fallback_delay));
         if (record_fragment) query.addQueryItem("tls_record_fragment", "true");
         if (!spoof_unspecified) query.addQueryItem("tls_spoof_enabled", spoof_enabled ? "true" : "false");
         if (!spoof.isEmpty()) {
-            query.addQueryItem("tls_spoof", spoof);
-            if (!spoof_method.isEmpty()) query.addQueryItem("tls_spoof_method", spoof_method);
+            query.addQueryItem("tls_spoof", queryText(spoof));
+            if (!spoof_method.isEmpty()) query.addQueryItem("tls_spoof_method", queryText(spoof_method));
         }
         if (!tls_tricks_unspecified) query.addQueryItem("tls_tricks", tls_tricks ? "true" : "false");
         mergeUrlQuery(query, ech->ExportToLink());

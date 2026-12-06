@@ -3,20 +3,67 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <memory>
 #include <optional>
 #include "3rdparty/fkYAML/node.hpp"
 
 namespace clash {
 
+// A value of the wrong type, reported once when a parser first reads the field: a field the protocol ignores stays silent.
+struct Mistyped {
+    enum class Expected { Boolean, Integer, Text };
+    std::string key;
+    std::string text;
+    Expected expected = Expected::Boolean;
+    bool reported = false;
+};
+
+void ReportMistyped(Mistyped& mistyped);
+
 struct MyBool {
     bool value = false;
-    operator bool() const { return value; }
+    std::shared_ptr<Mistyped> mistyped;
+    operator bool() const {
+        if (mistyped) ReportMistyped(*mistyped);
+        return value;
+    }
 };
 
 struct MyInt {
     int value = 0;
-    operator int() const { return value; }
+    std::shared_ptr<Mistyped> mistyped;
+    operator int() const {
+        if (mistyped) ReportMistyped(*mistyped);
+        return value;
+    }
 };
+
+// A text list or map; the items it dropped for being lists or mappings are reported when a parser first reads it.
+template <typename Container>
+struct TextField {
+    Container items;
+    std::shared_ptr<std::vector<Mistyped>> dropped;
+    const Container& read() const {
+        if (dropped) {
+            for (auto& item : *dropped) ReportMistyped(item);
+        }
+        return items;
+    }
+    operator const Container&() const { return read(); }
+    auto begin() const { return read().begin(); }
+    auto end() const { return read().end(); }
+    bool empty() const { return read().empty(); }
+    auto size() const { return read().size(); }
+    const auto& operator[](std::size_t index) const { return read()[index]; }
+    const auto& front() const { return read().front(); }
+    template <typename Key> bool contains(const Key& key) const { return read().contains(key); }
+    template <typename Key> const auto& at(const Key& key) const { return read().at(key); }
+    template <typename Key> auto find(const Key& key) const { return read().find(key); }
+};
+
+using TextList = TextField<std::vector<std::string>>;
+using TextMap = TextField<std::map<std::string, std::string>>;
+using TextListMap = TextField<std::map<std::string, std::vector<std::string>>>;
 
 // A string is base64, as mihomo decodes it into []uint8; `text` keeps a value that decodes to no byte list.
 struct WgReserved {
@@ -38,19 +85,19 @@ struct grpcOpts {
 };
 
 struct httpOpts {
-    std::map<std::string, std::vector<std::string>> headers;
+    TextListMap headers;
     std::string method;
-    std::vector<std::string> path;
+    TextList path;
 };
 
 struct h2Opts {
-    std::vector<std::string> host;
+    TextList host;
     std::string path;
 };
 
 struct wsOpts {
     std::string early_data_header_name;
-    std::map<std::string, std::string> headers;
+    TextMap headers;
     MyInt max_early_data;
     std::string path;
     MyBool v2ray_http_upgrade;
@@ -74,12 +121,12 @@ struct xhttpReuseSettings {
 struct xhttpDownloadSettings {
     std::optional<std::string> host;
     std::optional<std::string> path;
-    std::optional<std::map<std::string, std::string>> headers;
+    std::optional<TextMap> headers;
     std::string mode;
     std::optional<std::string> server;
     std::optional<MyInt> port;
     std::optional<MyBool> tls;
-    std::optional<std::vector<std::string>> alpn;
+    std::optional<TextList> alpn;
     std::optional<std::string> servername;
     std::optional<std::string> client_fingerprint;
     // The certificate pin.
@@ -97,7 +144,7 @@ struct xhttpOpts {
     std::string host;
     std::string path;
     std::string mode;
-    std::map<std::string, std::string> headers;
+    TextMap headers;
     MyBool no_grpc_header;
     std::string x_padding_bytes;
     MyBool x_padding_obfs_mode;
@@ -132,7 +179,8 @@ struct v2rayPlugin {
     MyBool tls;
     std::string host;
     std::string path;
-    MyBool mux;
+    // Unset means mihomo's default, on.
+    std::optional<MyBool> mux;
 };
 
 struct wgPeer {
@@ -189,15 +237,17 @@ struct Proxies {
     std::string servername;
     std::string network;
     wsOpts ws_opts;
-    std::map<std::string, std::string> ws_headers;
+    TextMap ws_headers;
     xhttpOpts xhttp_opts;
     h2Opts h2_opts;
     httpOpts http_opts;
     grpcOpts grpc_opts;
     std::string username;
     std::string password;
+    // http's request headers.
+    TextMap headers;
     std::string sni;
-    std::vector<std::string> alpn;
+    TextList alpn;
     std::string plugin;
     // Decoded by `plugin` as mihomo's ss adapter does: all fields for v2ray-plugin, mode and host for obfs.
     v2rayPlugin plugin_opts;
@@ -209,6 +259,9 @@ struct Proxies {
     std::string client_fingerprint;
     std::string flow;
     std::string packet_encoding;
+    MyBool global_padding;
+    MyBool authenticated_length;
+    MyBool xudp;
     realityOpts reality_opts;
     std::string auth_str;
     std::string auth_str1;
@@ -230,8 +283,8 @@ struct Proxies {
     std::string pre_shared_key;
     std::string private_key;
     std::string private_key_passphrase;
-    std::vector<std::string> host_key;
-    std::vector<std::string> host_key_algorithms;
+    TextList host_key;
+    TextList host_key_algorithms;
     std::optional<WgReserved> reserved;
     std::string dialer_proxy;
     std::vector<wgPeer> peers;
@@ -247,9 +300,16 @@ struct Proxies {
     MyBool disable_sni;
     std::string congestion_controller;
     std::string udp_relay_mode;
+    MyBool udp_over_stream;
     MyBool reduce_rtt;
     MyInt heartbeat_interval;
     std::string obfs_password;
+    // mihomo's seconds; kept as text so a bare number and a duration both arrive.
+    std::string hop_interval;
+    std::string port_range;
+    std::string transport;
+    std::string multiplexing;
+    std::string traffic_pattern;
     MyBool tfo;
     MyBool mptcp;
     MyInt idle_session_check_interval;

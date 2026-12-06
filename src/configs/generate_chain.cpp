@@ -9,7 +9,6 @@
 
 #include <QApplication>
 #include <QFileInfo>
-#include <QHostAddress>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -227,7 +226,7 @@ namespace Configs {
             if (name.isEmpty()) name = tls->server_name;
             if (name.isEmpty()) name = hop.outbound->server;
             name = toAceHost(name.trimmed());
-            if (name.isEmpty() || QHostAddress(name).protocol() != QAbstractSocket::UnknownNetworkLayerProtocol) return;
+            if (name.isEmpty() || IsIpAddress(name)) return;
             if (usableEchResolver(tls->ech->resolver)) {
                 if (!needs.echResolvers.contains(name)) needs.echResolvers.insert(name, tls->ech->resolver);
             } else if (!needs.echQueryNames.contains(name)) {

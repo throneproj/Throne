@@ -2,8 +2,10 @@
 
 #include <QCoreApplication>
 #include <QHash>
+#include <QRegularExpression>
 #include <QUrlQuery>
 #include <algorithm>
+#include <optional>
 #include <include/global/Utils.hpp>
 
 #include "include/configs/ParseDiagnostics.h"
@@ -55,6 +57,21 @@ namespace Configs {
                 if (!args.contains(key)) args.insert(key, value);
             }
             return {};
+        }
+
+        // A value for shadowsocksPluginArgs: its separators and the backslash itself are escaped.
+        QString shadowsocksPluginValue(const QString &value) {
+            QString out;
+            for (const QChar c : value) {
+                if (c == u'\\' || c == u';' || c == u'=') out += u'\\';
+                out += c;
+            }
+            return out;
+        }
+
+        // mihomo's Host for both Clash plugins when the entry sets none; the core would send cloudfront.com or none.
+        QString clashPluginHost(const std::string &host) {
+            return host.empty() ? QStringLiteral("bing.com") : QString::fromStdString(host);
         }
 
         // strconv.Atoi: one optional + or - sign, then decimal digits, no spaces.
@@ -112,6 +129,7 @@ namespace Configs {
     bool shadowsocks::ParseFromLink(const QString& link)
     {
         QUrl url;
+        std::optional<QPair<QString, QString>> legacyUserInfo;
         if (SubStrBefore(link, "#").contains("@")) {
             url = QUrl(link);
         } else {
@@ -121,6 +139,15 @@ namespace Configs {
                 ParseDiag::Error("userinfo", QCoreApplication::translate("Validation", "The link is neither ss://method:password@host:port nor valid base64."));
                 return false;
             }
+            // shadowsocks-android's legacy pattern: the method ends at the first ':' and the password at the last '@', unescaped.
+            static const QRegularExpression legacyPattern(QRegularExpression::anchoredPattern(QStringLiteral("(.+?):(.*)@(.+?):(\\d+)")),
+                                                          QRegularExpression::DotMatchesEverythingOption);
+            if (const auto match = legacyPattern.match(linkN); match.hasMatch()) {
+                legacyUserInfo = QPair<QString, QString>{match.captured(1), match.captured(2)};
+                QString host = match.captured(3);
+                if (host.contains(u':') && !host.startsWith(u'[')) host = u'[' + host + u']';
+                linkN = host + u':' + match.captured(4);
+            }
             if (link.contains("#")) linkN += "#" + SubStrAfter(link, "#");
             url = QUrl("https://" + linkN);
         }
@@ -128,7 +155,9 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
         outbound::ParseFromLink(url.toString());
 
-        if (url.password().isEmpty()) {
+        // A percent-encoded method%3Apassword (SIP002 plain form) is split after decoding; base64 never holds a ':'.
+        const auto [linkMethod, linkPassword] = legacyUserInfo ? *legacyUserInfo : UserInfoPair(url);
+        if (!legacyUserInfo && linkPassword.isEmpty()) {
             // Traditional format: method:password base64 encoded in username
             auto method_password = shadowsocksDecodeBase64(url.userName());
             if (method_password.isEmpty()) {
@@ -144,8 +173,8 @@ namespace Configs {
             password = SubStrAfter(method_password, ":");
         } else {
             // 2022 format: method in username, password in password
-            method = url.userName();
-            password = url.password();
+            method = linkMethod;
+            password = linkPassword;
         }
         method = shadowsocksMethodName(method);
 
@@ -153,7 +182,7 @@ namespace Configs {
         plugin = shadowsocksPluginName(SubStrBefore(pluginSpec, ";"));
         plugin_opts = pluginSpec.contains(';') ? SubStrAfter(pluginSpec, ";").trimmed() : QString();
         if (query.hasQueryItem("plugin-opts")) plugin_opts = query.queryItemValue("plugin-opts", QUrl::FullyDecoded).trimmed();
-        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot") == "true" || query.queryItemValue("uot").toInt() > 0;
+        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot", QUrl::FullyDecoded) == "true" || query.queryItemValue("uot", QUrl::FullyDecoded).toInt() > 0;
         multiplex->ParseFromLink(link);
 
         return !server.isEmpty();
@@ -195,17 +224,18 @@ namespace Configs {
                 QStringList ssPlugin;
                 const auto& plugin_config = object.plugin_opts;
                 if (plugin_config.tls) ssPlugin << "tls";
-                if (!plugin_config.host.empty()) ssPlugin << "host=" + QString::fromStdString(plugin_config.host);
-                if (!plugin_config.path.empty()) ssPlugin << "path=" + QString::fromStdString(plugin_config.path);
-                if (!plugin_config.mode.empty()) ssPlugin << "mode=" + QString::fromStdString(plugin_config.mode);
-                if (plugin_config.mux) ssPlugin << "mux";
+                ssPlugin << "host=" + shadowsocksPluginValue(clashPluginHost(plugin_config.host));
+                if (!plugin_config.path.empty()) ssPlugin << "path=" + shadowsocksPluginValue(QString::fromStdString(plugin_config.path));
+                if (!plugin_config.mode.empty()) ssPlugin << "mode=" + shadowsocksPluginValue(QString::fromStdString(plugin_config.mode));
+                // mihomo's mux defaults to on, as the core's does.
+                if (plugin_config.mux) ssPlugin << (*plugin_config.mux ? QStringLiteral("mux") : QStringLiteral("mux=0"));
                 plugin_opts = ssPlugin.join(";");
             } else if (object.plugin == "obfs") {
                 plugin = "obfs-local";
                 QStringList ssPlugin;
                 const auto& plugin_config = object.plugin_opts;
-                if (!plugin_config.mode.empty()) ssPlugin << "obfs=" + QString::fromStdString(plugin_config.mode);
-                if (!plugin_config.host.empty()) ssPlugin << "obfs-host=" + QString::fromStdString(plugin_config.host);
+                if (!plugin_config.mode.empty()) ssPlugin << "obfs=" + shadowsocksPluginValue(QString::fromStdString(plugin_config.mode));
+                ssPlugin << "obfs-host=" + shadowsocksPluginValue(clashPluginHost(plugin_config.host));
                 plugin_opts = ssPlugin.join(";");
             }
         }
@@ -248,7 +278,7 @@ namespace Configs {
         
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
         
         if (!plugin.isEmpty()) {
             QString pluginString = plugin;

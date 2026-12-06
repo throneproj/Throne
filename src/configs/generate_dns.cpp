@@ -126,18 +126,21 @@ namespace Configs {
             rules += fail;
         }
 
+        // Both rules are narrowed by the route rule's network conditions when it has any.
         void appendDnsRoutingRules(QJsonArray &rules, const DomainSelectors &selectors,
-                                   const QString &server, bool disableIPv6, DnsRace &race) {
+                                   const QString &server, bool disableIPv6, DnsRace &race, const QJsonObject &conditions = {}) {
             if (!selectors.ruleSets.isEmpty()) {
-                appendDnsRoute(rules, QJsonObject{{"rule_set", selectors.ruleSets}}, server, disableIPv6, race);
+                auto rule = conditions;
+                rule["rule_set"] = selectors.ruleSets;
+                appendDnsRoute(rules, rule, server, disableIPv6, race);
             }
             if (selectors.hasInlineConditions()) {
-                appendDnsRoute(rules, QJsonObject{
-                    {"domain", selectors.domains},
-                    {"domain_suffix", selectors.suffixes},
-                    {"domain_keyword", selectors.keywords},
-                    {"domain_regex", selectors.regexes},
-                }, server, disableIPv6, race);
+                auto rule = conditions;
+                rule["domain"] = selectors.domains;
+                rule["domain_suffix"] = selectors.suffixes;
+                rule["domain_keyword"] = selectors.keywords;
+                rule["domain_regex"] = selectors.regexes;
+                appendDnsRoute(rules, rule, server, disableIPv6, race);
             }
         }
 
@@ -471,6 +474,14 @@ namespace Configs {
                      {"server", tags::dnsFake}
                 };
                 independentCache = true;
+            }
+
+            // Ahead of the site lists, so on its network a rule's DNS server wins the way its route does.
+            for (const auto &entry : dns.conditional) {
+                if (!ctx.policy.fullDns && entry.server == tags::dnsRemote) continue;
+                const bool direct = entry.server == tags::dnsDirect;
+                appendDnsRoutingRules(rules, entry.selectors, direct ? QString(tags::dnsDirect) : remoteDnsTag,
+                                      direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
             }
 
             if (dns.needDirectDnsRules) {

@@ -1248,14 +1248,24 @@ namespace Configs {
             argv = vpnfiTokenize(joined);
         } else {
             for (const auto& line : body.split('\n')) {
-                const auto tokens = vpnfiTokenize(line);
-                if (tokens.isEmpty()) continue;
-                if (tokens[0].contains('=')) argv += "--" + tokens[0];
-                else if (tokens.size() > 1) argv += "--" + tokens[0] + "=" + tokens.mid(1).join(' ');
+                if (vpnfiTokenize(line).isEmpty()) continue;
+                // OpenConnect's next_option(): the name ends at whitespace or '=', then whitespace and one '=' are skipped.
+                const auto text = line.trimmed();
+                qsizetype from = 0;
+                while (from < text.size() && !text[from].isSpace() && text[from] != '=') from++;
+                const auto name = text.left(from);
+                bool equals = false;
+                while (from < text.size() && (text[from].isSpace() || (text[from] == '=' && !equals))) {
+                    if (text[from] == '=') equals = true;
+                    from++;
+                }
+                const auto value = vpnfiTokenize(text.mid(from)).join(' ');
+                if (equals || !value.isEmpty()) argv += "--" + name + "=" + value;
+                // An empty argument keeps the walk from taking the next line as the value.
+                else if (vpnfiOcOptionHasValue(name)) argv += "--" + name + "=";
+                else if (vpnfiOcFlags.contains(name) || vpnfiOcIgnored.contains(name)) argv += "--" + name;
                 // A lone word that names no option is the bare server address.
-                else if (vpnfiOcOptionHasValue(tokens[0]) || vpnfiOcFlags.contains(tokens[0]) ||
-                         vpnfiOcIgnored.contains(tokens[0])) argv += "--" + tokens[0];
-                else argv += tokens[0];
+                else argv += name;
             }
         }
         if (argv.isEmpty()) {

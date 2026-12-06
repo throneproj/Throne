@@ -147,7 +147,7 @@ QString QStringList2Command(const QStringList &list) {
 }
 
 QString GetQueryValue(const QUrlQuery &q, const QString &key, const QString &def) {
-    auto a = q.queryItemValue(key);
+    auto a = q.queryItemValue(key, QUrl::FullyDecoded);
     if (a.isEmpty()) {
         return def;
     }
@@ -377,10 +377,7 @@ QString ShortDisplayName(const QString &name, int maxGraphemes) {
 }
 
 bool IsIpAddress(const QString &str) {
-    auto address = QHostAddress(str);
-    if (address.protocol() == QAbstractSocket::IPv4Protocol || address.protocol() == QAbstractSocket::IPv6Protocol)
-        return true;
-    return false;
+    return IsIpAddressV4(str) || IsIpAddressV6(str);
 }
 
 bool IsIpAddressV4(const QString &str) {
@@ -388,7 +385,11 @@ bool IsIpAddressV4(const QString &str) {
 }
 
 bool IsIpAddressV6(const QString &str) {
-    return (QHostAddress(str).protocol() == QAbstractSocket::IPv6Protocol);
+    // A bracketed literal counts too; QHostAddress refuses the brackets.
+    auto text = QStringView(str);
+    if (text.startsWith(u'[')) text = text.mid(1);
+    if (text.endsWith(u']')) text.chop(1);
+    return (QHostAddress(text.toString()).protocol() == QAbstractSocket::IPv6Protocol);
 }
 
 QString DisplayTime(long long time, int formatType) {

@@ -57,13 +57,13 @@ namespace Configs {
         uuid = url.userName();
         if (server_port == 0) server_port = 443;
 
-        flow = vlessImportFlow(query.queryItemValue("flow"));
+        flow = vlessImportFlow(query.queryItemValue("flow", QUrl::FullyDecoded));
 
         transport->ParseFromLink(link);
 
         tls->ParseFromLink(link);
 
-        const auto packetEncoding = query.queryItemValue("packetEncoding");
+        const auto packetEncoding = query.queryItemValue("packetEncoding", QUrl::FullyDecoded);
         packet_encoding = packetEncoding.isEmpty() ? QStringLiteral("xudp") : vlessImportPacketEncoding(packetEncoding);
 
         multiplex->ParseFromLink(link);
@@ -113,16 +113,16 @@ namespace Configs {
         url.setUserName(uuid);
         url.setHost(server);
         url.setPort(server_port);
-        if (!name.isEmpty()) url.setFragment(name);
+        if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
         query.addQueryItem("encryption", "none");
-        if (!flow.isEmpty()) query.addQueryItem("flow", flow);
+        if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, tls->ExportToLink());
         mergeUrlQuery(query, transport->ExportToLink(tls->enabled));
         mergeUrlQuery(query, multiplex->ExportToLink());
         
-        query.addQueryItem("packetEncoding", packet_encoding.isEmpty() ? "none" : packet_encoding);
+        query.addQueryItem("packetEncoding", packet_encoding.isEmpty() ? "none" : queryText(packet_encoding));
         mergeUrlQuery(query, outbound::ExportToLink());
         
         if (!query.isEmpty()) url.setQuery(query);

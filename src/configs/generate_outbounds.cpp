@@ -456,6 +456,10 @@ namespace Configs {
                     entIDs.append(ctx.ent->id);
                 }
                 if (group->front_proxy_id >= 0) entIDs.append(group->front_proxy_id);
+                if (entIDs.isEmpty()) {
+                    ctx.error = QObject::tr("The chain has no hops");
+                    return;
+                }
                 if (warpWrap) {
                     entIDs.prepend(warpProfileID);
                 }

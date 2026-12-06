@@ -900,13 +900,17 @@ namespace Configs {
             QJsonObject obj;
             obj["action"] = "reject";
             QJsonArray jarray;
-            jarray.append("throne-adblocksingbox");
+            jarray.append(adblockRuleSetTag);
             obj["rule_set"] = jarray;
             return obj;
         };
         for (qsizetype index = 0; index < Rules.size(); index++) {
             const auto &item = Rules.at(index);
             if (item->disabled || (item->type != custom && item->isEmpty())) continue;
+            if (item->build_skips()) {
+                MW_show_log("Skipping rule \"" + RuleLabel(index) + "\" of routing profile \"" + name + "\": it has no match conditions");
+                continue;
+            }
             auto outboundTag = QString();
             if (outboundMap.contains(item->outboundID)) outboundTag = outboundMap[item->outboundID];
             // an endpoint that left the list has no tag to gate on; skip instead of aborting the build
@@ -1001,37 +1005,62 @@ namespace Configs {
         return res;
     }
 
-    std::shared_ptr<QStringList> RouteProfile::get_used_rule_sets() {
-        auto res = std::make_shared<QStringList>();
-        for (const auto& item: Rules) {
-            if (item->disabled) continue;
-            for (const auto& ruleItem: item->rule_set) {
-                res->push_back(ruleItem);
-            }
+    QString RouteProfile::RuleLabel(qsizetype index) const {
+        const QString& ruleName = Rules.at(index)->name;
+        return ruleName.trimmed().isEmpty() ? "#" + QString::number(index + 1) : ruleName;
+    }
+
+    static void addPrefixedSites(QStringList& out, const QString& prefix, const QStringList& values) {
+        for (const auto& value: values) {
+            if (const QString v = value.trimmed(); !v.isEmpty()) out << prefix + v;
         }
+    }
+
+    static QStringList routeRuleSites(const RouteRule& rule) {
+        QStringList res;
+        for (const auto& entry: rule.rule_set) {
+            if (const QString e = entry.trimmed(); e.startsWith("geosite-")) res << "ruleset:" + e;
+        }
+        addPrefixedSites(res, "domain:", rule.domain);
+        addPrefixedSites(res, "suffix:", rule.domain_suffix);
+        addPrefixedSites(res, "keyword:", rule.domain_keyword);
+        addPrefixedSites(res, "regex:", rule.domain_regex);
         return res;
+    }
+
+    // The Wi-Fi keys of a rule, which a DNS rule takes too.
+    static QJsonObject routeRuleNetworkConditions(const RouteRule& rule) {
+        QJsonObject obj;
+        const auto put = [&obj](const QString& key, const QStringList& values) {
+            QJsonArray arr;
+            for (const auto& value: values) {
+                if (const QString v = value.trimmed(); !v.isEmpty()) arr << v;
+            }
+            if (!arr.isEmpty()) obj[key] = arr;
+        };
+        put("wifi_ssid", rule.wifi_ssid);
+        put("wifi_bssid", rule.wifi_bssid);
+        return obj;
+    }
+
+    static bool routeRuleMatchesByApp(const RouteRule& rule) {
+        const auto any = [](const QStringList& values) {
+            return std::any_of(values.cbegin(), values.cend(), [](const QString& v) { return !v.trimmed().isEmpty(); });
+        };
+        return any(rule.process_name) || any(rule.process_path) || any(rule.process_path_regex) || any(rule.package_name);
+    }
+
+    // A DNS rule sees only the query and a Tun route holds for every process: an inverted rule's values are what it does
+    // NOT match, and neither can see the app or the network behind the later connection.
+    static bool routeRuleUnconditional(const RouteRule& rule) {
+        return !rule.invert && !routeRuleMatchesByApp(rule) && routeRuleNetworkConditions(rule).isEmpty();
     }
 
     QStringList RouteProfile::get_direct_sites() {
         auto res = QStringList();
         for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == directID && item->action == "route") {
-                for (const auto& rset: item->rule_set) {
-                    if (rset.startsWith("geosite-")) res << QString("ruleset:" + rset);
-                }
-                for (const auto& domain: item->domain) {
-                    res << QString("domain:" + domain);
-                }
-                for (const auto& suffix: item->domain_suffix) {
-                    res << QString("suffix:" + suffix);
-                }
-                for (const auto& keyword: item->domain_keyword) {
-                    res << QString("keyword:" + keyword);
-                }
-                for (const auto& regex: item->domain_regex) {
-                    res << QString("regex:" + regex);
-                }
-            }
+            if (!item->disabled && item->outboundID == directID && item->action == "route" && routeRuleUnconditional(*item))
+                res << routeRuleSites(*item);
         }
         return res;
     }
@@ -1039,23 +1068,20 @@ namespace Configs {
     QStringList RouteProfile::get_proxy_sites() {
         auto res = QStringList();
         for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == proxyID && item->action == "route") {
-                for (const auto& rset: item->rule_set) {
-                    if (rset.startsWith("geosite-")) res << QString("ruleset:" + rset);
-                }
-                for (const auto& domain: item->domain) {
-                    res << QString("domain:" + domain);
-                }
-                for (const auto& suffix: item->domain_suffix) {
-                    res << QString("suffix:" + suffix);
-                }
-                for (const auto& keyword: item->domain_keyword) {
-                    res << QString("keyword:" + keyword);
-                }
-                for (const auto& regex: item->domain_regex) {
-                    res << QString("regex:" + regex);
-                }
-            }
+            if (!item->disabled && item->outboundID == proxyID && item->action == "route" && routeRuleUnconditional(*item))
+                res << routeRuleSites(*item);
+        }
+        return res;
+    }
+
+    QList<RouteProfile::ConditionalSites> RouteProfile::get_conditional_sites() {
+        QList<ConditionalSites> res;
+        for (const auto& item: Rules) {
+            if (item->disabled || (item->outboundID != directID && item->outboundID != proxyID)) continue;
+            if (item->action != "route" || item->invert || routeRuleMatchesByApp(*item)) continue;
+            const auto conditions = routeRuleNetworkConditions(*item);
+            if (conditions.isEmpty()) continue;
+            if (const auto sites = routeRuleSites(*item); !sites.isEmpty()) res << ConditionalSites{item->outboundID, conditions, sites};
         }
         return res;
     }
@@ -1064,13 +1090,11 @@ namespace Configs {
     {
         auto res = QStringList();
         for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == directID && item->action == "route") {
-                for (const auto& rset: item->rule_set) {
-                    if (rset.startsWith("geoip-")) res << QString("ruleset:" + rset);
+            if (!item->disabled && item->outboundID == directID && item->action == "route" && routeRuleUnconditional(*item)) {
+                for (const auto& entry: item->rule_set) {
+                    if (const QString e = entry.trimmed(); e.startsWith("geoip-")) res << "ruleset:" + e;
                 }
-                for (const auto& domain: item->ip_cidr) {
-                    res << QString("ip:" + domain);
-                }
+                addPrefixedSites(res, "ip:", item->ip_cidr);
             }
         }
         return res;

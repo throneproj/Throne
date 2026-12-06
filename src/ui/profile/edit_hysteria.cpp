@@ -122,7 +122,7 @@ void EditHysteria::bindValidation(Validation::Form &form) {
 
     form.bind(ui->server_ports, Rules::List(Split::Comma, Configs::Checks::HysteriaPortItem), this);
     form.bind(ui->server_ports, Rules::List(Split::Comma, Configs::Checks::HysteriaPortItemOrder), this).warning();
-    const auto hopInterval = Rules::AllOf({Rules::Duration(), [this](const QString &text) {
+    const auto hopInterval = Rules::AllOf({Configs::Checks::HysteriaHopInterval, [this](const QString &text) {
         return Configs::Checks::HysteriaHopMinimum(hopping(), text);
     }});
     const auto hopMaximum = [this] {
@@ -130,7 +130,7 @@ void EditHysteria::bindValidation(Validation::Form &form) {
         return Configs::Checks::HysteriaHopMaximum(hopping(), ui->hop_interval->text(), ui->hop_interval_max->text());
     };
     form.bind(ui->hop_interval, hopInterval, this);
-    form.bind(ui->hop_interval_max, Rules::Duration(), this);
+    form.bind(ui->hop_interval_max, Configs::Checks::HysteriaHopInterval, this);
     form.addRule({ui->hop_interval_max, ui->hop_interval}, hopMaximum, this);
     form.addRule({ui->hop_interval_max, ui->hop_interval}, [this] {
         if (!isV2()) return QString();
@@ -170,7 +170,7 @@ void EditHysteria::bindValidation(Validation::Form &form) {
 
     Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box, {
         Disclosure::FieldCheck(ui->hop_interval, hopInterval),
-        Disclosure::FieldCheck(ui->hop_interval_max, Rules::Duration()),
+        Disclosure::FieldCheck(ui->hop_interval_max, Configs::Checks::HysteriaHopInterval),
         {ui->hop_interval_max, hopMaximum},
         Disclosure::FieldCheck(ui->min_packet_size, packetSize),
         Disclosure::FieldCheck(ui->max_packet_size, packetSize),

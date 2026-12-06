@@ -2,8 +2,10 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include "include/database/entities/RouteRule.h"
 #include "include/configs/ProcessRules.h"
+#include "include/configs/common/utils.h"
 
 
 #include "include/database/ProfilesRepo.h"
@@ -13,6 +15,7 @@
 #include <srslist.h>
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 
 namespace Configs {
@@ -44,6 +47,72 @@ namespace Configs {
     static bool isValidStrArray(const QStringList& arr) {
         return std::ranges::any_of(arr,
                                    [](const QString& item) { return !QStringView(item).trimmed().isEmpty(); });
+    }
+
+    namespace {
+        struct RuleSetUrl {
+            QString scheme;
+            QString host;
+            QString path;
+        };
+
+        // The same pattern as Android's UrlText, so both apps take the same entries for URLs and tag them alike.
+        std::optional<RuleSetUrl> parseRuleSetUrl(const QString& text) {
+            static const QRegularExpression pattern(QStringLiteral("^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)"));
+            const auto match = pattern.match(text);
+            if (!match.hasMatch()) return std::nullopt;
+            QString authority = match.captured(2);
+            authority = authority.mid(authority.lastIndexOf(u'@') + 1);
+            const QString host = authority.startsWith(u'[') ? authority.left(authority.indexOf(u']')) + u']'
+                                                            : authority.left(authority.indexOf(u':'));
+            return RuleSetUrl{match.captured(1).toLower(), host.toLower(), match.captured(3)};
+        }
+
+        QString ruleSetFileName(const RuleSetUrl& url) {
+            return PercentDecodeLenient(url.path.mid(url.path.lastIndexOf(u'/') + 1));
+        }
+
+        // java.util.zip.CRC32 on Android.
+        quint32 ruleSetCrc32(const QByteArray& bytes) {
+            quint32 crc = 0xFFFFFFFFu;
+            for (const char byte : bytes) {
+                crc ^= static_cast<quint8>(byte);
+                for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+            }
+            return ~crc;
+        }
+    }
+
+    QString rule_set_url_format(const QString& entry) {
+        const auto url = parseRuleSetUrl(entry.trimmed());
+        if (!url) return {};
+        const QString name = ruleSetFileName(*url);
+        if (name.contains(QStringLiteral(".srs"))) return QStringLiteral("binary");
+        if (name.endsWith(QStringLiteral(".json"), Qt::CaseInsensitive)) return QStringLiteral("source");
+        return {};
+    }
+
+    bool is_rule_set_url(const QString& entry) {
+        const auto url = parseRuleSetUrl(entry.trimmed());
+        if (!url || (url->scheme != QStringLiteral("http") && url->scheme != QStringLiteral("https"))) return false;
+        return !rule_set_url_format(entry).isEmpty();
+    }
+
+    QString get_rule_set_name(const QString& entry) {
+        const QString text = entry.trimmed();
+        if (!is_rule_set_url(text)) return text;
+        QString name = ruleSetFileName(*parseRuleSetUrl(text));
+        name.replace(QStringLiteral(".srs"), QStringLiteral("-srs")).replace(QStringLiteral(".json"), QStringLiteral("-json"), Qt::CaseInsensitive);
+        return name + u'-' + QString::number(ruleSetCrc32(text.toUtf8()), 16).rightJustified(8, u'0');
+    }
+
+    QString rule_set_list_url(const QString& name) {
+        const QByteArray utf8 = name.toUtf8();
+        const std::string_view key(utf8.constData(), static_cast<size_t>(utf8.size()));
+        const auto it = std::lower_bound(ruleSetList.begin(), ruleSetList.end(), key,
+                                         [](const auto& entry, std::string_view k) { return entry.first < k; });
+        if (it == ruleSetList.end() || it->first != key) return {};
+        return QString::fromUtf8(it->second.data(), static_cast<qsizetype>(it->second.size()));
     }
 
     namespace {
@@ -324,21 +393,6 @@ namespace Configs {
             return colon > 0 && text.indexOf(u':') == colon && routeRuleDigits(QStringView(text).mid(colon + 1));
         }
 
-        bool routeRuleKnownRuleSet(const QString& name) {
-            const QByteArray utf8 = name.toUtf8();
-            const std::string_view key(utf8.constData(), static_cast<size_t>(utf8.size()));
-            const auto it = std::lower_bound(ruleSetList.begin(), ruleSetList.end(), key,
-                                             [](const auto& entry, std::string_view k) { return entry.first < k; });
-            return it != ruleSetList.end() && it->first == key;
-        }
-
-        // The build downloads any URL naming a .srs or .json file; only http(s) ones can succeed.
-        bool routeRuleRuleSetUrl(const QString& text) {
-            const QUrl url(text);
-            const QString scheme = url.scheme().toLower();
-            return (scheme == "http" || scheme == "https") && !url.host().isEmpty() && !rule_set_url_format(url).isEmpty();
-        }
-
         // Shared profiles travel between systems, so both path styles count.
         bool routeRuleAbsolutePath(const QString& text) {
             if (text.startsWith(u'/') || text.startsWith(u'\\')) return true;
@@ -428,8 +482,11 @@ namespace Configs {
             return {};
         }
 
+        // A built-in name, the adblock set included, or an http(s) URL of a .srs or .json file, the only download that can succeed.
         QString routeRuleRuleSetProblem(const QString& value, Validation::Severity*) {
-            if (routeRuleKnownRuleSet(value) || routeRuleRuleSetUrl(value)) return {};
+            const auto url = parseRuleSetUrl(value);
+            if (is_rule_set_url(value) && url && !url->host.isEmpty()) return {};
+            if (value == QLatin1String(adblockRuleSetTag) || !rule_set_list_url(value).isEmpty()) return {};
             return QCoreApplication::translate("Validation", "Unknown rule-set. Use a built-in name such as geosite-google, or an http(s) URL of a .srs or .json rule-set file.");
         }
 
@@ -615,6 +672,22 @@ namespace Configs {
         return false;
     }
 
+    namespace {
+        // The core refuses a route-options rule without one ("empty route option action").
+        bool routeRuleSetsRouteOption(const RouteRule& rule) {
+            return !rule.override_address.trimmed().isEmpty() || rule.override_port.trimmed().toInt() > 0 || rule.tls_fragment ||
+                   rule.tls_record_fragment || !rule.tls_spoof.trimmed().isEmpty();
+        }
+    }
+
+    bool RouteRule::build_skips() const {
+        if (type != custom) return false;
+        const QString act = effective_action();
+        if (act == "route" || act == "bypass" || act == "hijack-dns") return !has_match_conditions();
+        if (act == "route-options") return !has_match_conditions() && !routeRuleSetsRouteOption(*this);
+        return false;
+    }
+
     RuleIssue RouteRule::check_value(const QString& attr, const QString& raw) {
         const QString value = raw.trimmed();
         if (value.isEmpty()) return {};
@@ -657,10 +730,8 @@ namespace Configs {
                     QCoreApplication::translate("Validation", "A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both."),
                     "tls_fragment");
             }
-            const bool anyOption = !override_address.trimmed().isEmpty() || override_port.trimmed().toInt() > 0 || tls_fragment ||
-                                   tls_record_fragment || !tls_spoof.trimmed().isEmpty();
             // Without conditions either, FilterEmptyRules drops the rule at save.
-            if (!anyOption && has_match_conditions()) {
+            if (!routeRuleSetsRouteOption(*this) && has_match_conditions()) {
                 add(Severity::Error, "action",
                     QCoreApplication::translate("Validation", "A route-options rule must set at least one option: override_address, override_port, tls_fragment, tls_record_fragment or tls_spoof."));
             }
