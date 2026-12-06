@@ -14625,10 +14625,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>لا يمكن لعقدة تعلن عن نفسها كعقدة خروج أن تستخدم عقدة خروج أخرى؛ امسح عقدة الخروج أو ألغِ تحديد «الإعلان عن عقدة الخروج».</translation>
     </message>
     <message>
-        <source>The link sets neither security nor sni, so the profile connects without TLS, which most Trojan servers refuse.</source>
-        <translation>الرابط لا يضبط security ولا sni، لذلك سيتصل ملف التعريف بدون TLS، وهو ما ترفضه معظم خوادم Trojan.</translation>
-    </message>
-    <message>
         <source>Use 1 to 32 bytes in hex, optionally followed by /mask of the same length, for example a0b0/f0f0.</source>
         <translation>استخدم من 1 إلى 32 بايتًا بصيغة ست عشرية، ويمكن أن يتبعها /mask بالطول نفسه، مثل a0b0/f0f0.</translation>
     </message>
@@ -17148,7 +17144,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Then</source>
-        <translation>ثم</translation>
+        <translation>الإجراء</translation>
     </message>
     <message>
         <source>Open the Endpoints tab</source>
@@ -17442,7 +17438,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Then</source>
-        <translation>ثم</translation>
+        <translation>الإجراء</translation>
     </message>
     <message>
         <source>%1 list</source>
