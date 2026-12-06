@@ -214,6 +214,20 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &RouteItem::accept);
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &RouteItem::reject);
 
+    QWidget* lastFocus = ui->tabWidget->tabBar();
+    for (QWidget* page : {static_cast<QWidget*>(quickListsPage), static_cast<QWidget*>(rulesPage), static_cast<QWidget*>(dnsEditor)}) {
+        for (QWidget* child : page->findChildren<QWidget*>()) {
+            if (child->focusPolicy() != Qt::NoFocus) {
+                QWidget::setTabOrder(lastFocus, child);
+                lastFocus = child;
+            }
+        }
+    }
+    for (auto* btn : ui->buttonBox->findChildren<QAbstractButton*>()) {
+        QWidget::setTabOrder(lastFocus, btn);
+        lastFocus = btn;
+    }
+
     form->markAll();
 
     const auto *scr = screen() != nullptr ? screen() : QGuiApplication::primaryScreen();
