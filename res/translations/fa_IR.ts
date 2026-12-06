@@ -8224,6 +8224,18 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Remove</source>
         <translation>حذف</translation>
     </message>
+    <message>
+        <source>%1 (text)</source>
+        <translation>%1 (متن)</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>افزودن به %1</translation>
+    </message>
+    <message>
+        <source>Edit %1 as text</source>
+        <translation>ویرایش %1 به‌صورت متن</translation>
+    </message>
 </context>
 <context>
     <name>EndpointRulePanel</name>

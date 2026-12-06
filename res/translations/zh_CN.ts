@@ -16905,6 +16905,18 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Remove</source>
         <translation>删除</translation>
     </message>
+    <message>
+        <source>%1 (text)</source>
+        <translation>%1（文本）</translation>
+    </message>
+    <message>
+        <source>Add to %1</source>
+        <translation>添加到%1</translation>
+    </message>
+    <message>
+        <source>Edit %1 as text</source>
+        <translation>以文本编辑%1</translation>
+    </message>
 </context>
 <context>
     <name>EndpointRulePanel</name>
