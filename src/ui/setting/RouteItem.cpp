@@ -213,21 +213,14 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &RouteItem::accept);
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &RouteItem::reject);
 
-    QWidget* lastFocus = ui->tabWidget->tabBar();
-    for (QWidget* page : {static_cast<QWidget*>(quickListsPage), static_cast<QWidget*>(rulesPage), static_cast<QWidget*>(dnsEditor)}) {
-        for (QWidget* child : page->findChildren<QWidget*>()) {
-            if (child->focusPolicy() != Qt::NoFocus) {
-                QWidget::setTabOrder(lastFocus, child);
-                lastFocus = child;
-            }
-        }
-    }
-    for (auto* btn : ui->buttonBox->findChildren<QAbstractButton*>()) {
-        QWidget::setTabOrder(lastFocus, btn);
-        lastFocus = btn;
-    }
-
     form->markAll();
+
+    // The pages are built after setupUi, so their widgets joined the focus chain behind the buttons.
+    for (auto *button : ui->buttonBox->buttons()) {
+        QWidget *last = previousInFocusChain();
+        while (last != this && last->focusPolicy() == Qt::NoFocus) last = last->previousInFocusChain();
+        if (last != this && last != button) QWidget::setTabOrder(last, button);
+    }
 
     const auto *scr = screen() != nullptr ? screen() : QGuiApplication::primaryScreen();
     QSize size = QSize(1000, 680).expandedTo(sizeHint());
