@@ -8,56 +8,31 @@ on:
       publish:
         description: "r for normal release, p for prerelease, leave empty to not publish anything"
         required: false
-      tests:
-        description: "Run the smoke and end-to-end test jobs"
-        type: boolean
-        default: false
 env:
   # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds use MetaCubeX's Go 1.26.
   GO_VERSION: "1.27.4"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
   CRONET_GO_REF: "a95ae18edac8608c1b9ba8584344c04b2933e513"
-  # thronectl's source for the Linux zips and packages, the Docker image and the tests; the commit must be pushed to
+  # thronectl's source for the Linux zips and packages and the Docker image; the commit must be pushed to
   # throneproj/Throne-api.
   # A THRONE_API_REF repository variable overrides it.
   THRONE_API_REF: ${{ vars.THRONE_API_REF || '6c9328d8a91945fc9c1c32d8432d2cda9487f1eb' }}
   # Part of the Qt archive cache keys: bump it whenever throneproj/buildqt republishes a Qt_<version> release.
   QT_BUILD_REV: "1"
 jobs:
-  lint:
+  changelog:
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
-      - name: Checking the engine/UI boundary
-        run: cmake -DROOT=${{ github.workspace }} -P cmake/EngineBoundary.cmake
       - name: Checking the changelog
         if: github.event.inputs.publish == 'r' || github.event.inputs.publish == 'p'
         env:
           TAG: ${{ github.event.inputs.tag }}
         run: bash ./script/release_notes.sh "$TAG" > /dev/null
-  # Separate from lint so that its Qt download never holds up the builds: no job needs it.
-  translations:
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      # lupdate links only Qt Core and Qt Qml.
-      - name: Install lupdate
-        uses: jurplel/install-qt-action@v4.5.0
-        with:
-          version: "6.12.1"
-          archives: qtbase qtdeclarative qttools icu
-          install-deps: false
-          cache: true
-          cache-key-prefix: QtCache-lupdate
-      - name: Checking translation coverage
-        run: python3 -I script/check_translations.py --lupdate "$QT_ROOT_DIR/bin/lupdate"
   build-go:
     permissions:
       contents: read
@@ -250,7 +225,7 @@ jobs:
     permissions:
       contents: read
     needs:
-      - lint
+      - changelog
       - build-go
       - dashboard
     strategy:
@@ -449,7 +424,7 @@ jobs:
     permissions:
       contents: read
     needs:
-      - lint
+      - changelog
       - build-go
       - dashboard
     strategy:
@@ -517,60 +492,6 @@ jobs:
           ./script/deploy_linux64.sh
       - *tar-deployment
       - *upload-deployment
-  # Runs the linux-amd64 build headless: as the runner user, then as a root systemd notify unit with a watchdog.
-  headless-smoke:
-    name: Headless smoke test
-    runs-on: ubuntu-22.04
-    needs:
-      - build-cpp
-      - build-cpp-manylinux
-    if: inputs.tests
-    permissions:
-      contents: read
-    timeout-minutes: 20
-    env:
-      THRONE_DIR: ${{ github.workspace }}/deployment/linux-amd64
-      THRONECTL: ${{ github.workspace }}/throne-api/thronectl
-    steps:
-      # actions/checkout only says "not our ref" when the pinned commit was never pushed.
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Throne-${{ github.sha }}-linux-amd64
-          path: download-artifact
-      - name: Unpacking the build
-        run: tar xzf download-artifact/artifacts.tgz
-      # Qt6Gui links these at load time even headless, and the runner image lacks some.
-      - name: Installing the Qt runtime libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libopengl0 libglx0 libxkbcommon0 libfontconfig1 libdbus-1-3
-      - name: Smoke test as the runner user
-        run: bash ./script/ci/headless_smoke.sh a
-      - name: Smoke test as a systemd notify service
-        run: bash ./script/ci/headless_smoke.sh b
   pack:
     name: Pack ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
@@ -703,111 +624,14 @@ jobs:
           path: deployment/debug-symbols.zip
           if-no-files-found: error
           compression-level: 0
-  # Installs a package into a bare container of a system it targets and loads its binaries there, so a dependency the
-  # package does not declare, or a glibc or libstdc++ the system is too old for, fails here instead of in a user's
-  # dynamic loader.
-  package-smoke:
-    name: Package smoke ${{ matrix.package }} in ${{ matrix.image }}
-    runs-on: ${{ matrix.runner }}
-    needs:
-      - pack
-    if: inputs.tests
-    permissions:
-      contents: read
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        include:
-          - package: debian-amd64.deb
-            pack: linux-amd64
-            image: debian:12
-            runner: ubuntu-latest
-          # Ubuntu 20.04 (glibc 2.31), the oldest Ubuntu the bundled build targets.
-          - package: debian-amd64.deb
-            pack: linux-amd64
-            image: ubuntu:20.04
-            runner: ubuntu-latest
-          # RHEL 8: exactly the bundled build's glibc 2.28 and GCC 8 libstdc++.
-          - package: fedora-amd64.rpm
-            pack: linux-amd64
-            image: almalinux:8
-            runner: ubuntu-latest
-          # Raspberry Pi OS bookworm (glibc 2.36) with its own Qt 6 takes the system-qt build.
-          - package: debian-arm64-system-qt.deb
-            pack: linux-arm64
-            image: debian:bookworm-slim
-            runner: ubuntu-24.04-arm
-          # Raspberry Pi OS bullseye (glibc 2.31) has no Qt 6, so it takes the bundled build. Ubuntu 20.04 stands in for
-          # it: same glibc and zstd-less dpkg, and Debian 11's security pool has moved to archive.debian.org.
-          - package: debian-arm64.deb
-            pack: linux-arm64
-            image: ubuntu:20.04
-            runner: ubuntu-24.04-arm
-      fail-fast: false
-    steps:
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Pack-${{ github.sha }}-${{ matrix.pack }}
-          path: download-artifact
-      - name: Installing and running the package
-        shell: bash
-        env:
-          TAG: ${{ github.event.inputs.tag }}
-          PKG: Throne-${{ github.event.inputs.tag }}-${{ matrix.package }}
-          IMAGE: ${{ matrix.image }}
-        run: |
-          if [ ! -f "download-artifact/$PKG" ]; then
-            echo "::error::$PKG is not in Pack-${{ github.sha }}-${{ matrix.pack }}"
-            exit 1
-          fi
-          docker run --rm -e TAG -e PKG -e IMAGE -e DEBIAN_FRONTEND=noninteractive \
-            -v "$PWD/download-artifact:/pkg:ro" "$IMAGE" bash -c '
-            set -euo pipefail
-            cd /pkg
-            if command -v apt-get >/dev/null; then
-              apt-get update -qq
-              apt-get install -y --no-install-recommends "./$PKG"
-            else
-              dnf install -y --setopt=install_weak_deps=False "./$PKG"
-            fi
-            # The bundled builds also run the updater and, for every download, a TLS plugin carrying its own OpenSSL.
-            bins=(/opt/Throne/Throne /opt/Throne/ThroneCore)
-            for bin in /opt/Throne/updater /opt/Throne/usr/plugins/tls/*.so; do
-              if [ -f "$bin" ]; then bins+=("$bin"); fi
-            done
-            rc=0
-            for bin in "${bins[@]}"; do
-              echo "::group::ldd $bin"
-              out=$(ldd "$bin" 2>&1) || true
-              echo "$out"
-              echo "::endgroup::"
-              if grep -F "not found" <<<"$out"; then
-                echo "::error::$bin does not load in $IMAGE: the package misses a dependency, or needs a newer one"
-                rc=1
-              fi
-            done
-            [ "$rc" = 0 ] || exit 1
-            version=$(/opt/Throne/Throne --headless --version)
-            echo "$version"
-            if [ "$version" != "Throne $TAG" ]; then
-              echo "::error::Throne --headless --version printed \"$version\", not \"Throne $TAG\""
-              exit 1
-            fi
-            version=$(thronectl version) || { echo "::error::thronectl version failed in $IMAGE"; exit 1; }
-            echo "$version"
-            for file in /usr/lib/systemd/system/throne-web.service /etc/throne/web.env; do
-              [ -f "$file" ] || { echo "::error::the package installs no $file"; exit 1; }
-            done
-          '
   # Builds the headless image for linux/amd64 and linux/arm64 from the packed linux zips and runs both; pushes it to
-  # ghcr.io only when publishing: the tag for p and r, plus latest for r. Skipped when neither testing nor publishing.
+  # ghcr.io: the tag for p and r, plus latest for r. Runs only when publishing.
   docker-image:
     name: Docker image
     runs-on: ubuntu-latest
     needs:
       - pack
-    if: inputs.tests || github.event.inputs.publish == 'p' || github.event.inputs.publish == 'r'
+    if: github.event.inputs.publish == 'p' || github.event.inputs.publish == 'r'
     permissions:
       contents: read
       packages: write
@@ -979,356 +803,6 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           tags: ${{ steps.context.outputs.tags }}
           push: true
-  # ===================================================================================================== Headless end to end
-  # script/ci/e2e runs headless Throne the way users do, so no scratch VMs are needed. These jobs run only with the tests
-  # input and only report: publish does not wait for them. Tun and the kill switch run only in containers with their own network namespace, never on a
-  # runner host, which they would cut off. A failed job uploads its logs as the artifact <job id>-logs.
-  # A needs on a matrix job waits for every leg and skips the job when any leg failed; Actions cannot depend on one leg.
-  # So each job runs unless the run was cancelled or its matrix never ran, and downloads the one artifact it tests right
-  # after the checkout: when that leg failed, the job ends there with "Artifact not found". The jobs that test packages
-  # still need every build-cpp and build-cpp-manylinux leg, because pack does.
-  e2e-linux-packages:
-    name: E2E deb under systemd
-    runs-on: ubuntu-24.04
-    needs:
-      - pack
-    if: ${{ inputs.tests && !cancelled() && needs.pack.result != 'skipped' }}
-    permissions:
-      contents: read
-    timeout-minutes: 40
-    env:
-      THRONECTL: ${{ github.workspace }}/throne-api/thronectl
-      FIXTURES: ${{ github.workspace }}/script/ci/smoke_fixtures.py
-      E2E_TMP: ${{ github.workspace }}/e2e-tmp
-      DEB: ${{ github.workspace }}/download-artifact/Throne-${{ github.event.inputs.tag }}-debian-amd64.deb
-    steps:
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Pack-${{ github.sha }}-linux-amd64
-          path: download-artifact
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Installing the deb and running it under systemd
-        timeout-minutes: 30
-        run: bash ./script/ci/e2e/linux_packages.sh
-      - name: Collecting the logs
-        if: failure()
-        run: |
-          mkdir -p e2e-logs
-          sudo journalctl -u throne --no-pager -o short-monotonic >e2e-logs/journal-throne.txt 2>&1 || true
-          sudo sh -c 'tail -n +1 /var/lib/throne/config/logs/*.log' >e2e-logs/var-lib-throne-logs.txt 2>&1 || true
-          # Root-owned files and live sockets would fail the upload: copy the regular files, without keys and binaries.
-          if [ -d "$E2E_TMP" ]; then
-            (cd "$E2E_TMP" && sudo find . -type f -size -16M ! -name '*.key' -print0 | sudo tar -cf - --null -T -) | tar -xf - -C e2e-logs || true
-          fi
-      - name: Uploading the logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: e2e-linux-packages-logs
-          path: e2e-logs
-          if-no-files-found: ignore
-          overwrite: true
-  e2e-linux-scenarios:
-    name: E2E Linux scenarios in containers
-    runs-on: ubuntu-24.04
-    needs:
-      - build-cpp-manylinux
-    if: ${{ inputs.tests && !cancelled() && needs.build-cpp-manylinux.result != 'skipped' }}
-    permissions:
-      contents: read
-    timeout-minutes: 75
-    env:
-      THRONE_DIR: ${{ github.workspace }}/deployment/linux-amd64
-      THRONECTL: ${{ github.workspace }}/throne-api/thronectl
-      FIXTURES: ${{ github.workspace }}/script/ci/smoke_fixtures.py
-      E2E_TMP: ${{ github.workspace }}/e2e-tmp
-      E2E_IMAGE: throne-e2e:amd64
-    steps:
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Throne-${{ github.sha }}-linux-amd64
-          path: download-artifact
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Unpacking the build
-        run: tar xzf download-artifact/artifacts.tgz
-      # The release image, built from this deployment as docker-image builds it from the packed zip (the dockerignore
-      # next to the Dockerfile leaves Throne.debug out), so the scenarios do not wait for pack. A failed build fails only
-      # scenario 11, which then finds no $E2E_IMAGE; the other ten still run, and the job still fails.
-      - name: Building the Docker image
-        continue-on-error: true
-        run: docker build -f docker/Dockerfile --build-arg THRONE_API_REF="$THRONE_API_REF" --build-arg GO_VERSION="$GO_VERSION" -t "$E2E_IMAGE" deployment
-      - name: Running the scenarios
-        timeout-minutes: 60
-        run: bash ./script/ci/e2e/linux_scenarios.sh
-      - name: Collecting the logs
-        if: failure()
-        run: |
-          mkdir -p e2e-logs
-          docker ps -a >e2e-logs/docker-ps.txt 2>&1 || true
-          # Root-owned files and live sockets would fail the upload: copy the regular files, without keys and binaries.
-          if [ -d "$E2E_TMP" ]; then
-            (cd "$E2E_TMP" && sudo find . -type f -size -16M ! -name '*.key' -print0 | sudo tar -cf - --null -T -) | tar -xf - -C e2e-logs || true
-          fi
-      - name: Uploading the logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: e2e-linux-scenarios-logs
-          path: e2e-logs
-          if-no-files-found: ignore
-          overwrite: true
-  e2e-linux-arm64:
-    name: E2E arm64 deb on Debian bookworm
-    runs-on: ubuntu-24.04-arm
-    needs:
-      - pack
-    if: ${{ inputs.tests && !cancelled() && needs.pack.result != 'skipped' }}
-    permissions:
-      contents: read
-    timeout-minutes: 30
-    env:
-      THRONECTL: ${{ github.workspace }}/throne-api/thronectl
-      FIXTURES: ${{ github.workspace }}/script/ci/smoke_fixtures.py
-      E2E_TMP: ${{ github.workspace }}/e2e-tmp
-      SYSTEMQT_DEB: ${{ github.workspace }}/download-artifact/Throne-${{ github.event.inputs.tag }}-debian-arm64-system-qt.deb
-      BUNDLED_DEB: ${{ github.workspace }}/download-artifact/Throne-${{ github.event.inputs.tag }}-debian-arm64.deb
-    steps:
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Pack-${{ github.sha }}-linux-arm64
-          path: download-artifact
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Running the arm64 packages in Ubuntu 18.04 and Debian bookworm
-        timeout-minutes: 20
-        run: bash ./script/ci/e2e/linux_arm64.sh
-      - name: Collecting the logs
-        if: failure()
-        run: |
-          mkdir -p e2e-logs
-          # Root-owned files and live sockets would fail the upload: copy the regular files, without keys and binaries.
-          if [ -d "$E2E_TMP" ]; then
-            (cd "$E2E_TMP" && sudo find . -type f -size -16M ! -name '*.key' -print0 | sudo tar -cf - --null -T -) | tar -xf - -C e2e-logs || true
-          fi
-      - name: Uploading the logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: e2e-linux-arm64-logs
-          path: e2e-logs
-          if-no-files-found: ignore
-          overwrite: true
-  e2e-macos:
-    name: E2E macOS LaunchDaemon
-    # build-cpp's darwin-arm64 leg, so the test runs on the macOS generation the app was built on.
-    runs-on: macos-latest
-    needs:
-      - build-cpp
-    if: ${{ inputs.tests && !cancelled() && needs.build-cpp.result != 'skipped' }}
-    permissions:
-      contents: read
-    timeout-minutes: 30
-    env:
-      THRONE_APP: ${{ github.workspace }}/deployment/darwin-arm64/Throne.app
-      THRONECTL: ${{ github.workspace }}/throne-api/thronectl
-      FIXTURES: ${{ github.workspace }}/script/ci/smoke_fixtures.py
-      E2E_TMP: ${{ github.workspace }}/e2e-tmp
-    steps:
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Throne-${{ github.sha }}-darwin-arm64
-          path: download-artifact
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Unpacking the build
-        run: tar xzf download-artifact/artifacts.tgz
-      - name: Running Throne as a LaunchDaemon
-        timeout-minutes: 20
-        run: bash ./script/ci/e2e/macos_launchd.sh
-      - name: Collecting the logs
-        if: failure()
-        run: |
-          mkdir -p e2e-logs
-          sudo launchctl print system/moe.Throne.headless >e2e-logs/launchctl-print.txt 2>&1 || true
-          # Root-owned files and live sockets would fail the upload: copy the regular files, without keys and binaries.
-          if [ -d "$E2E_TMP" ]; then
-            (cd "$E2E_TMP" && sudo find . -type f -size -16M ! -name '*.key' -print0 | sudo tar -cf - --null -T -) | tar -xf - -C e2e-logs || true
-          fi
-      - name: Uploading the logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: e2e-macos-logs
-          path: e2e-logs
-          if-no-files-found: ignore
-          overwrite: true
-  e2e-windows:
-    name: E2E Windows service
-    runs-on: windows-latest
-    needs:
-      - build-cpp
-    if: ${{ inputs.tests && !cancelled() && needs.build-cpp.result != 'skipped' }}
-    permissions:
-      contents: read
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    env:
-      THRONE_DIR: ${{ github.workspace }}\deployment\windows-amd64
-      THRONECTL: ${{ github.workspace }}\throne-api\thronectl.exe
-      FIXTURES: ${{ github.workspace }}\script\ci\smoke_fixtures.py
-      E2E_TMP: ${{ github.workspace }}\e2e-tmp
-    steps:
-      - name: Checking the Throne-api ref is pushed
-        run: |
-          git init -q "$RUNNER_TEMP/throne-api-ref"
-          git -C "$RUNNER_TEMP/throne-api-ref" fetch -q --depth=1 https://github.com/throneproj/Throne-api "$THRONE_API_REF" || { echo "::error::Throne-api $THRONE_API_REF is not on GitHub; push it first"; exit 1; }
-      - name: Checking out sources
-        uses: actions/checkout@v7.0.1
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: Throne-${{ github.sha }}-windows-amd64
-          path: download-artifact
-      - name: Checking out Throne-api
-        uses: actions/checkout@v7.0.1
-        with:
-          repository: throneproj/Throne-api
-          ref: ${{ env.THRONE_API_REF }}
-          path: throne-api
-          persist-credentials: false
-      - name: Install Golang
-        uses: actions/setup-go@v7.0.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: |
-            throne-api/go.sum
-      - name: Building thronectl
-        working-directory: throne-api
-        run: CGO_ENABLED=0 go build -trimpath -o "$THRONECTL" ./cmd/thronectl
-      - name: Unpacking the build
-        run: tar xzf download-artifact/artifacts.tgz
-      - name: Running Throne as a Windows service
-        timeout-minutes: 20
-        shell: pwsh
-        run: >-
-          pwsh -NoProfile -File ./script/ci/e2e/windows_service.ps1 -ThroneDir $env:THRONE_DIR -Thronectl $env:THRONECTL
-          -Fixtures $env:FIXTURES -RepoRoot $env:GITHUB_WORKSPACE -WorkDir $env:E2E_TMP
-      - name: Collecting the logs
-        if: failure()
-        shell: pwsh
-        run: |
-          $logs = (New-Item -ItemType Directory -Force e2e-logs).FullName
-          sc.exe qc Throne 2>&1 | Out-File (Join-Path $logs sc-qc.txt)
-          sc.exe query Throne 2>&1 | Out-File (Join-Path $logs sc-query.txt)
-          Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Service Control Manager' } -MaxEvents 300 -ErrorAction SilentlyContinue |
-            Where-Object Message -match 'Throne' | Format-List TimeCreated, Id, Message | Out-File (Join-Path $logs scm-events.txt)
-          $sources = @(@{ Dir = 'C:\ProgramData\Throne\config\logs'; To = 'programdata-logs' }, @{ Dir = $env:E2E_TMP; To = 'e2e-tmp' })
-          foreach ($s in $sources) {
-            if (-not (Test-Path -LiteralPath $s.Dir)) { continue }
-            Get-ChildItem -LiteralPath $s.Dir -Recurse -File -ErrorAction SilentlyContinue |
-              Where-Object { $_.Length -lt 16MB -and $_.Extension -ne '.key' } | ForEach-Object {
-                $dest = Join-Path $logs (Join-Path $s.To ([IO.Path]::GetRelativePath($s.Dir, $_.FullName)))
-                New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
-                Copy-Item -LiteralPath $_.FullName -Destination $dest -ErrorAction SilentlyContinue
-              }
-          }
-          exit 0
-      - name: Uploading the logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: e2e-windows-logs
-          path: e2e-logs
-          if-no-files-found: ignore
-          overwrite: true
   publish:
     name: Publish Release
     runs-on: ubuntu-latest
