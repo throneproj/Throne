@@ -79,6 +79,19 @@ namespace Engine {
         // The running profile, through the running core's own proxy outbound.
         bool runCurrentServiceCheck(const std::function<void()>& onFinished = {}, bool interactive = true);
 
+        struct CompoundPlan {
+            bool url = true;
+            bool removeUnavailable = false;
+            bool services = false;
+            bool speed = true;
+            // A profile passes the service step only if it reaches every one of these.
+            QStringList serviceIds;
+        };
+
+        // Each step tests only the profiles the step before passed: URL test, then service check, then speed test.
+        bool runCompoundTests(const QList<int>& profileIDs, const CompoundPlan& plan, const std::function<void()>& onFinished = {},
+                              bool interactive = true);
+
         // Refused while another test runs. Saves nothing; onDone runs once, on a test thread.
         bool runChainStepTest(const QList<int>& hops, int gid, const std::function<void(const ChainStepReport&)>& onDone);
 
@@ -112,6 +125,14 @@ namespace Engine {
                              const std::function<void()>& onFinished, bool waitForSession = false, bool interactive = true,
                              const ResultHook& onResult = {});
 
+        // The passes run on a session's own thread with the session held; they return the tested ids by group.
+        QHash<int, QList<int>> latencyPass(LatencyKind kind, const QList<int>& profileIDs, const ResultHook& onResult);
+
+        void servicePass(const QList<int>& profileIDs, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
+                         const QStringList& only);
+
+        QHash<int, QList<int>> speedPass(const QList<int>& profileIDs);
+
         void runUrlProbe(const Target& target);
 
         void runIpProbe(const Target& target);
@@ -120,7 +141,8 @@ namespace Engine {
 
         bool runServiceSession(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive);
 
-        void runServiceProbe(const Target& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions);
+        void runServiceProbe(const Target& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
+                             const QStringList& only);
 
         void reportSessionBusy(bool interactive) const;
 

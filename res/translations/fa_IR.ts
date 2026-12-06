@@ -4922,6 +4922,34 @@ Error: %2</source>
             <numerusform>%n نمایه به دلیل در دسترس نبودن شبکه تست نشد.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Compound test</source>
+        <translation>تست ترکیبی</translation>
+    </message>
+    <message>
+        <source>Choose at least one service for the compound test&apos;s service check.</source>
+        <translation>برای بررسی سرویس‌ها در تست ترکیبی دست‌کم یک سرویس انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles passed the URL test.</source>
+        <translation>تست ترکیبی: %1 از %2 نمایه تست نشانی را گذراندند.</translation>
+    </message>
+    <message>
+        <source>Compound test: only the %1 fastest of %2 profiles go on to the service check.</source>
+        <translation>تست ترکیبی: فقط %1 نمایهٔ سریع‌تر از میان %2 نمایه به بررسی سرویس‌ها می‌روند.</translation>
+    </message>
+    <message>
+        <source>None of the compound test&apos;s services are in the current service list.</source>
+        <translation>هیچ‌یک از سرویس‌های تست ترکیبی در فهرست کنونی سرویس‌ها نیست.</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles reach the chosen services.</source>
+        <translation>تست ترکیبی: %1 از %2 نمایه به سرویس‌های انتخاب‌شده دسترسی دارند.</translation>
+    </message>
+    <message>
+        <source>Compound test finished!</source>
+        <translation>تست ترکیبی به پایان رسید!</translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
@@ -7280,6 +7308,45 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
+    <name>DialogCompoundTest</name>
+    <message>
+        <source>Compound test</source>
+        <translation>تست ترکیبی</translation>
+    </message>
+    <message>
+        <source>Each step tests only the profiles that passed the one before.</source>
+        <translation>هر مرحله فقط نمایه‌هایی را تست می‌کند که مرحلهٔ پیش را گذرانده‌اند.</translation>
+    </message>
+    <message>
+        <source>URL test</source>
+        <translation>تست نشانی</translation>
+    </message>
+    <message>
+        <source>Remove unavailable</source>
+        <translation>حذف موارد غیرقابل دسترس</translation>
+    </message>
+    <message>
+        <source>Deletes the profiles that fail the URL test.</source>
+        <translation>نمایه‌هایی را که تست نشانی را نگذرانند حذف می‌کند.</translation>
+    </message>
+    <message>
+        <source>Service check</source>
+        <translation>بررسی سرویس‌ها</translation>
+    </message>
+    <message>
+        <source>A profile passes only if it reaches every chosen service.</source>
+        <translation>نمایه‌ای می‌گذرد که به همهٔ سرویس‌های انتخاب‌شده دسترسی داشته باشد.</translation>
+    </message>
+    <message>
+        <source>Speed test</source>
+        <translation>تست سرعت</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>شروع</translation>
+    </message>
+</context>
+<context>
     <name>EditAutoSelector</name>
     <message>
         <source>%1 → %2</source>
@@ -7764,6 +7831,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>No services available</source>
         <translation>هیچ سرویسی در دسترس نیست</translation>
+    </message>
+    <message>
+        <source>Choose services</source>
+        <translation>انتخاب سرویس‌ها</translation>
     </message>
     <message>
         <source>AI</source>

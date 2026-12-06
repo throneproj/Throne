@@ -23,6 +23,7 @@
 #include <QThread>
 #include <QThreadPool>
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -139,6 +140,31 @@ namespace Engine {
             if (!reached->tryAcquire(1, kTestRunnerResultsWaitMs)) return;
             // What runs after a test may load a profile from the database instead of the identity map.
             Configs::dataManager->profilesRepo->WaitForWrites(kTestRunnerResultsWaitMs);
+        }
+
+        // The tested ids in groups that drop their unavailable profiles after a URL test.
+        QList<int> testRunnerAutoClearable(const QHash<int, QList<int>>& tested) {
+            QList<int> clearable;
+            for (auto it = tested.cbegin(); it != tested.cend(); ++it) {
+                const auto group = Configs::dataManager->groupsRepo->GetGroup(it.key());
+                if (group == nullptr || !group->auto_clear_unavailable) continue;
+                clearable << it.value();
+            }
+            return clearable;
+        }
+
+        void testRunnerClearUnavailable(const QList<int>& clearable) {
+            // Never with an empty list, which RemoveUnavailable reads as the whole current group.
+            if (clearable.isEmpty()) return;
+            MW_show_log("URL test finished, clearing unavailable profiles...");
+            runOnUiThread([clearable] {
+                ProfileService::RemoveUnavailable(clearable);
+            });
+        }
+
+        void testRunnerLogInconclusive(int inconclusive) {
+            if (inconclusive <= 0) return;
+            MW_show_log(MainWindowTr::tr("%n profile(s) could not be tested because the network was unavailable.", nullptr, inconclusive));
         }
 
         // A profile's new result fields, decided on a test thread and set on the main thread.
@@ -510,20 +536,20 @@ namespace Engine {
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::ExitIp);
     }
 
-    void TestRunner::runServiceProbe(const Target& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions) {
+    void TestRunner::runServiceProbe(const Target& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
+                                     const QStringList& only) {
         if (stopRequested_.load()) {
             MW_show_log(MainWindowTr::tr("Profile test aborted"));
             return;
         }
+        // An empty list would run every check.
+        if (only.isEmpty()) return;
 
         libcore::ServiceTestRequest req;
         testRunnerFillCommonTestReq(req, target);
         req.max_concurrency = kTestRunnerServiceConcurrency;
         req.test_timeout_ms = kTestRunnerServiceRequestTimeoutMs;
         req.checks = definitions->text.toStdString();
-        const auto only = ServiceChecks::Enabled(*definitions);
-        // Turned off mid-run: an empty list would run every check.
-        if (only.isEmpty()) return;
         for (const auto& id : only) req.only.push_back(id.toStdString());
         req.test_current = target.testCurrent;
 
@@ -679,7 +705,6 @@ namespace Engine {
                                      const std::function<void()>& onFinished, bool waitForSession, bool interactive,
                                      const ResultHook& onResult) {
         const bool isUrl = kind == LatencyKind::Url;
-        const auto panelKind = isUrl ? TestKind::Latency : TestKind::Ip;
         // Must fire on every exit path — a caller may be blocked on it.
         const auto finish = [onFinished] { if (onFinished) onFinished(); };
 
@@ -700,66 +725,8 @@ namespace Engine {
         stopRequested_.store(false);
         interactive_.store(interactive);
 
-        runOnNewThread([this, profileIDs, panelKind, isUrl, finish, onResult]() {
-            observer_->testPanelSeeded(panelKind, profileIDs.size(), profileIDs);
-            observer_->testViewChanged(true);
-
-            auto runBatch = [this, isUrl, &onResult](const QList<std::shared_ptr<Configs::Profile>>& profileSlice, const QList<int>& ids) {
-                // Per batch, not per probe: a batch's probes drain each other's results, and tags restart each batch.
-                sessionGen_.fetch_add(1);
-                auto buildObject = Configs::BuildTestConfig(profileSlice);
-                if (!buildObject->error.isEmpty()) {
-                    MW_show_log(MainWindowTr::tr("Failed to build test config for batch: ") + buildObject->error);
-                    return;
-                }
-
-                const int testCount = buildObject->fullConfigs.size() + (buildObject->outboundTags.empty() ? 0 : 1);
-                if (testCount == 0) return;
-
-                QSemaphore batchDone;
-                const auto probe = [this, isUrl, &batchDone](const Target& target) {
-                    pool_.start([this, isUrl, target, &batchDone] {
-                        const QSemaphoreReleaser releaser(batchDone);
-                        if (isUrl) runUrlProbe(target);
-                        else runIpProbe(target);
-                    });
-                };
-
-                for (const auto& entID : buildObject->fullConfigs.keys()) {
-                    Target target;
-                    target.coreConfig = buildObject->fullConfigs[entID];
-                    target.useDefaultOutbound = true;
-                    target.entID = entID;
-                    target.onResult = onResult;
-                    probe(target);
-                }
-                if (!buildObject->outboundTags.empty()) {
-                    Target target;
-                    target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
-                    target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, false) : "";
-                    target.xrayFullConfigs = buildObject->xrayFullConfigs;
-                    target.outboundTags = buildObject->outboundTags;
-                    target.tag2entID = buildObject->tag2entID;
-                    target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
-                    target.onResult = onResult;
-                    probe(target);
-                }
-                batchDone.acquire(testCount);
-
-                MW_show_log(isUrl ? "URL test for batch done." : "Exit IP test for batch done.");
-                runOnUiThread([=, this] {
-                    observer_->testedProfilesChanged(ids);
-                });
-            };
-
-            QHash<int, QList<int>> tested;
-            for (int i = 0; i < profileIDs.length(); i += kTestRunnerBatchSize) {
-                if (stopRequested_.load()) break;
-                const auto profileIDsSlice = profileIDs.mid(i, kTestRunnerBatchSize);
-                auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(profileIDsSlice);
-                for (const auto& profile : profiles) tested[profile->gid] << profile->id;
-                runBatch(profiles, profileIDsSlice);
-            }
+        runOnNewThread([this, kind, profileIDs, isUrl, finish, onResult]() {
+            const auto tested = latencyPass(kind, profileIDs, onResult);
             // Results are set on the main thread, and everything below reads them.
             testRunnerAwaitResults();
             // Once the run is over, so rows do not jump while results stream in.
@@ -768,33 +735,82 @@ namespace Engine {
             const int inconclusive = inconclusive_.exchange(0);
 
             // Read before unlocking: the next session resets stopRequested_. A hook means ranking, which never deletes members.
-            QList<int> clearable;
-            if (isUrl && !onResult && !stopRequested_.load()) {
-                for (auto it = tested.cbegin(); it != tested.cend(); ++it) {
-                    const auto group = Configs::dataManager->groupsRepo->GetGroup(it.key());
-                    if (group == nullptr || !group->auto_clear_unavailable) continue;
-                    clearable << it.value();
-                }
-            }
+            const auto clearable = isUrl && !onResult && !stopRequested_.load() ? testRunnerAutoClearable(tested) : QList<int>{};
 
             observer_->testPanelsCleared();
             observer_->testViewChanged(true);
             session_.unlock();
             finish();
 
-            // Never with an empty list, which RemoveUnavailable reads as the whole current group.
-            if (!clearable.isEmpty()) {
-                MW_show_log("URL test finished, clearing unavailable profiles...");
-                runOnUiThread([clearable] {
-                    ProfileService::RemoveUnavailable(clearable);
-                });
-            }
-            if (inconclusive > 0) {
-                MW_show_log(MainWindowTr::tr("%n profile(s) could not be tested because the network was unavailable.", nullptr, inconclusive));
-            }
+            testRunnerClearUnavailable(clearable);
+            testRunnerLogInconclusive(inconclusive);
             MW_show_log(isUrl ? MainWindowTr::tr("URL test finished!") : MainWindowTr::tr("Exit IP test finished!"));
         });
         return true;
+    }
+
+    QHash<int, QList<int>> TestRunner::latencyPass(LatencyKind kind, const QList<int>& profileIDs, const ResultHook& onResult) {
+        const bool isUrl = kind == LatencyKind::Url;
+        observer_->testPanelSeeded(isUrl ? TestKind::Latency : TestKind::Ip, profileIDs.size(), profileIDs);
+        observer_->testViewChanged(true);
+
+        auto runBatch = [this, isUrl, &onResult](const QList<std::shared_ptr<Configs::Profile>>& profileSlice, const QList<int>& ids) {
+            // Per batch, not per probe: a batch's probes drain each other's results, and tags restart each batch.
+            sessionGen_.fetch_add(1);
+            auto buildObject = Configs::BuildTestConfig(profileSlice);
+            if (!buildObject->error.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("Failed to build test config for batch: ") + buildObject->error);
+                return;
+            }
+
+            const int testCount = buildObject->fullConfigs.size() + (buildObject->outboundTags.empty() ? 0 : 1);
+            if (testCount == 0) return;
+
+            QSemaphore batchDone;
+            const auto probe = [this, isUrl, &batchDone](const Target& target) {
+                pool_.start([this, isUrl, target, &batchDone] {
+                    const QSemaphoreReleaser releaser(batchDone);
+                    if (isUrl) runUrlProbe(target);
+                    else runIpProbe(target);
+                });
+            };
+
+            for (const auto& entID : buildObject->fullConfigs.keys()) {
+                Target target;
+                target.coreConfig = buildObject->fullConfigs[entID];
+                target.useDefaultOutbound = true;
+                target.entID = entID;
+                target.onResult = onResult;
+                probe(target);
+            }
+            if (!buildObject->outboundTags.empty()) {
+                Target target;
+                target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
+                target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, false) : "";
+                target.xrayFullConfigs = buildObject->xrayFullConfigs;
+                target.outboundTags = buildObject->outboundTags;
+                target.tag2entID = buildObject->tag2entID;
+                target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
+                target.onResult = onResult;
+                probe(target);
+            }
+            batchDone.acquire(testCount);
+
+            MW_show_log(isUrl ? "URL test for batch done." : "Exit IP test for batch done.");
+            runOnUiThread([=, this] {
+                observer_->testedProfilesChanged(ids);
+            });
+        };
+
+        QHash<int, QList<int>> tested;
+        for (int i = 0; i < profileIDs.length(); i += kTestRunnerBatchSize) {
+            if (stopRequested_.load()) break;
+            const auto profileIDsSlice = profileIDs.mid(i, kTestRunnerBatchSize);
+            auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(profileIDsSlice);
+            for (const auto& profile : profiles) tested[profile->gid] << profile->id;
+            runBatch(profiles, profileIDsSlice);
+        }
+        return tested;
     }
 
     bool TestRunner::runServiceChecks(const QList<int>& requestedIDs, const std::function<void()>& onFinished, bool interactive) {
@@ -839,7 +855,8 @@ namespace Engine {
 
             const auto definitions = std::make_shared<const ServiceChecks::Definitions>(ServiceChecks::Prepare());
             if (!definitions->error.isEmpty()) MW_show_log(MainWindowTr::tr("Service check failed: %1").arg(definitions->error));
-            const bool runnable = definitions->error.isEmpty() && !ServiceChecks::Enabled(*definitions).isEmpty();
+            const auto only = definitions->error.isEmpty() ? ServiceChecks::Enabled(*definitions) : QStringList{};
+            const bool runnable = !only.isEmpty();
             if (definitions->error.isEmpty() && !runnable) {
                 MW_show_log(MainWindowTr::tr("No services are selected for the service check. Choose them in Basic Settings."));
             }
@@ -848,47 +865,10 @@ namespace Engine {
                 Target target;
                 target.testCurrent = true;
                 target.entID = profileIDs.first();
-                runServiceProbe(target, definitions);
+                runServiceProbe(target, definitions, only);
                 runOnUiThread([=, this] { observer_->testedProfilesChanged(profileIDs); });
-            }
-            for (int i = 0; !testCurrent && runnable && i < profileIDs.length(); i += kTestRunnerServiceBatchSize) {
-                if (stopRequested_.load()) break;
-                const auto ids = profileIDs.mid(i, kTestRunnerServiceBatchSize);
-                sessionGen_.fetch_add(1);
-                const auto buildObject = Configs::BuildTestConfig(Configs::dataManager->profilesRepo->GetProfileBatch(ids));
-                if (!buildObject->error.isEmpty()) {
-                    MW_show_log(MainWindowTr::tr("Failed to build test config for batch: ") + buildObject->error);
-                    continue;
-                }
-                const int testCount = buildObject->fullConfigs.size() + (buildObject->outboundTags.empty() ? 0 : 1);
-                if (testCount == 0) continue;
-
-                QSemaphore batchDone;
-                const auto probe = [this, &definitions, &batchDone](const Target& target) {
-                    pool_.start([this, target, definitions, &batchDone] {
-                        const QSemaphoreReleaser releaser(batchDone);
-                        runServiceProbe(target, definitions);
-                    });
-                };
-                for (const auto& entID : buildObject->fullConfigs.keys()) {
-                    Target target;
-                    target.coreConfig = buildObject->fullConfigs[entID];
-                    target.useDefaultOutbound = true;
-                    target.entID = entID;
-                    probe(target);
-                }
-                if (!buildObject->outboundTags.empty()) {
-                    Target target;
-                    target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
-                    target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, false) : "";
-                    target.xrayFullConfigs = buildObject->xrayFullConfigs;
-                    target.outboundTags = buildObject->outboundTags;
-                    target.tag2entID = buildObject->tag2entID;
-                    target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
-                    probe(target);
-                }
-                batchDone.acquire(testCount);
-                runOnUiThread([=, this] { observer_->testedProfilesChanged(ids); });
+            } else if (runnable) {
+                servicePass(profileIDs, definitions, only);
             }
 
             // Results are set on the main thread, and onFinished may read them.
@@ -900,6 +880,49 @@ namespace Engine {
             if (runnable) MW_show_log(MainWindowTr::tr("Service check finished!"));
         });
         return true;
+    }
+
+    void TestRunner::servicePass(const QList<int>& profileIDs, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
+                                 const QStringList& only) {
+        for (int i = 0; i < profileIDs.length(); i += kTestRunnerServiceBatchSize) {
+            if (stopRequested_.load()) break;
+            const auto ids = profileIDs.mid(i, kTestRunnerServiceBatchSize);
+            sessionGen_.fetch_add(1);
+            const auto buildObject = Configs::BuildTestConfig(Configs::dataManager->profilesRepo->GetProfileBatch(ids));
+            if (!buildObject->error.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("Failed to build test config for batch: ") + buildObject->error);
+                continue;
+            }
+            const int testCount = buildObject->fullConfigs.size() + (buildObject->outboundTags.empty() ? 0 : 1);
+            if (testCount == 0) continue;
+
+            QSemaphore batchDone;
+            const auto probe = [this, &definitions, &only, &batchDone](const Target& target) {
+                pool_.start([this, target, definitions, only, &batchDone] {
+                    const QSemaphoreReleaser releaser(batchDone);
+                    runServiceProbe(target, definitions, only);
+                });
+            };
+            for (const auto& entID : buildObject->fullConfigs.keys()) {
+                Target target;
+                target.coreConfig = buildObject->fullConfigs[entID];
+                target.useDefaultOutbound = true;
+                target.entID = entID;
+                probe(target);
+            }
+            if (!buildObject->outboundTags.empty()) {
+                Target target;
+                target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
+                target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, false) : "";
+                target.xrayFullConfigs = buildObject->xrayFullConfigs;
+                target.outboundTags = buildObject->outboundTags;
+                target.tag2entID = buildObject->tag2entID;
+                target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
+                probe(target);
+            }
+            batchDone.acquire(testCount);
+            runOnUiThread([=, this] { observer_->testedProfilesChanged(ids); });
+        }
     }
 
     bool TestRunner::runSpeedTests(const QList<int>& requestedIDs, bool testCurrent,
@@ -924,46 +947,13 @@ namespace Engine {
         testingCurrent_.store(testCurrent);
 
         runOnNewThread([this, profileIDs, testCurrent, finish]() {
-            { QMutexLocker lk(&creditMu_); credited_.clear(); }
             QHash<int, QList<int>> tested;
             if (!testCurrent)
             {
-                observer_->testPanelSeeded(TestKind::Speed, profileIDs.size(), profileIDs);
-                observer_->testViewChanged(true);
-                auto runBatch = [this](const QList<std::shared_ptr<Configs::Profile>>& profileSlice) {
-                    auto buildObject = Configs::BuildTestConfig(profileSlice);
-                    if (!buildObject->error.isEmpty()) {
-                        MW_show_log(MainWindowTr::tr("Failed to build batch test config: ") + buildObject->error);
-                        return;
-                    }
-
-                    for (auto it = buildObject->fullConfigs.cbegin(); it != buildObject->fullConfigs.cend(); ++it) {
-                        Target target;
-                        target.coreConfig = it.value();
-                        target.useDefaultOutbound = true;
-                        target.entID = it.key();
-                        runSpeedProbe(target);
-                    }
-
-                    if (!buildObject->outboundTags.empty()) {
-                        Target target;
-                        target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
-                        target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, true) : "";
-                        target.xrayFullConfigs = buildObject->xrayFullConfigs;
-                        target.outboundTags = buildObject->outboundTags;
-                        target.tag2entID = buildObject->tag2entID;
-                        target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
-                        runSpeedProbe(target);
-                    }
-                };
-                for (const int id : profileIDs) {
-                    if (stopRequested_.load()) break;
-                    const auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch({id});
-                    for (const auto& profile : profiles) tested[profile->gid] << profile->id;
-                    runBatch(profiles);
-                }
+                tested = speedPass(profileIDs);
             } else
             {
+                { QMutexLocker lk(&creditMu_); credited_.clear(); }
                 const int currentId = runningProfileId();
                 observer_->testPanelSeeded(TestKind::Speed, 1, currentId >= 0 ? QList<int>{currentId} : QList<int>{});
                 observer_->testViewChanged(true);
@@ -985,6 +975,166 @@ namespace Engine {
             runOnUiThread([=,this]{
                 observer_->testedProfilesChanged(profileIDs);
                 MW_show_log(MainWindowTr::tr("Speed test finished!"));
+            });
+        });
+        return true;
+    }
+
+    QHash<int, QList<int>> TestRunner::speedPass(const QList<int>& profileIDs)
+    {
+        { QMutexLocker lk(&creditMu_); credited_.clear(); }
+        observer_->testPanelSeeded(TestKind::Speed, profileIDs.size(), profileIDs);
+        observer_->testViewChanged(true);
+        auto runBatch = [this](const QList<std::shared_ptr<Configs::Profile>>& profileSlice) {
+            auto buildObject = Configs::BuildTestConfig(profileSlice);
+            if (!buildObject->error.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("Failed to build batch test config: ") + buildObject->error);
+                return;
+            }
+
+            for (auto it = buildObject->fullConfigs.cbegin(); it != buildObject->fullConfigs.cend(); ++it) {
+                Target target;
+                target.coreConfig = it.value();
+                target.useDefaultOutbound = true;
+                target.entID = it.key();
+                runSpeedProbe(target);
+            }
+
+            if (!buildObject->outboundTags.empty()) {
+                Target target;
+                target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
+                target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, true) : "";
+                target.xrayFullConfigs = buildObject->xrayFullConfigs;
+                target.outboundTags = buildObject->outboundTags;
+                target.tag2entID = buildObject->tag2entID;
+                target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
+                runSpeedProbe(target);
+            }
+        };
+        QHash<int, QList<int>> tested;
+        for (const int id : profileIDs) {
+            if (stopRequested_.load()) break;
+            const auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch({id});
+            for (const auto& profile : profiles) tested[profile->gid] << profile->id;
+            runBatch(profiles);
+        }
+        return tested;
+    }
+
+    bool TestRunner::runCompoundTests(const QList<int>& requestedIDs, const CompoundPlan& plan, const std::function<void()>& onFinished,
+                                      bool interactive) {
+        const auto finish = [onFinished] { if (onFinished) onFinished(); };
+        const auto profileIDs = testRunnerWithoutAutoSelectors(requestedIDs);
+        if (profileIDs.isEmpty() || (!plan.url && !plan.services && !plan.speed)) {
+            finish();
+            return false;
+        }
+        if (plan.services && plan.serviceIds.isEmpty()) {
+            MW_show_log(MainWindowTr::tr("Choose at least one service for the compound test's service check."));
+            finish();
+            return false;
+        }
+        // Without a URL test first, every profile goes on to the service check.
+        if (plan.services && !plan.url && profileIDs.size() > kMaxServiceCheckProfiles) {
+            MW_show_log(MainWindowTr::tr("A service check can test up to 100 profiles at a time. Select fewer profiles."));
+            finish();
+            return false;
+        }
+        if (!session_.tryLock()) {
+            reportSessionBusy(interactive);
+            finish();
+            return false;
+        }
+        sessionGen_.fetch_add(1);
+        stopRequested_.store(false);
+        interactive_.store(interactive);
+
+        runOnNewThread([this, profileIDs, plan, finish] {
+            const auto& repo = Configs::dataManager->profilesRepo;
+            QList<int> passed = profileIDs;
+            QHash<int, QList<int>> urlTested;
+            QHash<int, QList<int>> speedTested;
+            QList<int> clearable;
+
+            if (plan.url) {
+                const qint64 since = QDateTime::currentSecsSinceEpoch();
+                urlTested = latencyPass(LatencyKind::Url, passed, {});
+                // The steps below pick their profiles from the results set on the main thread.
+                testRunnerAwaitResults();
+                const bool stopped = stopRequested_.load();
+                const auto autoClear = stopped || plan.removeUnavailable ? QList<int>{} : testRunnerAutoClearable(urlTested);
+                const QSet<int> autoClearSet(autoClear.cbegin(), autoClear.cend());
+                QList<int> working;
+                for (const int id : passed) {
+                    const auto ent = repo->GetProfile(id);
+                    // A profile whose batch failed to build keeps an older verdict.
+                    if (ent == nullptr || ent->latency_at < since) continue;
+                    if (ent->IsWorking()) working << id;
+                    else if (!stopped && ent->IsUnavailable() && (plan.removeUnavailable || autoClearSet.contains(id))) clearable << id;
+                }
+                MW_show_log(MainWindowTr::tr("Compound test: %1 of %2 profiles passed the URL test.").arg(working.size()).arg(passed.size()));
+                passed = working;
+            }
+
+            if (plan.services && !stopRequested_.load() && !passed.isEmpty()) {
+                if (passed.size() > kMaxServiceCheckProfiles) {
+                    const auto latencyKey = [&repo](int id) {
+                        const auto ent = repo->GetProfile(id);
+                        return ent != nullptr && ent->latency > 0 ? ent->latency : std::numeric_limits<int>::max();
+                    };
+                    std::stable_sort(passed.begin(), passed.end(), [&latencyKey](int a, int b) { return latencyKey(a) < latencyKey(b); });
+                    MW_show_log(MainWindowTr::tr("Compound test: only the %1 fastest of %2 profiles go on to the service check.")
+                                    .arg(kMaxServiceCheckProfiles).arg(passed.size()));
+                    passed = passed.mid(0, kMaxServiceCheckProfiles);
+                }
+                observer_->testPanelSeeded(TestKind::Service, passed.size(), passed);
+                observer_->testViewChanged(true);
+
+                const auto definitions = std::make_shared<const ServiceChecks::Definitions>(ServiceChecks::Prepare());
+                QStringList only;
+                if (!definitions->error.isEmpty()) {
+                    MW_show_log(MainWindowTr::tr("Service check failed: %1").arg(definitions->error));
+                } else {
+                    for (const auto& check : definitions->checks) {
+                        if (plan.serviceIds.contains(check.id)) only << check.id;
+                    }
+                    if (only.isEmpty()) MW_show_log(MainWindowTr::tr("None of the compound test's services are in the current service list."));
+                }
+
+                QList<int> reached;
+                if (!only.isEmpty()) {
+                    const qint64 since = QDateTime::currentSecsSinceEpoch();
+                    servicePass(passed, definitions, only);
+                    testRunnerAwaitResults();
+                    for (const int id : passed) {
+                        const auto ent = repo->GetProfile(id);
+                        if (ent != nullptr && ServiceChecks::Reaches(ent->service_checks, only, since)) reached << id;
+                    }
+                    MW_show_log(MainWindowTr::tr("Compound test: %1 of %2 profiles reach the chosen services.").arg(reached.size()).arg(passed.size()));
+                }
+                passed = reached;
+            }
+
+            if (plan.speed && !stopRequested_.load() && !passed.isEmpty()) {
+                speedTested = speedPass(passed);
+                testRunnerAwaitResults();
+            }
+
+            // A speed-tested profile was URL-tested too whenever the URL step ran.
+            Configs::RepositionLater(plan.url ? urlTested : speedTested, Configs::SortInput::TestResult);
+            Configs::RepositionLater(speedTested, Configs::SortInput::Traffic);
+            const int inconclusive = inconclusive_.exchange(0);
+
+            observer_->testPanelsCleared();
+            observer_->testViewChanged(true);
+            session_.unlock();
+            finish();
+
+            testRunnerClearUnavailable(clearable);
+            testRunnerLogInconclusive(inconclusive);
+            runOnUiThread([this, passed, speedRan = !speedTested.isEmpty()] {
+                if (speedRan) observer_->testedProfilesChanged(passed);
+                MW_show_log(MainWindowTr::tr("Compound test finished!"));
             });
         });
         return true;

@@ -37,6 +37,7 @@
 #include "include/ui/app/dialog_about.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/setting/Icon.hpp"
+#include "include/ui/setting/dialog_compound_test.h"
 #include "include/ui/stats/dialog_traffic_stats.h"
 #include "include/ui/stats/RuntimeStatsWidget.h"
 #include "include/ui/widget/LiveChart.h"
@@ -929,6 +930,24 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     connect(ui->actionService_Check_Group, &QAction::triggered, this, [startServiceChecks] {
         if (const auto group = Configs::dataManager->groupsRepo->CurrentGroup()) startServiceChecks(group->DisplayedProfiles());
+    });
+    const auto startCompoundTest = [this](const QList<int>& ids) {
+        if (ids.isEmpty()) return;
+        DialogCompoundTest dialog(this);
+        if (dialog.exec() != QDialog::Accepted) return;
+        const auto plan = dialog.plan();
+        // Without a URL test first, every profile goes on to the service check.
+        if (plan.services && !plan.url && ids.size() > Engine::TestRunner::kMaxServiceCheckProfiles) {
+            MessageBoxWarning(tr("Compound test"), tr("A service check can test up to 100 profiles at a time. Select fewer profiles."));
+            return;
+        }
+        tests()->runCompoundTests(ids, plan);
+    };
+    connect(ui->actionCompound_Test_Selected, &QAction::triggered, this, [this, startCompoundTest] {
+        startCompoundTest(get_now_selected_list());
+    });
+    connect(ui->actionCompound_Test_Group, &QAction::triggered, this, [startCompoundTest] {
+        if (const auto group = Configs::dataManager->groupsRepo->CurrentGroup()) startCompoundTest(group->DisplayedProfiles());
     });
     ui->menu_stop_testing->setEnabled(false);
     // Kept on the window so Ctrl+. works while no menu holds it; the menus add it only to show it.

@@ -9938,6 +9938,34 @@ Error: %2</source>
             <numerusform>%n профилей не удалось протестировать: сеть была недоступна.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Compound test</source>
+        <translation>Комплексный тест</translation>
+    </message>
+    <message>
+        <source>Choose at least one service for the compound test&apos;s service check.</source>
+        <translation>Выберите хотя бы один сервис для проверки сервисов в комплексном тесте.</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles passed the URL test.</source>
+        <translation>Комплексный тест: тест задержки прошли %1 из %2 профилей.</translation>
+    </message>
+    <message>
+        <source>Compound test: only the %1 fastest of %2 profiles go on to the service check.</source>
+        <translation>Комплексный тест: к проверке сервисов переходят только %1 самых быстрых из %2 профилей.</translation>
+    </message>
+    <message>
+        <source>None of the compound test&apos;s services are in the current service list.</source>
+        <translation>Ни одного из сервисов комплексного теста нет в текущем списке сервисов.</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles reach the chosen services.</source>
+        <translation>Комплексный тест: выбранные сервисы доступны для %1 из %2 профилей.</translation>
+    </message>
+    <message>
+        <source>Compound test finished!</source>
+        <translation>Комплексный тест завершён!</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -16480,6 +16508,45 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
+    <name>DialogCompoundTest</name>
+    <message>
+        <source>Compound test</source>
+        <translation>Комплексный тест</translation>
+    </message>
+    <message>
+        <source>Each step tests only the profiles that passed the one before.</source>
+        <translation>Каждый шаг проверяет только профили, прошедшие предыдущий.</translation>
+    </message>
+    <message>
+        <source>URL test</source>
+        <translation>Тест задержки</translation>
+    </message>
+    <message>
+        <source>Remove unavailable</source>
+        <translation>Удалить недоступные</translation>
+    </message>
+    <message>
+        <source>Deletes the profiles that fail the URL test.</source>
+        <translation>Удаляет профили, не прошедшие тест задержки.</translation>
+    </message>
+    <message>
+        <source>Service check</source>
+        <translation>Проверка сервисов</translation>
+    </message>
+    <message>
+        <source>A profile passes only if it reaches every chosen service.</source>
+        <translation>Профиль проходит, только если ему доступны все выбранные сервисы.</translation>
+    </message>
+    <message>
+        <source>Speed test</source>
+        <translation>Тест скорости</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Запустить</translation>
+    </message>
+</context>
+<context>
     <name>ProcessPicker</name>
     <message>
         <source>%1 holds many other programs, and the rule catches all of them.</source>
@@ -16703,6 +16770,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>No services available</source>
         <translation>Нет доступных сервисов</translation>
+    </message>
+    <message>
+        <source>Choose services</source>
+        <translation>Выберите сервисы</translation>
     </message>
     <message>
         <source>AI</source>

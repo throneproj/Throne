@@ -14,7 +14,10 @@
 #include <QJsonObject>
 #include <QMutex>
 #include <QSaveFile>
+#include <QSet>
 #include <QStringList>
+
+#include <algorithm>
 
 namespace Engine::ServiceChecks {
     namespace {
@@ -229,5 +232,17 @@ namespace Engine::ServiceChecks {
         root.insert(QStringLiteral("checks"), checks);
         root.insert(QStringLiteral("ip"), ip);
         return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    }
+
+    bool Reaches(const QString &resultJson, const QStringList &ids, qint64 since) {
+        const auto root = QJsonDocument::fromJson(resultJson.toUtf8()).object();
+        if (root.value(QStringLiteral("at")).toInteger() < since || !root.value(QStringLiteral("error")).toString().isEmpty()) return false;
+        QSet<QString> reached;
+        for (const auto &value : root.value(QStringLiteral("checks")).toArray()) {
+            const auto check = value.toObject();
+            const auto status = check.value(QStringLiteral("status")).toString();
+            if (status == QLatin1String("available") || status == QLatin1String("partial")) reached.insert(check.value(QStringLiteral("id")).toString());
+        }
+        return std::ranges::all_of(ids, [&reached](const QString &id) { return reached.contains(id); });
     }
 } // namespace Engine::ServiceChecks

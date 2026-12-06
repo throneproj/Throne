@@ -6,11 +6,11 @@
 #include "include/database/SettingsRepo.h"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/CountryHelper.hpp"
+#include "include/ui/utils/MenuStayOpen.h"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <QGuiApplication>
 #include <QMenu>
-#include <QMouseEvent>
 #include <QScreen>
 #include <QScrollBar>
 #include <QSslSocket>
@@ -37,23 +37,6 @@ namespace {
     }
 
     constexpr int groupAdvancedTypesTextWidth = 260;
-
-    // QMenu closes on every click; this toggles a checkable item in place, so several can be ticked in one visit.
-    class GroupAdvancedStayOpenFilter final : public QObject {
-    public:
-        using QObject::QObject;
-
-    protected:
-        bool eventFilter(QObject *watched, QEvent *event) override {
-            if (event->type() != QEvent::MouseButtonRelease) return false;
-            auto *menu = qobject_cast<QMenu *>(watched);
-            if (menu == nullptr) return false;
-            QAction *action = menu->actionAt(static_cast<QMouseEvent *>(event)->position().toPoint());
-            if (action == nullptr || !action->isCheckable() || !action->isEnabled()) return false;
-            action->trigger();
-            return true;
-        }
-    };
 }
 
 DialogEditGroupAdvanced::DialogEditGroupAdvanced(const Configs::SubscriptionOptions &options, int serverIntervalHours, int profileCount,
@@ -154,7 +137,7 @@ DialogEditGroupAdvanced::~DialogEditGroupAdvanced() {
 
 void DialogEditGroupAdvanced::loadTypeExclude() {
     auto *menu = new QMenu(ui->type_exclude);
-    menu->installEventFilter(new GroupAdvancedStayOpenFilter(menu));
+    menu->installEventFilter(new MenuStayOpenFilter(menu));
     ui->type_exclude->setMenu(menu);
     QSet<QString> known;
     for (const auto &protocol : Subscription::FilterProtocols()) {

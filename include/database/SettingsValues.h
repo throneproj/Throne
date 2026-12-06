@@ -107,6 +107,12 @@ namespace Configs {
         int speed_test_mode = TestConfig::FULL;
         int speed_test_timeout_ms = 5000;
         QString simple_dl_url = "http://cachefly.cachefly.net/5mb.test";
+        bool compound_test_url = true;
+        bool compound_test_remove_unavailable = false;
+        bool compound_test_services = false;
+        bool compound_test_speed = true;
+        // Service Check ids a profile must reach to pass the compound test's service step.
+        QStringList compound_test_service_ids = {};
         bool allow_beta_update = false;
         bool use_custom_icons = false;
         bool follow_status_in_taskbar = true;

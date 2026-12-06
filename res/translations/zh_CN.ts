@@ -9850,6 +9850,34 @@ Error: %2</source>
             <numerusform>%n 个配置档因网络不可用而未能测试。</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Compound test</source>
+        <translation>组合测试</translation>
+    </message>
+    <message>
+        <source>Choose at least one service for the compound test&apos;s service check.</source>
+        <translation>请为组合测试的服务检查至少选择一项服务。</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles passed the URL test.</source>
+        <translation>组合测试：%2 个配置档中有 %1 个通过了 URL 测试。</translation>
+    </message>
+    <message>
+        <source>Compound test: only the %1 fastest of %2 profiles go on to the service check.</source>
+        <translation>组合测试：%2 个配置档中仅最快的 %1 个进入服务检查。</translation>
+    </message>
+    <message>
+        <source>None of the compound test&apos;s services are in the current service list.</source>
+        <translation>组合测试所选的服务均不在当前服务列表中。</translation>
+    </message>
+    <message>
+        <source>Compound test: %1 of %2 profiles reach the chosen services.</source>
+        <translation>组合测试：%2 个配置档中有 %1 个可访问所选服务。</translation>
+    </message>
+    <message>
+        <source>Compound test finished!</source>
+        <translation>组合测试完成！</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -16230,6 +16258,45 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
+    <name>DialogCompoundTest</name>
+    <message>
+        <source>Compound test</source>
+        <translation>组合测试</translation>
+    </message>
+    <message>
+        <source>Each step tests only the profiles that passed the one before.</source>
+        <translation>每一步只测试通过了上一步的配置档。</translation>
+    </message>
+    <message>
+        <source>URL test</source>
+        <translation>URL 测试</translation>
+    </message>
+    <message>
+        <source>Remove unavailable</source>
+        <translation>移除不可用项</translation>
+    </message>
+    <message>
+        <source>Deletes the profiles that fail the URL test.</source>
+        <translation>删除未通过 URL 测试的配置档。</translation>
+    </message>
+    <message>
+        <source>Service check</source>
+        <translation>服务检查</translation>
+    </message>
+    <message>
+        <source>A profile passes only if it reaches every chosen service.</source>
+        <translation>配置档需能访问所有选定的服务才算通过。</translation>
+    </message>
+    <message>
+        <source>Speed test</source>
+        <translation>速度测试</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>开始</translation>
+    </message>
+</context>
+<context>
     <name>ProcessPicker</name>
     <message>
         <source>%1 holds many other programs, and the rule catches all of them.</source>
@@ -16445,6 +16512,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>No services available</source>
         <translation>无服务可用</translation>
+    </message>
+    <message>
+        <source>Choose services</source>
+        <translation>选择服务</translation>
     </message>
     <message>
         <source>AI</source>
