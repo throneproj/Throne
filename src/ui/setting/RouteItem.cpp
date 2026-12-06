@@ -216,6 +216,13 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
 
     form->markAll();
 
+    // The pages are built after setupUi, so their widgets joined the focus chain behind the buttons.
+    for (auto *button : ui->buttonBox->buttons()) {
+        QWidget *last = previousInFocusChain();
+        while (last != this && last->focusPolicy() == Qt::NoFocus) last = last->previousInFocusChain();
+        if (last != this && last != button) QWidget::setTabOrder(last, button);
+    }
+
     const auto *scr = screen() != nullptr ? screen() : QGuiApplication::primaryScreen();
     QSize size = QSize(1000, 680).expandedTo(sizeHint());
     if (scr != nullptr) size = size.boundedTo(scr->availableGeometry().size());
