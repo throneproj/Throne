@@ -99,8 +99,15 @@ void MainWindow::changeEvent(QEvent *event) {
     }
     if (type == QEvent::ActivationChange) {
         // Not stamped from WindowDeactivate in eventFilter(): that only reaches visible filtered children.
-        if (isActiveWindow()) sinceWindowDeactivated.invalidate();
-        else sinceWindowDeactivated.start();
+        if (isActiveWindow()) {
+            sinceWindowDeactivated.invalidate();
+            if (QWidget *modal = QApplication::activeModalWidget(); modal && modal != this) {
+                modal->raise();
+                modal->activateWindow();
+            }
+        } else {
+            sinceWindowDeactivated.start();
+        }
     }
     QMainWindow::changeEvent(event);
 }
