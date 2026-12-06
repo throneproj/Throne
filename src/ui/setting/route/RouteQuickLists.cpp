@@ -1064,7 +1064,13 @@ QWidget* QuickListEditor::revealEntry(const QuickLists::Entry& entry) {
 
 void QuickListEditor::reload(int current, int scroll) {
     const auto list = d->row.list;
-    d->title->setText(tr("%1 list").arg(RouteEditor::ListName(list)));
+    const QString title = tr("%1 list").arg(RouteEditor::ListName(list));
+    d->title->setText(title);
+    d->view->setAccessibleName(title);
+    d->text->setAccessibleName(tr("%1 (text)").arg(title));
+    d->input->setAccessibleName(tr("Add to %1").arg(title));
+    d->addButton->setAccessibleName(tr("Add to %1").arg(title));
+    d->textButton->setAccessibleName(tr("Edit %1 as text").arg(title));
     d->title->setToolTip(list == Configs::warpBypass ? noWarpHint() : QString());
 
     d->offNote->setVisible(d->allOff());
