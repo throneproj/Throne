@@ -98,8 +98,6 @@ namespace Configs {
         // Epoch seconds of the stored service check; 0 without one.
         [[nodiscard]] qint64 ServiceCheckedAt() const;
 
-        [[nodiscard]] QColor DisplayLatencyColor() const;
-
         [[nodiscard]] QString DisplayTraffic() const;
         void ResetTraffic();
 

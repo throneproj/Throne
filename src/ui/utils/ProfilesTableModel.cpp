@@ -23,6 +23,15 @@ namespace {
         const auto group = Configs::dataManager->groupsRepo->GetGroup(profile.gid);
         return group == nullptr || group->show_services;
     }
+
+    QColor latencyColor(int latency, const RowTextColors &text) {
+        if (latency == Configs::kLatencyConnectOnly) return text.info;
+        if (latency < 0) return text.muted; // failed or inconclusive
+        if (latency == 0) return {};
+        if (latency <= 100) return text.success;
+        if (latency <= 300) return text.warning;
+        return text.danger;
+    }
 }
 
 ProfilesTableModel::ProfilesTableModel(QObject *parent)
@@ -168,19 +177,18 @@ QVariant ProfilesTableModel::data(const QModelIndex &index, int role) const {
     }
     if (role == Qt::ForegroundRole) {
         if (index.column() == ColLatency) {
-            const QColor latencyColor = profile->DisplayLatencyColor();
-            if (latencyColor.isValid()) return latencyColor;
+            const RowTextColors &text = isRunning && tokens.runningRow.isValid() ? tokens.runningRowText
+                                        : isPinnedRow(index.row())                ? tokens.pinnedRowText
+                                                                                  : tokens.rowText;
+            const QColor color = latencyColor(profile->latency, text);
+            if (color.isValid()) return color;
         }
         if (isRunning && linkColor.isValid()) return linkColor;
         return {};
     }
     if (role == Qt::BackgroundRole) {
         if (isRunning && tokens.runningRow.isValid()) return tokens.runningRow;
-        if (isPinnedRow(index.row())) {
-            QColor tint = tokens.success;
-            tint.setAlphaF(0.14f);
-            return tint;
-        }
+        if (isPinnedRow(index.row())) return tokens.pinnedRow;
     }
     return {};
 }

@@ -9,6 +9,15 @@
 
 #include <array>
 
+// Semantic text colours for one kind of profile row, each 4.5:1 against that row's background.
+struct RowTextColors {
+    QColor success;
+    QColor warning;
+    QColor danger;
+    QColor muted;
+    QColor info;
+};
+
 // UI colours resolved from the installed palette, then contrast-repaired against `surface`.
 // Use these rather than palette(...) in a QSS: stylesheet palette() resolves against
 // QGuiApplication::palette() regardless of the widget, and only ever the Active group.
@@ -24,11 +33,15 @@ struct ThemeTokens {
     QColor info;
     std::array<QColor, 5> chartSeries;
     QColor chartContext;
+    QColor pinnedRow; // translucent, painted over the row stripe
+    RowTextColors rowText;
+    RowTextColors pinnedRowText;
     // Custom themes only; invalid under a Qt style, which keeps the Link-coloured running row.
     QColor runningRow;
     QColor onRunningRow;
     QColor runningMark;
     QColor onRunningMark;
+    RowTextColors runningRowText;
 };
 
 class ThemeManager : public QObject {

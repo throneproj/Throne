@@ -273,7 +273,31 @@ static ThemeTokens resolveTokens(const QPalette &pal) {
                                        QColor(0xE0, 0x69, 0x9A), QColor(0x5B, 0x4B, 0xC4)};
     for (size_t i = 0; i < series.size(); ++i) t.chartSeries[i] = separate(series[i], t.surface, 3.0);
     t.chartContext = separate(QColor(0x7D, 0x87, 0x96), t.surface, 3.0);
+    t.pinnedRow = t.success;
+    t.pinnedRow.setAlphaF(0.14f);
     return t;
+}
+
+static QColor over(const QColor &top, const QColor &bottom) {
+    return top.alpha() == 255 ? top : blendToward(top, bottom, top.alphaF());
+}
+
+static RowTextColors readableOn(const ThemeTokens &t, std::initializer_list<QColor> rows) {
+    const auto walk = [rows](QColor c) {
+        for (const QColor &row : rows) c = separate(c, row, 4.5);
+        return c;
+    };
+    return {walk(t.success), walk(t.warning), walk(t.danger), walk(t.muted), walk(t.info)};
+}
+
+// Each kind of row gets its own set: one set for all of them goes pale wherever one background is light.
+// windows11's AlternateBase is a translucent wash over Base, and darkstyle.qss paints item views unstriped.
+static void resolveRowText(ThemeTokens &t, const QPalette &pal, bool unstriped) {
+    const QColor base = over(pal.color(QPalette::Active, QPalette::Base), t.surface);
+    const QColor stripe = unstriped ? base : over(pal.color(QPalette::Active, QPalette::AlternateBase), base);
+    t.rowText = readableOn(t, {base, stripe});
+    t.pinnedRowText = readableOn(t, {over(t.pinnedRow, base), over(t.pinnedRow, stripe)});
+    if (t.runningRow.isValid()) t.runningRowText = readableOn(t, {t.runningRow});
 }
 
 // Literal hex only, so no rule here can resolve against the wrong palette or be served stale
@@ -459,6 +483,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         const QColor light = Qt::white, dark(0x1E, 0x1E, 0x1E);
         tokens.onRunningMark = contrastRatio(light, colors.link) >= contrastRatio(dark, colors.link) ? light : dark;
     }
+    resolveRowText(tokens, qApp->palette(), lowerTheme == "qdarkstyle");
     QString sheet = themeSheet + overlayStyleSheet(tokens);
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);
     if (macosPane) sheet += macPaneStyleSheet(tokens);

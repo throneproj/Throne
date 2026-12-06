@@ -78,27 +78,6 @@ namespace Configs
         return QJsonDocument::fromJson(service_checks.toUtf8()).object()["at"].toInteger();
     }
 
-    QColor Profile::DisplayLatencyColor() const {
-        if (latency == kLatencyConnectOnly) {
-            return Qt::darkCyan;
-        } else if (latency == kLatencyInconclusive) {
-            return Qt::gray;
-        } else if (latency < 0) {
-            return Qt::darkGray;
-        } else if (latency > 0) {
-            if (latency <= 100) {
-                return Qt::darkGreen;
-            } else if (latency <= 300)
-            {
-                return Qt::darkYellow;
-            } else {
-                return Qt::red;
-            }
-        } else {
-            return {};
-        }
-    }
-
     QString Profile::DisplayTraffic() const {
         if (traffic_downlink + traffic_uplink == 0) return "";
         return UNICODE_LRO + QString("%1↑ %2↓").arg(ReadableSize(traffic_uplink), ReadableSize(traffic_downlink));
