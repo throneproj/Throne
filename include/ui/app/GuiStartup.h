@@ -27,7 +27,7 @@ namespace GuiStartup {
                                   const QStringList &launchFiles);
 #endif
 
-    // The shipped translation the language setting resolves to ("zh_CN", "fa_IR", "ru_RU"), or empty for English.
+    // The shipped translation the language setting resolves to ("zh_CN", "fa_IR", "ru_RU", "ar_SA"), or empty for English.
     QString TranslationLocale();
 
     void LoadTranslator();

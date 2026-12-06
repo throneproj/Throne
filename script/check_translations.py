@@ -25,7 +25,7 @@ TS_DIR = ROOT / "res" / "translations"
 ALLOWLIST = ROOT / "script" / "translations_allowlist.txt"
 SOURCES = ["src", "include", "3rdparty"]
 # Whether a missing entry is an error, per language.
-LANGUAGES = {"zh_CN": True, "ru_RU": True, "fa_IR": False}
+LANGUAGES = {"zh_CN": True, "ru_RU": True, "fa_IR": False, "ar_SA": False}
 CPP_SUFFIXES = {".c", ".c++", ".cc", ".cpp", ".cxx", ".ch", ".h", ".h++", ".hh", ".hpp", ".hxx"}
 # A class or struct whose tr() comes from Q_DECLARE_TR_FUNCTIONS(context), the macro ahead of any nested brace.
 TR_FUNCTIONS = re.compile(r"\b(?:class|struct)\s+(?:\w+\s+)*?(\w+)\s*(?:final\s*)?(?::[^;{]*)?\{[^{}]*?"
