@@ -26,4 +26,5 @@ private:
     long long selectedBucketSecs() const;
 
     Ui::DialogTrafficStats* ui;
+    class QLabel *m_tileDown = nullptr, *m_tileUp = nullptr, *m_tileTotal = nullptr;
 };

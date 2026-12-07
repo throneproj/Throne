@@ -11,6 +11,9 @@
 #include "include/ui/utils/ItemViewFit.h"
 
 #include <QComboBox>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QDateTime>
 #include <QHash>
 #include <QHeaderView>
@@ -46,6 +49,30 @@ DialogTrafficStats::DialogTrafficStats(QWidget* parent) : QDialog(parent), ui(ne
     // Box-layout stretch factors don't round-trip through uic, so they live here, not in the .ui.
     ui->verticalLayout->setStretch(1, 2); // chart
     ui->verticalLayout->setStretch(2, 3); // tabs
+
+    // Three stat tiles replace the one-line summary.
+    ui->summaryLabel->hide();
+    auto *tiles = new QHBoxLayout;
+    tiles->setSpacing(8);
+    const auto makeTile = [&](const QString &caption, QLabel *&value) {
+        auto *tile = new QFrame(this);
+        tile->setObjectName(QStringLiteral("settingsCard"));
+        auto *tl = new QVBoxLayout(tile);
+        tl->setContentsMargins(14, 10, 14, 10);
+        tl->setSpacing(2);
+        auto *cap = new QLabel(caption, tile);
+        cap->setObjectName(QStringLiteral("cardSubtitle"));
+        value = new QLabel(QStringLiteral("–"), tile);
+        value->setObjectName(QStringLiteral("pageTitle"));
+        tl->addWidget(cap);
+        tl->addWidget(value);
+        tiles->addWidget(tile, 1);
+    };
+    makeTile(tr("Download"), m_tileDown);
+    makeTile(tr("Upload"), m_tileUp);
+    makeTile(tr("Total"), m_tileTotal);
+    ui->verticalLayout->insertLayout(1, tiles);
+    ui->verticalLayout->setContentsMargins(0, 0, 0, 0);
 
     for (auto *table : {ui->profileTable, ui->appTable}) table->setItemDelegate(new ItemViewFit::Delegate(table));
     ui->profileTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -129,6 +156,9 @@ void DialogTrafficStats::refresh() {
     const int stride = qMax(1, (static_cast<int>(bars.size()) + 7) / 8);
     ui->chart->setData(bars, stride, bucket);
 
+    m_tileDown->setText(ReadableSize(totalDown));
+    m_tileUp->setText(ReadableSize(totalUp));
+    m_tileTotal->setText(ReadableSize(totalDown + totalUp));
     ui->summaryLabel->setText(tr("Download: %1     Upload: %2     Total: %3")
                                .arg(ReadableSize(totalDown), ReadableSize(totalUp),
                                     ReadableSize(totalDown + totalUp)));
