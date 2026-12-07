@@ -1,8 +1,8 @@
 package probe
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -51,10 +51,13 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 			}
 			client, closeClient := outboundHTTPClient(ctx, i, tag, outbound)
 			defer closeClient()
+			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 			first, regular := requestTimeouts(i, tag, twice, timeout)
 			duration, colo, err := urlTest(ctx, client, url, first)
 			if err == nil && twice {
-				duration, colo, err = urlTest(ctx, client, url, regular)
+				if again, againColo, againErr := urlTest(ctx, client, url, regular); againErr == nil {
+					duration, colo = min(duration, again), cmp.Or(colo, againColo)
+				}
 			}
 			if err == nil && colo == "" && traceColo {
 				colo = traceCloudflareColo(ctx, client, regular)
@@ -85,9 +88,6 @@ func urlTest(ctx context.Context, client *http.Client, url string, timeout time.
 	// A body closed before EOF costs the connection, and the timed request would dial cold again.
 	_, _ = io.CopyN(io.Discard, resp.Body, urlTestDrainLimit)
 	_ = resp.Body.Close()
-	if resp.StatusCode >= http.StatusBadRequest {
-		return 0, "", fmt.Errorf("unexpected status %s", resp.Status)
-	}
 	return duration, rayColo(resp.Header.Get("CF-RAY")), nil
 }
 

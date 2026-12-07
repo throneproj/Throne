@@ -16,6 +16,7 @@ namespace Configs {
         inline constexpr auto RetiredWarpScans = "migration.retired_warp_scans";
         inline constexpr auto ListSeedsNov2026 = "migration.list_seeds_2026_11";
         inline constexpr auto SimpleDownload5mb = "migration.simple_dl_url_5mb";
+        inline constexpr auto UrlTestTimeout5s = "migration.url_test_timeout_5s";
     }
 
     class MarkersRepo {

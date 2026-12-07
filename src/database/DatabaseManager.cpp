@@ -173,5 +173,13 @@ namespace Configs {
             }
             markersRepo->Mark(Markers::SimpleDownload5mb);
         }
+        if (!markersRepo->IsMarked(Markers::UrlTestTimeout5s)) {
+            // 0 already means the core's 5000 ms; longer timeouts stay.
+            if (settingsRepo->url_test_timeout_ms > 0 && settingsRepo->url_test_timeout_ms < 5000) {
+                settingsRepo->url_test_timeout_ms = 5000;
+                settingsRepo->Save();
+            }
+            markersRepo->Mark(Markers::UrlTestTimeout5s);
+        }
     }
 }
