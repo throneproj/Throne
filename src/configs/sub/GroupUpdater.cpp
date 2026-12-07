@@ -736,6 +736,17 @@ namespace Subscription {
         }
     }
 
+    void GroupUpdater::RefreshOnStart() {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
+            const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
+            if (group == nullptr || group->url.isEmpty() || group->archive || !group->sub_options.update_on_start) continue;
+            // The interval schedule must not fetch it again right away.
+            autoAttempts[gid] = now;
+            RefreshGroup(gid, nullptr, false);
+        }
+    }
+
     qint64 GroupUpdater::NextAutoUpdate() const {
         qint64 next = -1;
         for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {

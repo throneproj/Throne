@@ -54,6 +54,7 @@ private:
     int loadedLandingProxy = -1;
 
     Configs::SubscriptionOptions subOptions;
+    class QCheckBox *updateOnStart = nullptr;
 
     bool restartNeeded = false;
 

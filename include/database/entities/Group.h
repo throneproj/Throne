@@ -110,6 +110,8 @@ namespace Configs
         QString country_filter;
         // The info card above the profile list; closed from its own button.
         bool hide_card = false;
+        // Refresh this subscription once each time the app starts, on top of any interval.
+        bool update_on_start = false;
 
         [[nodiscard]] bool SameFilters(const SubscriptionOptions &other) const;
 

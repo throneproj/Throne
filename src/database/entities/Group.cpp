@@ -85,6 +85,7 @@ namespace Configs
         if (update_interval > 0) json["update_interval"] = update_interval;
         if (respect_server_interval) json["respect_server_interval"] = *respect_server_interval;
         if (keep_working) json["keep_working"] = true;
+        if (update_on_start) json["update_on_start"] = true;
         if (remove_duplicates) json["remove_duplicates"] = true;
         if (remove_insecure) json["remove_insecure"] = true;
         if (remove_invalid) json["remove_invalid"] = true;
@@ -125,6 +126,7 @@ namespace Configs
         options.update_interval = std::max(json["update_interval"].toInt(), 0);
         if (json["respect_server_interval"].isBool()) options.respect_server_interval = json["respect_server_interval"].toBool();
         options.keep_working = json["keep_working"].toBool();
+        options.update_on_start = json["update_on_start"].toBool();
         options.remove_duplicates = json["remove_duplicates"].toBool();
         options.remove_insecure = json["remove_insecure"].toBool();
         options.remove_invalid = json["remove_invalid"].toBool();

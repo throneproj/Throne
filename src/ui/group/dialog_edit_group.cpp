@@ -1,3 +1,5 @@
+#include <QGridLayout>
+#include <QCheckBox>
 #include "include/ui/group/dialog_edit_group.h"
 
 #include <QClipboard>
@@ -54,6 +56,13 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     // A dangling id builds with the global routing profile, so it shows as Global.
     ui->route->setCurrentIndex(std::max(0, ui->route->findData(QVariant(ent->route_id))));
     subOptions = ent->sub_options;
+    {
+        // Sits under "Skip automatic update"; the grid is the one that checkbox lives in.
+        updateOnStart = new QCheckBox(tr("Update when the app starts"), this);
+        updateOnStart->setToolTip(tr("Refresh this subscription every time Throne is opened, in addition to any update interval."));
+        updateOnStart->setChecked(subOptions.update_on_start);
+        if (auto *grid = qobject_cast<QGridLayout *>(ui->skip_auto_update->parentWidget()->layout())) grid->addWidget(updateOnStart, grid->rowCount(), 1);
+    }
     connect(ui->advanced, &QPushButton::clicked, this, [this] {
         auto dialog = new DialogEditGroupAdvanced(subOptions, this->ent->sub_info.server_interval,
                                                   static_cast<int>(this->ent->Profiles().size()), this);
@@ -278,6 +287,7 @@ void DialogEditGroup::accept() {
     ent->skip_auto_update = ui->skip_auto_update->isChecked();
     refreshNeeded = ent->id >= 0 && !newUrl.isEmpty() && !ent->archive && !ent->sub_options.SameFilters(subOptions);
     subOptions.hide_card = ui->hide_card->isChecked();
+    subOptions.update_on_start = updateOnStart->isChecked();
     ent->sub_options = subOptions;
     const int routeId = ui->route->currentData().toInt();
     if (const auto started = Configs::dataManager->profilesRepo->GetProfile(Engine::Lifecycle::ResumeTargetId());
