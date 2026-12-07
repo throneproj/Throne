@@ -124,6 +124,7 @@ void MainWindow::show_group(int gid) {
     });
 
     Configs::dataManager->settingsRepo->refreshing_group = false;
+    scheduleServerListSync(false);
 }
 
 void MainWindow::refresh_groups() {
@@ -166,6 +167,7 @@ void MainWindow::refresh_groups() {
     }
 
     Configs::dataManager->settingsRepo->refreshing_group_list = false;
+    scheduleServerListSync(true);
 }
 
 // The strip right of the last tab belongs to the tabWidget, not the tab bar.

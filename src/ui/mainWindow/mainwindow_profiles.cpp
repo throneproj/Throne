@@ -1,4 +1,5 @@
 #include "include/ui/mainwindow.h"
+#include "include/ui/utils/ServerListView.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -409,7 +410,18 @@ void MainWindow::on_menu_select_all_triggered() {
         ui->masterLogBrowser->selectAll();
         return;
     }
-    ui->profilesTableView->selectAll();
+    if (serverList != nullptr && ui->pages->currentWidget() == ui->pageHome) {
+        // Only the configs of the group the current one belongs to.
+        auto *sel = serverList->selectionModel();
+        QModelIndex group = serverList->currentIndex();
+        if (group.isValid() && group.parent().isValid()) group = group.parent();
+        if (!group.isValid()) return;
+        const auto *model = serverList->model();
+        const int n = model->rowCount(group);
+        if (n == 0) return;
+        sel->select(QItemSelection(model->index(0, 0, group), model->index(n - 1, 0, group)), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    }
+    else ui->profilesTableView->selectAll();
 }
 
 void MainWindow::on_menu_update_subscription_triggered() {
