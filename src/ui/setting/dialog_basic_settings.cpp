@@ -526,6 +526,8 @@ namespace {
             label->setObjectName(QStringLiteral("cardTitle"));
             label->setWordWrap(true);
             label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            // Some labels are declared "Maximum" wide and would sit centred in a stretched cell.
+            label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
             return label;
         };
 
@@ -572,7 +574,12 @@ namespace {
                         if (!row.at(i)->isHidden()) controls << row.at(i);
                         ++i;
                     }
-                    makeRow(nullptr, controls, false);
+                    // A row of buttons alone still needs a name.
+                    QLabel *rowTitle = nullptr;
+                    if (!controls.isEmpty() && controls.first()->objectName() == QLatin1String("select_custom_icon")) {
+                        rowTitle = titled(new QLabel(DialogBasicSettings::tr("Icon files"), card));
+                    }
+                    makeRow(rowTitle, controls, false);
                 }
             }
         }
@@ -776,7 +783,12 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
         ui->follow_status_in_taskbar->setEnabled(enabled);
     });
     connect(ui->select_custom_icon, &QPushButton::clicked, this, [=, this] {
-        auto n = QMessageBox::information(this, "Custom Icon Manual", tr(Configs::Information::CustomIconManual.toStdString().c_str()), QMessageBox::Open | QMessageBox::Cancel);
+        QMessageBox manual(QMessageBox::Information, tr("Custom icons"), tr(Configs::Information::CustomIconManual.toStdString().c_str()), QMessageBox::NoButton, this);
+        manual.setTextFormat(Qt::PlainText);
+        auto *chooseButton = manual.addButton(tr("Choose files"), QMessageBox::AcceptRole);
+        manual.addButton(QMessageBox::Cancel);
+        manual.exec();
+        const auto n = manual.clickedButton() == chooseButton ? QMessageBox::Open : QMessageBox::Cancel;
         if (n == QMessageBox::Open) {
             auto fileNames = NativeFileDialog::getOpenFileNames(this,
                 tr("Select png icons"), QDir::homePath(), tr("Image Files (*.png)"));
