@@ -4,7 +4,7 @@
 #include "include/global/Validation.hpp"
 
 namespace Configs {
-    inline QStringList XrayNetworks = {"raw", "xhttp", "ws", "httpupgrade", "grpc", "kcp", "xdrive"};
+    inline QStringList XrayNetworks = {"raw", "xhttp", "ws", "httpupgrade", "grpc", "kcp", "xdrive", "hysteria", "masque"};
     // Xray still takes "Google Drive" for google-drive; ParseFromJson folds it.
     inline QStringList XrayXDriveServices = {"google-drive", "s3", "template", "local"};
     inline QStringList XrayXHTTPModes = {"auto", "packet-up", "stream-up", "stream-one"};
@@ -138,6 +138,12 @@ namespace Configs {
         QString echConfigList;
         // Only stored; the global xray_use_system_ca also turns it on at build time.
         bool useSystemCA = false;
+        // Newer Xray TLS keys: version bounds ("1.0".."1.3"), ECDHE curve list, session resumption, own-CA-only trust.
+        QString minVersion;
+        QString maxVersion;
+        QStringList curvePreferences;
+        bool enableSessionResumption = false;
+        bool disableSystemRoot = false;
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
@@ -333,6 +339,9 @@ namespace Configs {
         QJsonObject rawSettings;
         QJsonObject finalmask;
         QJsonObject sockopt;
+        // Xray's hysteria and masque transports: kept as written, the editor shows the common keys.
+        QJsonObject hysteriaSettings;
+        QJsonObject masqueSettings;
         std::shared_ptr<xrayTLS> TLS = std::make_shared<xrayTLS>();
         std::shared_ptr<xrayReality> reality = std::make_shared<xrayReality>();
         std::shared_ptr<xrayXHTTP> xhttp = std::make_shared<xrayXHTTP>();

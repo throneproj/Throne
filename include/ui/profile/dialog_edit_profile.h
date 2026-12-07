@@ -110,6 +110,12 @@ private:
 
     // dialog_edit_profile_xhttp.cpp: XHTTP mode and extra of the Xray stream
     void setupXrayXHTTPControls();
+    class XhttpExtraPanel *xhttpPanel = nullptr;
+    class XrayAltTransportPanel *altPanel = nullptr;
+    // Newer TLS keys, built in code under the TLS grid.
+    class QComboBox *tlsMinVersion = nullptr, *tlsMaxVersion = nullptr;
+    class QLineEdit *tlsCurves = nullptr;
+    class QCheckBox *tlsResumption = nullptr, *tlsOwnRootsOnly = nullptr;
     void bindXrayXHTTP();
     void setXrayXHTTPHelp(QWidget *caption, QWidget *field, const QString &text, const QString &jsonKey, const QString &description);
     void loadXrayXHTTP(const Configs::xrayXHTTP &xhttp);
