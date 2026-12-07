@@ -493,27 +493,11 @@ void ServerListView::mousePressEvent(QMouseEvent *event) {
             return;
         }
         // Opening or closing a group must not change what is selected: a click here is not on a config.
-        // Collapsing deselects the rows it hides, so the selected ones are remembered and put back on opening.
-        const bool wasOpen = isExpanded(idx);
-        if (wasOpen) {
-            m_hiddenSelection.clear();
-            for (const QModelIndex &sel : selectionModel()->selectedRows()) {
-                if (!ServerListModel::isGroup(sel) && m->groupIdAt(sel) == gid) m_hiddenSelection << sel.data(ServerListModel::ProfileIdRole).toInt();
-            }
-            m_hiddenSelectionGroup = gid;
-        }
-        setExpanded(idx, !wasOpen);
-        if (!wasOpen && m_hiddenSelectionGroup == gid && !m_hiddenSelection.isEmpty() && selectionModel()->selectedIndexes().isEmpty()) {
-            bool first = true;
-            for (const int pid : std::as_const(m_hiddenSelection)) {
-                const QModelIndex row = m->indexOfProfile(gid, pid);
-                if (!row.isValid()) continue;
-                if (first) selectionModel()->setCurrentIndex(row, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-                else selectionModel()->select(row, QItemSelectionModel::Select | QItemSelectionModel::Rows);
-                first = false;
-            }
-        }
-        if (!wasOpen) m_hiddenSelection.clear();
+        // Collapsing deselects the rows it hides, so the selection is kept aside and put back as soon as its group is visible.
+        m_toggling = true;
+        setExpanded(idx, !isExpanded(idx));
+        restoreKeptSelection();
+        m_toggling = false;
         emit groupToggled(gid, isExpanded(idx));
         return;
     }
@@ -560,9 +544,43 @@ void ServerListView::mouseDoubleClickEvent(QMouseEvent *event) {
     QTreeView::mouseDoubleClickEvent(event);
 }
 
+void ServerListView::rememberSelection() {
+    auto *m = qobject_cast<ServerListModel *>(model());
+    if (m == nullptr || selectionModel() == nullptr) return;
+    int gid = -1;
+    QList<int> ids;
+    for (const QModelIndex &sel : selectionModel()->selectedRows()) {
+        if (ServerListModel::isGroup(sel)) continue;
+        const int g = m->groupIdAt(sel);
+        if (gid < 0) gid = g;
+        if (g == gid) ids << sel.data(ServerListModel::ProfileIdRole).toInt();
+    }
+    // Anything else (a group picked, a click on nothing) is a deliberate change: nothing to keep.
+    m_keptGroup = gid;
+    m_keptIds = ids;
+}
+
+void ServerListView::restoreKeptSelection() {
+    auto *m = qobject_cast<ServerListModel *>(model());
+    if (m == nullptr || m_keptIds.isEmpty() || !selectionModel()->selectedIndexes().isEmpty()) return;
+    const QModelIndex group = m->indexOfGroup(m_keptGroup);
+    if (!group.isValid() || !isExpanded(group)) return;
+    bool first = true;
+    for (const int pid : std::as_const(m_keptIds)) {
+        const QModelIndex row = m->indexOfProfile(m_keptGroup, pid);
+        if (!row.isValid()) continue;
+        if (first) selectionModel()->setCurrentIndex(row, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        else selectionModel()->select(row, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        first = false;
+    }
+}
+
 void ServerListView::setModel(QAbstractItemModel *m) {
     QTreeView::setModel(m);
     if (m == nullptr) return;
+    connect(selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
+        if (!m_toggling) rememberSelection();
+    });
     connect(m, &QAbstractItemModel::modelReset, this, &ServerListView::fitHeight);
     connect(m, &QAbstractItemModel::rowsInserted, this, &ServerListView::fitHeight);
     connect(m, &QAbstractItemModel::rowsRemoved, this, &ServerListView::fitHeight);
