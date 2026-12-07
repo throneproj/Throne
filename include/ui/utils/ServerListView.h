@@ -85,6 +85,7 @@ public:
 signals:
     void groupRefreshClicked(int gid);
     void groupInfoClicked(int gid);
+    void groupToggled(int gid, bool expanded);
     void profileInfoClicked(int gid, int profileId);
     void profileActivated(int gid, int profileId);
 

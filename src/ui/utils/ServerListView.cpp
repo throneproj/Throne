@@ -492,6 +492,7 @@ void ServerListView::mousePressEvent(QMouseEvent *event) {
         }
         QTreeView::mousePressEvent(event);
         setExpanded(idx, !isExpanded(idx));
+        emit groupToggled(gid, isExpanded(idx));
         return;
     }
     QTreeView::mousePressEvent(event);

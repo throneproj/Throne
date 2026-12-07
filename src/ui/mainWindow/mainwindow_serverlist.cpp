@@ -39,7 +39,11 @@ void MainWindow::setupServerList() {
     });
 
     connect(serverList, &QTreeView::expanded, this, [this](const QModelIndex &idx) { m_serverExpanded.insert(serverModel->groupIdAt(idx)); });
-    connect(serverList, &QTreeView::collapsed, this, [this](const QModelIndex &idx) { m_serverExpanded.remove(serverModel->groupIdAt(idx)); });
+    // Only a click on the header collapses a group for good; model resets and relayouts must not forget it.
+    connect(serverList, &ServerListView::groupToggled, this, [this](int gid, bool open) {
+        if (open) m_serverExpanded.insert(gid);
+        else m_serverExpanded.remove(gid);
+    });
     connect(serverList->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { syncServerSelectionToTable(); });
     connect(serverList, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) { showServerListMenu(pos); });
 
