@@ -1,8 +1,19 @@
 #include "include/ui/setting/dialog_basic_settings.h"
+#include "include/ui/widget/ConnectCard.h"
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QAbstractButton>
+#include <QGroupBox>
 
 #include "include/ui/widget/json/JsonEditorDialog.h"
 #include "include/ui/widget/json/SchemaStore.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/LucideIcon.h"
+#include "include/ui/utils/ShellColors.h"
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QListWidget>
+#include <QTabBar>
 #include "include/ui/setting/Icon.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/Configs.hpp"
@@ -214,13 +225,213 @@ struct DialogBasicSettings::WebDavChooser {
     QList<Engine::WebDavBackup::Entry> entries;
 };
 
+// Categories as a list on the left (like a phone's Settings) instead of a row of tabs.
+void DialogBasicSettings::setupCategoryNav() {
+    auto *tabs = ui->tabWidget;
+    auto *grid = qobject_cast<QGridLayout *>(layout());
+    if (grid == nullptr || tabs == nullptr) return;
+    int row = 0, col = 0, rowSpan = 1, colSpan = 1;
+    const int index = grid->indexOf(tabs);
+    if (index < 0) return;
+    grid->getItemPosition(index, &row, &col, &rowSpan, &colSpan);
+    grid->removeWidget(tabs);
+
+    auto *holder = new QWidget(this);
+    auto *h = new QHBoxLayout(holder);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(14);
+    auto *nav = new QListWidget(holder);
+    nav->setObjectName(QStringLiteral("basicNav"));
+    nav->setFixedWidth(150);
+    nav->setIconSize(QSize(16, 16));
+    nav->setFrameShape(QFrame::NoFrame);
+    nav->setFocusPolicy(Qt::NoFocus);
+    static const char *icons[] = {"settings", "palette", "network", "gauge", "rss", "wrench", "scroll-text", "shield-check", "folders", "puzzle"};
+    const auto colors = ShellColors::from(qApp->palette());
+    for (int i = 0; i < tabs->count(); ++i) {
+        auto *item = new QListWidgetItem(Lucide::icon(QString::fromLatin1(icons[i % 10]), colors.muted, colors.accent, 16), tabs->tabText(i).remove('&'), nav);
+        Q_UNUSED(item)
+    }
+    tabs->tabBar()->hide();
+    tabs->setObjectName(QStringLiteral("tabWidget"));
+    // Left column: a search box over the category list. Typing hides categories that have no matching setting.
+    auto *column = new QWidget(holder);
+    auto *columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(8);
+    auto *search = new QLineEdit(column);
+    search->setObjectName(QStringLiteral("basicSearch"));
+    search->setPlaceholderText(tr("Search settings"));
+    search->setClearButtonEnabled(true);
+    columnLayout->addWidget(search);
+    columnLayout->addWidget(nav, 1);
+    column->setFixedWidth(150);
+    h->addWidget(column);
+    h->addWidget(tabs, 1);
+    for (auto *group : tabs->findChildren<QGroupBox *>()) group->setTitle(group->title().toUpper());
+    connect(search, &QLineEdit::textChanged, this, [tabs, nav](const QString &text) {
+        const QString needle = text.trimmed();
+        int firstVisible = -1;
+        for (int i = 0; i < tabs->count(); ++i) {
+            bool match = needle.isEmpty() || nav->item(i)->data(Qt::UserRole).toString().contains(needle, Qt::CaseInsensitive) ||
+                         nav->item(i)->text().contains(needle, Qt::CaseInsensitive);
+            if (!match) {
+                auto *page = tabs->widget(i);
+                for (auto *l : page->findChildren<QLabel *>()) match = match || l->text().contains(needle, Qt::CaseInsensitive);
+                for (auto *b : page->findChildren<QAbstractButton *>()) match = match || b->text().contains(needle, Qt::CaseInsensitive);
+                for (auto *g : page->findChildren<QGroupBox *>()) match = match || g->title().contains(needle, Qt::CaseInsensitive);
+            }
+            nav->item(i)->setHidden(!match);
+            if (match && firstVisible < 0) firstVisible = i;
+        }
+        if (firstVisible >= 0 && nav->item(nav->currentRow())->isHidden()) nav->setCurrentRow(firstVisible);
+    });
+    nav->setCurrentRow(tabs->currentIndex());
+    connect(nav, &QListWidget::currentRowChanged, tabs, &QTabWidget::setCurrentIndex);
+    grid->addWidget(holder, row, col, rowSpan, colSpan);
+}
+
+namespace {
+    QFrame *settingsCardFrame(QWidget *parent) {
+        auto *f = new QFrame(parent);
+        f->setObjectName(QStringLiteral("settingsCard"));
+        auto *l = new QVBoxLayout(f);
+        l->setContentsMargins(0, 0, 0, 0);
+        l->setSpacing(0);
+        return f;
+    }
+
+    // One row: title (+ optional hint) on the left, the real control on the right.
+    void addSettingRow(QFrame *card, const QString &title, const QString &hint, QWidget *control, int controlWidth = 0) {
+        auto *lay = static_cast<QVBoxLayout *>(card->layout());
+        if (lay->count() > 0) {
+            auto *sep = new QFrame;
+            sep->setObjectName(QStringLiteral("cardSeparator"));
+            sep->setFixedHeight(1);
+            auto *wrap = new QHBoxLayout;
+            wrap->setContentsMargins(14, 0, 0, 0);
+            wrap->addWidget(sep);
+            lay->addLayout(wrap);
+        }
+        auto *row = new QWidget(card);
+        row->setMinimumHeight(50);
+        auto *h = new QHBoxLayout(row);
+        h->setContentsMargins(14, 8, 14, 8);
+        h->setSpacing(12);
+        auto *col = new QVBoxLayout;
+        col->setSpacing(1);
+        auto *t = new QLabel(title, row);
+        t->setObjectName(QStringLiteral("cardTitle"));
+        t->setWordWrap(true);
+        col->addWidget(t);
+        if (!hint.isEmpty()) {
+            auto *sub = new QLabel(hint, row);
+            sub->setObjectName(QStringLiteral("cardSubtitle"));
+            sub->setWordWrap(true);
+            col->addWidget(sub);
+        }
+        h->addLayout(col, 1);
+        if (controlWidth > 0) control->setFixedWidth(controlWidth);
+        h->addWidget(control, 0, Qt::AlignVCenter);
+        lay->addWidget(row);
+    }
+
+    // A checkbox shown as a switch; the checkbox stays the source of truth (hidden), so loading and saving are untouched.
+    ToggleSwitch *switchFor(QCheckBox *box, QWidget *parent) {
+        auto *sw = new ToggleSwitch(parent);
+        sw->setOn(box->isChecked(), false);
+        QObject::connect(box, &QCheckBox::toggled, sw, [sw](bool on) { sw->setOn(on); });
+        QObject::connect(sw, &QAbstractButton::clicked, box, [box] { box->setChecked(!box->isChecked()); });
+        QObject::connect(box, &QCheckBox::toggled, sw, [sw, box](bool) { sw->setEnabled(box->isEnabled()); });
+        sw->setEnabled(box->isEnabled());
+        box->hide();
+        return sw;
+    }
+
+    QLabel *settingsHeadingLabel(const QString &text, QWidget *parent) {
+        auto *l = new QLabel(text.toUpper(), parent);
+        l->setObjectName(QStringLiteral("settingsHeading"));
+        return l;
+    }
+
+    QString plain(QString text) {
+        text.remove(QLatin1Char('&'));
+        return text;
+    }
+}
+
+// The Connection tab as cards of rows. The widgets are the .ui's own, moved into the new layout, so loading,
+// saving and validation keep working untouched.
+void DialogBasicSettings::rebuildConnectionTab() {
+    auto *page = ui->tab_connection;
+    auto *pageLayout = qobject_cast<QVBoxLayout *>(page->layout());
+    if (pageLayout == nullptr) return;
+    for (auto *g : {ui->groupBox_5, ui->auth_box, ui->dns_server_box}) g->hide();
+
+    auto *body = new QWidget(page);
+    auto *v = new QVBoxLayout(body);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(6);
+
+    v->addWidget(settingsHeadingLabel(tr("Local proxy"), body));
+    auto *local = settingsCardFrame(body);
+    addSettingRow(local, plain(ui->label->text()), tr("Address the local proxy listens on."), ui->inbound_address, 200);
+    addSettingRow(local, plain(ui->inbound_socks_port_l->text()), tr("The port programs connect to."), ui->inbound_socks_port, 110);
+    addSettingRow(local, plain(ui->random_listen_port->text()), {}, switchFor(ui->random_listen_port, local));
+    addSettingRow(local, plain(ui->proxy_scheme_l->text()), {}, ui->proxy_scheme, 160);
+    addSettingRow(local, plain(ui->disable_mixed_inbound->text()), {}, switchFor(ui->disable_mixed_inbound, local));
+    addSettingRow(local, plain(ui->label_11->text()), tr("Advanced inbound settings as JSON."), ui->custom_inbound_edit);
+    addSettingRow(local, plain(ui->reset_proxy_on_disable_sp->text()), {}, switchFor(ui->reset_proxy_on_disable_sp, local));
+    v->addWidget(local);
+
+    v->addSpacing(8);
+    v->addWidget(settingsHeadingLabel(tr("Authentication"), body));
+    auto *auth = settingsCardFrame(body);
+    addSettingRow(auth, plain(ui->inbound_auth->text()), tr("Require a user name and password on the local proxy."), switchFor(ui->inbound_auth, auth));
+    addSettingRow(auth, plain(ui->inbound_user_l->text()), {}, ui->inbound_user, 200);
+    addSettingRow(auth, plain(ui->inbound_pass_l->text()), {}, ui->inbound_pass, 200);
+    v->addWidget(auth);
+
+    v->addSpacing(8);
+    v->addWidget(settingsHeadingLabel(tr("DNS server"), body));
+    auto *dns = settingsCardFrame(body);
+    addSettingRow(dns, plain(ui->label_29->text()), tr("Port of the built-in DNS server."), ui->dns_in_port, 110);
+    addSettingRow(dns, plain(ui->dns_in_lan->text()), {}, switchFor(ui->dns_in_lan, dns));
+    v->addWidget(dns);
+    v->addStretch(1);
+
+    pageLayout->insertWidget(0, body);
+}
+
+// Narrow window: the category list folds to icons so the fields keep the room.
+void DialogBasicSettings::resizeEvent(QResizeEvent *event) {
+    QDialog::resizeEvent(event);
+    auto *nav = findChild<QListWidget *>(QStringLiteral("basicNav"));
+    if (nav == nullptr) return;
+    const bool compact = width() < 600;
+    if (compact == (nav->width() < 100) && nav->width() != 0) return;
+    for (int i = 0; i < nav->count(); ++i) {
+        auto *item = nav->item(i);
+        if (item->data(Qt::UserRole).isNull()) item->setData(Qt::UserRole, item->text());
+        item->setToolTip(item->data(Qt::UserRole).toString());
+        item->setText(compact ? QString() : item->data(Qt::UserRole).toString());
+    }
+    nav->setFixedWidth(compact ? 44 : 150);
+    if (auto *search = findChild<QLineEdit *>(QStringLiteral("basicSearch"))) {
+        search->setVisible(!compact);
+        search->parentWidget()->setFixedWidth(compact ? 44 : 150);
+    }
+}
+
 DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     : QDialog(parent), ui(new Ui::DialogBasicSettings) {
     snapshot_ = *Configs::dataManager->settingsRepo;
     ui->setupUi(this);
+    setupCategoryNav();
     form = new Validation::Form(this);
     form->attachStatus(ui->buttonBox);
     ADD_ASTERISK(this);
+    rebuildConnectionTab();
 
     ui->inbound_socks_port_l->setText(ui->inbound_socks_port_l->text().replace("Socks", "Mixed (SOCKS+HTTP)"));
     ui->log_level->addItems(QString("trace debug info warn error fatal panic").split(" "));
@@ -345,7 +556,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->theme->addItems(QStyleFactory::keys());
     ui->theme->addItem("QDarkStyle");
     // Custom stylesheet themes, not QStyleFactory keys.
-    ui->theme->addItems({"FlatGray", "LightBlue", "SoftPink", "BlackSoft"});
+    ui->theme->addItems({"FlatGray", "LightBlue", "SoftPink", "BlackSoft", "Shadowrocket"});
     ui->enable_custom_icon->setChecked(snapshot_.use_custom_icons);
     ui->follow_status_in_taskbar->setChecked(snapshot_.follow_status_in_taskbar);
     ui->follow_status_in_taskbar->setEnabled(ui->enable_custom_icon->isChecked());
