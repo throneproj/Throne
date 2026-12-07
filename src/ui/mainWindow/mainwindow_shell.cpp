@@ -1,4 +1,5 @@
 #include <QEventLoop>
+#include <QLibrary>
 #include <QPointer>
 #include <QWindow>
 #include <QMouseEvent>
@@ -128,6 +129,15 @@ void MainWindow::setupFramelessChrome(QHBoxLayout *bar) {
     });
     auto *close = makeButton(QStringLiteral("x"), tr("Close"));
     connect(close, &QToolButton::clicked, this, &QWidget::close);
+    // Windows 11 rounds the corners of a window that asks for it; a frameless one is square otherwise. Older Windows ignores this.
+    QTimer::singleShot(0, this, [this] {
+        QLibrary dwm(QStringLiteral("dwmapi"));
+        using SetAttribute = long(__stdcall *)(void *, unsigned long, const void *, unsigned long);
+        if (auto set = reinterpret_cast<SetAttribute>(dwm.resolve("DwmSetWindowAttribute"))) {
+            const unsigned long roundCorners = 2;  // DWMWCP_ROUND
+            set(reinterpret_cast<void *>(winId()), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &roundCorners, sizeof(roundCorners));
+        }
+    });
     for (const Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::TopEdge), Qt::Edges(Qt::BottomEdge), Qt::Edges(Qt::LeftEdge | Qt::TopEdge),
                              Qt::Edges(Qt::RightEdge | Qt::TopEdge), Qt::Edges(Qt::LeftEdge | Qt::BottomEdge), Qt::Edges(Qt::RightEdge | Qt::BottomEdge)}) {
         m_grips << new EdgeGrip(edges, this);
