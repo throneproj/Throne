@@ -239,6 +239,8 @@ namespace Engine {
                     p.test_country.clear();
                 }};
             }
+            MW_show_log(MainWindowTr::tr("[%1] Exit IP test: %2 %3").arg(ent->outbound->DisplayTypeAndName(), QString::fromStdString(res.ip.value()),
+                                                                          QString::fromStdString(res.country_code.value())));
             return {ent, [ip = QString::fromStdString(res.ip.value()), country = QString::fromStdString(res.country_code.value())](Configs::Profile& p) {
                 p.ip_out = ip;
                 p.test_country = country;
@@ -252,6 +254,7 @@ namespace Engine {
             if (const auto error = QString::fromStdString(res.error.value()); !error.isEmpty()) {
                 testRunnerLogError(policy, interactive, claimed, MainWindowTr::tr("[%1] service check error: %2"), ent, error);
             }
+            else MW_show_log(MainWindowTr::tr("[%1] service check finished").arg(ent->outbound->DisplayTypeAndName()));
             return {ent, [json = ServiceChecks::ResultJson(res, categories, QDateTime::currentSecsSinceEpoch())](Configs::Profile& p) {
                 p.service_checks = json;
             }};
@@ -450,8 +453,10 @@ namespace Engine {
             int latency = -1;
             if (error.isEmpty()) {
                 latency = res.latency_ms.value();
+                MW_show_log(MainWindowTr::tr("[%1] URL test: %2 ms").arg(ent->outbound->DisplayTypeAndName()).arg(latency));
             } else if (testRunnerIsVpnProfile(ent) && vpnConnected.value(tag, false)) {
                 latency = Configs::kLatencyConnectOnly;
+                MW_show_log(MainWindowTr::tr("[%1] URL test: connected (no latency)").arg(ent->outbound->DisplayTypeAndName()));
             } else if (res.inconclusive.value()) {
                 inconclusive.append({ent, [](Configs::Profile& p) { p.SetLatency(Configs::kLatencyInconclusive); }});
                 continue;
@@ -1271,6 +1276,7 @@ namespace Engine {
             if (error.isEmpty()) {
                 dl = QString::fromStdString(res.dl_speed.value());
                 ul = QString::fromStdString(res.ul_speed.value());
+                MW_show_log(MainWindowTr::tr("[%1] speed test: down %2, up %3").arg(ent->outbound->DisplayTypeAndName(), dl, ul));
             } else {
                 testRunnerLogError(policy_, interactive_.load(), claimed, MainWindowTr::tr("[%1] speed test error: %2"), ent, error);
             }

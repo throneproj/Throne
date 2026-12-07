@@ -157,15 +157,54 @@ void MainWindow::refreshLogLevelChips() {
     }
 }
 
+namespace {
+    // Order is the tab order after "All"; classifyLogCategory() returns an index into this.
+    enum LogCategory { CatAll = 0, CatApp, CatTests, CatCore, CatXray, CatSingBox, CatSystem, CatApi, CatCount };
+
+    const char *const kLogCategoryNames[CatCount] = {
+        QT_TRANSLATE_NOOP("MainWindow", "All"),     QT_TRANSLATE_NOOP("MainWindow", "App"),
+        QT_TRANSLATE_NOOP("MainWindow", "Tests"),   QT_TRANSLATE_NOOP("MainWindow", "Core"),
+        QT_TRANSLATE_NOOP("MainWindow", "Xray"),    QT_TRANSLATE_NOOP("MainWindow", "sing-box"),
+        QT_TRANSLATE_NOOP("MainWindow", "System"),  QT_TRANSLATE_NOOP("MainWindow", "API"),
+    };
+}
+
+// Heuristic: log lines carry no explicit source, so this goes by the bracketed tags the app writes and by
+// the formats xray ("[Info] [123] app/...") and sing-box ("INFO[0000]" / "+0330 2025-01-01 ... info") print.
+int MainWindow::classifyLogCategory(const QString &text) {
+    static const QRegularExpression xrayRe(R"(\[(Debug|Info|Warning|Error)\]\s*(\[\d+\])?\s*\S+/\S+:|^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d(\.\d+)? \[)");
+    static const QRegularExpression singRe(R"((^|\s)(TRACE|DEBUG|INFO|WARN|ERROR|FATAL|PANIC)\[\d+\]|^[+-]\d{4} \d{4}-\d\d-\d\d)");
+    const auto has = [&](QLatin1String s) { return text.contains(s, Qt::CaseInsensitive); };
+
+    if (text.startsWith(QLatin1String("[API]"))) return CatApi;
+    if (has(QLatin1String("url test")) || has(QLatin1String("latency test")) || has(QLatin1String("[Test")) ||
+        has(QLatin1String("testing ")) || has(QLatin1String("test finished")) || has(QLatin1String("speed test")) ||
+        has(QLatin1String("test error")) || has(QLatin1String("test aborted")) || has(QLatin1String("stop tests")) ||
+        has(QLatin1String("exit ip test")) || has(QLatin1String("service check")) || has(QLatin1String("could not be tested")))
+        return CatTests;
+    if (has(QLatin1String("[Core error]")) || has(QLatin1String("[RPC]")) || has(QLatin1String("core error")) ||
+        has(QLatin1String("restarting the core")) || has(QLatin1String("core exited")))
+        return CatCore;
+    if (xrayRe.match(text).hasMatch() || has(QLatin1String("xray"))) return CatXray;
+    if (singRe.match(text).hasMatch() || has(QLatin1String("sing-box"))) return CatSingBox;
+    if (has(QLatin1String("[Kill switch]")) || has(QLatin1String("[VPN]")) || has(QLatin1String("[Tun]")) ||
+        has(QLatin1String("[Ports]")) || has(QLatin1String("system proxy")) || has(QLatin1String("[Geo assets]")) ||
+        has(QLatin1String("[Rule-sets]")))
+        return CatSystem;
+    return CatApp;
+}
+
 void MainWindow::pushLogLine(QString &&text) {
     const auto level = Qv2ray::ui::ClassifyLogLine(text);
     ++m_logLevelCounts[static_cast<int>(level)];
-    LogLine line{std::move(text), level, true};
+    const int category = classifyLogCategory(text);
+    LogLine line{std::move(text), level, true, category};
     line.visible = logLineVisible(line);
     m_logLines.push_back(std::move(line));
 }
 
 bool MainWindow::logLineVisible(const LogLine &line) const {
+    if (m_logCategory != CatAll && line.category != m_logCategory) return false;
     if ((m_logLevelFilter & levelBit(line.level)) == 0) return false;
     return m_logSearch.pattern().isEmpty() || m_logSearch.match(line.text).hasMatch();
 }
@@ -175,6 +214,24 @@ void MainWindow::setupLogView() {
     ui->masterLogBrowser->setUndoRedoEnabled(false);
     ui->masterLogBrowser->setDocument(qvLogDocument);
     applyLogBrowserFont();
+
+    // Category tabs above the toolbar: each shows only its source's lines; search and level chips still apply on top.
+    logCategoryBar = new QTabBar(ui->Logs);
+    logCategoryBar->setObjectName(QStringLiteral("logCategoryBar"));
+    logCategoryBar->setDrawBase(false);
+    logCategoryBar->setExpanding(false);
+    logCategoryBar->setFocusPolicy(Qt::NoFocus);
+    for (const char *name : kLogCategoryNames) logCategoryBar->addTab(QCoreApplication::translate("MainWindow", name));
+    ui->logsLayout->insertWidget(0, logCategoryBar);
+    connect(logCategoryBar, &QTabBar::currentChanged, this, [this](int index) {
+        if (index < 0 || index == m_logCategory) return;
+        m_logCategory = index;
+        // Like a new search: fold in what the frozen view was holding, then re-render from the stored lines.
+        for (auto &held : m_logHeld) pushLogLine(std::move(held));
+        m_logHeld.clear();
+        trimLogLines();
+        rebuildLogView();
+    });
 
     // Follow mode tracks where the user leaves the scrollbar; content changes only snap it back down.
     auto bar = ui->masterLogBrowser->verticalScrollBar();
@@ -229,7 +286,8 @@ void MainWindow::setupLogView() {
     connect(ui->logSearchEdit, &QLineEdit::textChanged, m_logSearchDebounce, qOverload<>(&QTimer::start));
     connect(ui->logSearchCase, &QToolButton::toggled, this, [this] { applyLogSearch(); });
     connect(ui->logSearchRegex, &QToolButton::toggled, this, [this] { applyLogSearch(); });
-    setLogFilterVisible(false);
+    // The Logs page is a full view of its own, so search and level chips start visible.
+    logFilterButton->setChecked(true);
     updateLogStatus();
 }
 
