@@ -98,6 +98,9 @@ protected:
 private:
     void hoverTo(const QModelIndex &index);
     bool m_fitQueued = false;
+    // Configs of a collapsed group that were selected, so opening it again restores them.
+    QList<int> m_hiddenSelection;
+    int m_hiddenSelectionGroup = -1;
     QPersistentModelIndex m_hover, m_prev;
     qreal m_lift = 1.0;
     class QVariantAnimation *m_liftAnim = nullptr;

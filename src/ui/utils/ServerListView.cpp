@@ -1,5 +1,7 @@
 #include "include/ui/utils/ServerListView.h"
 
+#include <QItemSelectionModel>
+
 #include <QVariantAnimation>
 #include <QEasingCurve>
 
@@ -490,8 +492,28 @@ void ServerListView::mousePressEvent(QMouseEvent *event) {
             emit groupInfoClicked(gid);
             return;
         }
-        QTreeView::mousePressEvent(event);
-        setExpanded(idx, !isExpanded(idx));
+        // Opening or closing a group must not change what is selected: a click here is not on a config.
+        // Collapsing deselects the rows it hides, so the selected ones are remembered and put back on opening.
+        const bool wasOpen = isExpanded(idx);
+        if (wasOpen) {
+            m_hiddenSelection.clear();
+            for (const QModelIndex &sel : selectionModel()->selectedRows()) {
+                if (!ServerListModel::isGroup(sel) && m->groupIdAt(sel) == gid) m_hiddenSelection << sel.data(ServerListModel::ProfileIdRole).toInt();
+            }
+            m_hiddenSelectionGroup = gid;
+        }
+        setExpanded(idx, !wasOpen);
+        if (!wasOpen && m_hiddenSelectionGroup == gid && !m_hiddenSelection.isEmpty() && selectionModel()->selectedIndexes().isEmpty()) {
+            bool first = true;
+            for (const int pid : std::as_const(m_hiddenSelection)) {
+                const QModelIndex row = m->indexOfProfile(gid, pid);
+                if (!row.isValid()) continue;
+                if (first) selectionModel()->setCurrentIndex(row, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+                else selectionModel()->select(row, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+                first = false;
+            }
+        }
+        if (!wasOpen) m_hiddenSelection.clear();
         emit groupToggled(gid, isExpanded(idx));
         return;
     }
