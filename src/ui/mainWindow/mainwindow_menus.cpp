@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QItemSelectionModel>
 #include <QMenu>
+#include <QScrollArea>
 #include <QStyleOptionMenuItem>
 
 #include "include/configs/generate.h"
@@ -101,7 +102,7 @@ void MainWindow::showProfilesContextMenu(const QPoint &pos) {
         const auto ids = get_now_selected_list();
         auto ent = Configs::dataManager->groupsRepo->NewGroup();
         auto dialog = new DialogEditGroup(ent, this);
-        int ret = dialog->exec();
+        int ret = execEmbedded(dialog);
         dialog->deleteLater();
 
         if (ret == QDialog::Accepted) {
@@ -135,7 +136,7 @@ void MainWindow::on_menu_add_subscription_triggered() {
     auto ent = Configs::dataManager->groupsRepo->NewGroup();
     auto dialog = new DialogEditGroup(ent, this);
     dialog->StartAsSubscription();
-    int ret = dialog->exec();
+    int ret = execEmbedded(dialog);
     dialog->deleteLater();
 
     if (ret == QDialog::Accepted) {
@@ -240,13 +241,14 @@ void MainWindow::setupRoutingMenu() {
     connect(ui->actionRule_Tester, &QAction::triggered, this, [this] {
         const auto selected = get_now_selected_list();
         const int preferred = selected.size() == 1 ? selected.first() : -1;
-        if (m_ruleTesterDialog == nullptr) {
-            m_ruleTesterDialog = new DialogRuleTester(connection(), preferred, this);
-            m_ruleTesterDialog->setAttribute(Qt::WA_DeleteOnClose);
-        } else {
+        // In the window, like every other page; a second trigger just refreshes the open one.
+        if (m_ruleTesterDialog != nullptr) {
             m_ruleTesterDialog->setPreferredProfile(preferred);
+            if (dialogScroll->widget() == m_ruleTesterDialog) return;
         }
-        ActivateWindow(m_ruleTesterDialog);
+        m_ruleTesterDialog = new DialogRuleTester(connection(), preferred, this);
+        connect(m_ruleTesterDialog, &QDialog::finished, m_ruleTesterDialog, &QDialog::deleteLater);
+        embedDialog(m_ruleTesterDialog);
     });
 
     auto *routesHeading = new QAction(tr("Choose profile:"), menu);

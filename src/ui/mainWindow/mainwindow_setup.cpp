@@ -96,7 +96,7 @@ static bool themeUsesDarkLog(const QString &theme) {
     if (lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
         return false;
     }
-    if (lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
+    if (lower.contains("qdarkstyle") || lower.contains("blacksoft") || lower.contains("shadowrocket")) {
         return true;
     }
     return isDarkMode();
@@ -335,6 +335,30 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->toolButton_testing->setMenu(ui->menuTesting);
     ui->toolButton_tools->setMenu(ui->menuTools);
     ui->toolButton_program->installEventFilter(this);
+
+    // Sidebar: Home shows the server list; Logs and Data show the second page (stats_widget) on the matching tab;
+    // Config opens the routing editor and Settings the in-window settings list.
+    ui->pages->setCurrentWidget(ui->pageHome);
+    ui->sideBtn_home->setChecked(true);
+    connect(ui->sideBtn_home, &QAbstractButton::clicked, this, [this] {
+        ui->pages->setCurrentWidget(ui->pageHome);
+    });
+    connect(ui->sideBtn_logs, &QAbstractButton::clicked, this, [this] {
+        ui->stats_widget->setCurrentWidget(ui->Logs);
+        ui->pages->setCurrentWidget(ui->pageLogs);
+    });
+    connect(ui->sideBtn_data, &QAbstractButton::clicked, this, [this] {
+        if (pageSubscriptions) ui->pages->setCurrentWidget(pageSubscriptions);
+    });
+    connect(ui->sideBtn_config, &QAbstractButton::clicked, this, [this] {
+        if (pageRouting) ui->pages->setCurrentWidget(pageRouting);
+    });
+    connect(ui->sideBtn_settings, &QAbstractButton::clicked, this, [this] {
+        if (pageSettings) ui->pages->setCurrentWidget(pageSettings);
+    });
+
+    setupServerList();
+    setupShell();
 
     designMinimumSize = minimumSize();
     applyTopBarMetrics();
@@ -834,7 +858,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(ui->actionAdd_New_Group, &QAction::triggered, this, [=,this]{
         auto ent = Configs::dataManager->groupsRepo->NewGroup();
         auto dialog = new DialogEditGroup(ent, this);
-        int ret = dialog->exec();
+        int ret = execEmbedded(dialog);
         dialog->deleteLater();
 
         if (ret == QDialog::Accepted) {

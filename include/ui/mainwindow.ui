@@ -20,7 +20,7 @@
    <string notr="true">Throne</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QVBoxLayout" name="verticalLayout_3" stretch="0,1,0">
+   <layout class="QHBoxLayout" name="rootLayout"><property name="spacing"><number>8</number></property><item><widget class="QFrame" name="sidebar"><property name="minimumSize"><size><width>172</width><height>0</height></size></property><property name="maximumSize"><size><width>172</width><height>16777215</height></size></property><layout class="QVBoxLayout" name="sidebarLayout"><property name="spacing"><number>4</number></property><item><widget class="QPushButton" name="sideBtn_home"><property name="text"><string>Home</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property><property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"/></property></widget></item><item><widget class="QPushButton" name="sideBtn_config"><property name="text"><string>Config</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property><property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"/></property></widget></item><item><widget class="QPushButton" name="sideBtn_data"><property name="text"><string>Data</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property><property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"/></property></widget></item><item><widget class="QPushButton" name="sideBtn_logs"><property name="text"><string>Logs</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property><property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"/></property></widget></item><item><widget class="QPushButton" name="sideBtn_settings"><property name="text"><string>Settings</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property><property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Fixed"/></property></widget></item><item><spacer name="sidebarSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property></spacer></item></layout></widget></item><item><widget class="QWidget" name="contentPane" native="true"><layout class="QVBoxLayout" name="verticalLayout_3" stretch="0,1,0">
     <item>
      <layout class="QHBoxLayout" name="horizontalLayout_2">
       <item>
@@ -356,7 +356,7 @@ QToolButton::menu-indicator {
       </item>
      </layout>
     </item>
-    <item>
+    <item><widget class="QStackedWidget" name="pages"><widget class="QWidget" name="pageHome"><layout class="QVBoxLayout" name="pageHomeLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item>
      <widget class="QSplitter" name="splitter">
       <property name="orientation">
        <enum>Qt::Orientation::Vertical</enum>
@@ -428,7 +428,8 @@ QToolButton::menu-indicator {
         </layout>
        </widget>
       </widget>
-      <widget class="QWidget" name="aaaaaaaaaaaaaaaaaa">
+     </widget>
+    </item></layout></widget><widget class="QWidget" name="pageLogs"><layout class="QVBoxLayout" name="pageLogsLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item>      <widget class="QWidget" name="aaaaaaaaaaaaaaaaaa">
        <layout class="QVBoxLayout" name="aaaaaaaaaaaa" stretch="0">
         <item>
          <widget class="QWidget" name="down_tab" native="true">
@@ -666,9 +667,7 @@ QToolButton::menu-indicator {
          </widget>
         </item>
        </layout>
-      </widget>
-     </widget>
-    </item>
+      </widget></item></layout></widget></widget></item>
     <item>
      <layout class="QHBoxLayout" name="horizontalLayout">
       <item>
@@ -700,7 +699,7 @@ QToolButton::menu-indicator {
       </item>
      </layout>
     </item>
-   </layout>
+   </layout></widget></item></layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">

@@ -82,9 +82,11 @@ void MainWindow::applyTopBarMetrics() {
     centralLayout->activate();
     const QMargins margins = centralLayout->contentsMargins();
     // Top bar only: the rows below show profile names, and an explicit minimum never shrinks back (#2081).
-    const int topBarWidth = ui->horizontalLayout_2->minimumSize().width() + margins.left() + margins.right();
-    setMinimumSize(qMax(designMinimumSize.width(), topBarWidth),
-                   qMax(designMinimumSize.height(), minimumSizeHint().height()));
+    const int sidebarWidth = ui->sidebar->minimumWidth() + ui->rootLayout->spacing();
+    const int topBarWidth = ui->horizontalLayout_2->minimumSize().width() + margins.left() + margins.right() + sidebarWidth;
+    Q_UNUSED(topBarWidth)
+    // The old toolbar row is hidden; the window may shrink down to the design floor.
+    setMinimumSize(designMinimumSize);
 }
 
 void MainWindow::UpdateDataView(bool force)
@@ -375,6 +377,7 @@ void MainWindow::refresh_startstop_button() {
         }
     }
     btn->setLock(lock);
+    updateConnectCard();
 
     if (trayConnectAction != nullptr) {
         if (connecting && !stopHeld) {
@@ -612,6 +615,7 @@ void MainWindow::refresh_proxy_list(const QList<int>& ids, bool mayNeedReset, Re
     if (mayNeedReset && !Configs::dataManager->settingsRepo->refreshing_group) saveProfileFocusState();
     refresh_proxy_list_impl(ids, mayNeedReset);
     if (mayNeedReset) restoreProfileFocusState(anchor);
+    scheduleServerListSync(false);
 }
 
 void MainWindow::refresh_proxy_list_impl(const QList<int>& ids, bool mayNeedReset) {

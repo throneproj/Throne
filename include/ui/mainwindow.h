@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QHBoxLayout>
 #include <include/global/HTTPRequestHelper.hpp>
 #ifndef Q_MOC_RUN
 #include <core/gen/libcore.pb.h>
@@ -33,6 +34,7 @@
 #include <QIcon>
 #include <QPixmap>
 #include <QToolButton>
+#include <QTabBar>
 #include <QCheckBox>
 #include <QSemaphore>
 #include <QMutex>
@@ -80,7 +82,8 @@ namespace SettingsIndex { struct Item; }
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
-    class MainWindow;
+    class QHBoxLayout;
+class MainWindow;
 }
 QT_END_NAMESPACE
 
@@ -108,6 +111,59 @@ public:
                             RefreshAnchor anchor = RefreshAnchor::KeepPlace);
 
     void show_group(int gid);
+
+    // Subscription/config tree shown on the Home page; the hidden profiles table stays the one actions operate on.
+    class ServerListModel *serverModel = nullptr;
+    class ServerListView *serverList = nullptr;
+    QSet<int> m_serverExpanded;
+    QTimer *m_serverSyncTimer = nullptr;
+    bool m_serverStructural = false;
+    bool m_syncingServerSelection = false;
+    // Settings, dialogs and the connect card live inside the window: see mainwindow_shell.cpp.
+    class ConnectCard *connectCard = nullptr;
+    QWidget *pageSettings = nullptr;
+    QWidget *pageRouting = nullptr;
+    class QVBoxLayout *routingBody = nullptr;
+    void setupRoutingPage();
+    QWidget *pageSubscriptions = nullptr;
+    class QVBoxLayout *subscriptionsBody = nullptr;
+    void setupSubscriptionsPage();
+    void rebuildSubscriptionsPage();
+    void editGroupEmbedded(int gid);
+    void openSubscriptionSettings();
+    void rebuildRoutingPage();
+    void openNewRouteProfileEditor(int kind); // 0 structured, 1 raw, 2 remote
+    QWidget *pageDialog = nullptr;
+    QWidget *pageBeforeDialog = nullptr;
+    class QScrollArea *dialogScroll = nullptr;
+    class QLabel *dialogTitle = nullptr;
+    class QPushButton *dialogApply = nullptr;
+    QMetaObject::Connection dialogApplyConn;
+    void setupShell();
+    void updateConnectCard();
+    void syncSidebar();
+    void applyCompactSidebar();
+    void setupFramelessChrome(QHBoxLayout *bar);
+    QList<QWidget *> m_grips;
+    QAbstractButton *m_maxButton = nullptr;
+    bool m_frameless = false;
+    bool m_compactSidebar = false;
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+private:
+public:
+    // Shows a dialog as a page of the main window instead of a separate window.
+    int execEmbedded(QDialog *dialog);
+    void embedDialog(QDialog *dialog);
+    void attachApplyButton(QDialog *dialog);
+    bool dialogStayAfterAccept = false;
+    bool dialogStayPending = false;
+    void setupServerList();
+    void scheduleServerListSync(bool structural);
+    void syncServerSelectionToTable();
+    void showServerListMenu(const QPoint &pos);
+    void selectGroupInList(int gid);
+
 
     void show_group_tab_menu(const QPoint &tabBarPos);
 
@@ -347,7 +403,12 @@ private:
         QString text;
         Qv2ray::ui::LogLevel level{};
         bool visible = true;
+        int category = 0; // index into the Logs page's category tabs; 0 is "All" and is never stored here
     };
+    // Category tabs of the Logs page; index 0 shows every line.
+    int m_logCategory = 0;
+    QTabBar *logCategoryBar = nullptr;
+    static int classifyLogCategory(const QString &text);
     std::deque<LogLine> m_logLines;
     std::deque<QString> m_logHeld;
     bool m_logFollow = true;

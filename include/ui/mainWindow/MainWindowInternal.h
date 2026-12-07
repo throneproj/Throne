@@ -21,7 +21,7 @@ inline bool mw_sub_updating = false;
         dialog->deleteLater();                           \
         setDialogInUse(false);                           \
     });                                                  \
-    dialog->show();
+    embedDialog(dialog);
 
 inline int tabIndex2GroupId(int index) {
     auto tabOrder = Configs::dataManager->groupsRepo->GetGroupsTabOrder();

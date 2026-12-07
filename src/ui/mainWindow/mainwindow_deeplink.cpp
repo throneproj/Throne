@@ -312,28 +312,23 @@ void MainWindow::import_or_handle_deeplink(const QString &text) {
 
 void MainWindow::import_text(const QString &text) {
     const auto content = text.trimmed();
+    // A subscription link always becomes a new subscription; no questions asked.
     if (content.startsWith("http://") || content.startsWith("https://")) {
-        const QStringList items{
-            QObject::tr("Add profiles to this group"),
-            QObject::tr("Create new subscription group"),
-            QObject::tr("Import HTTP proxy profile"),
-        };
-        bool ok = false;
-        const auto choice = QInputDialog::getItem(nullptr, QObject::tr("URL detected"),
-                                                  QObject::tr("%1\nHow to update?").arg(content), items, 0, false, &ok);
-        if (!ok) return;
-        switch (items.indexOf(choice)) {
-            case 0:
-                if (importTargetAccepted()) Subscription::updater()->ImportUrl(content);
-                return;
-            case 1:
-                Subscription::updater()->SubscribeUrl(content);
-                return;
-            default:
-                break;
+        Subscription::updater()->SubscribeUrl(content);
+        return;
+    }
+    // Config links (vless://, vmess://, ...) always land in the Default group, whichever group is open.
+    int gid = -1;
+    const auto &groups = Configs::dataManager->groupsRepo;
+    if (groups->GetGroup(0) != nullptr) gid = 0;
+    else if (const auto order = groups->GetGroupsTabOrder(); !order.isEmpty()) gid = order.first();
+    if (gid >= 0) {
+        if (const auto refusal = Engine::ImportService::CheckTarget(gid)) {
+            MessageBoxWarning(software_name, ImportTargetRefusalText(*refusal));
+            return;
         }
     }
-    if (importTargetAccepted()) Subscription::updater()->ImportText(content);
+    Subscription::updater()->ImportText(content, gid);
 }
 
 void MainWindow::applySettingsUi(quint32 effects) {
