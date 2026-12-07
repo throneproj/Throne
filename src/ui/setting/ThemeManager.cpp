@@ -8,6 +8,7 @@
 #include <QProxyStyle>
 #include <QScopedValueRollback>
 #include <QStyleFactory>
+#include "include/ui/utils/ShellColors.h"
 #include <QStyleOptionViewItem>
 #include <QTableView>
 
@@ -177,6 +178,19 @@ static const QMap<QString, ThemeColors> &customThemes() {
             .runningRow = "#4B647C",
         };
 
+        m["shadowrocket"] = {
+            .window = "#0B0B0D", .windowText = "#FAFAFA",
+            .base = "#18181B", .alternateBase = "#18181B",
+            .text = "#FAFAFA",
+            .button = "#222226", .buttonText = "#FAFAFA",
+            .brightText = "#F87171",
+            .highlight = "#2F2F35", .highlightedText = "#FAFAFA",
+            .link = "#0A84FF",
+            .tooltipBase = "#18181B", .tooltipText = "#FAFAFA",
+            .placeholder = "#A1A1AA", .disabledText = "#5B5B63",
+            .runningRow = "#0F2A4A",
+        };
+
         // Mirrors the bundled darkstyle.qss.
         m["qdarkstyle"] = {
             .window = "#19232D", .windowText = "#DFE1E2",
@@ -335,6 +349,68 @@ static QColor paneBorder(const ThemeTokens &t) {
     return separate(blendToward(t.onSurface, t.surface, 0.32), t.surface, 1.9);
 }
 
+
+// Sidebar, connect card, settings cards and chips: drawn from the active palette so every theme gets them.
+static QString shellStyleSheet(const QPalette &pal) {
+    const auto c = ShellColors::from(pal);
+    const auto n = [](const QColor &x) { return x.name(); };
+    return QStringLiteral(
+        "QWidget#centralwidget{background:%8;}"
+        "QWidget#contentPane{background:transparent;}"
+        "QWidget#headerBar{background:transparent;}"
+        "QStackedWidget#pages{background:%10;}"
+        "QFrame#sidebar{background:%9;border:none;border-top-left-radius:14px;border-bottom-left-radius:14px;margin:4px 0px 0px 0px;}"
+        "QFrame#sidebar QPushButton{background:transparent;border:none;border-radius:6px;padding:7px 10px;text-align:left;color:%4;font-weight:500;}"
+        "QFrame#sidebar QPushButton:hover{background:%2;color:%5;}"
+        "QFrame#sidebar QPushButton:checked{background:%2;color:%5;}"
+        "QFrame#sidebarStatus{background:%6;border:1px solid %3;border-radius:8px;}"
+        "QFrame#sidebarStatus QLabel{color:%4;font-size:11px;background:transparent;}"
+        "QFrame#sidebarStatus QLabel[statusRole=\"title\"]{color:%5;font-size:12px;font-weight:600;}"
+        "QFrame#connectCard,QFrame#settingsCard{background:%1;border:1px solid %3;border-radius:10px;}"
+        "QLabel#cardTitle{font-weight:500;color:%5;background:transparent;}"
+        "QLabel#cardSubtitle{font-size:11px;color:%4;background:transparent;}"
+        "QLabel#cardEmoji{background:transparent;}"
+        "QFrame#cardSeparator{background:%3;border:none;}"
+        "QLabel#settingsHeading{color:%4;font-size:11px;font-weight:600;padding:6px 4px 0 4px;background:transparent;}"
+        "QLabel#pageTitle{font-size:14px;font-weight:600;color:%5;background:transparent;}"
+        "QPushButton#backButton{background:transparent;border:none;color:%5;padding:4px 8px;border-radius:6px;}"
+        "QPushButton#backButton:hover{background:%2;}"
+        "QPushButton#chip{background:%1;border:1px solid %3;border-radius:12px;padding:3px 12px;color:%5;font-size:12px;}"
+        "QPushButton#chip:hover{background:%2;}"
+        "QScrollArea#homeScroll,QWidget#homeBody,QWidget#settingsPage,QWidget#settingsBody{background:transparent;border:none;}"
+        "QLabel#activeBadge{background:%7;color:white;border-radius:9px;padding:2px 10px;font-size:11px;font-weight:600;}"
+        "QLabel#appTitle{font-size:15px;font-weight:700;color:%5;background:transparent;}"
+        "QToolButton#plusButton{background:transparent;border:none;border-radius:15px;}"
+        "QToolButton#plusButton:hover{background:%2;}"
+        "QDialog QScrollArea,QDialog QScrollArea > QWidget > QWidget{background:transparent;border:none;}"
+        "QListWidget#basicNav{background:transparent;border:none;outline:0;}"
+        "QListWidget#basicNav::item{padding:8px 10px;border-radius:8px;color:%4;margin:1px 0;}"
+        "QListWidget#basicNav::item:selected{background:%2;color:%5;}"
+        "QListWidget#basicNav::item:hover:!selected{background:%1;}"
+        "#DialogBasicSettings QGroupBox{background:%1;border:1px solid %3;border-radius:12px;margin-top:24px;padding:14px 12px 10px 12px;}"
+        "#DialogBasicSettings QGroupBox::title{subcontrol-origin:margin;subcontrol-position:top left;left:6px;top:-21px;padding:0;color:%4;font-size:11px;font-weight:600;}"
+        "#DialogBasicSettings QLineEdit#basicSearch{border-radius:8px;padding:6px 10px;}"
+        "QTabWidget#tabWidget::pane{border:none;background:transparent;margin:0;}"
+        "#RouteItem QTabBar::tab{background:transparent;border:none;border-radius:14px;padding:6px 18px;color:%4;font-weight:500;margin:2px 3px 6px 0;}"
+        "#RouteItem QTabBar::tab:selected{background:%2;color:%5;}"
+        "#RouteItem QTabBar::tab:hover:!selected{background:%1;color:%5;}"
+        "#RouteItem QLineEdit,#RouteItem QComboBox{background:%1;border:1px solid %3;border-radius:10px;padding:7px 10px;}"
+        "#RouteItem QLabel#nameLabel,#RouteItem QLabel#defaultLabel{color:%4;font-weight:600;font-size:11px;}"
+        "#RouteItem QAbstractScrollArea{background:%1;border:1px solid %3;border-radius:12px;}"
+        "#RouteItem QPushButton{border-radius:10px;padding:7px 14px;}"
+        "#RouteItem QFrame#remoteBox{background:%1;border:1px solid %3;border-radius:12px;}"
+        "QTabWidget#stats_widget::pane{border:none;background:transparent;margin-top:6px;}"
+        "QTabWidget#stats_widget > QTabBar::tab{background:transparent;border:none;border-radius:14px;padding:6px 16px;color:%4;font-weight:500;margin-right:2px;}"
+        "QTabWidget#stats_widget > QTabBar::tab:selected{background:%2;color:%5;}"
+        "QTabWidget#stats_widget > QTabBar::tab:hover:!selected{background:%1;}"
+        "QTabBar#logCategoryBar::tab{background:transparent;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 12px;color:%4;margin-right:2px;}"
+        "QTabBar#logCategoryBar::tab:selected{background:transparent;border-bottom:2px solid %7;color:%5;}"
+        "QTabBar#logCategoryBar::tab:hover:!selected{color:%5;}"
+        "QTreeView#serverList{background:transparent;border:none;}"
+        "QTreeView#serverList::item,QTreeView#serverList::item:hover,QTreeView#serverList::item:selected{background:transparent;border:none;padding:0;}")
+        .arg(n(c.surface), n(c.hover), n(c.border), n(c.muted), n(c.text), n(ShellColors::mix(c.window, c.text, c.dark ? 0.03 : 0.02)), n(c.accent), n(ShellColors::mix(c.surface, c.text, 0.05)), n(ShellColors::mix(c.window, c.surface, 0.3)), n(ShellColors::mix(c.window, QColor(Qt::black), 0.6)));
+}
+
 // windows11 insets the first tab, never opens the selected one into the pane (zero base overlap) and marks it with a 45% fill.
 static QString windows11TabStyleSheet(const QPalette &pal, const ThemeTokens &t) {
     const auto hex = [](const QColor &c) { return c.name(QColor::HexRgb); };
@@ -484,7 +560,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         tokens.onRunningMark = contrastRatio(light, colors.link) >= contrastRatio(dark, colors.link) ? light : dark;
     }
     resolveRowText(tokens, qApp->palette(), lowerTheme == "qdarkstyle");
-    QString sheet = themeSheet + overlayStyleSheet(tokens);
+    QString sheet = themeSheet + overlayStyleSheet(tokens) + shellStyleSheet(qApp->palette());
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);
     if (macosPane) sheet += macPaneStyleSheet(tokens);
     qApp->setStyleSheet(sheet);
