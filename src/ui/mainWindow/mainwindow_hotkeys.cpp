@@ -106,16 +106,16 @@ void MainWindow::RegisterHiddenMenuShortcuts(bool unregister) {
     // A native menubar keeps its actions' shortcuts live even while hidden, so a second binding makes both ambiguous and kills them.
     if (ui->menubar->isNativeMenuBar()) return;
 
-    // Menus on visible toolButtons and the window's own actions already register their shortcuts; seed to avoid duplicates.
+    // The toolbar buttons that owned the top menus are hidden now, so those menus register here too. The window's own actions already register their shortcuts; seed to avoid duplicates.
     QSet<QKeySequence> claimed;
     for (const auto *action : actions()) {
         for (const auto &seq : action->shortcuts()) claimed.insert(seq);
     }
-    collectMenuShortcuts(ui->menu_program, claimed);
-    collectMenuShortcuts(ui->menu_preferences, claimed);
-    collectMenuShortcuts(ui->menuRouting_Menu, claimed);
-    collectMenuShortcuts(ui->menuTesting, claimed);
-    collectMenuShortcuts(ui->menuTools, claimed);
+    registerMenuShortcuts(ui->menu_program, claimed);
+    registerMenuShortcuts(ui->menu_preferences, claimed);
+    registerMenuShortcuts(ui->menuRouting_Menu, claimed);
+    registerMenuShortcuts(ui->menuTesting, claimed);
+    registerMenuShortcuts(ui->menuTools, claimed);
 
     registerMenuShortcuts(ui->menuHidden_menu, claimed);
     registerMenuShortcuts(ui->menu_server, claimed);
