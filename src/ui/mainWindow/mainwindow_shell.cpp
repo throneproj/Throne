@@ -272,6 +272,16 @@ void MainWindow::setupShell() {
             l->setObjectName(l->objectName());
             sl->addWidget(l);
         }
+        // What the app is busy with (tests, downloads, scans) with its progress; hidden while idle.
+        auto *activity = new QLabel(box);
+        activity->setObjectName(QStringLiteral("sidebarActivity"));
+        activity->setWordWrap(true);
+        activity->setTextFormat(Qt::RichText);
+        activity->setOpenExternalLinks(false);
+        activity->hide();
+        connect(activity, &QLabel::linkActivated, this, [this](const QString &link) { emit ui->data_view->anchorClicked(QUrl(link)); });
+        sl->addSpacing(4);
+        sl->addWidget(activity);
         ui->label_running->setProperty("statusRole", "title");
         ui->sidebarLayout->addWidget(box);
         ui->horizontalLayout->setContentsMargins(0, 0, 0, 0);

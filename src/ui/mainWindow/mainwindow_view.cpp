@@ -100,6 +100,13 @@ void MainWindow::UpdateDataView(bool force)
     runOnUiThread([=, this] {
         ui->data_view->setHtml(content.html);
         ui->data_view->setToolTip(content.toolTip);
+        if (auto *activity = findChild<QLabel *>(QStringLiteral("sidebarActivity"))) {
+            auto html = content.html;
+            html.replace(QStringLiteral("text-align:center"), QStringLiteral("text-align:left"));
+            activity->setText(html);
+            activity->setToolTip(content.toolTip);
+            activity->setVisible(!content.html.trimmed().isEmpty());
+        }
     }, true);
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
