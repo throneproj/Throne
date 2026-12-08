@@ -198,6 +198,9 @@ void MainWindow::pushLogLine(QString &&text) {
     const auto level = Qv2ray::ui::ClassifyLogLine(text);
     ++m_logLevelCounts[static_cast<int>(level)];
     const int category = classifyLogCategory(text);
+    // A source's tab only appears once it has produced a line, so sources that never log leave no empty tabs.
+    if (logCategoryBar != nullptr && category < logCategoryBar->count() && !logCategoryBar->isTabVisible(category))
+        logCategoryBar->setTabVisible(category, true);
     LogLine line{std::move(text), level, true, category};
     line.visible = logLineVisible(line);
     m_logLines.push_back(std::move(line));
@@ -222,6 +225,7 @@ void MainWindow::setupLogView() {
     logCategoryBar->setExpanding(false);
     logCategoryBar->setFocusPolicy(Qt::NoFocus);
     for (const char *name : kLogCategoryNames) logCategoryBar->addTab(QCoreApplication::translate("MainWindow", name));
+    for (int i = 1; i < logCategoryBar->count(); ++i) logCategoryBar->setTabVisible(i, false);
     ui->logsLayout->insertWidget(0, logCategoryBar);
     connect(logCategoryBar, &QTabBar::currentChanged, this, [this](int index) {
         if (index < 0 || index == m_logCategory) return;
@@ -358,7 +362,11 @@ void MainWindow::flush_log_batch() {
     // Everything passes through the hold queue; while the user is scrolled up it only accumulates
     // (keeping the newest max_log_line) and the view stays untouched.
     auto lines = batch.split('\n', Qt::SkipEmptyParts);
-    for (auto &line : lines) m_logHeld.push_back(std::move(line));
+    for (auto &line : lines) {
+        // A failed test (timeout, unreachable...) is surfaced in the sidebar too, not only in the Logs page.
+        if (classifyLogCategory(line) == CatTests && line.contains(QLatin1String("error"), Qt::CaseInsensitive)) showSidebarTestError(line);
+        m_logHeld.push_back(std::move(line));
+    }
     const auto limit = static_cast<size_t>(logLineLimit());
     while (m_logHeld.size() > limit) m_logHeld.pop_front();
 
@@ -499,4 +507,24 @@ void MainWindow::on_masterLogBrowser_customContextMenuRequested(const QPoint &po
     });
 
     menu->exec(ui->masterLogBrowser->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::showSidebarTestError(const QString &text) {
+    auto *label = findChild<QLabel *>(QStringLiteral("sidebarTestError"));
+    if (label == nullptr) return;
+    QString shown = text.trimmed();
+    if (shown.size() > 160) shown = shown.left(157) + QStringLiteral("...");
+    label->setText(shown.toHtmlEscaped());
+    label->setToolTip(text.trimmed());
+    label->show();
+    if (m_testErrorTimer == nullptr) {
+        m_testErrorTimer = new QTimer(this);
+        m_testErrorTimer->setSingleShot(true);
+        connect(m_testErrorTimer, &QTimer::timeout, this, &MainWindow::clearSidebarTestError);
+    }
+    m_testErrorTimer->start(30000);
+}
+
+void MainWindow::clearSidebarTestError() {
+    if (auto *label = findChild<QLabel *>(QStringLiteral("sidebarTestError"))) label->hide();
 }

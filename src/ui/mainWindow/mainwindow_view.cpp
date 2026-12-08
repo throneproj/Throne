@@ -132,7 +132,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             column = ProfilesTableModel::ColSpeed;
             break;
     }
-    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
+    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); clearSidebarTestError(); });
     if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
         QSet<int> tested;

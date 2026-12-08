@@ -282,6 +282,14 @@ void MainWindow::setupShell() {
         connect(activity, &QLabel::linkActivated, this, [this](const QString &link) { emit ui->data_view->anchorClicked(QUrl(link)); });
         sl->addSpacing(4);
         sl->addWidget(activity);
+        // The latest test failure (e.g. a timeout); clears itself.
+        auto *testError = new QLabel(box);
+        testError->setObjectName(QStringLiteral("sidebarTestError"));
+        testError->setWordWrap(true);
+        testError->setTextFormat(Qt::RichText);
+        testError->setStyleSheet(QStringLiteral("color:#FF453A;font-size:11px;"));
+        testError->hide();
+        sl->addWidget(testError);
         ui->label_running->setProperty("statusRole", "title");
         ui->sidebarLayout->addWidget(box);
         ui->horizontalLayout->setContentsMargins(0, 0, 0, 0);

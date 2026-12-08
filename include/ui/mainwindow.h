@@ -408,6 +408,9 @@ private:
     // Category tabs of the Logs page; index 0 shows every line.
     int m_logCategory = 0;
     QTabBar *logCategoryBar = nullptr;
+    QTimer *m_testErrorTimer = nullptr;
+    void showSidebarTestError(const QString &text);
+    void clearSidebarTestError();
     static int classifyLogCategory(const QString &text);
     std::deque<LogLine> m_logLines;
     std::deque<QString> m_logHeld;
