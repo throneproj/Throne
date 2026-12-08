@@ -34,7 +34,14 @@ void MainWindow::setupServerList() {
             serverModel->syncAll();
         }
         // A reset collapses everything; the current group is always open so the active config is visible.
-        m_serverExpanded.insert(Configs::dataManager->settingsRepo->current_group);
+        // Only a change of the current group opens it again: a reload (they come with every status update while connected)
+        // must not undo the user closing it.
+        static int lastCurrentGroup = -1;
+        const int current = Configs::dataManager->settingsRepo->current_group;
+        if (current != lastCurrentGroup) {
+            lastCurrentGroup = current;
+            m_serverExpanded.insert(current);
+        }
         for (const int gid : std::as_const(m_serverExpanded)) serverList->expandGroup(gid);
     });
 
