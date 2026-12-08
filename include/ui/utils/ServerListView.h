@@ -3,6 +3,7 @@
 #include <QAbstractItemModel>
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QStyledItemDelegate>
 #include <QTreeView>
 #include <memory>
@@ -26,6 +27,7 @@ public:
         FlagRole,        // emoji flag, may be empty
         RunningRole,
         ExpiredRole,
+        IsSubscriptionRole,
     };
 
     explicit ServerListModel(QObject *parent = nullptr);
@@ -81,6 +83,8 @@ public:
     void fitHeight();
     // 0..1: how far a row has risen under the pointer (animated).
     qreal liftOf(const QModelIndex &index) const;
+    // True while this group's subscription is being updated; angle is the refresh icon's turn in degrees.
+    bool updatingAngle(const QModelIndex &group, qreal *angle) const;
 
 signals:
     void groupRefreshClicked(int gid);
@@ -104,6 +108,9 @@ private:
     bool m_toggling = false;
     void rememberSelection();
     void restoreKeptSelection();
+    QSet<int> m_updating;
+    qreal m_spin = 0.0;
+    class QTimer *m_spinTimer = nullptr;
     QPersistentModelIndex m_hover, m_prev;
     qreal m_lift = 1.0;
     class QVariantAnimation *m_liftAnim = nullptr;

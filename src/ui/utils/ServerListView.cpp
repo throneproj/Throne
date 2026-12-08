@@ -1,5 +1,8 @@
 #include "include/ui/utils/ServerListView.h"
 
+#include <QTimer>
+#include <cmath>
+#include "include/configs/sub/GroupUpdater.hpp"
 #include <QItemSelectionModel>
 
 #include <QVariantAnimation>
@@ -169,6 +172,7 @@ QVariant ServerListModel::data(const QModelIndex &index, int role) const {
         case IsGroupRole: return true;
         case GroupIdRole: return gid;
         case ExpiredRole: return group->sub_info.isExpired();
+        case IsSubscriptionRole: return !group->url.isEmpty();
         case SubtitleRole: {
             const auto &info = group->sub_info;
             if (!group->url.isEmpty() && (info.valid || info.has_quota)) {
@@ -320,7 +324,8 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
         drawLucide(p, open ? QStringLiteral("chevron-down") : QStringLiteral("chevron-right"), QRect(r.left() + 8, r.top(), 20, r.height()), muted);
 
         const int textLeft = r.left() + 34;
-        const int textRight = refreshButtonRect(r).left() - 6;
+        const bool isSubscription = index.data(ServerListModel::IsSubscriptionRole).toBool();
+        const int textRight = (isSubscription ? refreshButtonRect(r) : infoButtonRect(r)).left() - 6;
         QFont title = base;
         title.setWeight(QFont::DemiBold);
         title.setPixelSize(14);
@@ -338,7 +343,22 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
         p->drawText(subRect, Qt::AlignLeft | Qt::AlignVCenter,
                     QFontMetrics(sub).elidedText(index.data(ServerListModel::SubtitleRole).toString(), Qt::ElideRight, subRect.width()));
 
-        drawLucide(p, QStringLiteral("refresh-cw"), refreshButtonRect(r), muted, 15);
+        qreal angle = 0.0;
+        const auto *listView = qobject_cast<const ServerListView *>(option.widget);
+        if (!isSubscription) {
+            // A plain group (Default, or one made by hand) has nothing to update from.
+        } else if (listView != nullptr && listView->updatingAngle(index, &angle)) {
+            // Updating: the icon turns and takes the accent colour so it is clear something is happening.
+            const QRect box = refreshButtonRect(r);
+            p->save();
+            p->translate(box.center().x() + 1, box.center().y() + 1);
+            p->rotate(angle);
+            p->translate(-(box.center().x() + 1), -(box.center().y() + 1));
+            drawLucide(p, QStringLiteral("refresh-cw"), box, QColor(0x0A, 0x84, 0xFF), 15);
+            p->restore();
+        } else {
+            drawLucide(p, QStringLiteral("refresh-cw"), refreshButtonRect(r), muted, 15);
+        }
         drawLucide(p, QStringLiteral("info"), infoButtonRect(r), muted, 15);
         p->restore();
         return;
@@ -357,7 +377,13 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
     else if (hovered) fillCard(p, r, hoverTint, false, last);
 
     // Yellow dot: the config the VPN uses (running or last used) and the one a click has selected to start next.
-    const bool running = index.data(ServerListModel::RunningRole).toBool() || (selected && option.widget != nullptr && static_cast<const QAbstractItemView *>(option.widget)->currentIndex() == index);
+    // While something is connected the dot marks that config alone; a click elsewhere only selects. With nothing connected
+    // it marks the selected config (the one that will start) or the last one used.
+    const int connectedId = Engine::Lifecycle::RunningProfileId();
+    const bool running = connectedId != Configs::NoProfileId
+                             ? index.data(ServerListModel::ProfileIdRole).toInt() == connectedId
+                             : index.data(ServerListModel::RunningRole).toBool() ||
+                                   (selected && option.widget != nullptr && static_cast<const QAbstractItemView *>(option.widget)->currentIndex() == index);
     if (running) {
         p->setPen(Qt::NoPen);
         p->setBrush(QColor(0xFF, 0x9F, 0x0A));
@@ -465,6 +491,36 @@ ServerListView::ServerListView(QWidget *parent) : QTreeView(parent) {
     connect(this, &QTreeView::collapsed, this, &ServerListView::fitHeight);
     setContextMenuPolicy(Qt::CustomContextMenu);
     setItemDelegate(new ServerItemDelegate(this));
+
+    // Polls the updater: any way a subscription update starts (button, startup, schedule) makes its icon turn.
+    m_spinTimer = new QTimer(this);
+    m_spinTimer->setInterval(50);
+    connect(m_spinTimer, &QTimer::timeout, this, [this] {
+        auto *m = qobject_cast<ServerListModel *>(model());
+        if (m == nullptr || !isVisible()) return;
+        QSet<int> busy;
+        for (int row = 0; row < m->rowCount(); ++row) {
+            const int gid = m->groupIdAt(m->index(row, 0));
+            if (Subscription::updater()->IsBusy(gid)) busy.insert(gid);
+        }
+        if (busy.isEmpty() && m_updating.isEmpty()) return;
+        const auto finished = m_updating - busy;
+        m_updating = busy;
+        m_spin = std::fmod(m_spin + 30.0, 360.0);
+        for (int row = 0; row < m->rowCount(); ++row) {
+            const QModelIndex idx = m->index(row, 0);
+            const int gid = m->groupIdAt(idx);
+            if (busy.contains(gid) || finished.contains(gid)) viewport()->update(visualRect(idx));
+        }
+    });
+    m_spinTimer->start();
+}
+
+bool ServerListView::updatingAngle(const QModelIndex &group, qreal *angle) const {
+    auto *m = qobject_cast<ServerListModel *>(model());
+    if (m == nullptr || !ServerListModel::isGroup(group) || !m_updating.contains(m->groupIdAt(group))) return false;
+    *angle = m_spin;
+    return true;
 }
 
 void ServerListView::expandGroup(int gid) {
@@ -484,7 +540,7 @@ void ServerListView::mousePressEvent(QMouseEvent *event) {
     const int gid = m->groupIdAt(idx);
     if (ServerListModel::isGroup(idx)) {
         const QRect content = rect.adjusted(0, kGroupGap, 0, 0);
-        if (ServerItemDelegate::refreshButtonRect(content).contains(event->pos())) {
+        if (idx.data(ServerListModel::IsSubscriptionRole).toBool() && ServerItemDelegate::refreshButtonRect(content).contains(event->pos())) {
             emit groupRefreshClicked(gid);
             return;
         }
