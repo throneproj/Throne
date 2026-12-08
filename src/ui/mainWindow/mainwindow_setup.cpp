@@ -1,4 +1,10 @@
 #include "include/ui/mainwindow.h"
+#include "include/ui/utils/ShellColors.h"
+#include <QHBoxLayout>
+#include <QPlainTextEdit>
+#include <QListWidget>
+#include <QLabel>
+#include <QDialog>
 
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/EngineHost.h"
@@ -102,6 +108,135 @@ static bool themeUsesDarkLog(const QString &theme) {
     return isDarkMode();
 }
 
+namespace {
+    // The subscription change report as a dialog: counts on top, then the profiles grouped by what happened to them.
+    // The body is the log text the updater builds, so the lines are read back by their [+] [~] [-] [=] markers.
+    void showSubscriptionChange(const QString &title, const QString &body) {
+        QDialog dialog(GetMessageBoxParent());
+        dialog.setWindowTitle(title);
+        dialog.resize(520, 480);
+        const auto sc = ShellColors::from(qApp->palette());
+
+        struct Kind {
+            QChar marker;
+            QString label;
+            QColor color;
+            QStringList names;
+        };
+        QList<Kind> kinds{
+            {QLatin1Char('+'), QObject::tr("Added"), QColor(0x30, 0xD1, 0x58), {}},
+            {QLatin1Char('~'), QObject::tr("Updated"), QColor(0x0A, 0x84, 0xFF), {}},
+            {QLatin1Char('-'), QObject::tr("Deleted"), QColor(0xFF, 0x45, 0x3A), {}},
+            {QLatin1Char('='), QObject::tr("Kept"), QColor(0xFF, 0x9F, 0x0A), {}},
+        };
+
+        // Everything from the "Problems:" line on is the import report, shown apart.
+        const QString problemsLabel = QCoreApplication::translate("Validation", "Problems:");
+        QString changes = body, problems;
+        if (const auto at = body.indexOf(problemsLabel); at >= 0) {
+            changes = body.left(at);
+            problems = body.mid(at + problemsLabel.size()).trimmed();
+        }
+        QStringList notes;
+        for (const auto &raw : changes.split(QLatin1Char('\n'))) {
+            const auto line = raw.trimmed();
+            if (line.isEmpty()) continue;
+            bool matched = false;
+            if (line.size() >= 3 && line.at(0) == QLatin1Char('[') && line.at(2) == QLatin1Char(']')) {
+                for (auto &kind : kinds) {
+                    if (line.at(1) == kind.marker) {
+                        kind.names << line.mid(3).trimmed();
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            // Section headings ("Added 3 profiles:") are replaced by the counts; anything else is a note.
+            if (!matched && !line.endsWith(QLatin1Char(':')) && line != QObject::tr("Nothing")) notes << line;
+        }
+
+        auto *root = new QVBoxLayout(&dialog);
+        root->setContentsMargins(18, 16, 18, 14);
+        root->setSpacing(10);
+        auto *heading = new QLabel(title, &dialog);
+        heading->setObjectName(QStringLiteral("pageTitle"));
+        heading->setWordWrap(true);
+        root->addWidget(heading);
+
+        auto *chips = new QHBoxLayout;
+        chips->setSpacing(8);
+        bool any = false;
+        for (const auto &kind : std::as_const(kinds)) {
+            if (kind.names.isEmpty()) continue;
+            any = true;
+            auto *chip = new QLabel(QStringLiteral("%1 %2").arg(kind.names.size()).arg(kind.label), &dialog);
+            chip->setStyleSheet(QStringLiteral("QLabel{background:%1;color:%2;border-radius:10px;padding:3px 12px;font-weight:600;}")
+                                    .arg(ShellColors::mix(sc.window, kind.color, 0.22).name(), kind.color.name()));
+            chips->addWidget(chip);
+        }
+        chips->addStretch(1);
+        if (any) root->addLayout(chips);
+
+        auto *list = new QListWidget(&dialog);
+        list->setSelectionMode(QAbstractItemView::NoSelection);
+        list->setFocusPolicy(Qt::NoFocus);
+        list->setFrameShape(QFrame::NoFrame);
+        list->setAlternatingRowColors(false);
+        list->setWordWrap(false);
+        list->setTextElideMode(Qt::ElideRight);
+        list->setStyleSheet(QStringLiteral("QListWidget{background:%1;border:1px solid %2;border-radius:10px;padding:4px;}"
+                                           "QListWidget::item{padding:5px 8px;border:none;}")
+                                .arg(sc.surface.name(), sc.border.name()));
+        for (const auto &kind : std::as_const(kinds)) {
+            if (kind.names.isEmpty()) continue;
+            auto *section = new QListWidgetItem(kind.label.toUpper(), list);
+            section->setFlags(Qt::NoItemFlags);
+            section->setForeground(kind.color);
+            QFont bold = list->font();
+            bold.setBold(true);
+            bold.setPointSizeF(bold.pointSizeF() * 0.85);
+            section->setFont(bold);
+            for (const auto &name : kind.names) {
+                auto *item = new QListWidgetItem(QStringLiteral("%1  %2").arg(kind.marker, name), list);
+                item->setFlags(Qt::ItemIsEnabled);
+                item->setToolTip(name);
+            }
+        }
+        if (!any) {
+            auto *empty = new QLabel(QObject::tr("No changes"), &dialog);
+            empty->setAlignment(Qt::AlignCenter);
+            empty->setStyleSheet(QStringLiteral("color:%1;padding:28px;").arg(sc.muted.name()));
+            root->addWidget(empty, 1);
+            // Deleted at once: it is a child of the dialog, so left alone it would show as a stray box in the corner.
+            delete list;
+        } else {
+            root->addWidget(list, 1);
+        }
+
+        for (const auto &note : std::as_const(notes)) {
+            auto *label = new QLabel(note, &dialog);
+            label->setWordWrap(true);
+            label->setTextFormat(Qt::PlainText);
+            label->setStyleSheet(QStringLiteral("color:%1;").arg(sc.muted.name()));
+            root->addWidget(label);
+        }
+        if (!problems.isEmpty()) {
+            auto *warn = new QLabel(QObject::tr("Problems"), &dialog);
+            warn->setStyleSheet(QStringLiteral("color:#FF9F0A;font-weight:600;"));
+            root->addWidget(warn);
+            auto *text = new QPlainTextEdit(problems, &dialog);
+            text->setReadOnly(true);
+            text->setMaximumHeight(110);
+            root->addWidget(text);
+        }
+
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
+        QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        root->addWidget(buttons);
+        dialog.exec();
+    }
+}
+
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow) {
     mainwindow = this;
     auto *host = Engine::host();
@@ -177,7 +312,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     connect(engineEvents, &Engine::EngineEvents::subscriptionFinished, this, [this](int, bool) { refresh_proxy_list({}, true); });
     connect(engineEvents, &Engine::EngineEvents::subscriptionDiff, this, [](const QString &title, const QString &body) {
-        MessageBoxScrollable(title, body);
+        showSubscriptionChange(title, body);
     });
     connect(engineEvents, &Engine::EngineEvents::groupOrderChanged, this, [this](const QList<int> &groupIds) {
         if (groupIds.contains(Configs::dataManager->settingsRepo->current_group)) refresh_proxy_list({}, true);
