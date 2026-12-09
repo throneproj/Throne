@@ -1,6 +1,7 @@
 #include <QThread>
 #include <QDateTime>
 #include <QObject>
+#include <QHostAddress>
 #include <core/gen/libcore.pb.h>
 #include <include/api/RPC.h>
 #include "include/database/DatabaseManager.h"
@@ -165,6 +166,32 @@ namespace Stats
                 if (ka == kb) return asc ? a.id > b.id : a.id < b.id;
                 return asc ? ka > kb : ka < kb;
             });
+        }
+
+        // Family tag + big-endian bytes, so 192.168.1.56 sorts before 192.168.1.219; the Local label stays after every address.
+        QByteArray sourceSortKey(const ConnectionMetadata& c)
+        {
+            if (c.sourceLocal) return QByteArray(1, char(0xff));
+            const QHostAddress address(c.sourceDisplay);
+            QByteArray key;
+            if (address.protocol() == QAbstractSocket::IPv4Protocol)
+            {
+                key.append(char(4));
+                const quint32 ip = address.toIPv4Address();
+                for (int shift = 24; shift >= 0; shift -= 8) key.append(char((ip >> shift) & 0xff));
+            }
+            else if (address.protocol() == QAbstractSocket::IPv6Protocol)
+            {
+                key.append(char(6));
+                const Q_IPV6ADDR ip = address.toIPv6Address();
+                key.append(reinterpret_cast<const char*>(ip.c), sizeof(ip.c));
+            }
+            else
+            {
+                key.append(char(0xfe));
+                key.append(c.sourceDisplay.toUtf8());
+            }
+            return key;
         }
 
         void sortApiSnapshot(QList<ConnectionMetadata>& list)
@@ -351,8 +378,13 @@ namespace Stats
             sortSmallestFirst(rows, asc, [](const ConnectionMetadata& c) -> const QString& { return c.protocol; });
             break;
         case BySource:
-            sortSmallestFirst(rows, asc, [](const ConnectionMetadata& c) -> const QString& { return c.sourceDisplay; });
+        {
+            QHash<QString, QByteArray> keys;
+            for (const auto& c : rows)
+                if (!keys.contains(c.sourceDisplay)) keys.insert(c.sourceDisplay, sourceSortKey(c));
+            sortSmallestFirst(rows, asc, [&keys](const ConnectionMetadata& c) -> const QByteArray& { return *keys.constFind(c.sourceDisplay); });
             break;
+        }
         }
 
         runOnUiThread([rows = std::move(rows)] {
