@@ -89,7 +89,7 @@ namespace Configs::Protocols {
              .importSchemes = {"shadowtls://"}, .importSingBox = {"shadowtls"},
              .filterRank = 8, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "ShadowTLS")},
             {.id = "wireguard", .create = protocolsCreate<wireguard>,
-             .importSchemes = {"awg://", "wg://", "wireguard://"}, .importSingBox = {"wireguard"}, .importClash = {"wireguard"},
+             .importSchemes = {"awg://", "amneziawg://", "wg://", "wireguard://"}, .importSingBox = {"wireguard"}, .importClash = {"wireguard"},
              .filterRank = 9, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "WireGuard / AmneziaWG")},
             {.id = "masque", .create = protocolsCreate<masque>,
              .importSingBox = {"masque"}, .importClash = {"masque"},
