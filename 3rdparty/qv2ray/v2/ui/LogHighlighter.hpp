@@ -17,8 +17,14 @@ namespace Qv2ray::ui {
         QColor searchBackground, searchForeground;
     };
 
+    struct LogLineInfo {
+        LogLevel level = LogLevel::Info;
+        // Characters before a wrapped line continues: past the level, or at it behind a timestamp; 0 when no prefix matches.
+        int gutter = 0;
+    };
+
     // Reads only the sing-box, Xray or Throne prefix; Info when none matches.
-    LogLevel ClassifyLogLine(const QString &line);
+    LogLineInfo InspectLogLine(const QString &line);
 
     class SyntaxHighlighter : public QSyntaxHighlighter {
         Q_OBJECT

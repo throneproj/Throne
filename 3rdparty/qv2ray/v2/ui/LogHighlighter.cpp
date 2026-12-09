@@ -146,8 +146,17 @@ namespace Qv2ray::ui {
         }
     } // namespace
 
-    LogLevel ClassifyLogLine(const QString &line) {
-        return parsePrefix(line).level;
+    LogLineInfo InspectLogLine(const QString &line) {
+        const Prefix p = parsePrefix(line);
+        // Behind a timestamp, wrapped text lines up with the level rather than following it.
+        int end = p.time.start >= 0 ? p.time.start + p.time.length : 0;
+        if (end == 0) {
+            for (const Span &s : {p.levelWord, p.counter}) {
+                if (s.start >= 0) end = std::max(end, s.start + s.length);
+            }
+        }
+        if (end > 0 && end < line.size() && line[end] == u' ') ++end;
+        return {p.level, end};
     }
 
     SyntaxHighlighter::SyntaxHighlighter(const LogColors &colors, QTextDocument *parent) : QSyntaxHighlighter(parent) {

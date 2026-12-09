@@ -2,10 +2,12 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QFontMetricsF>
 #include <QMenu>
 #include <QMutexLocker>
 #include <QPainter>
 #include <QScrollBar>
+#include <QTextBlock>
 #include <QTextCursor>
 
 #include <algorithm>
@@ -34,14 +36,35 @@ namespace {
         return hide.pattern().isEmpty() || !hide.match(line).hasMatch();
     }
 
+    struct ShownLine {
+        QString text;
+        int gutter = 0;
+    };
+
+    // A wrapped line continues at its own gutter, so the time and level column stays clear.
+    QTextBlockFormat hangingFormat(const QString &text, int gutter, const QFontMetricsF &metrics) {
+        const qreal indent = gutter > 0 ? metrics.horizontalAdvance(text, gutter) : 0;
+        QTextBlockFormat format;
+        format.setLeftMargin(indent);
+        format.setTextIndent(-indent);
+        return format;
+    }
+
     // Every log line must stay exactly one block: the view maps visible m_logLines to blocks by count.
-    void appendDocumentLines(QTextDocument *doc, const QString &lines) {
+    void appendDocumentLines(QTextDocument *doc, const QList<ShownLine> &lines) {
         if (lines.isEmpty()) return;
+        const QFontMetricsF metrics(doc->defaultFont());
         QTextCursor cursor(doc);
         cursor.movePosition(QTextCursor::End);
         cursor.beginEditBlock();
-        if (!doc->isEmpty()) cursor.insertBlock();
-        cursor.insertText(lines);
+        bool reuseBlock = doc->isEmpty();
+        for (const auto &line : lines) {
+            const QTextBlockFormat format = hangingFormat(line.text, line.gutter, metrics);
+            if (reuseBlock) cursor.setBlockFormat(format);
+            else cursor.insertBlock(format);
+            reuseBlock = false;
+            cursor.insertText(line.text);
+        }
         cursor.endEditBlock();
     }
 
@@ -127,6 +150,20 @@ void MainWindow::applyLogBrowserFont() {
     if (pt <= 0) pt = settings->font_size;
     if (pt > 0) logFont.setPointSize(pt);
     ui->masterLogBrowser->setFont(logFont);
+
+    // Gutters are measured in this font, so the lines already shown are re-measured too.
+    const QFontMetricsF metrics(qvLogDocument->defaultFont());
+    QTextCursor cursor(qvLogDocument);
+    cursor.beginEditBlock();
+    QTextBlock block = qvLogDocument->firstBlock();
+    for (const auto &line : m_logLines) {
+        if (!line.visible) continue;
+        if (!block.isValid()) break;
+        cursor.setPosition(block.position());
+        cursor.setBlockFormat(hangingFormat(line.text, line.gutter, metrics));
+        block = block.next();
+    }
+    cursor.endEditBlock();
 }
 
 void MainWindow::setLogHighlighter(bool darkMode) {
@@ -158,9 +195,9 @@ void MainWindow::refreshLogLevelChips() {
 }
 
 void MainWindow::pushLogLine(QString &&text) {
-    const auto level = Qv2ray::ui::ClassifyLogLine(text);
-    ++m_logLevelCounts[static_cast<int>(level)];
-    LogLine line{std::move(text), level, true};
+    const auto info = Qv2ray::ui::InspectLogLine(text);
+    ++m_logLevelCounts[static_cast<int>(info.level)];
+    LogLine line{std::move(text), info.level, info.gutter, true};
     line.visible = logLineVisible(line);
     m_logLines.push_back(std::move(line));
 }
@@ -315,14 +352,11 @@ void MainWindow::releaseHeldLogs() {
     // Set first so the range growth from the append below already snaps to the bottom.
     m_logFollow = true;
     if (!m_logHeld.empty()) {
-        QString shown;
+        QList<ShownLine> shown;
         for (auto &text : m_logHeld) {
             pushLogLine(std::move(text));
             const auto &line = m_logLines.back();
-            if (line.visible) {
-                if (!shown.isEmpty()) shown += '\n';
-                shown += line.text;
-            }
+            if (line.visible) shown.append({line.text, line.gutter});
         }
         m_logHeld.clear();
         appendDocumentLines(qvLogDocument, shown);
@@ -347,16 +381,14 @@ int MainWindow::trimLogLines() {
 }
 
 void MainWindow::rebuildLogView() {
-    QString shown;
+    QList<ShownLine> shown;
     for (auto &line : m_logLines) {
         line.visible = logLineVisible(line);
-        if (line.visible) {
-            if (!shown.isEmpty()) shown += '\n';
-            shown += line.text;
-        }
+        if (line.visible) shown.append({line.text, line.gutter});
     }
     m_logFollow = true;
-    qvLogDocument->setPlainText(shown);
+    qvLogDocument->clear();
+    appendDocumentLines(qvLogDocument, shown);
     auto bar = ui->masterLogBrowser->verticalScrollBar();
     bar->setValue(bar->maximum());
     updateLogStatus();

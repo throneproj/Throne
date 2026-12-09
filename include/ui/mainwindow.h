@@ -346,6 +346,7 @@ private:
     struct LogLine {
         QString text;
         Qv2ray::ui::LogLevel level{};
+        int gutter = 0;
         bool visible = true;
     };
     std::deque<LogLine> m_logLines;
