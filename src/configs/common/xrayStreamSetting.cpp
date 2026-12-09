@@ -1284,21 +1284,35 @@ namespace Configs {
         });
     }
 
+    namespace {
+        // The one listener other clients feed the device's traffic into: the SOCKS port 10808 they expect, else the first
+        // SOCKS one, else the first listener. Rules of the other listeners (a direct-only SOCKS, an HTTP for browsers)
+        // must not catch bridged traffic.
+        QString xrayClientListenerTag(const QJsonArray& inbounds)
+        {
+            QString firstSocks, firstListener;
+            for (const auto& value : inbounds) {
+                const auto inbound = value.toObject();
+                const auto tag = inbound.value("tag").toString();
+                if (tag.isEmpty()) continue;
+                const auto protocol = XrayLower(inbound.value("protocol").toString());
+                const bool socks = protocol == "socks" || protocol == "mixed";
+                // A dokodemo with a fixed target (api, dns-in) is not the client's traffic; mapping it would pull everything into its rule.
+                const bool transparent = (protocol == "dokodemo-door" || protocol == "tunnel")
+                                         && inbound.value("settings").toObject().value("followRedirect").toBool();
+                if (!socks && !transparent && protocol != "http" && protocol != "tun") continue;
+                if (socks && inbound.value("port").toVariant().toString().trimmed() == "10808") return tag;
+                if (socks && firstSocks.isEmpty()) firstSocks = tag;
+                if (firstListener.isEmpty()) firstListener = tag;
+            }
+            return firstSocks.isEmpty() ? firstListener : firstSocks;
+        }
+    }
+
     void RouteXrayListenerRulesViaBridge(QJsonObject& config)
     {
-        // A dokodemo with a fixed target (api, dns-in) is not the client's traffic; mapping it would pull everything into its rule.
-        QSet<QString> listenerTags;
-        for (const auto& value : config.value("inbounds").toArray()) {
-            const auto inbound = value.toObject();
-            const auto tag = inbound.value("tag").toString();
-            if (tag.isEmpty()) continue;
-            const auto protocol = XrayLower(inbound.value("protocol").toString());
-            const bool transparent = (protocol == "dokodemo-door" || protocol == "tunnel")
-                                     && inbound.value("settings").toObject().value("followRedirect").toBool();
-            if (transparent || protocol == "socks" || protocol == "mixed" || protocol == "http" || protocol == "tun")
-                listenerTags.insert(tag);
-        }
-        if (listenerTags.isEmpty()) return;
+        const auto listenerTag = xrayClientListenerTag(config.value("inbounds").toArray());
+        if (listenerTag.isEmpty()) return;
 
         auto routing = config.value("routing").toObject();
         auto rules = routing.value("rules").toArray();
@@ -1311,7 +1325,7 @@ namespace Configs {
             if (inboundTag.isString()) ruleTags = inboundTag.toString().split(',');
             else for (const auto& tag : inboundTag.toArray()) ruleTags << tag.toString();
             if (ruleTags.contains(XrayFullConfigBridgeTag)) continue;
-            if (std::none_of(ruleTags.cbegin(), ruleTags.cend(), [&](const QString& tag) { return listenerTags.contains(tag); })) continue;
+            if (!ruleTags.contains(listenerTag)) continue;
             ruleTags << XrayFullConfigBridgeTag;
             rule["inboundTag"] = QJsonArray::fromStringList(ruleTags);
             rules[i] = rule;

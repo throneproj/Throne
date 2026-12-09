@@ -58,7 +58,7 @@ namespace Configs {
     // The inbound Throne feeds an Xray full config through, in place of the config's own listeners.
     inline constexpr auto XrayFullConfigBridgeTag = "throne-bridge";
 
-    // Adds the bridge tag to every routing rule bound to a client listener inbound of config, so bridged traffic takes those rules too.
+    // Adds the bridge tag to every routing rule bound to the client listener the bridge stands in for, so bridged traffic takes those rules too.
     void RouteXrayListenerRulesViaBridge(QJsonObject& config);
 
     // Rules the Xray stream editor and the import check share; each returns an empty string when acceptable.
