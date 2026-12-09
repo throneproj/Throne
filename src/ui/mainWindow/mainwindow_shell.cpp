@@ -290,6 +290,14 @@ void MainWindow::setupShell() {
         testError->setStyleSheet(QStringLiteral("color:#FF453A;font-size:11px;"));
         testError->hide();
         sl->addWidget(testError);
+        // Where the last tested config really exits: IP and country.
+        auto *exitInfo = new QLabel(box);
+        exitInfo->setObjectName(QStringLiteral("sidebarExitInfo"));
+        exitInfo->setWordWrap(true);
+        exitInfo->setTextFormat(Qt::PlainText);
+        exitInfo->setStyleSheet(QStringLiteral("color:#30D158;font-size:11px;"));
+        exitInfo->hide();
+        sl->addWidget(exitInfo);
         ui->label_running->setProperty("statusRole", "title");
         ui->sidebarLayout->addWidget(box);
         ui->horizontalLayout->setContentsMargins(0, 0, 0, 0);

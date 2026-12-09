@@ -722,7 +722,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             if (chosen == runTest) {
                 const auto profileIds = group->DisplayedProfiles();
                 switch (*testKind) {
-                    case Engine::TestKind::Latency: tests()->runUrlTests(profileIds); break;
+                    case Engine::TestKind::Latency: runUrlTestsWithExit(profileIds); break;
                     case Engine::TestKind::Ip: tests()->runIpTests(profileIds); break;
                     case Engine::TestKind::Speed: tests()->runSpeedTests(profileIds); break;
                     case Engine::TestKind::Service: break;
@@ -1045,10 +1045,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     setupRoutingMenu();
     connect(ui->actionClear_Test_Result, &QAction::triggered, this, [=, this]() { clear_test_results(get_now_selected_list()); });
     connect(ui->actionUrl_Test_Selected, &QAction::triggered, this, [=,this]() {
-        tests()->runUrlTests(get_now_selected_list());
+        runUrlTestsWithExit(get_now_selected_list());
     });
     connect(ui->actionUrl_Test_Group, &QAction::triggered, this, [=,this]() {
-        tests()->runUrlTests(Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles());
+        runUrlTestsWithExit(Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles());
     });
     connect(ui->actionSpeedtest_Current, &QAction::triggered, this, [=,this]()
     {

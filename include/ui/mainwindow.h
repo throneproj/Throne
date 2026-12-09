@@ -409,6 +409,9 @@ private:
     int m_logCategory = 0;
     QTabBar *logCategoryBar = nullptr;
     QTimer *m_testErrorTimer = nullptr;
+    QHash<int, QString> m_exitShown;
+    void showSidebarExitInfo(const QString &text);
+    void runUrlTestsWithExit(const QList<int> &ids);
     void showSidebarTestError(const QString &text);
     void clearSidebarTestError();
     static int classifyLogCategory(const QString &text);

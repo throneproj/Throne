@@ -204,6 +204,8 @@ QVariant ServerListModel::data(const QModelIndex &index, int role) const {
     case Qt::DisplayRole: return rest;
     case FlagRole: {
         // A lower-case country code; the emoji stays in the profile's name for the editor and for copying.
+        // The exit country found by a test is where the traffic really comes out, so it wins over the name's flag.
+        if (!profile->test_country.trimmed().isEmpty()) return profile->test_country.trimmed().toLower();
         if (!flag.isEmpty()) {
             const auto cps = flag.toUcs4();
             return QString(QChar(char16_t('a' + (cps[0] - 0x1F1E6)))) + QChar(char16_t('a' + (cps[1] - 0x1F1E6)));
