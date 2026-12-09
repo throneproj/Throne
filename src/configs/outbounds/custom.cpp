@@ -569,9 +569,14 @@ namespace Configs
 
         bool stripXrayExposure(QJsonObject& root, Validation::Issues& issues)
         {
-            bool removed = stripNamed(root, "inbounds", {},
-                                      QCoreApplication::translate("Validation", "Removed the inbounds from the imported configuration: Throne adds its own local inbound, and these could let other devices connect through this computer."),
-                                      false, issues);
+            bool removed = false;
+            // The client listener stays: the bridge takes its place at run time and it never opens.
+            if (KeepXrayClientListener(root)) {
+                issues << Validation::Issue{Validation::Severity::Warning, QStringLiteral("inbounds"),
+                                            QCoreApplication::translate("Validation", "Removed the inbounds from the imported configuration: Throne adds its own local inbound, and these could let other devices connect through this computer."),
+                                            QString()};
+                removed = true;
+            }
             removed |= stripNamed(root, "api", {}, opensPortMessage(), false, issues);
             removed |= stripNamed(root, "metrics", {}, opensPortMessage(), false, issues);
             removed |= stripNamed(root, "reverse", {}, xrayReverseMessage(), false, issues);

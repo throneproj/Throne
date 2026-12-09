@@ -389,8 +389,11 @@ namespace Configs {
                     {"destOverride", QJsonArray{"http", "tls", "quic"}},
                     {"routeOnly", false}
                 };
-                // Reads the listener inbounds, so it must run before they are dropped.
-                RouteXrayListenerRulesViaBridge(userXrayConfig);
+                // The bridge takes the place of the listener other clients feed, so the config's routing applies to it
+                // unchanged; it must run before the inbounds are dropped.
+                const auto userInbounds = userXrayConfig.value("inbounds").toArray();
+                const auto listenerAt = XrayClientListenerIndex(userInbounds);
+                if (listenerAt >= 0) TakeOverXrayListener(bridgeInbound, userInbounds[listenerAt].toObject());
                 if (req.sideXrayInstance) {
                     // Only what clashes with another instance goes; routing, balancers and observatories stay.
                     static const QSet<QString> isolated = {"inbounds", "api", "metrics", "reverse", "env", "geodata"};
@@ -398,6 +401,7 @@ namespace Configs {
                         if (isolated.contains(key.toLower())) userXrayConfig.remove(key);
                 }
                 auto inbounds = ctx.policy.listeners ? userXrayConfig["inbounds"].toArray() : QJsonArray();
+                if (listenerAt >= 0 && listenerAt < inbounds.size()) inbounds.removeAt(listenerAt);
                 inbounds.prepend(bridgeInbound);
                 userXrayConfig["inbounds"] = inbounds;
                 if (dataManager->settingsRepo->xray_use_system_ca) {

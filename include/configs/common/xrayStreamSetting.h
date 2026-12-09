@@ -58,8 +58,14 @@ namespace Configs {
     // The inbound Throne feeds an Xray full config through, in place of the config's own listeners.
     inline constexpr auto XrayFullConfigBridgeTag = "throne-bridge";
 
-    // Adds the bridge tag to every routing rule bound to the client listener the bridge stands in for, so bridged traffic takes those rules too.
-    void RouteXrayListenerRulesViaBridge(QJsonObject& config);
+    // Index of the listener other clients feed the device's traffic into, -1 when there is none.
+    int XrayClientListenerIndex(const QJsonArray& inbounds);
+
+    // Drops every inbound but that listener, in every spelling of "inbounds"; true when any other inbound was dropped.
+    bool KeepXrayClientListener(QJsonObject& config);
+
+    // The bridge takes the listener's tag, sniffing and user level; Throne keeps its own address, port, auth and UDP.
+    void TakeOverXrayListener(QJsonObject& bridgeInbound, const QJsonObject& listener);
 
     // Rules the Xray stream editor and the import check share; each returns an empty string when acceptable.
     namespace Checks {

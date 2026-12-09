@@ -1284,56 +1284,56 @@ namespace Configs {
         });
     }
 
-    namespace {
-        // The one listener other clients feed the device's traffic into: the SOCKS port 10808 they expect, else the first
-        // SOCKS one, else the first listener. Rules of the other listeners (a direct-only SOCKS, an HTTP for browsers)
-        // must not catch bridged traffic.
-        QString xrayClientListenerTag(const QJsonArray& inbounds)
-        {
-            QString firstSocks, firstListener;
-            for (const auto& value : inbounds) {
-                const auto inbound = value.toObject();
-                const auto tag = inbound.value("tag").toString();
-                if (tag.isEmpty()) continue;
-                const auto protocol = XrayLower(inbound.value("protocol").toString());
-                const bool socks = protocol == "socks" || protocol == "mixed";
-                // A dokodemo with a fixed target (api, dns-in) is not the client's traffic; mapping it would pull everything into its rule.
-                const bool transparent = (protocol == "dokodemo-door" || protocol == "tunnel")
-                                         && inbound.value("settings").toObject().value("followRedirect").toBool();
-                if (!socks && !transparent && protocol != "http" && protocol != "tun") continue;
-                if (socks && inbound.value("port").toVariant().toString().trimmed() == "10808") return tag;
-                if (socks && firstSocks.isEmpty()) firstSocks = tag;
-                if (firstListener.isEmpty()) firstListener = tag;
-            }
-            return firstSocks.isEmpty() ? firstListener : firstSocks;
+    int XrayClientListenerIndex(const QJsonArray& inbounds)
+    {
+        // Other clients feed one listener, the SOCKS port 10808 they expect; rules of the others (a direct-only SOCKS,
+        // an HTTP for browsers) must not catch bridged traffic.
+        int firstSocks = -1, firstListener = -1;
+        for (int i = 0; i < inbounds.size(); ++i) {
+            if (!inbounds[i].isObject()) continue;
+            const auto inbound = inbounds[i].toObject();
+            const auto protocol = XrayLower(inbound.value("protocol").toString());
+            const bool socks = protocol == "socks" || protocol == "mixed";
+            // A dokodemo with a fixed target (api, dns-in) is not the client's traffic; taking it over would pull everything into its rule.
+            const bool transparent = (protocol == "dokodemo-door" || protocol == "tunnel")
+                                     && inbound.value("settings").toObject().value("followRedirect").toBool();
+            if (!socks && !transparent && protocol != "http" && protocol != "tun") continue;
+            if (socks && inbound.value("port").toVariant().toString().trimmed() == "10808") return i;
+            if (socks && firstSocks < 0) firstSocks = i;
+            if (firstListener < 0) firstListener = i;
         }
+        return firstSocks >= 0 ? firstSocks : firstListener;
     }
 
-    void RouteXrayListenerRulesViaBridge(QJsonObject& config)
+    bool KeepXrayClientListener(QJsonObject& config)
     {
-        const auto listenerTag = xrayClientListenerTag(config.value("inbounds").toArray());
-        if (listenerTag.isEmpty()) return;
-
-        auto routing = config.value("routing").toObject();
-        auto rules = routing.value("rules").toArray();
-        bool changed = false;
-        for (qsizetype i = 0; i < rules.size(); ++i) {
-            auto rule = rules[i].toObject();
-            const auto inboundTag = rule.value("inboundTag");
-            // Xray's StringList also takes one comma-joined string, split without trimming.
-            QStringList ruleTags;
-            if (inboundTag.isString()) ruleTags = inboundTag.toString().split(',');
-            else for (const auto& tag : inboundTag.toArray()) ruleTags << tag.toString();
-            if (ruleTags.contains(XrayFullConfigBridgeTag)) continue;
-            if (!ruleTags.contains(listenerTag)) continue;
-            ruleTags << XrayFullConfigBridgeTag;
-            rule["inboundTag"] = QJsonArray::fromStringList(ruleTags);
-            rules[i] = rule;
-            changed = true;
+        const auto inbounds = config.value("inbounds").toArray();
+        const auto at = XrayClientListenerIndex(inbounds);
+        bool dropped = false;
+        for (const auto& key : config.keys()) {
+            if (key.compare("inbounds", Qt::CaseInsensitive) != 0) continue;
+            const auto value = config.take(key);
+            const bool blank = value.isNull() || value.isUndefined() || (value.isString() && value.toString().isEmpty())
+                               || (value.isArray() && value.toArray().isEmpty()) || (value.isObject() && value.toObject().isEmpty());
+            const bool onlyListener = key == "inbounds" && value.isArray() && value.toArray().size() == 1 && at >= 0;
+            if (!blank && !onlyListener) dropped = true;
         }
-        if (!changed) return;
-        routing["rules"] = rules;
-        config["routing"] = routing;
+        if (at >= 0) config["inbounds"] = QJsonArray{inbounds[at]};
+        return dropped;
+    }
+
+    void TakeOverXrayListener(QJsonObject& bridgeInbound, const QJsonObject& listener)
+    {
+        const auto tag = listener.value("tag").toString();
+        if (!tag.isEmpty()) bridgeInbound["tag"] = tag;
+        // An absent block is usually a template omission; Throne's own sniffing stays then.
+        if (listener.contains("sniffing")) bridgeInbound["sniffing"] = listener.value("sniffing");
+        const auto listenerSettings = listener.value("settings").toObject();
+        if (listenerSettings.contains("userLevel")) {
+            auto settings = bridgeInbound.value("settings").toObject();
+            settings["userLevel"] = listenerSettings.value("userLevel");
+            bridgeInbound["settings"] = settings;
+        }
     }
 
     bool xrayTLS::ParseFromLink(const QString &link) {

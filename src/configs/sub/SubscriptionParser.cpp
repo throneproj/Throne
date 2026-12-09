@@ -1010,10 +1010,9 @@ namespace Subscription {
                     auto cfg = c.toObject();
                     if (!cfg.contains("outbounds")) continue;
                     if (cfg["outbounds"].isArray()) cfg["outbounds"] = xrayProxySettingsToDialers(cfg["outbounds"].toArray());
-                    // Throne injects its own bridge inbound; the bundled ones only risk port-bind conflicts.
-                    // Their rules (often the only way into a balancer) must keep matching, now via the bridge.
-                    Configs::RouteXrayListenerRulesViaBridge(cfg);
-                    cfg.remove("inbounds");
+                    // Throne runs its own bridge inbound in place of the client listener, kept for its tag and settings;
+                    // the other inbounds only risk port-bind conflicts.
+                    Configs::KeepXrayClientListener(cfg);
                     auto ent = Configs::ProfilesRepo::NewProfile("custom");
                     ent->Custom()->type = Configs::Custom::CustomXrayFullConfig;
                     ent->Custom()->config = QJsonObject2QString(cfg, false);
