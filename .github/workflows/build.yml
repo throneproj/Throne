@@ -10,7 +10,7 @@ on:
         required: false
 env:
   # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds use MetaCubeX's Go 1.26.
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
   CRONET_GO_REF: "a95ae18edac8608c1b9ba8584344c04b2933e513"
