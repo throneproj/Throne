@@ -899,6 +899,8 @@ namespace Configs {
         auto createAdblockRule = []() -> QJsonObject {
             QJsonObject obj;
             obj["action"] = "reject";
+            // Past 50 rejects in 30 s the core would silently drop instead, stalling ad-heavy pages on SYN retries.
+            obj["no_drop"] = true;
             QJsonArray jarray;
             jarray.append(adblockRuleSetTag);
             obj["rule_set"] = jarray;

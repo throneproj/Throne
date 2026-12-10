@@ -292,7 +292,7 @@ namespace Configs {
             for (const auto &[tag, url] : sets) ruleSetArray += remoteRuleSet(tag, url);
 
             const bool adblockDefined = std::any_of(sets.cbegin(), sets.cend(), [](const auto &set) { return set.first == tags::adblockRuleSet; });
-            if (dataManager->settingsRepo->adblock_enable && !adblockDefined) {
+            if (ctx.prerequisites.routing.adblock && !adblockDefined) {
                 ruleSetArray += remoteRuleSet(tags::adblockRuleSet, get_jsdelivr_link(adblockRuleSetUrl));
             }
 

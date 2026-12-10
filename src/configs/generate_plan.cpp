@@ -223,6 +223,7 @@ namespace Configs {
             }
             // A verbatim raw profile takes no twins, and an unreachable bridge still starts a tun.
             ctx.l3Bridge = l3BridgeEnabled(ctx) && !(routeChain->isRaw && routeChain->preventModifications);
+            preReqs.routing.adblock = settings.adblock_enable && !(routeChain->isRaw && routeChain->preventModifications);
 
             if (auto exitRefusal = exitError(); !exitRefusal.isEmpty()) {
                 ctx.error = std::move(exitRefusal);

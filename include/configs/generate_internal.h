@@ -115,6 +115,8 @@ namespace Configs {
             };
             QList<AuxEndpointGroup> auxEndpointGroups;
             QList<QString> endpointRuleTags;
+            // AdBlock is on and the route section defines its rule-set, so DNS rules may name it too.
+            bool adblock = false;
         };
 
         struct BuildPrerequisites {

@@ -415,6 +415,17 @@ namespace Configs {
                 }, tags::dnsDirect, false, race);
             }
 
+            // An ad domain's HTTPS record carries ECH keys, which would hide from the route rule's sniffer the name it blocks on.
+            // Addresses still resolve, so DNS-answer probes see nothing; ahead of the VPN gates, whose resolvers would hand the keys out.
+            if (ctx.policy.fullDns && ctx.prerequisites.routing.adblock) {
+                headRules += QJsonObject{
+                    {"rule_set", QJsonArray{tags::adblockRuleSet}},
+                    {"query_type", QJsonArray{"HTTPS"}},
+                    {"action", "predefined"},
+                    {"rcode", "NOERROR"},
+                };
+            }
+
             // Strict tunnel DNS takes every query that would otherwise go to dns-remote.
             QString remoteDnsTag = tags::dnsRemote;
             if (ctx.policy.fullDns) {
