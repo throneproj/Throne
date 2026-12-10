@@ -69,7 +69,7 @@ namespace Configs
             // Only raw sing-box outbound JSON can describe an endpoint: the types the core registers only as endpoints.
             if (type != CustomOutbound) return false;
             static const QStringList endpointTypes = {"wireguard", "tailscale", "masque", "masque-client", "masque-server",
-                                                      "openvpn-client", "openvpn-server", "openconnect"};
+                                                      "openvpn-client", "openvpn-server", "openconnect", "sstp"};
             return endpointTypes.contains(QString2QJsonObject(config)["type"].toString());
         }
 
