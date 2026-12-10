@@ -16,6 +16,7 @@
 #include "include/configs/outbounds/http.h"
 #include "include/configs/outbounds/hysteria.h"
 #include "include/configs/outbounds/masque.h"
+#include "include/configs/outbounds/sstp.h"
 #include "include/configs/outbounds/shadowsocks.h"
 #include "include/configs/outbounds/ssh.h"
 #include "include/configs/outbounds/trojan.h"
@@ -175,6 +176,10 @@ namespace Configs {
 
         [[nodiscard]] Configs::masque *Masque() const {
             return dynamic_cast<Configs::masque *>(outbound.get());
+        };
+
+        [[nodiscard]] Configs::sstp *Sstp() const {
+            return dynamic_cast<Configs::sstp *>(outbound.get());
         };
 
         [[nodiscard]] Configs::openvpn *OpenVPN() const {
