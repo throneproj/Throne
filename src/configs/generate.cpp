@@ -119,11 +119,13 @@ namespace Configs {
             }
 
             // enabled is unconditional: the same file backs the remote rule-set cache and the auto-selector's last pick.
-            experimentalObj["cache_file"] = QJsonObject{
+            QJsonObject cacheFile{
                 {"enabled", true},
                 {"store_fakeip", settings.dns_persist_cache},
-                {"store_dns", settings.dns_persist_cache}
             };
+            // Only when on: a core older than this field rejects it even as false, and false is the default.
+            if (settings.dns_persist_cache) cacheFile["store_dns"] = true;
+            experimentalObj["cache_file"] = cacheFile;
 
             ctx.result->coreConfig["experimental"] = experimentalObj;
         }

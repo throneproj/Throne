@@ -928,6 +928,8 @@ struct QuickListEditor::Private {
     EntryInput* input = nullptr;
     QPushButton* addButton = nullptr;
     QLabel* addError = nullptr;
+    QLabel* count = nullptr;
+    QLabel* emptyNote = nullptr;
     QPushButton* textButton = nullptr;
     EntryText* text = nullptr;
     bool textMode = false;
@@ -952,14 +954,21 @@ struct QuickListEditor::Private {
 
 QuickListEditor::QuickListEditor(std::shared_ptr<Configs::RouteProfile> profile, QWidget* parent) : QWidget(parent), d(std::make_unique<Private>()) {
     d->profile = std::move(profile);
+    // Each list is a card: title and entry count on top, the entries, then the add row.
+    setObjectName(QStringLiteral("quickListCard"));
+    setAttribute(Qt::WA_StyledBackground, true);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(14, 12, 14, 12);
+    layout->setSpacing(8);
 
     auto* header = new QHBoxLayout();
     d->title = makeLabel(this, Tone::Text, false);
     boldFont(d->title, 1.3);
     header->addWidget(d->title);
     header->addStretch(1);
+    d->count = new QLabel(this);
+    d->count->setObjectName(QStringLiteral("countChip"));
+    header->addWidget(d->count);
     layout->addLayout(header);
 
     d->offNote = makeLabel(this, Tone::Muted, true, tr("Off: kept in the profile but left out of the config."));
@@ -974,6 +983,9 @@ QuickListEditor::QuickListEditor(std::shared_ptr<Configs::RouteProfile> profile,
     d->view->onEdit = [this](int row) { editEntry(row); };
     d->view->onMenu = [this](const QPoint& pos) { showEntryMenu(pos); };
     layout->addWidget(d->view, 1);
+    d->emptyNote = makeLabel(this, Tone::Muted, true, tr("Nothing here yet. Add a domain, IP range, app or rule-set below."));
+    d->emptyNote->setAlignment(Qt::AlignCenter);
+    layout->addWidget(d->emptyNote, 1);
 
     d->text = new EntryText(this);
     d->text->setPlaceholderText(tr("One entry per line"));
@@ -1085,6 +1097,12 @@ void QuickListEditor::reload(int current, int scroll) {
     d->rowsNote->setVisible(!others.isEmpty());
 
     d->model->setEntries(QuickLists::Entries(*d->profile, d->row.first, d->row.count));
+    const int shown = static_cast<int>(d->model->entries.size());
+    d->count->setText(QString::number(shown));
+    d->count->setVisible(shown > 0);
+    // The empty hint stands in for a blank box; text mode has its own editor.
+    d->emptyNote->setVisible(shown == 0 && !d->textMode);
+    d->view->setVisible(shown > 0 && !d->textMode);
     d->view->keepPosition(current, scroll);
 }
 
@@ -1159,6 +1177,7 @@ void QuickListEditor::openText() {
     d->addError->clear();
     d->addError->hide();
     d->view->hide();
+    d->emptyNote->hide();
     d->input->hide();
     d->addButton->hide();
     d->text->show();
@@ -1173,7 +1192,8 @@ void QuickListEditor::closeText() {
     // First, so the focus leaving the box below applies nothing.
     d->textMode = false;
     d->textIssue = {};
-    d->view->show();
+    d->view->setVisible(!d->model->entries.isEmpty());
+    d->emptyNote->setVisible(d->model->entries.isEmpty());
     d->input->show();
     d->addButton->show();
     if (d->text->hasFocus()) d->view->setFocus(Qt::OtherFocusReason);

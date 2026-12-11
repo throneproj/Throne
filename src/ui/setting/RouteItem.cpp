@@ -237,6 +237,37 @@ RouteItem::~RouteItem() {
 }
 
 void RouteItem::setupHeader() {
+    // Name and final exit sit in one card, a labelled row each, instead of a bare strip of fields.
+    auto* card = new QFrame(this);
+    card->setObjectName(QStringLiteral("settingsCard"));
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(14, 4, 14, 4);
+    cardLayout->setSpacing(0);
+    const auto addRow = [&](QLabel* label, QWidget* field, bool last) {
+        ui->headerRow->removeWidget(label);
+        ui->headerRow->removeWidget(field);
+        auto* row = new QHBoxLayout;
+        row->setContentsMargins(0, 6, 0, 6);
+        row->setSpacing(12);
+        label->setParent(card);
+        field->setParent(card);
+        label->setMinimumWidth(80);
+        row->addWidget(label);
+        row->addWidget(field, 1);
+        cardLayout->addLayout(row);
+        if (!last) {
+            auto* sep = new QFrame(card);
+            sep->setObjectName(QStringLiteral("cardSeparator"));
+            sep->setFixedHeight(1);
+            cardLayout->addWidget(sep);
+        }
+    };
+    addRow(ui->nameLabel, ui->nameEdit, false);
+    addRow(ui->defaultLabel, ui->defaultCombo, true);
+    ui->mainLayout->removeItem(ui->headerRow);
+    delete ui->headerRow;
+    ui->mainLayout->insertWidget(0, card);
+
     ui->nameEdit->setText(chain->name);
     for (const int id : {Configs::proxyID, Configs::directID, Configs::blockID, Configs::warpBypassID}) {
         ui->defaultCombo->addItem(RouteEditor::ThenLabel(RouteEditor::ThenOfOutbound(id)), id);

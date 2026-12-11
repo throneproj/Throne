@@ -1,6 +1,7 @@
 #include "include/ui/utils/ConnectionsTreeModel.h"
 #include "include/global/Utils.hpp"
 #include "include/ui/utils/ProcessIcon.h"
+#include "include/ui/utils/SiteIcon.h"
 
 #include <QHash>
 #include <QHostAddress>
@@ -81,7 +82,16 @@ QString ConnectionsTreeModel::matchedRuleToolTip(const Stats::ConnectionMetadata
 }
 
 ConnectionsTreeModel::ConnectionsTreeModel(QObject *parent)
-    : QAbstractItemModel(parent) {}
+    : QAbstractItemModel(parent) {
+    // A site's icon arrives after its row was first painted: repaint the rows that wait for it.
+    connect(&SiteIcon::instance(), &SiteIcon::iconReady, this, [this](const QString &host) {
+        for (const auto &group : m_groups) {
+            for (const auto &leaf : group->children) {
+                if (leaf->host == host) emit dataChanged(indexOf(leaf.get(), ColTarget), indexOf(leaf.get(), ColTarget), {Qt::DecorationRole});
+            }
+        }
+    });
+}
 
 QModelIndex ConnectionsTreeModel::indexOf(TreeItem *item, int column) const {
     return createIndex(item->row, column, item);
@@ -198,6 +208,9 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
         default:
             return {};
         }
+    case Qt::DecorationRole:
+        if (index.column() != ColTarget || leaf->host.isEmpty()) return {};
+        return SiteIcon::instance().forHost(leaf->host);
     case Qt::ToolTipRole: {
         if (index.column() == ColOutbound) return matchedRuleToolTip(leaf->meta);
         const QString outbound = outboundToolTip(leaf->meta.outboundName, leaf->meta.outbound);
@@ -288,6 +301,7 @@ void ConnectionsTreeModel::setConnections(const QList<Stats::ConnectionMetadata>
             leaf->meta = c;
             leaf->key = key;
             leaf->destText = dest;
+            leaf->host = c.domain.trimmed().toLower();
             leaf->destKey = destSortKey(c.dest, c.domain);
             leaf->protocolText = protocol;
             leaf->outboundText = outboundText(c.outboundName);

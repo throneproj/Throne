@@ -86,6 +86,9 @@ namespace Subscription {
         // Runs on every runner poll (UI thread); each group follows its own ResolveAutoUpdate interval.
         void CheckAutoUpdate();
 
+        // Once per launch: refreshes every subscription that asks for it (update_on_start).
+        void RefreshOnStart();
+
         // Epoch seconds of the next automatic refresh (<= now: due), -1 when none is scheduled. UI thread only.
         [[nodiscard]] qint64 NextAutoUpdate() const;
 

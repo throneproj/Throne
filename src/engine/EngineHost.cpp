@@ -1,3 +1,4 @@
+#include <QTimer>
 #include "include/engine/EngineHost.h"
 
 #include <QPointer>
@@ -285,6 +286,8 @@ namespace Engine {
         Dashboard::SeedApi();
 
         registerPeriodicJobs();
+        // Subscriptions that ask for it refresh once per launch, after the network had a moment to come up.
+        QTimer::singleShot(3000, this, [] { Subscription::updater()->RefreshOnStart(); });
 
         m_router = new RemoteApi::Router(this, this);
         const QPointer<RemoteApi::Router> apiRouter = m_router;

@@ -4,6 +4,8 @@
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/global/Utils.hpp"
 #include "include/ui/utils/ValidationForm.h"
+#include "include/ui/profile/XhttpExtraPanel.h"
+#include <QGridLayout>
 #include "include/ui/widget/json/JsonEditorDialog.h"
 
 #include <QAbstractButton>
@@ -41,11 +43,28 @@ void DialogEditProfile::setupXrayXHTTPControls() {
     ui->xray_mode->addItems(Configs::XrayXHTTPModes);
     setXrayXHTTPHelp(ui->xray_mode_l, ui->xray_mode, tr("Mode"), "mode",
                      tr("XHTTP mode; auto picks packet-up, or stream-one with REALITY."));
+
+    // The extra object as a real form under Mode; the old button row is replaced by it.
+    ui->xray_xhttp_extra_l->hide();
+    ui->xray_xhttp_extra_edit->hide();
+    xhttpPanel = new XhttpExtraPanel(ui->xray_xhttp_extra_edit->parentWidget());
+    if (auto *grid = qobject_cast<QGridLayout *>(ui->xray_xhttp_extra_edit->parentWidget()->layout())) {
+        grid->addWidget(xhttpPanel, 7, 0, 1, 2);
+    }
+    xhttpPanel->setVisible(false);
+    connect(xhttpPanel, &XhttpExtraPanel::edited, this, [this] {
+        CACHE.XrayXHTTPExtra = xhttpPanel->extra();
+        CACHE.XrayXHTTPExtraEdited = true;
+        form->revalidate(ui->xray_xhttp_extra_edit);
+    });
+    connect(xhttpPanel->jsonButton(), &QAbstractButton::clicked, this, [this] { on_xray_xhttp_extra_edit_clicked(); });
+    connect(ui->xray_mode, &QComboBox::currentTextChanged, this, [this](const QString &mode) { xhttpPanel->setDownloadAllowed(mode != "stream-one"); });
 }
 
 void DialogEditProfile::loadXrayXHTTP(const Configs::xrayXHTTP &xhttp) {
     CACHE.XrayXHTTPExtra = xhttp.ExportExtra();
     CACHE.XrayXHTTPExtraEdited = false;
+    if (xhttpPanel != nullptr) xhttpPanel->setExtra(shownXrayXHTTPExtra());
 }
 
 void DialogEditProfile::saveXrayXHTTP(Configs::xrayXHTTP &xhttp) {
@@ -96,6 +115,7 @@ void DialogEditProfile::on_xray_xhttp_extra_edit_clicked() {
         CACHE.XrayXHTTPExtra = extra;
         CACHE.XrayXHTTPExtraEdited = true;
     }
+    if (xhttpPanel != nullptr) xhttpPanel->setExtra(shownXrayXHTTPExtra());
     editor_cache_updated_impl();
     form->revalidate(ui->xray_xhttp_extra_edit);
 }

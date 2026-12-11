@@ -1,6 +1,7 @@
 #include "include/ui/setting/dialog_rule_tester.h"
 
 #include <QComboBox>
+#include <QFrame>
 #include <QAbstractItemView>
 #include <QCompleter>
 #include <QDialogButtonBox>
@@ -74,6 +75,8 @@ DialogRuleTester::DialogRuleTester(Engine::ConnectionManager *connection, int pr
     setWindowTitle(tr("Route Lookup"));
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
 
     m_scope = new QLabel(this);
     m_scope->setTextFormat(Qt::PlainText);
@@ -147,7 +150,12 @@ DialogRuleTester::DialogRuleTester(Engine::ConnectionManager *connection, int pr
     for (const auto &[label, name] : sniffers) m_protocol->addItem(label, name);
     m_protocol->setToolTip(tr("What a sniff rule finds in the connection's first packets."));
     form->addRow(tr("Sniffed protocol"), m_protocol);
-    layout->addLayout(form);
+    auto *formCard = new QFrame(this);
+    formCard->setObjectName(QStringLiteral("settingsCard"));
+    auto *formCardLayout = new QVBoxLayout(formCard);
+    formCardLayout->setContentsMargins(14, 12, 14, 12);
+    formCardLayout->addLayout(form);
+    layout->addWidget(formCard);
 
     auto *testRow = new QHBoxLayout();
     testRow->addStretch();

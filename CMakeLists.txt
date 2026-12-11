@@ -34,7 +34,7 @@ if (UNIX AND NOT APPLE)
     set(QT_DBUS_LIBRARY Qt6::DBus)
 endif ()
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Network LinguistTools ${QT_DBUS_COMPONENT})
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg LinguistTools ${QT_DBUS_COMPONENT})
 
 include("cmake/nkr.cmake")
 
@@ -220,6 +220,10 @@ set(PROJECT_SOURCES
         src/ui/mainWindow/mainwindow_setup.cpp
         src/ui/mainWindow/mainwindow_events.cpp
         src/ui/mainWindow/mainwindow_groups.cpp
+        src/ui/mainWindow/mainwindow_serverlist.cpp
+        src/ui/mainWindow/mainwindow_shell.cpp
+        src/ui/mainWindow/mainwindow_routing.cpp
+        src/ui/mainWindow/mainwindow_subscriptions.cpp
         src/ui/mainWindow/mainwindow_view.cpp
         src/ui/mainWindow/mainwindow_connections.cpp
         src/ui/mainWindow/mainwindow_profiles.cpp
@@ -282,6 +286,14 @@ set(PROJECT_SOURCES
         src/ui/utils/ProfilesFilterProxyModel.cpp
         include/ui/utils/ProfilesTableView.h
         src/ui/utils/ProfilesTableView.cpp
+        src/ui/utils/ServerListView.cpp
+        src/ui/utils/LucideIcon.cpp
+        include/ui/utils/LucideIcon.h
+        src/ui/widget/ConnectCard.cpp
+        include/ui/widget/ConnectCard.h
+        src/ui/widget/SettingsPage.cpp
+        include/ui/widget/SettingsPage.h
+        include/ui/utils/ServerListView.h
         include/ui/utils/ProfilesTableVerticalHeader.h
         src/ui/utils/ProfilesTableVerticalHeader.cpp
         include/ui/utils/ServiceCheckHtml.h
@@ -298,6 +310,8 @@ set(PROJECT_SOURCES
         src/ui/utils/ConnectionsTreeModel.cpp
         include/ui/utils/ProcessIcon.h
         src/ui/utils/ProcessIcon.cpp
+        include/ui/utils/SiteIcon.h
+        src/ui/utils/SiteIcon.cpp
         include/ui/utils/ConnectionsTreeFilterProxyModel.h
         src/ui/utils/ConnectionsTreeFilterProxyModel.cpp
         include/ui/utils/ScreenQrScanner.h
@@ -318,10 +332,14 @@ set(PROJECT_SOURCES
         src/ui/utils/ThemedIcon.cpp
 
         include/ui/profile/dialog_edit_profile.h
+        include/ui/profile/XhttpExtraPanel.h
+        include/ui/profile/XrayAltTransportPanel.h
         src/ui/profile/dialog_edit_profile.cpp
         src/ui/profile/dialog_edit_profile_singbox.cpp
         src/ui/profile/dialog_edit_profile_xray.cpp
         src/ui/profile/dialog_edit_profile_xhttp.cpp
+        src/ui/profile/XhttpExtraPanel.cpp
+        src/ui/profile/XrayAltTransportPanel.cpp
         src/ui/profile/dialog_edit_profile_xdrive.cpp
         src/ui/profile/dialog_edit_profile_kcp.cpp
         include/ui/profile/dialog_edit_profile.ui
@@ -559,6 +577,8 @@ set(PROJECT_SOURCES
         res/Throne.qrc
         ${QV2RAY_RC}
         res/darkstyle.qrc
+        res/LucideSvg.qrc
+        res/Flags.qrc
         res/theme/feiyangqingyun/qss.qrc
         src/ui/profile/edit_ssh.cpp
         include/ui/profile/edit_ssh.h
@@ -968,7 +988,7 @@ target_sources(Throne PRIVATE ${CMAKE_BINARY_DIR}/translations.qrc)
 # Target Link
 
 target_link_libraries(Throne PRIVATE
-        Qt6::Widgets Qt6::Network ${QT_DBUS_LIBRARY}
+        Qt6::Widgets Qt6::Network Qt6::Svg ${QT_DBUS_LIBRARY}
         Threads::Threads
         ${NKR_EXTERNAL_TARGETS}
         ${PLATFORM_LIBRARIES}

@@ -1,3 +1,5 @@
+#include "include/engine/tests/TestRunner.h"
+#include "include/global/CountryHelper.hpp"
 #include "include/ui/mainwindow.h"
 #include "NkrVersion.h"
 
@@ -82,9 +84,11 @@ void MainWindow::applyTopBarMetrics() {
     centralLayout->activate();
     const QMargins margins = centralLayout->contentsMargins();
     // Top bar only: the rows below show profile names, and an explicit minimum never shrinks back (#2081).
-    const int topBarWidth = ui->horizontalLayout_2->minimumSize().width() + margins.left() + margins.right();
-    setMinimumSize(qMax(designMinimumSize.width(), topBarWidth),
-                   qMax(designMinimumSize.height(), minimumSizeHint().height()));
+    const int sidebarWidth = ui->sidebar->minimumWidth() + ui->rootLayout->spacing();
+    const int topBarWidth = ui->horizontalLayout_2->minimumSize().width() + margins.left() + margins.right() + sidebarWidth;
+    Q_UNUSED(topBarWidth)
+    // The old toolbar row is hidden; the window may shrink down to the design floor.
+    setMinimumSize(designMinimumSize);
 }
 
 void MainWindow::UpdateDataView(bool force)
@@ -98,6 +102,13 @@ void MainWindow::UpdateDataView(bool force)
     runOnUiThread([=, this] {
         ui->data_view->setHtml(content.html);
         ui->data_view->setToolTip(content.toolTip);
+        if (auto *activity = findChild<QLabel *>(QStringLiteral("sidebarActivity"))) {
+            auto html = content.html;
+            html.replace(QStringLiteral("text-align:center"), QStringLiteral("text-align:left"));
+            activity->setText(html);
+            activity->setToolTip(content.toolTip);
+            activity->setVisible(!content.html.trimmed().isEmpty());
+        }
     }, true);
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
@@ -123,7 +134,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             column = ProfilesTableModel::ColSpeed;
             break;
     }
-    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
+    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); clearSidebarTestError(); if (auto *l = findChild<QLabel *>(QStringLiteral("sidebarExitInfo"))) l->hide(); });
     if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
         QSet<int> tested;
@@ -172,6 +183,40 @@ void MainWindow::speedTestProgress(const QString &profileName, const libcore::Sp
 void MainWindow::testedProfilesChanged(const QList<int> &profileIds)
 {
     refresh_proxy_list(profileIds);
+    // A fresh exit IP / country result goes to the sidebar.
+    for (const int id : profileIds) {
+        const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+        if (!profile || profile->ip_out.isEmpty()) continue;
+        const auto key = profile->ip_out + QLatin1Char('|') + profile->test_country;
+        if (m_exitShown.value(id) == key) continue;
+        m_exitShown.insert(id, key);
+        const auto country = profile->test_country.trimmed().toUpper();
+        QString text = tr("Exit IP of %1: %2").arg(profile->outbound ? profile->outbound->name : QString(), profile->ip_out);
+        if (!country.isEmpty()) text += QStringLiteral(" · %1 %2").arg(country, CountryCodeToFlag(country));
+        showSidebarExitInfo(text);
+    }
+}
+
+void MainWindow::showSidebarExitInfo(const QString &text)
+{
+    if (auto *label = findChild<QLabel *>(QStringLiteral("sidebarExitInfo"))) {
+        label->setText(text);
+        label->setToolTip(text);
+        label->show();
+    }
+}
+
+// A latency test that also looks up where each working config exits, so its flag shows the real country.
+void MainWindow::runUrlTestsWithExit(const QList<int> &ids)
+{
+    tests()->runUrlTests(ids, [this, ids] {
+        QList<int> working;
+        for (const int id : ids) {
+            const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+            if (profile && profile->IsWorking()) working << id;
+        }
+        if (!working.isEmpty()) tests()->queueIpTests(working, {});
+    });
 }
 
 QString MainWindow::restartReasonText(Engine::RestartReason reason)
@@ -375,6 +420,7 @@ void MainWindow::refresh_startstop_button() {
         }
     }
     btn->setLock(lock);
+    updateConnectCard();
 
     if (trayConnectAction != nullptr) {
         if (connecting && !stopHeld) {
@@ -612,6 +658,7 @@ void MainWindow::refresh_proxy_list(const QList<int>& ids, bool mayNeedReset, Re
     if (mayNeedReset && !Configs::dataManager->settingsRepo->refreshing_group) saveProfileFocusState();
     refresh_proxy_list_impl(ids, mayNeedReset);
     if (mayNeedReset) restoreProfileFocusState(anchor);
+    scheduleServerListSync(false);
 }
 
 void MainWindow::refresh_proxy_list_impl(const QList<int>& ids, bool mayNeedReset) {

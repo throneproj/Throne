@@ -74,7 +74,7 @@ void MainWindow::on_menu_routing_settings_triggered() {
         dialog->deleteLater();
         setDialogInUse(false);
     });
-    dialog->show();
+    embedDialog(dialog);
 }
 
 void MainWindow::openRouteProfileEditor(int routeId) {
@@ -97,6 +97,7 @@ void MainWindow::openRouteProfileEditor(int routeId) {
         connect(item, &RouteItem::settingsChanged, this, onSaved);
         editor = item;
     }
+    editor->setProperty("throneReloadRoute", routeId);
     // The API must not edit what this editor saves back on OK.
     auto routeLock = std::make_shared<Engine::EditLock>(Engine::EditTarget::Routes, routeId);
     connect(editor, &QDialog::finished, this, [this, editor, routeLock]() mutable {
@@ -104,8 +105,36 @@ void MainWindow::openRouteProfileEditor(int routeId) {
         editor->deleteLater();
         setDialogInUse(false);
     });
-    editor->setWindowModality(Qt::ApplicationModal);
-    editor->show();
+    embedDialog(editor);
+}
+
+void MainWindow::openNewRouteProfileEditor(int kind) {
+    if (dialog_is_using) return;
+    auto profile = Configs::dataManager->routesRepo->NewRouteProfile();
+    if (kind == 1) profile->isRaw = true;
+    if (kind == 2) profile->isRemote = true;
+    setDialogInUse(true);
+    const auto onCreated = [](const std::shared_ptr<Configs::RouteProfile> &chain) {
+        if (const auto error = Engine::RouteService::Commit({chain}, {})) MW_show_log(error->message);
+    };
+    QDialog *editor;
+    if (profile->isRaw) {
+        auto *raw = new RawRouteItem(this, profile);
+        connect(raw, &RawRouteItem::settingsChanged, this, onCreated);
+        editor = raw;
+    } else {
+        auto *item = new RouteItem(this, profile);
+        connect(item, &RouteItem::settingsChanged, this, onCreated);
+        editor = item;
+    }
+    editor->setProperty("throneCreates", true);
+    auto routeLock = std::make_shared<Engine::EditLock>(Engine::EditTarget::Routes);
+    connect(editor, &QDialog::finished, this, [this, editor, routeLock]() mutable {
+        routeLock.reset();
+        editor->deleteLater();
+        setDialogInUse(false);
+    });
+    embedDialog(editor);
 }
 
 void MainWindow::on_menu_vpn_settings_triggered() {
@@ -129,7 +158,7 @@ void MainWindow::on_menu_integration_settings_triggered() {
         dialog->deleteLater();
         setDialogInUse(false);
     });
-    dialog->show();
+    embedDialog(dialog);
 }
 
 void MainWindow::saveWindowState() {

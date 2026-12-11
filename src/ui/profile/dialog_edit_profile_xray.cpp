@@ -1,4 +1,9 @@
 #include "include/ui/profile/dialog_edit_profile.h"
+#include <QLineEdit>
+#include <QLabel>
+#include <QGridLayout>
+#include <QCheckBox>
+#include "include/ui/profile/XhttpExtraPanel.h"
 
 #include "include/configs/common/utils.h"
 #include "include/configs/outbounds/xrayVless.h"
@@ -8,6 +13,7 @@
 #include "include/ui/widget/MuxSettingsWidget.h"
 #include "include/ui/widget/ResolverSourceWidget.h"
 #include "include/ui/widget/json/JsonEditorDialog.h"
+#include "include/ui/profile/XrayAltTransportPanel.h"
 
 #include <QSignalBlocker>
 
@@ -27,6 +33,31 @@ void DialogEditProfile::setupXrayStream() {
     ui->xray_security->addItems({"", "tls", "reality"});
     ui->xray_fp->addItems(Configs::tlsFingerprints);
     ui->xray_ed_length->setValidator(new QIntValidator(0, INT_MAX, this));
+    if (auto *grid = qobject_cast<QGridLayout *>(ui->xray_tls_only->layout())) {
+        int row = grid->rowCount();
+        const QStringList versions = {"", "1.0", "1.1", "1.2", "1.3"};
+        tlsMinVersion = new QComboBox(ui->xray_tls_only);
+        tlsMinVersion->addItems(versions);
+        tlsMinVersion->setToolTip(tr("minVersion: lowest TLS version Xray will speak."));
+        tlsMaxVersion = new QComboBox(ui->xray_tls_only);
+        tlsMaxVersion->addItems(versions);
+        tlsMaxVersion->setToolTip(tr("maxVersion: highest TLS version Xray will speak."));
+        tlsCurves = new QLineEdit(ui->xray_tls_only);
+        tlsCurves->setPlaceholderText(QStringLiteral("X25519MLKEM768,X25519"));
+        tlsCurves->setToolTip(tr("curvePreferences: comma-separated ECDHE curves (CurveP256, CurveP384, CurveP521, X25519, X25519MLKEM768, ...)."));
+        tlsResumption = new QCheckBox(tr("Session resumption"), ui->xray_tls_only);
+        tlsResumption->setToolTip(tr("enableSessionResumption: reuse TLS sessions (the server must allow it too)."));
+        tlsOwnRootsOnly = new QCheckBox(tr("Trust only own certificates"), ui->xray_tls_only);
+        tlsOwnRootsOnly->setToolTip(tr("disableSystemRoot: ignore the system CA store."));
+        grid->addWidget(new QLabel(tr("Min TLS version"), ui->xray_tls_only), row, 0);
+        grid->addWidget(tlsMinVersion, row++, 1);
+        grid->addWidget(new QLabel(tr("Max TLS version"), ui->xray_tls_only), row, 0);
+        grid->addWidget(tlsMaxVersion, row++, 1);
+        grid->addWidget(new QLabel(tr("Curves"), ui->xray_tls_only), row, 0);
+        grid->addWidget(tlsCurves, row++, 1);
+        grid->addWidget(tlsResumption, row++, 1);
+        grid->addWidget(tlsOwnRootsOnly, row++, 1);
+    }
     setupXrayXHTTPControls();
     setupXrayXDriveControls();
     setupXrayKCPControls();
@@ -102,6 +133,10 @@ void DialogEditProfile::loadXrayStream() {
     CACHE.XrayXDriveTemplate = stream->xdrive->templateSpec;
     loadXrayXDrive(*stream->xdrive);
     loadXrayKCP(*stream->kcp);
+    if (altPanel != nullptr) {
+        altPanel->setSettings("hysteria", stream->hysteriaSettings);
+        altPanel->setSettings("masque", stream->masqueSettings);
+    }
     xdnsResolvers->load(stream->xdnsResolvers);
     xdnsResolvers->setProfileId(ent->id);
     {
@@ -128,6 +163,15 @@ void DialogEditProfile::loadXrayStream() {
     ui->xray_pinned_peer_cert_sha256->setText(stream->TLS->pinnedPeerCertSha256);
     ui->xray_verify_peer_cert_by_name->setText(stream->TLS->verifyPeerCertByName);
     ui->xray_ech_config_list->setText(stream->TLS->echConfigList);
+    if (tlsMinVersion != nullptr) {
+        keepXrayComboValue(tlsMinVersion, stream->TLS->minVersion);
+        keepXrayComboValue(tlsMaxVersion, stream->TLS->maxVersion);
+        tlsMinVersion->setCurrentText(stream->TLS->minVersion);
+        tlsMaxVersion->setCurrentText(stream->TLS->maxVersion);
+        tlsCurves->setText(stream->TLS->curvePreferences.join(','));
+        tlsResumption->setChecked(stream->TLS->enableSessionResumption);
+        tlsOwnRootsOnly->setChecked(stream->TLS->disableSystemRoot);
+    }
     ui->xray_reality_pbk->setText(stream->reality->password);
     ui->xray_reality_sid->setText(stream->reality->shortId);
     ui->xray_reality_spiderx->setText(stream->reality->spiderX);
@@ -185,6 +229,13 @@ void DialogEditProfile::saveXrayStream() {
     stream->TLS->pinnedPeerCertSha256 = ui->xray_pinned_peer_cert_sha256->text().trimmed();
     stream->TLS->verifyPeerCertByName = ui->xray_verify_peer_cert_by_name->text().trimmed();
     stream->TLS->echConfigList = ui->xray_ech_config_list->text().trimmed();
+    if (tlsMinVersion != nullptr) {
+        stream->TLS->minVersion = tlsMinVersion->currentText().trimmed();
+        stream->TLS->maxVersion = tlsMaxVersion->currentText().trimmed();
+        stream->TLS->curvePreferences = SplitAndTrim(tlsCurves->text(), ",", false);
+        stream->TLS->enableSessionResumption = tlsResumption->isChecked();
+        stream->TLS->disableSystemRoot = tlsOwnRootsOnly->isChecked();
+    }
     stream->TLS->cipherSuites = Configs::splitCipherSuites(ui->xray_cipher_suites->text()).join(':');
     stream->reality->password = ui->xray_reality_pbk->text().trimmed();
     stream->reality->shortId = ui->xray_reality_sid->text().trimmed();
@@ -216,6 +267,10 @@ void DialogEditProfile::saveXrayStream() {
         saveXrayXDrive(*stream->xdrive);
     } else if (stream->network == "kcp") {
         saveXrayKCP(*stream->kcp);
+    } else if (stream->network == "hysteria" && altPanel != nullptr) {
+        stream->hysteriaSettings = altPanel->settings("hysteria");
+    } else if (stream->network == "masque" && altPanel != nullptr) {
+        stream->masqueSettings = altPanel->settings("masque");
     }
 }
 
@@ -236,9 +291,16 @@ void DialogEditProfile::updateXrayRows() {
     const bool grpc = network == "grpc";
     const bool xdrive = network == "xdrive";
     const bool kcp = network == "kcp";
+    const bool alt = network == "hysteria" || network == "masque";
+    if (altPanel == nullptr) {
+        altPanel = new XrayAltTransportPanel(ui->xray_network_box);
+        ui->xray_network_box->layout()->addWidget(altPanel);
+        connect(altPanel, &XrayAltTransportPanel::edited, this, [this] { editor_cache_updated_impl(); });
+    }
+    altPanel->setNetwork(network);
     const bool networkBox = hasStream && network != "raw";
     ui->xray_network_box->setVisible(networkBox);
-    ui->xray_common_box->setVisible(!xdrive && !kcp);
+    ui->xray_common_box->setVisible(!xdrive && !kcp && !alt);
     ui->xray_xdrive_box->setVisible(xdrive);
     ui->xray_kcp_box->setVisible(kcp);
     setRowVisible(xdnsResolversLabel, xdnsResolvers, kcp && Configs::XrayFinalmaskHasXdns(CACHE.XrayFinalmask));
@@ -246,7 +308,7 @@ void DialogEditProfile::updateXrayRows() {
     setRowVisible(ui->xray_ed_label, ui->xray_ed_length, !xhttp && !grpc);
     setRowVisible(ui->xray_headers_l, ui->xray_headers, !grpc);
     setRowVisible(ui->xray_mode_l, ui->xray_mode, xhttp);
-    setRowVisible(ui->xray_xhttp_extra_l, ui->xray_xhttp_extra_edit, xhttp);
+    if (xhttpPanel != nullptr) xhttpPanel->setVisible(xhttp);
     ui->xray_multi_mode->setVisible(grpc);
     ui->xray_mux_custom->setVisible(ui->xray_mux->currentIndex() == Configs::kXrayMuxCustom);
     updateXrayXDriveControls();

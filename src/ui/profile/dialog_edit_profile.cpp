@@ -1,4 +1,5 @@
 #include "include/ui/profile/dialog_edit_profile.h"
+#include "include/ui/mainwindow.h"
 
 #include "include/configs/common/Protocols.h"
 #include "include/configs/generate.h"
@@ -216,6 +217,7 @@ DialogEditProfile::DialogEditProfile(const QString &_type, int profileOrGroupId,
     });
 
     newEnt = !_type.isEmpty();
+    setProperty("throneCreates", newEnt);
     if (newEnt) {
         groupId = profileOrGroupId;
         type = _type;
@@ -238,7 +240,8 @@ DialogEditProfile::DialogEditProfile(const QString &_type, int profileOrGroupId,
     runOnThread([self = QPointer<DialogEditProfile>(this)] {
         if (self == nullptr) return;
         self->fitToContent();
-        self->show();
+        if (auto *mw = qobject_cast<MainWindow *>(self->parentWidget())) mw->embedDialog(self);
+        else self->show();
     }, this);
 }
 

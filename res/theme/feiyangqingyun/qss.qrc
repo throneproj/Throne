@@ -96,5 +96,6 @@
         <file>qss/softpink/radiobutton_checked_disable.png</file>
         <file>qss/softpink/radiobutton_unchecked.png</file>
         <file>qss/softpink/radiobutton_unchecked_disable.png</file>
+            <file>qss/shadowrocket.css</file>
     </qresource>
 </RCC>

@@ -26,6 +26,7 @@ struct ConnectionLeafItem : public TreeItem {
     Stats::ConnectionMetadata meta; // the first socket; the rest share every field that makes up `key`
     QString key;
     QString destText;
+    QString host; // the sniffed domain, lower-cased; what the site icon is looked up by
     QByteArray destKey; // orders addresses by value, not as text
     QString protocolText;
     QString outboundText;

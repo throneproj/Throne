@@ -1,8 +1,23 @@
 #include "include/ui/setting/dialog_basic_settings.h"
+#include "include/ui/widget/ConnectCard.h"
+#include <QFrame>
+#include <QComboBox>
+#include <QAbstractSpinBox>
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QHBoxLayout>
+#include <QAbstractButton>
+#include <QGroupBox>
 
 #include "include/ui/widget/json/JsonEditorDialog.h"
 #include "include/ui/widget/json/SchemaStore.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/LucideIcon.h"
+#include "include/ui/utils/ShellColors.h"
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QListWidget>
+#include <QTabBar>
 #include "include/ui/setting/Icon.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/Configs.hpp"
@@ -214,13 +229,426 @@ struct DialogBasicSettings::WebDavChooser {
     QList<Engine::WebDavBackup::Entry> entries;
 };
 
+// Categories as a list on the left (like a phone's Settings) instead of a row of tabs.
+void DialogBasicSettings::setupCategoryNav() {
+    auto *tabs = ui->tabWidget;
+    auto *grid = qobject_cast<QGridLayout *>(layout());
+    if (grid == nullptr || tabs == nullptr) return;
+    int row = 0, col = 0, rowSpan = 1, colSpan = 1;
+    const int index = grid->indexOf(tabs);
+    if (index < 0) return;
+    grid->getItemPosition(index, &row, &col, &rowSpan, &colSpan);
+    grid->removeWidget(tabs);
+
+    auto *holder = new QWidget(this);
+    auto *h = new QHBoxLayout(holder);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(14);
+    auto *nav = new QListWidget(holder);
+    nav->setObjectName(QStringLiteral("basicNav"));
+    nav->setFixedWidth(150);
+    nav->setIconSize(QSize(16, 16));
+    nav->setFrameShape(QFrame::NoFrame);
+    nav->setFocusPolicy(Qt::NoFocus);
+    static const char *icons[] = {"settings", "palette", "network", "gauge", "rss", "wrench", "scroll-text", "shield-check", "folders", "puzzle"};
+    const auto colors = ShellColors::from(qApp->palette());
+    for (int i = 0; i < tabs->count(); ++i) {
+        auto *item = new QListWidgetItem(Lucide::icon(QString::fromLatin1(icons[i % 10]), colors.muted, colors.accent, 16), tabs->tabText(i).remove('&'), nav);
+        Q_UNUSED(item)
+    }
+    tabs->tabBar()->hide();
+    tabs->setObjectName(QStringLiteral("tabWidget"));
+    // Left column: a search box over the category list. Typing hides categories that have no matching setting.
+    auto *column = new QWidget(holder);
+    auto *columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(8);
+    auto *search = new QLineEdit(column);
+    search->setObjectName(QStringLiteral("basicSearch"));
+    search->setPlaceholderText(tr("Search settings"));
+    search->setClearButtonEnabled(true);
+    columnLayout->addWidget(search);
+    columnLayout->addWidget(nav, 1);
+    column->setFixedWidth(150);
+    h->addWidget(column);
+    h->addWidget(tabs, 1);
+    for (auto *group : tabs->findChildren<QGroupBox *>()) group->setTitle(group->title().toUpper());
+    connect(search, &QLineEdit::textChanged, this, [tabs, nav](const QString &text) {
+        const QString needle = text.trimmed();
+        int firstVisible = -1;
+        for (int i = 0; i < tabs->count(); ++i) {
+            bool match = needle.isEmpty() || nav->item(i)->data(Qt::UserRole).toString().contains(needle, Qt::CaseInsensitive) ||
+                         nav->item(i)->text().contains(needle, Qt::CaseInsensitive);
+            if (!match) {
+                auto *page = tabs->widget(i);
+                for (auto *l : page->findChildren<QLabel *>()) match = match || l->text().contains(needle, Qt::CaseInsensitive);
+                for (auto *b : page->findChildren<QAbstractButton *>()) match = match || b->text().contains(needle, Qt::CaseInsensitive);
+                for (auto *g : page->findChildren<QGroupBox *>()) match = match || g->title().contains(needle, Qt::CaseInsensitive);
+            }
+            nav->item(i)->setHidden(!match);
+            if (match && firstVisible < 0) firstVisible = i;
+        }
+        if (firstVisible >= 0 && nav->item(nav->currentRow())->isHidden()) nav->setCurrentRow(firstVisible);
+    });
+    nav->setCurrentRow(tabs->currentIndex());
+    connect(nav, &QListWidget::currentRowChanged, tabs, &QTabWidget::setCurrentIndex);
+    grid->addWidget(holder, row, col, rowSpan, colSpan);
+}
+
+namespace {
+    QFrame *settingsCardFrame(QWidget *parent) {
+        auto *f = new QFrame(parent);
+        f->setObjectName(QStringLiteral("settingsCard"));
+        auto *l = new QVBoxLayout(f);
+        l->setContentsMargins(0, 0, 0, 0);
+        l->setSpacing(0);
+        return f;
+    }
+
+    // One row: title (+ optional hint) on the left, the real control on the right.
+    void addSettingRow(QFrame *card, const QString &title, const QString &hint, QWidget *control, int controlWidth = 0) {
+        auto *lay = static_cast<QVBoxLayout *>(card->layout());
+        if (lay->count() > 0) {
+            auto *sep = new QFrame;
+            sep->setObjectName(QStringLiteral("cardSeparator"));
+            sep->setFixedHeight(1);
+            auto *wrap = new QHBoxLayout;
+            wrap->setContentsMargins(14, 0, 0, 0);
+            wrap->addWidget(sep);
+            lay->addLayout(wrap);
+        }
+        auto *row = new QWidget(card);
+        row->setMinimumHeight(50);
+        auto *h = new QHBoxLayout(row);
+        h->setContentsMargins(14, 8, 14, 8);
+        h->setSpacing(12);
+        auto *col = new QVBoxLayout;
+        col->setSpacing(1);
+        auto *t = new QLabel(title, row);
+        t->setObjectName(QStringLiteral("cardTitle"));
+        t->setWordWrap(true);
+        col->addWidget(t);
+        if (!hint.isEmpty()) {
+            auto *sub = new QLabel(hint, row);
+            sub->setObjectName(QStringLiteral("cardSubtitle"));
+            sub->setWordWrap(true);
+            col->addWidget(sub);
+        }
+        h->addLayout(col, 1);
+        if (controlWidth > 0) control->setFixedWidth(controlWidth);
+        h->addWidget(control, 0, Qt::AlignVCenter);
+        lay->addWidget(row);
+    }
+
+    // A checkbox shown as a switch; the checkbox stays the source of truth (hidden), so loading and saving are untouched.
+    ToggleSwitch *switchFor(QCheckBox *box, QWidget *parent) {
+        auto *sw = new ToggleSwitch(parent);
+        sw->setOn(box->isChecked(), false);
+        QObject::connect(box, &QCheckBox::toggled, sw, [sw](bool on) { sw->setOn(on); });
+        QObject::connect(sw, &QAbstractButton::clicked, box, [box] { box->setChecked(!box->isChecked()); });
+        QObject::connect(box, &QCheckBox::toggled, sw, [sw, box](bool) { sw->setEnabled(box->isEnabled()); });
+        sw->setEnabled(box->isEnabled());
+        box->hide();
+        return sw;
+    }
+
+    QLabel *settingsHeadingLabel(const QString &text, QWidget *parent) {
+        auto *l = new QLabel(text.toUpper(), parent);
+        l->setObjectName(QStringLiteral("settingsHeading"));
+        return l;
+    }
+
+    QString plain(QString text) {
+        text.remove(QLatin1Char('&'));
+        return text;
+    }
+}
+
+// The Connection tab as cards of rows. The widgets are the .ui's own, moved into the new layout, so loading,
+// saving and validation keep working untouched.
+void DialogBasicSettings::rebuildConnectionTab() {
+    auto *page = ui->tab_connection;
+    auto *pageLayout = qobject_cast<QVBoxLayout *>(page->layout());
+    if (pageLayout == nullptr) return;
+    for (auto *g : {ui->groupBox_5, ui->auth_box, ui->dns_server_box}) g->hide();
+
+    auto *body = new QWidget(page);
+    auto *v = new QVBoxLayout(body);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(6);
+
+    v->addWidget(settingsHeadingLabel(tr("Local proxy"), body));
+    auto *local = settingsCardFrame(body);
+    addSettingRow(local, plain(ui->label->text()), tr("Address the local proxy listens on."), ui->inbound_address, 200);
+    addSettingRow(local, plain(ui->inbound_socks_port_l->text()), tr("The port programs connect to."), ui->inbound_socks_port, 110);
+    addSettingRow(local, plain(ui->random_listen_port->text()), {}, switchFor(ui->random_listen_port, local));
+    addSettingRow(local, plain(ui->proxy_scheme_l->text()), {}, ui->proxy_scheme, 160);
+    addSettingRow(local, plain(ui->disable_mixed_inbound->text()), {}, switchFor(ui->disable_mixed_inbound, local));
+    addSettingRow(local, plain(ui->label_11->text()), tr("Advanced inbound settings as JSON."), ui->custom_inbound_edit);
+    addSettingRow(local, plain(ui->reset_proxy_on_disable_sp->text()), {}, switchFor(ui->reset_proxy_on_disable_sp, local));
+    v->addWidget(local);
+
+    v->addSpacing(8);
+    v->addWidget(settingsHeadingLabel(tr("Authentication"), body));
+    auto *auth = settingsCardFrame(body);
+    addSettingRow(auth, plain(ui->inbound_auth->text()), tr("Require a user name and password on the local proxy."), switchFor(ui->inbound_auth, auth));
+    addSettingRow(auth, plain(ui->inbound_user_l->text()), {}, ui->inbound_user, 200);
+    addSettingRow(auth, plain(ui->inbound_pass_l->text()), {}, ui->inbound_pass, 200);
+    v->addWidget(auth);
+
+    v->addSpacing(8);
+    v->addWidget(settingsHeadingLabel(tr("DNS server"), body));
+    auto *dns = settingsCardFrame(body);
+    addSettingRow(dns, plain(ui->label_29->text()), tr("Port of the built-in DNS server."), ui->dns_in_port, 110);
+    addSettingRow(dns, plain(ui->dns_in_lan->text()), {}, switchFor(ui->dns_in_lan, dns));
+    v->addWidget(dns);
+    v->addStretch(1);
+
+    pageLayout->insertWidget(0, body);
+}
+
+namespace {
+    // Follows a (hidden) checkbox's enabled state on the widgets that replaced it.
+    class EnabledSync : public QObject {
+    public:
+        EnabledSync(QWidget *source, QList<QWidget *> targets) : QObject(source), m_source(source), m_targets(std::move(targets)) {
+            source->installEventFilter(this);
+        }
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override {
+            if (watched == m_source && event->type() == QEvent::EnabledChange) {
+                for (auto *t : std::as_const(m_targets)) t->setEnabled(m_source->isEnabled());
+            }
+            return QObject::eventFilter(watched, event);
+        }
+
+    private:
+        QWidget *m_source;
+        QList<QWidget *> m_targets;
+    };
+
+    void collectWidgets(QLayoutItem *item, QList<QWidget *> &out) {
+        if (item == nullptr) return;
+        if (auto *w = item->widget()) {
+            out << w;
+        } else if (auto *l = item->layout()) {
+            for (int i = 0; i < l->count(); ++i) collectWidgets(l->itemAt(i), out);
+        }
+    }
+
+    // The widget lists to turn into rows: a grid row, a form row or a vertical item each make one; a horizontal layout is one.
+    QList<QList<QWidget *>> layoutRows(QLayout *layout) {
+        QList<QList<QWidget *>> rows;
+        if (auto *grid = qobject_cast<QGridLayout *>(layout)) {
+            for (int r = 0; r < grid->rowCount(); ++r) {
+                QList<QWidget *> row;
+                for (int c = 0; c < grid->columnCount(); ++c) collectWidgets(grid->itemAtPosition(r, c), row);
+                if (!row.isEmpty()) rows << row;
+            }
+        } else if (auto *form = qobject_cast<QFormLayout *>(layout)) {
+            for (int r = 0; r < form->rowCount(); ++r) {
+                QList<QWidget *> row;
+                collectWidgets(form->itemAt(r, QFormLayout::LabelRole), row);
+                collectWidgets(form->itemAt(r, QFormLayout::FieldRole), row);
+                if (!row.isEmpty()) rows << row;
+            }
+        } else if (qobject_cast<QVBoxLayout *>(layout) != nullptr) {
+            for (int i = 0; i < layout->count(); ++i) {
+                QList<QWidget *> row;
+                collectWidgets(layout->itemAt(i), row);
+                if (row.isEmpty()) continue;
+                // A nested horizontal layout is one row of its own; widgets are one row each.
+                if (layout->itemAt(i)->layout() != nullptr) rows << row;
+                else for (auto *w : row) rows << QList<QWidget *>{w};
+            }
+        } else if (layout != nullptr) {
+            QList<QWidget *> row;
+            for (int i = 0; i < layout->count(); ++i) collectWidgets(layout->itemAt(i), row);
+            if (!row.isEmpty()) rows << row;
+        }
+        return rows;
+    }
+
+    bool isField(QWidget *w) { return qobject_cast<QLabel *>(w) == nullptr && qobject_cast<QCheckBox *>(w) == nullptr; }
+
+    // Controls sit on the right at a steady width; long text editors keep the full row.
+    void sizeControl(QWidget *w, bool hasTitle) {
+        if (!hasTitle || qobject_cast<QPlainTextEdit *>(w) || qobject_cast<QTextEdit *>(w)) return;
+        if (qobject_cast<QLineEdit *>(w) || qobject_cast<QComboBox *>(w) || qobject_cast<QAbstractSpinBox *>(w)) {
+            // Some fields are declared "Ignored" horizontally and would collapse next to a stretching title.
+            w->setSizePolicy(QSizePolicy::Preferred, w->sizePolicy().verticalPolicy());
+            w->setMinimumWidth(150);
+            w->setMaximumWidth(260);
+        } else if (!qobject_cast<QAbstractButton *>(w) && !qobject_cast<QLabel *>(w) && w->layout() != nullptr) {
+            // A row of its own (a field with its button): the field inside needs room.
+            w->setMinimumWidth(320);
+        }
+    }
+
+    // One group box becomes a card of rows. The widgets are the .ui's own, moved, so loading, saving and validation
+    // keep working; checkboxes stay as hidden sources of truth behind switches.
+    QWidget *cardFromLayout(QWidget *host, QLayout *source) {
+        auto *card = settingsCardFrame(host);
+        const auto addRowWidget = [&](QWidget *row) {
+            auto *lay = static_cast<QVBoxLayout *>(card->layout());
+            if (lay->count() > 0) {
+                auto *sep = new QFrame;
+                sep->setObjectName(QStringLiteral("cardSeparator"));
+                sep->setFixedHeight(1);
+                auto *wrap = new QHBoxLayout;
+                wrap->setContentsMargins(14, 0, 0, 0);
+                wrap->addWidget(sep);
+                lay->addLayout(wrap);
+            }
+            lay->addWidget(row);
+        };
+        const auto makeRow = [&](QLabel *title, const QList<QWidget *> &controls, bool stacked) {
+            auto *row = new QWidget(card);
+            row->setMinimumHeight(46);
+            if (stacked) {
+                auto *v = new QVBoxLayout(row);
+                v->setContentsMargins(14, 8, 14, 10);
+                v->setSpacing(6);
+                if (title != nullptr) v->addWidget(title);
+                for (auto *c : controls) v->addWidget(c);
+            } else {
+                auto *h = new QHBoxLayout(row);
+                h->setContentsMargins(14, 6, 14, 6);
+                h->setSpacing(10);
+                if (title != nullptr) h->addWidget(title, 1);
+                else h->addStretch(1);
+                for (auto *c : controls) h->addWidget(c, 0, Qt::AlignVCenter);
+            }
+            addRowWidget(row);
+        };
+        const auto titled = [](QLabel *label) {
+            label->setObjectName(QStringLiteral("cardTitle"));
+            label->setWordWrap(true);
+            label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            // Some labels are declared "Maximum" wide and would sit centred in a stretched cell.
+            label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            return label;
+        };
+
+        for (const auto &row : layoutRows(source)) {
+            qsizetype i = 0;
+            while (i < row.size()) {
+                auto *w = row.at(i);
+                if (w->isHidden()) {
+                    ++i;
+                    continue;
+                }
+                if (auto *box = qobject_cast<QCheckBox *>(w)) {
+                    auto *title = titled(new QLabel(plain(box->text()), card));
+                    title->setToolTip(box->toolTip());
+                    auto *sw = switchFor(box, card);
+                    sw->setToolTip(box->toolTip());
+                    new EnabledSync(box, {title});
+                    title->setEnabled(box->isEnabled());
+                    QList<QWidget *> controls;
+                    for (++i; i < row.size() && isField(row.at(i)); ++i) {
+                        if (!row.at(i)->isHidden()) controls << row.at(i);
+                    }
+                    controls << sw;
+                    makeRow(title, controls, false);
+                } else if (auto *label = qobject_cast<QLabel *>(w)) {
+                    if (i + 1 < row.size() && isField(row.at(i + 1)) && !row.at(i + 1)->isHidden()) {
+                        QList<QWidget *> controls{row.at(i + 1)};
+                        i += 2;
+                        // A button right after the field belongs with it (a Browse or Download button).
+                        while (i < row.size() && qobject_cast<QAbstractButton *>(row.at(i)) != nullptr && !row.at(i)->isHidden()) controls << row.at(i++);
+                        const bool wide = qobject_cast<QPlainTextEdit *>(controls.first()) || qobject_cast<QTextEdit *>(controls.first());
+                        for (auto *c : controls) sizeControl(c, !wide);
+                        makeRow(titled(label), controls, wide);
+                    } else {
+                        // A lone label is a description.
+                        label->setObjectName(QStringLiteral("cardSubtitle"));
+                        label->setWordWrap(true);
+                        ++i;
+                        makeRow(label, {}, false);
+                    }
+                } else {
+                    QList<QWidget *> controls;
+                    while (i < row.size() && isField(row.at(i))) {
+                        if (!row.at(i)->isHidden()) controls << row.at(i);
+                        ++i;
+                    }
+                    // A row of buttons alone still needs a name.
+                    QLabel *rowTitle = nullptr;
+                    if (!controls.isEmpty() && controls.first()->objectName() == QLatin1String("select_custom_icon")) {
+                        rowTitle = titled(new QLabel(DialogBasicSettings::tr("Icon files"), card));
+                    }
+                    makeRow(rowTitle, controls, false);
+                }
+            }
+        }
+        return card;
+    }
+
+    // Every group box of a page becomes a heading and a card, in the page's own order.
+    void cardifyPage(QWidget *page) {
+        auto *pageLayout = qobject_cast<QVBoxLayout *>(page->layout());
+        if (pageLayout == nullptr) return;
+        auto *body = new QWidget(page);
+        auto *v = new QVBoxLayout(body);
+        v->setContentsMargins(0, 0, 0, 0);
+        v->setSpacing(6);
+        QList<QGroupBox *> groups;
+        for (int i = 0; i < pageLayout->count(); ++i) {
+            if (auto *g = qobject_cast<QGroupBox *>(pageLayout->itemAt(i)->widget())) groups << g;
+        }
+        bool first = true;
+        for (auto *g : std::as_const(groups)) {
+            if (g->isHidden() || g->layout() == nullptr) continue;
+            if (!first) v->addSpacing(8);
+            first = false;
+            if (!g->title().isEmpty()) v->addWidget(settingsHeadingLabel(g->title(), body));
+            const bool usable = g->isEnabled();
+            auto *card = cardFromLayout(body, g->layout());
+            v->addWidget(card);
+            // The card replaces the box, which stays hidden.
+            g->hide();
+            card->setEnabled(usable);
+        }
+        if (first) {
+            delete body;
+            return;
+        }
+        v->addStretch(1);
+        pageLayout->insertWidget(0, body);
+    }
+}
+
+// Narrow window: the category list folds to icons so the fields keep the room.
+void DialogBasicSettings::resizeEvent(QResizeEvent *event) {
+    QDialog::resizeEvent(event);
+    auto *nav = findChild<QListWidget *>(QStringLiteral("basicNav"));
+    if (nav == nullptr) return;
+    const bool compact = width() < 600;
+    if (compact == (nav->width() < 100) && nav->width() != 0) return;
+    for (int i = 0; i < nav->count(); ++i) {
+        auto *item = nav->item(i);
+        if (item->data(Qt::UserRole).isNull()) item->setData(Qt::UserRole, item->text());
+        item->setToolTip(item->data(Qt::UserRole).toString());
+        item->setText(compact ? QString() : item->data(Qt::UserRole).toString());
+    }
+    nav->setFixedWidth(compact ? 44 : 150);
+    if (auto *search = findChild<QLineEdit *>(QStringLiteral("basicSearch"))) {
+        search->setVisible(!compact);
+        search->parentWidget()->setFixedWidth(compact ? 44 : 150);
+    }
+}
+
 DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     : QDialog(parent), ui(new Ui::DialogBasicSettings) {
     snapshot_ = *Configs::dataManager->settingsRepo;
     ui->setupUi(this);
+    setupCategoryNav();
     form = new Validation::Form(this);
     form->attachStatus(ui->buttonBox);
     ADD_ASTERISK(this);
+    rebuildConnectionTab();
 
     ui->inbound_socks_port_l->setText(ui->inbound_socks_port_l->text().replace("Socks", "Mixed (SOCKS+HTTP)"));
     ui->log_level->addItems(QString("trace debug info warn error fatal panic").split(" "));
@@ -284,6 +712,8 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
                        ui->file_assoc_install, ui->file_assoc_uninstall, tr("Could not register the config file associations."));
     for (auto *widget : UnavailableWidgets(ui)) widget->hide();
     ui->url_scheme_box->setEnabled(UrlScheme_IsSupported(Association::Links));
+    // Cards are built last, once every widget has its final text, state and visibility.
+    for (auto *page : {ui->tab_general, ui->tab_appearance, ui->tab_testing, ui->tab_subscriptions, ui->tab_core, ui->tab_logs, ui->tab_security, ui->tab_backup}) cardifyPage(page);
     refreshUrlSchemeStatus();
 
     connect(ui->custom_inbound_edit, &QPushButton::clicked, this, [=,this] {
@@ -345,7 +775,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->theme->addItems(QStyleFactory::keys());
     ui->theme->addItem("QDarkStyle");
     // Custom stylesheet themes, not QStyleFactory keys.
-    ui->theme->addItems({"FlatGray", "LightBlue", "SoftPink", "BlackSoft"});
+    ui->theme->addItems({"FlatGray", "LightBlue", "SoftPink", "BlackSoft", "Shadowrocket"});
     ui->enable_custom_icon->setChecked(snapshot_.use_custom_icons);
     ui->follow_status_in_taskbar->setChecked(snapshot_.follow_status_in_taskbar);
     ui->follow_status_in_taskbar->setEnabled(ui->enable_custom_icon->isChecked());
@@ -353,7 +783,12 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
         ui->follow_status_in_taskbar->setEnabled(enabled);
     });
     connect(ui->select_custom_icon, &QPushButton::clicked, this, [=, this] {
-        auto n = QMessageBox::information(this, "Custom Icon Manual", tr(Configs::Information::CustomIconManual.toStdString().c_str()), QMessageBox::Open | QMessageBox::Cancel);
+        QMessageBox manual(QMessageBox::Information, tr("Custom icons"), tr(Configs::Information::CustomIconManual.toStdString().c_str()), QMessageBox::NoButton, this);
+        manual.setTextFormat(Qt::PlainText);
+        auto *chooseButton = manual.addButton(tr("Choose files"), QMessageBox::AcceptRole);
+        manual.addButton(QMessageBox::Cancel);
+        manual.exec();
+        const auto n = manual.clickedButton() == chooseButton ? QMessageBox::Open : QMessageBox::Cancel;
         if (n == QMessageBox::Open) {
             auto fileNames = NativeFileDialog::getOpenFileNames(this,
                 tr("Select png icons"), QDir::homePath(), tr("Image Files (*.png)"));

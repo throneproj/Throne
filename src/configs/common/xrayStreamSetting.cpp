@@ -1373,6 +1373,11 @@ namespace Configs {
         if (object.contains("cipherSuites")) cipherSuites = object["cipherSuites"].toString();
         if (object.contains("echConfigList")) echConfigList = object["echConfigList"].toString();
         if (object.contains("useSystemCA")) useSystemCA = object["useSystemCA"].toBool();
+        if (object.contains("minVersion")) minVersion = object["minVersion"].toString();
+        if (object.contains("maxVersion")) maxVersion = object["maxVersion"].toString();
+        if (object.contains("curvePreferences")) curvePreferences = JsonStringList(object["curvePreferences"], "tlsSettings.curvePreferences");
+        if (object.contains("enableSessionResumption")) enableSessionResumption = object["enableSessionResumption"].toBool();
+        if (object.contains("disableSystemRoot")) disableSystemRoot = object["disableSystemRoot"].toBool();
         return true;
     }
 
@@ -1422,6 +1427,11 @@ namespace Configs {
         if (!cipherSuites.isEmpty()) object["cipherSuites"] = cipherSuites;
         if (!echConfigList.isEmpty()) object["echConfigList"] = echConfigList;
         if (useSystemCA) object["useSystemCA"] = true;
+        if (!minVersion.isEmpty()) object["minVersion"] = minVersion;
+        if (!maxVersion.isEmpty()) object["maxVersion"] = maxVersion;
+        if (!curvePreferences.isEmpty()) object["curvePreferences"] = QListStr2QJsonArray(curvePreferences);
+        if (enableSessionResumption) object["enableSessionResumption"] = true;
+        if (disableSystemRoot) object["disableSystemRoot"] = true;
         return object;
     }
 
@@ -2052,6 +2062,10 @@ namespace Configs {
             ParseDiag::Error("type", Checks::XrayNetwork(network), network);
             return false;
         }
+        if (network == "hysteria" || network == "masque") {
+            ParseDiag::Error("type", QCoreApplication::translate("Validation", "This transport has no share-link format. Import the JSON configuration instead."), network);
+            return false;
+        }
         if (network == "xdrive") {
             ParseDiag::Error("type", QCoreApplication::translate("Validation", "XDRIVE has no share-link format. Import the server's JSON configuration instead."), network);
             return false;
@@ -2124,6 +2138,8 @@ namespace Configs {
                                     settings.value("seed").toString());
             }
         }
+        if (network == "hysteria" && object["hysteriaSettings"].isObject()) hysteriaSettings = object["hysteriaSettings"].toObject();
+        if (network == "masque" && object["masqueSettings"].isObject()) masqueSettings = object["masqueSettings"].toObject();
         if (network == "xdrive") {
             if (object["xdriveSettings"].isObject()) xdrive->ParseFromJson(object["xdriveSettings"].toObject());
             if (object.contains("address")) xdrive->frontAddress = object["address"].toString();
@@ -2215,6 +2231,8 @@ namespace Configs {
         if (network == "httpupgrade") object["httpupgradeSettings"] = httpupgrade->ExportToJson();
         if (network == "grpc") object["grpcSettings"] = grpc->ExportToJson();
         if (network == "kcp") object["kcpSettings"] = kcp->ExportToJson();
+        if (network == "hysteria") object["hysteriaSettings"] = hysteriaSettings;
+        if (network == "masque") object["masqueSettings"] = masqueSettings;
         if (network == "xdrive") {
             object["xdriveSettings"] = xdrive->ExportToJson();
             if (!xdrive->frontAddress.isEmpty()) object["address"] = toAceHost(xdrive->frontAddress);
@@ -2353,7 +2371,7 @@ namespace Configs {
         {
             const auto t = network.trimmed();
             if (t.isEmpty() || XrayNetworks.contains(NormalizeXrayNetwork(t))) return {};
-            return QCoreApplication::translate("Validation", "Throne does not support the Xray transport \"%1\". Use raw, xhttp, ws, httpupgrade, grpc, kcp or xdrive.").arg(t);
+            return QCoreApplication::translate("Validation", "Throne does not support the Xray transport \"%1\". Use raw, xhttp, ws, httpupgrade, grpc, kcp, xdrive, hysteria or masque.").arg(t);
         }
 
         QString XraySecurity(const QString& security)
