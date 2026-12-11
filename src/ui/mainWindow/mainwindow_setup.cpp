@@ -1,3 +1,4 @@
+#include <QPushButton>
 #include "include/ui/mainwindow.h"
 #include "include/ui/utils/ShellColors.h"
 #include <QHBoxLayout>
@@ -481,6 +482,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(ui->sideBtn_logs, &QAbstractButton::clicked, this, [this] {
         ui->stats_widget->setCurrentWidget(ui->Logs);
         ui->pages->setCurrentWidget(ui->pageLogs);
+    });
+    // Connections: its own sidebar entry right under Logs.
+    sideBtnConnections = new QPushButton(tr("Connections"), ui->sidebar);
+    sideBtnConnections->setObjectName(QStringLiteral("sideBtn_connections"));
+    sideBtnConnections->setCheckable(true);
+    sideBtnConnections->setAutoExclusive(true);
+    sideBtnConnections->setFocusPolicy(Qt::NoFocus);
+    sideBtnConnections->setSizePolicy(ui->sideBtn_logs->sizePolicy());
+    ui->sidebarLayout->insertWidget(ui->sidebarLayout->indexOf(ui->sideBtn_logs) + 1, sideBtnConnections);
+    connect(sideBtnConnections, &QAbstractButton::clicked, this, [this] {
+        if (pageConnections) ui->pages->setCurrentWidget(pageConnections);
     });
     connect(ui->sideBtn_data, &QAbstractButton::clicked, this, [this] {
         if (pageSubscriptions) ui->pages->setCurrentWidget(pageSubscriptions);

@@ -411,6 +411,7 @@ void MainWindow::setupShell() {
         {ui->sideBtn_config, "route", tr("Routing")},
         {ui->sideBtn_data, "rss", tr("Subscriptions")},
         {ui->sideBtn_logs, "scroll-text", tr("Logs")},
+        {sideBtnConnections, "activity", tr("Connections")},
         {ui->sideBtn_settings, "settings", tr("Settings")},
     };
     const auto paintIcons = [entries] {
@@ -455,7 +456,7 @@ void MainWindow::applyCompactSidebar() {
     const bool compact = width() < 720;
     if (compact == m_compactSidebar && ui->sidebar->width() != 0) return;
     m_compactSidebar = compact;
-    for (auto *b : {ui->sideBtn_home, ui->sideBtn_config, ui->sideBtn_data, ui->sideBtn_logs, ui->sideBtn_settings}) {
+    for (auto *b : {ui->sideBtn_home, ui->sideBtn_config, ui->sideBtn_data, ui->sideBtn_logs, sideBtnConnections, ui->sideBtn_settings}) {
         if (b->property("fullText").isNull()) b->setProperty("fullText", b->text());
         b->setToolTip(b->property("fullText").toString());
         b->setText(compact ? QString() : b->property("fullText").toString());
@@ -471,6 +472,7 @@ void MainWindow::syncSidebar() {
     else if (page == pageSettings) ui->sideBtn_settings->setChecked(true);
     else if (page == pageRouting) ui->sideBtn_config->setChecked(true);
     else if (page == pageSubscriptions) ui->sideBtn_data->setChecked(true);
+    else if (page == pageConnections && sideBtnConnections) sideBtnConnections->setChecked(true);
     else if (page == ui->pageLogs) {
         ui->sideBtn_logs->setChecked(true);
     }

@@ -120,7 +120,7 @@ void MainWindow::hideEvent(QHideEvent *event) {
 
 void MainWindow::syncConnectionViewState() {
     const bool inView = isVisible() && !isMinimized()
-        && ui->stats_widget->currentWidget() == ui->connections_tab;
+        && pageConnections != nullptr && ui->pages->currentWidget() == pageConnections;
     Stats::connection_lister->SetInView(inView);
     if (!inView) ProcessIcon::DropCachedPixmaps();
 }

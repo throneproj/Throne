@@ -1,3 +1,5 @@
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include "include/ui/mainwindow.h"
 #include "include/api/RPC.h"
 #include "include/configs/outbounds/chain.h"
@@ -348,16 +350,34 @@ void MainWindow::setupConnectionFilter()
     auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
     // A tab widget has one top-right corner, so the Logs and Graph tabs' buttons share it.
     auto* logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
-    auto* corner = buttonGroup({logButtons, connectionButtons, graphOptionsButton});
+    auto* corner = buttonGroup({logButtons, graphOptionsButton});
     ui->stats_widget->setCornerWidget(corner, Qt::TopRightCorner);
 
     auto syncCorner = [=,this] {
         const auto* current = ui->stats_widget->currentWidget();
-        connectionButtons->setVisible(current == ui->connections_tab);
         logButtons->setVisible(current == ui->Logs);
         graphOptionsButton->setVisible(current == ui->graph_tab);
-        corner->setVisible(current == ui->connections_tab || current == ui->Logs || current == ui->graph_tab);
+        corner->setVisible(current == ui->Logs || current == ui->graph_tab);
     };
+    // Connections is a page of its own, listed in the sidebar, not a tab of the Logs page.
+    ui->stats_widget->removeTab(ui->stats_widget->indexOf(ui->connections_tab));
+    pageConnections = new QWidget(ui->pages);
+    auto* pageLayout = new QVBoxLayout(pageConnections);
+    pageLayout->setContentsMargins(10, 10, 8, 6);
+    pageLayout->setSpacing(8);
+    auto* header = new QHBoxLayout;
+    header->setContentsMargins(4, 4, 0, 0);
+    auto* title = new QLabel(tr("Connections"), pageConnections);
+    title->setObjectName(QStringLiteral("pageTitle"));
+    header->addWidget(title);
+    header->addStretch(1);
+    header->addWidget(connectionButtons);
+    pageLayout->addLayout(header);
+    pageLayout->addWidget(ui->connections_tab, 1);
+    ui->connections_tab->show();
+    ui->pages->addWidget(pageConnections);
+    connect(ui->pages, &QStackedWidget::currentChanged, this, [this](int) { syncConnectionViewState(); });
+
     connect(ui->stats_widget, &QTabWidget::currentChanged, this, [syncCorner](int) { syncCorner(); });
     syncCorner();
 
