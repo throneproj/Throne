@@ -1,0 +1,38 @@
+Windows before 10 never matches an IP address against a certificate's IP SANs, so Go's system
+verifier fails every TLS server reached by IP (DoT/DoH to 8.8.8.8, 1.1.1.1) with
+"x509: certificate is valid for 8.8.8.8, ..., not 8.8.8.8" (golang/go#30985, #37176).
+Let the policy ignore the name for IP addresses and match them in Go instead.
+
+--- a/src/crypto/x509/root_windows.go
++++ b/src/crypto/x509/root_windows.go
+@@ -7,6 +7,7 @@
+ import (
+ 	"bytes"
+ 	"errors"
++	"net"
+ 	"strings"
+ 	"syscall"
+ 	"unsafe"
+@@ -118,6 +119,12 @@
+ 		AuthType:   syscall.AUTHTYPE_SERVER,
+ 		ServerName: servernamep,
+ 	}
++	// Windows before 10 never matches an IP address against the certificate's IP SANs,
++	// so the policy ignores the name (SECURITY_FLAG_IGNORE_CERT_CN_INVALID) and Go matches it.
++	isIP := net.ParseIP(opts.DNSName) != nil
++	if isIP {
++		sslPara.Checks = 0x00001000
++	}
+ 	sslPara.Size = uint32(unsafe.Sizeof(*sslPara))
+
+ 	para := &syscall.CertChainPolicyPara{
+@@ -147,6 +154,9 @@
+ 		}
+ 	}
+
++	if isIP {
++		return c.VerifyHostname(opts.DNSName)
++	}
+ 	return nil
+ }
+
