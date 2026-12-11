@@ -344,8 +344,8 @@ github.com/sagernet/sing-mux v0.3.10-0.20261130041448-9cdc0254e52b h1:vRpvCumeLv
 github.com/sagernet/sing-mux v0.3.10-0.20261130041448-9cdc0254e52b/go.mod h1:jricpwCOndDsTEM1TM3piJvhL/2Mm7OhLkm+JadJJ1Q=
 github.com/sagernet/sing-openconnect v0.1.1-0.20261203142752-e51fea22dc3c h1:7d8/kP/OD76u2NndP6N1uxgi/riyIXPZqtvHAdU/C3I=
 github.com/sagernet/sing-openconnect v0.1.1-0.20261203142752-e51fea22dc3c/go.mod h1:4AKZLVcvY3r54UaK2Gbnm7aN8pOwdLz+y4EP0QFZ5Eg=
-github.com/sagernet/sing-quic v0.7.2-0.20261203141856-2c66a5f5ee95 h1:wfGeEsD/Ev7hXydpRmWF1oqPzGtEedhPeMVIGczL+Ug=
-github.com/sagernet/sing-quic v0.7.2-0.20261203141856-2c66a5f5ee95/go.mod h1:KeWhvh2LMLjXS92V6DYVdH2xcjHaA1psaCcN2XVEdAk=
+github.com/sagernet/sing-quic v0.7.2-0.20261207120018-5d931954bd65 h1:Ph1ha4HexIUC57ebW0gCXzud2QUHkOkHnzGv2AHm0Jg=
+github.com/sagernet/sing-quic v0.7.2-0.20261207120018-5d931954bd65/go.mod h1:KeWhvh2LMLjXS92V6DYVdH2xcjHaA1psaCcN2XVEdAk=
 github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e h1:LKgE/uuqp/D2kgxYViOz8vf4slaCUfpFywXjtuwD5gU=
 github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e/go.mod h1:lo7TWEMDcN5/h5B8S0ew+r78ZODn6SwVaFhvB6H+PTI=
 github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6 h1:tsAY2wJFtiHSz43b/xomPtZ1C0EIRWPyz40ihbVkBts=
@@ -354,10 +354,10 @@ github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db h1:dnRMV
 github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db/go.mod h1:WyztWlXzZUKSu8uXVRfXTo4vgK2Jvpe5X6+sWRmUZrI=
 github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496 h1:ZUGbEh1Kvhsv9rwc7usnGFClhcyn3irbP7/13yJa1k4=
 github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496/go.mod h1:9O6b0qRI/QjuycrYQVnftrRjztzHUV2qYuX6rmpDtCY=
-github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc h1:z6yi2hJ54+kPHiAp53+FOJxrcCO5Z2d8M23Wc35B7n4=
-github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
-github.com/sagernet/sing-usbip v0.0.0-20260817040617-28bd42667eca h1:5wA+IE0Fq1CGVLOgSpm0gKKZ03HzugcJ2JyhmDqeX6A=
-github.com/sagernet/sing-usbip v0.0.0-20260817040617-28bd42667eca/go.mod h1:ADAZZU85MnM91XNhd2TdZRTaIbA7RjTZuQ1KCHcUbNg=
+github.com/sagernet/sing-tun v0.9.7-0.20261210153315-5f062b671157 h1:HTx8HqgC1FQJgax2fGNiFQZiDEbm7tMUGBW1VISmHrE=
+github.com/sagernet/sing-tun v0.9.7-0.20261210153315-5f062b671157/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
+github.com/sagernet/sing-usbip v0.0.0-20261207105222-acdb2783a594 h1:djZJxejlivXfvy0aush/SZ4wd5ZEz1sfokdwuSiKaYU=
+github.com/sagernet/sing-usbip v0.0.0-20261207105222-acdb2783a594/go.mod h1:ADAZZU85MnM91XNhd2TdZRTaIbA7RjTZuQ1KCHcUbNg=
 github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e h1:jrWUeEsBpvIs3fSVfXUfLy3UbN0jPfgEqZbpptaLTiA=
 github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e/go.mod h1:P11scgTxMxVVQ8dlM27yNm3Cro40mD0+gHbnqrNGDuY=
 github.com/sagernet/smux v1.5.50-sing-box-mod.1 h1:XkJcivBC9V4wBjiGXIXZ229aZCU1hzcbp6kSkkyQ478=
@@ -392,8 +392,8 @@ github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261126125156-0e8a9f8b2
 github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261126125156-0e8a9f8b2c2f/go.mod h1:kojvtUc29KKnk8hs2QIANynVR59921SnGWA9kXohHc0=
 github.com/throneproj/sing v0.9.4-0.20261206125103-760e2b01c326 h1:Ivnpfn1bTmZDYVghrr2XZtUNL233lp84+CR7uoS9lJ0=
 github.com/throneproj/sing v0.9.4-0.20261206125103-760e2b01c326/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
-github.com/throneproj/sing-box v1.11.16-0.20261210154201-27f6dc66bc2e h1:f7+c5ejed3xIf9Wro1M2KBXYXOk59CuAND0crFU+Ghc=
-github.com/throneproj/sing-box v1.11.16-0.20261210154201-27f6dc66bc2e/go.mod h1:kr7kARI2KOALt0NdjJ6eqbT7CdttEFHmOZ5C/z6y8b4=
+github.com/throneproj/sing-box v1.11.16-0.20261211201214-5badd6b17728 h1:53fji0P0fiNgJFCie0OnpqKtyCYAydQZ6qjy7HG7kc8=
+github.com/throneproj/sing-box v1.11.16-0.20261211201214-5badd6b17728/go.mod h1:Cu5nPommftHG1flwfdd39LwbbLCWx5gAYz2paFq8qGw=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261125171531-a4fa5f58f661 h1:CSl8LAjrBAAJFu8OlgQsRJZRsFG3nZAyayzvocwUxk4=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261125171531-a4fa5f58f661/go.mod h1:PWX7WygD8jpwfqfaGNySXpJYTn0SOwjBI1BKHHC2+Bw=
 github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0 h1:OUAT4pL0I4+a8xwB4p2lbOSiqrvgsL4LXOaISJWbaxk=

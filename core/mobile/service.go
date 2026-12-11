@@ -160,6 +160,10 @@ func (w *platformInterfaceWrapper) UnderNetworkExtension() bool {
 	return false
 }
 
+func (w *platformInterfaceWrapper) UnderAppStore() bool {
+	return false
+}
+
 func (w *platformInterfaceWrapper) NetworkExtensionIncludeAllNetworks() bool {
 	return false
 }

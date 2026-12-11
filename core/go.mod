@@ -15,8 +15,8 @@ require (
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1
 	github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2
-	github.com/sagernet/sing-box v1.15.0-alpha.17
-	github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc
+	github.com/sagernet/sing-box v1.15.0-alpha.18
+	github.com/sagernet/sing-tun v0.9.7-0.20261210153315-5f062b671157
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
 	github.com/xtls/xray-core v1.260327.1-0.20260908222543-52a412d9e2f5
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
@@ -29,7 +29,7 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261210041922-72744fb93cbd
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261210154201-27f6dc66bc2e
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261211201214-5badd6b17728
 
 replace github.com/sagernet/wireguard-go => github.com/throneproj/wireguard-go v0.0.0-20261126125753-d7dafa30c13f
 
@@ -171,12 +171,12 @@ require (
 	github.com/sagernet/sing-mux v0.3.10-0.20261130041448-9cdc0254e52b // indirect
 	github.com/sagernet/sing-openconnect v0.1.1-0.20261203142752-e51fea22dc3c // indirect
 	github.com/sagernet/sing-openvpn v0.1.1-0.20261125120933-28a40b4ceb1f // indirect
-	github.com/sagernet/sing-quic v0.7.2-0.20261203141856-2c66a5f5ee95 // indirect
+	github.com/sagernet/sing-quic v0.7.2-0.20261207120018-5d931954bd65 // indirect
 	github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e // indirect
 	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6 // indirect
 	github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db // indirect
 	github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496 // indirect
-	github.com/sagernet/sing-usbip v0.0.0-20260817040617-28bd42667eca // indirect
+	github.com/sagernet/sing-usbip v0.0.0-20261207105222-acdb2783a594 // indirect
 	github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
 	github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1 // indirect
