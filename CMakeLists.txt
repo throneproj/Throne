@@ -310,6 +310,8 @@ set(PROJECT_SOURCES
         src/ui/utils/ConnectionsTreeModel.cpp
         include/ui/utils/ProcessIcon.h
         src/ui/utils/ProcessIcon.cpp
+        include/ui/utils/SiteIcon.h
+        src/ui/utils/SiteIcon.cpp
         include/ui/utils/ConnectionsTreeFilterProxyModel.h
         src/ui/utils/ConnectionsTreeFilterProxyModel.cpp
         include/ui/utils/ScreenQrScanner.h
