@@ -64,6 +64,9 @@ void MainWindow::updateTabToolTip(int gid) {
         if (subInfo.expire > 0) {
             html += QStringLiteral("%1: %2<br>").arg(tr("Expires"), DisplayTime(subInfo.expire, QLocale::ShortFormat));
         }
+        if (subInfo.refill > 0) {
+            html += tr("Traffic resets on %1").arg(DisplayTime(subInfo.refill, QLocale::ShortFormat)) + QStringLiteral("<br>");
+        }
         if (!subInfo.support_url.isEmpty()) {
             html += QStringLiteral("%1: %2<br>").arg(tr("Support"), subInfo.support_url.toHtmlEscaped());
         }

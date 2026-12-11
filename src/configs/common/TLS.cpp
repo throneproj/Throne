@@ -1,7 +1,9 @@
 #include "include/configs/common/TLS.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QJsonArray>
+#include <QOperatingSystemVersion>
 #include <QRegularExpression>
 #include <include/global/Utils.hpp>
 
@@ -113,6 +115,35 @@ namespace Configs {
             }
             return pcs.join(',');
         }
+
+        // Other clients write link switches as 1, true, yes or on, in any case.
+        bool tlsLinkFlag(const QString& value)
+        {
+            static const QStringList on = {"1", "true", "yes", "on"};
+            return on.contains(value.trimmed(), Qt::CaseInsensitive);
+        }
+
+        // Xray's lowercased uTLS names by the closest sing-box hello: a pinned version gets its family's current one.
+        QString xrayFingerprintFamily(const QString& name)
+        {
+            static const QHash<QString, QString> exact = {
+                {"hellogolang", tlsUnsafeFingerprint},
+                {"randomizednoalpn", "randomized"},
+                {"hellorandomized", "randomized"},
+                {"hellorandomizedalpn", "randomized"},
+                {"hellorandomizednoalpn", "randomized"},
+                {"hellochrome_100_psk", "chrome_psk"},
+                {"hellochrome_112_psk_shuf", "chrome_psk_shuffle"},
+                {"hellochrome_114_padding_psk_shuf", "chrome_padding_psk_shuffle"},
+                {"hellochrome_115_pq", "chrome_pq"},
+                {"hellochrome_115_pq_psk", "chrome_pq_psk"},
+                {"hellochrome_120_pq", "chrome_pq"},
+            };
+            if (const auto it = exact.constFind(name); it != exact.cend()) return *it;
+            static const QRegularExpression family(QStringLiteral("^hello(chrome|firefox|safari|ios|android|edge|360|qq)_"));
+            if (const auto match = family.match(name); match.hasMatch()) return match.captured(1);
+            return {};
+        }
     }
 
     QStringList CertificatePinsFromHex(const QStringList& pins)
@@ -131,7 +162,9 @@ namespace Configs {
         const auto fingerprint = raw.trimmed();
         const auto message = Checks::SingBoxFingerprint(fingerprint);
         if (message.isEmpty()) return fingerprint;
-        if (const auto lower = fingerprint.toLower(); Checks::SingBoxFingerprint(lower).isEmpty()) return lower;
+        const auto lower = fingerprint.toLower();
+        if (Checks::SingBoxFingerprint(lower).isEmpty()) return lower;
+        if (const auto family = xrayFingerprintFamily(lower); !family.isEmpty()) return family;
         AcceptOptional(field, message, fingerprint);
         return {};
     }
@@ -158,6 +191,19 @@ namespace Configs {
     bool IsClashNoFingerprint(const std::string& fingerprint)
     {
         return QString::fromStdString(fingerprint).trimmed().compare(QLatin1String("none"), Qt::CaseInsensitive) == 0;
+    }
+
+    QString SystemTlsEngine()
+    {
+#if defined(Q_OS_WIN)
+        // The core's Schannel engine refuses builds before 1809.
+        static const bool supported = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 17763);
+        return supported ? QStringLiteral("windows") : QString();
+#elif defined(Q_OS_MACOS)
+        return QStringLiteral("apple");
+#else
+        return {};
+#endif
     }
 
     namespace Checks {
@@ -590,12 +636,12 @@ namespace Configs {
         const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
         const bool securityOff = security == "none" || security == "false" || security == "0";
         if (!security.isEmpty()) enabled = security == "tls" || security == "true" || security == "1" || security == "reality";
-        if (query.hasQueryItem("disable_sni")) disable_sni = query.queryItemValue("disable_sni", QUrl::FullyDecoded).replace("1", "true") == "true";
+        if (query.hasQueryItem("disable_sni")) disable_sni = tlsLinkFlag(query.queryItemValue("disable_sni", QUrl::FullyDecoded));
         if (query.hasQueryItem("sni")) server_name = query.queryItemValue("sni", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("peer")) server_name = query.queryItemValue("peer", QUrl::FullyDecoded).trimmed();
-        if (query.hasQueryItem("allowInsecure")) insecure = query.queryItemValue("allowInsecure", QUrl::FullyDecoded).replace("1", "true") == "true";
-        if (query.hasQueryItem("allow_insecure")) insecure = query.queryItemValue("allow_insecure", QUrl::FullyDecoded).replace("1", "true") == "true";
-        if (query.hasQueryItem("insecure")) insecure = query.queryItemValue("insecure", QUrl::FullyDecoded).replace("1", "true") == "true";
+        for (const auto* key : {"allowInsecure", "allow_insecure", "insecure"}) {
+            if (query.hasQueryItem(key)) insecure = tlsLinkFlag(query.queryItemValue(key, QUrl::FullyDecoded));
+        }
         if (query.hasQueryItem("alpn")) alpn = tlsLinkList(query.queryItemValue("alpn", QUrl::FullyDecoded));
         for (const auto& [key, target] : {std::pair{QStringLiteral("tls_min_version"), &min_version}, std::pair{QStringLiteral("tls_max_version"), &max_version}}) {
             if (!query.hasQueryItem(key)) continue;
@@ -680,6 +726,10 @@ namespace Configs {
         if (object.contains("client_certificate_path")) client_certificate_path = object["client_certificate_path"].toString();
         if (object.contains("client_key")) client_key = tlsPemLines(object["client_key"], "tls.client_key");
         if (object.contains("client_key_path")) client_key_path = object["client_key_path"].toString();
+        if (object.contains("handshake_timeout")) {
+            const auto timeout = object["handshake_timeout"].toString().trimmed();
+            if (!importing || AcceptOptional("tls.handshake_timeout", Validation::Duration(timeout), timeout)) handshake_timeout = timeout;
+        }
         if (object.contains("fragment")) { fragment = object["fragment"].toBool(); fragment_unspecified = false; }
         else fragment_unspecified = true;
         if (object.contains("fragment_fallback_delay")) {
@@ -701,11 +751,68 @@ namespace Configs {
         if (object.contains("reality")) reality->ParseFromJson(object["reality"].toObject());
         return true;
     }
+    namespace {
+        // mihomo takes ECH only with enable on and decodes config as padded standard base64.
+        void clashEch(TLS& tls, const clash::Proxies& object)
+        {
+            // mihomo's http proxy has no ech-opts.
+            if (!object.ech_opts || !object.ech_opts->enable || object.type == "http") return;
+            const auto config = QString::fromStdString(object.ech_opts->config).remove('\r').remove('\n').trimmed();
+            if (!config.isEmpty()) {
+                static const QRegularExpression base64(QStringLiteral("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"));
+                if (!base64.match(config).hasMatch()) {
+                    ParseDiag::Error("ech-opts.config", QCoreApplication::translate("Validation", "The ECH config is not valid base64."), config);
+                    return;
+                }
+                tls.ech->config = ECH::NormalizeConfig({config});
+            } else {
+                // Without a config the core fetches it as the HTTPS record of this name, which an IP address does not have.
+                tls.ech->serverName = QString::fromStdString(object.ech_opts->query_server_name).trimmed();
+                const auto name = tls.ech->serverName.isEmpty() ? tls.server_name.trimmed() : tls.ech->serverName;
+                if (IsIpAddress(name)) {
+                    ParseDiag::Error("ech-opts.query-server-name", QCoreApplication::translate("Validation", "ECH looks its config up by domain name, and the server name is an IP address. Add query-server-name or an ECH config."), name);
+                    return;
+                }
+            }
+            tls.ech->enabled = true;
+        }
+
+        // mihomo loads PEM text, else reads each from a file.
+        void clashClientCertificate(TLS& tls, const clash::Proxies& object)
+        {
+            const auto certificate = QString::fromStdString(object.certificate).trimmed();
+            const auto key = QString::fromStdString(object.private_key).trimmed();
+            if (certificate.isEmpty() && key.isEmpty()) return;
+            if (certificate.isEmpty() || key.isEmpty()) {
+                ParseDiag::Error(certificate.isEmpty() ? "certificate" : "private-key", Checks::ClientCertificatePair(!certificate.isEmpty(), !key.isEmpty()));
+                return;
+            }
+            const auto pemLines = [](const QString& text) { return QString(text).remove('\r').split('\n', Qt::SkipEmptyParts); };
+            if (certificate.contains(QLatin1String("-----BEGIN"))) tls.client_certificate = pemLines(certificate);
+            else tls.client_certificate_path = certificate;
+            if (key.contains(QLatin1String("-----BEGIN"))) tls.client_key = pemLines(key);
+            else tls.client_key_path = key;
+        }
+
+        // mihomo checks the certificate against this name instead of the SNI, even under skip-cert-verify; a pin stands in for both.
+        // TrustTunnel maps the name itself, and mihomo's MASQUE ignores it.
+        void clashNameCertVerify(const TLS& tls, const clash::Proxies& object)
+        {
+            const auto name = QString::fromStdString(object.name_cert_verify).trimmed();
+            if (name.isEmpty() || !tls.certificate_sha256.isEmpty() || object.type == "trusttunnel" || object.type == "masque") return;
+            if (tls.insecure) {
+                ParseDiag::Warn("name-cert-verify", QCoreApplication::translate("Validation", "sing-box cannot check the certificate against this name, and with skip-cert-verify on it does not check the certificate at all."), name);
+            } else if (name.compare(tls.server_name.trimmed(), Qt::CaseInsensitive) != 0) {
+                ParseDiag::Warn("name-cert-verify", QCoreApplication::translate("Validation", "sing-box cannot check the certificate against this name, so it checks it against the server name instead."), name);
+            }
+        }
+    }
+
     bool TLS::ParseFromClash(const clash::Proxies& object)
     {
         return ParseFromClash(object, true);
     }
-    bool TLS::ParseFromClash(const clash::Proxies& object, bool readPin)
+    bool TLS::ParseFromClash(const clash::Proxies& object, bool tlsOn)
     {
         enabled = object.tls;
         if (!object.servername.empty()) {
@@ -720,9 +827,14 @@ namespace Configs {
             if (const auto protocol = QString::fromStdString(s).trimmed(); !protocol.isEmpty()) alpn.append(protocol);
         }
         // mihomo's fingerprint is the certificate pin, hex like Xray's pcs; client-fingerprint is the uTLS hello.
-        if (readPin && !object.fingerprint.empty()) certificate_sha256 = certificateSha256FromPcs(QString::fromStdString(object.fingerprint), "fingerprint");
+        if (tlsOn && !object.fingerprint.empty()) certificate_sha256 = certificateSha256FromPcs(QString::fromStdString(object.fingerprint), "fingerprint");
         utls->ParseFromClash(object);
         reality->ParseFromClash(object);
+        // mihomo's REALITY handshake leaves out the client certificate, ECH and name-cert-verify.
+        if (!tlsOn || reality->enabled) return true;
+        clashClientCertificate(*this, object);
+        clashEch(*this, object);
+        clashNameCertVerify(*this, object);
         return true;
     }
     QString TLS::ExportToLink()
@@ -795,6 +907,7 @@ namespace Configs {
             object["client_key"] = QListStr2QJsonArray(client_key);
         }
         if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
+        if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
         // Tri-state: true = On, false = Off, key absent = Keep Default.
         if (!fragment_unspecified) object["fragment"] = fragment;
         if (!fragment_fallback_delay.isEmpty()) object["fragment_fallback_delay"] = fragment_fallback_delay;
@@ -860,6 +973,7 @@ namespace Configs {
             object["client_key"] = QListStr2QJsonArray(client_key);
         }
         if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
+        if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
         // The "custom" fragment implementation is emitted at the dialer level in outbound::Build() instead.
         if (FragmentEffectivelyOn() && Configs::dataManager->settingsRepo->fragment_implementation != "custom") {
             object["fragment"] = true;
@@ -914,6 +1028,40 @@ namespace Configs {
         return false;
     }
 
+    void TLS::ApplyEngine(QJsonObject& outbound)
+    {
+        if (Configs::dataManager->settingsRepo->tls_engine != tlsEngineSystem) return;
+        const auto engine = SystemTlsEngine();
+        // uTLS::Build's pick; unsafe asks for Go's own stack by name, and leaves no utls block to tell.
+        const auto fingerprint = utls->enabled && !utls->fingerPrint.isEmpty() ? utls->fingerPrint : Configs::dataManager->settingsRepo->utlsFingerprint;
+        if (engine.isEmpty() || fingerprint == tlsUnsafeFingerprint) return;
+        auto tls = outbound.value("tls").toObject();
+        if (!tls.value("enabled").toBool()) return;
+        // These pass the config to a plain handshake; QUIC protocols, naive, TrustTunnel and MASQUE need Go's config itself.
+        static const QStringList handshakeOnly = {"vless", "vmess", "trojan", "http", "anytls", "shadowtls"};
+        const auto type = outbound.value("type").toString();
+        if (!handshakeOnly.contains(type)) return;
+        // Vision reads Go's records, ShadowTLS v3 sets Go's session ID, and Apple's engine needs the bare socket ShadowTLS wraps.
+        if (type == "vless" && !outbound.value("flow").toString().isEmpty()) return;
+        if (type == "shadowtls" && (engine != "windows" || outbound.value("version").toInt() > 2)) return;
+        if (outbound.value("transport").toObject().value("type").toString() == "quic") return;
+        // Options the system engines lack; TLS::Build writes each only while it is in use.
+        static const QStringList goOnly = {"reality", "utls", "ech", "disable_sni", "cipher_suites", "curve_preferences",
+                                           "client_certificate", "client_certificate_path", "client_key", "client_key_path",
+                                           "fragment", "record_fragment", "tls_tricks", "spoof", "spoof_method", "kernel_tx", "kernel_rx"};
+        if (outbound.contains("tls_fragment") || std::any_of(goOnly.cbegin(), goOnly.cend(), [&tls](const QString& key) { return tls.contains(key); })) return;
+        if (engine == "windows") {
+            // Schannel negotiates TLS 1.3 only from Windows 11 and Server 2022.
+            static const bool tls13 = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 20348);
+            if (!tls13 && tls.value("min_version").toString() == "1.3") return;
+        } else if (outbound.contains("detour") || outbound.value("tcp_fast_open").toBool()) {
+            // Apple's engine needs the dialed socket itself.
+            return;
+        }
+        tls["engine"] = engine;
+        outbound["tls"] = tls;
+    }
+
     void TLS::Validate(Validation::Issues& issues, const QString& serverAddress, bool limited)
     {
         using Validation::Severity;
@@ -930,6 +1078,7 @@ namespace Configs {
         tlsAdd(issues, Severity::Error, "tls.max_version", Checks::TlsVersionOrder(min_version, max_version));
         tlsAdd(issues, Severity::Error, "tls.cipher_suites", Checks::SingBoxCipherSuites(cipher_suites.join(',')));
         tlsAdd(issues, Severity::Error, "tls.curve_preferences", Validation::EachItem(curve_preferences.join(','), Validation::Split::Comma, Checks::TlsCurve));
+        tlsAdd(issues, Severity::Error, "tls.handshake_timeout", Validation::Duration(handshake_timeout), handshake_timeout);
         if (utls->supported && utls->enabled) tlsAdd(issues, Severity::Error, "tls.utls.fingerprint", Checks::SingBoxFingerprint(utls->fingerPrint), utls->fingerPrint);
 
         tlsAdd(issues, Severity::Error, "tls.certificate_sha256", Checks::CertificatePins(certificate_sha256));

@@ -24,6 +24,7 @@ EditVless::EditVless(QWidget *parent)
     flows << Configs::vlessFlows;
     ui->flow->addItems(flows);
     ui->packet_encoding->addItems(Configs::vPacketEncoding);
+    ui->network->addItems(Configs::outboundNetworks);
     connect(ui->flow, &QComboBox::currentTextChanged, this, [this] {
         if (editor_state_changed) editor_state_changed();
     });
@@ -40,6 +41,7 @@ void EditVless::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->uuid->setText(outbound->uuid);
     ui->flow->setCurrentText(outbound->flow);
     ui->packet_encoding->setCurrentText(outbound->packet_encoding);
+    ui->network->setCurrentText(outbound->network);
 }
 
 bool EditVless::onEnd() {
@@ -48,6 +50,7 @@ bool EditVless::onEnd() {
     outbound->uuid = ui->uuid->text().trimmed();
     outbound->flow = ui->flow->currentText().trimmed();
     outbound->packet_encoding = ui->packet_encoding->currentText().trimmed();
+    outbound->network = ui->network->currentText();
     return true;
 }
 

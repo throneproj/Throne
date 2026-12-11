@@ -98,7 +98,7 @@ namespace Engine::Bootstrap {
     // A no-op elsewhere.
     void AttachParentConsole();
 
-    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, log level, stats DB, launch flags.
+    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale state folders, log level, stats DB, launch flags.
     void OpenDataDir(const DataDir &dataDir, const QStringList &arguments);
 
     // Bundled Qt plugins (TLS backends) and the DS_cores thread the core process lives on.

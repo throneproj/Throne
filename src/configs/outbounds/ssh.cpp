@@ -7,6 +7,8 @@
 #include <QtEndian>
 #include <include/global/Utils.hpp>
 
+#include <algorithm>
+
 #include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/utils.h"
 
@@ -40,6 +42,75 @@ namespace Configs {
             return QString::fromLatin1(blob.mid(4, int(length)));
         }
 
+        // pem.Decode skips the "Key: value" header lines, then needs padded standard base64.
+        bool sshPemBodyValid(const QString& body)
+        {
+            QString data;
+            for (const auto& line : body.split('\n')) {
+                if (!line.contains(':')) data += line;
+            }
+            data.remove(QRegularExpression(QStringLiteral("\\s")));
+            if (data.isEmpty() || data.size() % 4 != 0) return false;
+            return QByteArray::fromBase64Encoding(data.toLatin1(), QByteArray::Base64Encoding | QByteArray::AbortOnBase64DecodingErrors).decodingStatus ==
+                   QByteArray::Base64DecodingStatus::Ok;
+        }
+
+        // The private key PEM block in text, with LF line ends; a block flattened onto one line gets its line breaks back.
+        QString sshPemText(QString text)
+        {
+            text.replace(QLatin1String("\r\n"), QLatin1String("\n")).replace('\r', '\n');
+            static const QRegularExpression block(QStringLiteral("-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----(.*?)-----END \\1-----"),
+                                                  QRegularExpression::DotMatchesEverythingOption);
+            const auto match = block.match(text);
+            if (!match.hasMatch()) return {};
+            QString body = match.captured(2).trimmed();
+            if (!body.contains('\n')) {
+                QStringList lines;
+                for (const auto& token : body.simplified().split(' ', Qt::SkipEmptyParts)) {
+                    // A legacy encryption header, such as "Proc-Type: 4,ENCRYPTED", keeps its value on its line.
+                    if (!lines.isEmpty() && lines.last().endsWith(':')) {
+                        lines.last() += ' ' + token;
+                    } else {
+                        lines << token;
+                    }
+                }
+                body = lines.join('\n');
+            }
+            if (!sshPemBodyValid(body)) return {};
+            const auto label = match.captured(1);
+            return "-----BEGIN " + label + "-----\n" + body + "\n-----END " + label + "-----\n";
+        }
+
+        // The core fails to start on a key it cannot parse, so anything but PEM, base64 of PEM or a bare OpenSSH key is dropped.
+        QString sshLinkPrivateKey(const QUrlQuery& query, const QString& field)
+        {
+            for (const auto& text : queryValueDecodings(query, field, false)) {
+                if (const auto pem = sshPemText(text); !pem.isEmpty()) return pem;
+                const auto data = QString(text).remove(QRegularExpression(QStringLiteral("\\s")));
+                auto decoded = DecodeB64IfValid(data, QByteArray::Base64Encoding);
+                if (decoded.isEmpty()) decoded = DecodeB64IfValid(data, QByteArray::Base64UrlEncoding);
+                if (decoded.isEmpty()) continue;
+                if (const auto pem = sshPemText(QString::fromUtf8(decoded)); !pem.isEmpty()) return pem;
+                // A headerless OpenSSH key, which ray2sing wraps in the armor too.
+                if (decoded.startsWith(QByteArray("openssh-key-v1", 15))) {
+                    return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + QString::fromLatin1(decoded.toBase64()) + "\n-----END OPENSSH PRIVATE KEY-----\n";
+                }
+            }
+            ParseDiag::Warn(field, QCoreApplication::translate("Validation", "The private key is neither a PEM block nor base64 of one, so it was ignored."));
+            return {};
+        }
+
+        // Hiddify writes the key lines as text joined by ','; a ',' inside a line, as in a host list, is not followed by a key type.
+        QStringList sshLinkHostKeyLines(const QString& text)
+        {
+            static const QRegularExpression separator(QStringLiteral("[\\r\\n]+|,(?=\\s*(?:ssh-|ecdsa-|sk-|rsa-))"));
+            QStringList items;
+            for (const auto& item : text.split(separator)) {
+                if (const auto trimmed = item.trimmed(); !trimmed.isEmpty()) items << trimmed;
+            }
+            return items;
+        }
+
         // The link carries each list item as its own base64 text, joined by '-'.
         QStringList sshLinkItems(const QString& raw, const QString& field)
         {
@@ -56,6 +127,19 @@ namespace Configs {
                 }
             }
             return items;
+        }
+
+        QStringList sshLinkHostKeys(const QUrlQuery& query, const QString& field)
+        {
+            const auto literal = query.queryItemValue(field, QUrl::FullyDecoded).trimmed();
+            static const QRegularExpression textForm(QStringLiteral("^(?:ssh-|ecdsa-|sk-)|[\\s,]"));
+            if (!textForm.match(literal).hasMatch()) return sshLinkItems(literal, field);
+            // A form encoder writes each line's space as '+', which the base64 blob also holds literally.
+            for (const auto& text : queryValueDecodings(query, field, false)) {
+                const auto lines = sshLinkHostKeyLines(text);
+                if (std::all_of(lines.begin(), lines.end(), [](const QString& line) { return Checks::SshHostKey(line).isEmpty(); })) return lines;
+            }
+            return sshLinkHostKeyLines(literal);
         }
     }
 
@@ -126,14 +210,15 @@ namespace Configs {
         if (query.hasQueryItem("user")) user = query.queryItemValue("user", QUrl::FullyDecoded);
         if (query.hasQueryItem("password")) password = query.queryItemValue("password", QUrl::FullyDecoded);
         
-        QString privateKeyB64 = query.queryItemValue("private_key", QUrl::FullyDecoded);
-        if (!privateKeyB64.isEmpty()) {
-            private_key = QByteArray::fromBase64(privateKeyB64.toUtf8(), QByteArray::OmitTrailingEquals);
+        // Throne's own links carry base64 of the key in private_key, Hiddify's the PEM text in private_key and pk.
+        const auto filled = [&query](const QString& key) { return !query.queryItemValue(key, QUrl::FullyDecoded).trimmed().isEmpty(); };
+        if (const auto keyField = filled("private_key") ? QStringLiteral("private_key") : QStringLiteral("pk"); filled(keyField)) {
+            private_key = sshLinkPrivateKey(query, keyField);
         }
         if (query.hasQueryItem("private_key_path")) private_key_path = query.queryItemValue("private_key_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("private_key_passphrase")) private_key_passphrase = query.queryItemValue("private_key_passphrase", QUrl::FullyDecoded);
-        
-        host_key << sshLinkItems(query.queryItemValue("host_key", QUrl::FullyDecoded), "host_key");
+
+        host_key << sshLinkHostKeys(query, filled("host_key") ? QStringLiteral("host_key") : QStringLiteral("hk"));
         host_key_algorithms << sshLinkItems(query.queryItemValue("host_key_algorithms", QUrl::FullyDecoded), "host_key_algorithms");
 
         if (query.hasQueryItem("client_version")) client_version = query.queryItemValue("client_version", QUrl::FullyDecoded).trimmed();

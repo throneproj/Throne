@@ -79,6 +79,7 @@ namespace Configs {
         if (object.contains("uuid")) uuid = object["uuid"].toString();
         if (object.contains("flow")) flow = object["flow"].toString();
         if (object.contains("packet_encoding")) packet_encoding = object["packet_encoding"].toString();
+        if (object.contains("network")) network = ParseDiag::Active() ? ImportOutboundNetwork(object["network"]) : object["network"].toString();
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (object.contains("transport")) transport->ParseFromJson(object["transport"].toObject());
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
@@ -92,11 +93,16 @@ namespace Configs {
 
     bool vless::ParseFromClash(const clash::Proxies& object)
     {
-        if (object.type != "vless") return false;
+        if (object.type != "vless" || clash::ReportTlsWrapper(object, "VLESS")) return false;
         outbound::ParseFromClash(object);
         uuid = QString::fromStdString(object.uuid);
         if (!object.flow.empty()) flow = vlessImportFlow(QString::fromStdString(object.flow));
-        packet_encoding = vlessImportPacketEncoding(QString::fromStdString(object.packet_encoding));
+        // mihomo takes packetaddr from packetaddr, packet or a packet-addr flag without xudp; anything else, even none, is XUDP.
+        const auto encoding = QString::fromStdString(object.packet_encoding).trimmed();
+        const bool packetAddr = encoding == "packetaddr" || encoding == "packet" || (object.packet_addr && !object.xudp);
+        packet_encoding = packetAddr ? QStringLiteral("packetaddr") : QStringLiteral("xudp");
+        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
+        if (!object.udp && object.has_udp) network = "tcp";
 
         tls->ParseFromClash(object, object.tls);
         transport->ParseFromClash(object);
@@ -137,6 +143,7 @@ namespace Configs {
         if (!uuid.isEmpty()) object["uuid"] = uuid;
         if (!flow.isEmpty()) object["flow"] = flow;
         object["packet_encoding"] = packet_encoding;
+        if (!network.isEmpty()) object["network"] = network;
         if (auto tlsObj = tls->ExportToJson(); !tlsObj.isEmpty()) object["tls"] = tlsObj;
         if (auto transportObj = transport->ExportToJson(); !transportObj.isEmpty()) object["transport"] = transportObj;
         if (auto muxObj = multiplex->ExportToJson(); !muxObj.isEmpty()) object["multiplex"] = muxObj;
@@ -153,12 +160,13 @@ namespace Configs {
         if (!uuid.isEmpty()) object["uuid"] = uuid;
         if (!flow.isEmpty()) object["flow"] = flow;
         object["packet_encoding"] = packet_encoding;
+        if (!network.isEmpty()) object["network"] = network;
         const auto tlsResult = tls->Build();
         if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
         if (!tlsResult.object.isEmpty()) object["tls"] = TlsForTransport(tlsResult.object, transport->type);
         const auto transportResult = transport->Build();
         if (!transportResult.error.isEmpty()) return {{}, transportResult.error};
-        if (!transportResult.object.isEmpty()) object["transport"] = transportResult.object;
+        if (!transportResult.object.isEmpty()) object["transport"] = TransportForTls(transportResult.object, tlsResult.object);
         const auto muxResult = multiplex->Build();
         if (!muxResult.error.isEmpty()) return {{}, muxResult.error};
         if (!muxResult.object.isEmpty()) object["multiplex"] = muxResult.object;
@@ -178,5 +186,6 @@ namespace Configs {
         if (auto message = Checks::VlessFlow(flow, tls->enabled, transport->type); !message.isEmpty()) issues.append({Severity::Error, "flow", message, flow});
         if (auto message = Validation::OneOf(packet_encoding, vPacketEncoding); !message.isEmpty())
             issues.append({Severity::Error, "packet_encoding", message, packet_encoding});
+        if (auto message = Validation::OneOf(network, outboundNetworks); !message.isEmpty()) issues.append({Severity::Error, "network", message, network});
     }
 }

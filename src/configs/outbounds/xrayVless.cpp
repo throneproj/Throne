@@ -142,7 +142,12 @@ namespace Configs {
 
         QString XrayXDriveMux(int muxState, const QString &network) {
             if (NormalizeXrayNetwork(network.trimmed()) != "xdrive" || muxState != 2) return {};
-            return QCoreApplication::translate("Validation", "XDRIVE needs Multiplex: set it to On or Keep default.");
+            return QCoreApplication::translate("Validation", "Xray always multiplexes XDRIVE, so Off has no effect.");
+        }
+
+        QString XrayXHTTPMux(const QJsonObject &multiplex, const QString &network) {
+            if (NormalizeXrayNetwork(network.trimmed()) != "xhttp" || multiplex.value("concurrency").toInt() <= 0) return {};
+            return QCoreApplication::translate("Validation", "Most Xray servers refuse TCP sent through Multiplex over XHTTP, which pools connections itself.");
         }
     }
 
@@ -182,6 +187,10 @@ namespace Configs {
         if (auto muxObj = object["mux"].toObject(); !muxObj.isEmpty()) {
             multiplex->ParseFromJson(muxObj);
         }
+        // Xray now reads only settings.multiplex and ignores the old top-level mux, which stays Throne's storage.
+        if (const auto multiplexObj = object["settings"].toObject().value("multiplex"); multiplexObj.isObject()) {
+            multiplex->ParseFromMultiplex(multiplexObj.toObject());
+        }
         if (ParseDiag::Active()) {
             flow = xrayVlessImportFlow(flow);
             encryption = xrayVlessImportEncryption(encryption);
@@ -192,7 +201,7 @@ namespace Configs {
     }
 
     bool xrayVless::ParseFromClash(const clash::Proxies& object) {
-        if (object.type != "vless") return false;
+        if (object.type != "vless" || clash::ReportTlsWrapper(object, "VLESS")) return false;
         outbound::ParseFromClash(object);
         uuid = QString::fromStdString(object.uuid);
         if (!object.flow.empty()) flow = xrayVlessImportFlow(QString::fromStdString(object.flow));
@@ -259,6 +268,17 @@ namespace Configs {
         settings["id"] = uuid;
         settings["encryption"] = encryption;
         if (!flow.isEmpty() && flow != "none") settings["flow"] = flow;
+        const auto network = NormalizeXrayNetwork(streamSetting->network);
+        // Xray multiplexes XDRIVE even without settings.multiplex; Keep Default sends the preset there.
+        const bool xdrive = network == "xdrive";
+        // Each XDNS connection is its own mKCP session that opens a socket per resolver; Mux shares one.
+        // XHTTP pools connections with its own XMUX, and Xray servers from 24.12 until VLESS Multiplex refuse TCP muxed over it.
+        const bool muxDefaultOn = xdrive || streamSetting->IsXdns() || (network != "xhttp" && Configs::dataManager->settingsRepo->xray_mux_default_on);
+        if (auto muxObj = multiplex->BuildMux(muxDefaultOn); !muxObj.isEmpty()) {
+            // Xray refuses "skip" on XDRIVE, where no traffic may leave the mux.
+            if (xdrive && muxObj["xudpProxyUDP443"].toString() == "skip") muxObj.remove("xudpProxyUDP443");
+            settings["multiplex"] = muxObj;
+        }
         object["settings"] = settings;
         const auto stream = streamSetting->Build(DisplayTypeAndName());
         if (!stream.error.isEmpty()) return {{}, stream.error};
@@ -266,30 +286,28 @@ namespace Configs {
         if (!streamObj.isEmpty()) object["streamSettings"] = streamObj;
         // Not in ExportToJson: a copied interface would outlive clearing the bind in the Advanced dialog.
         BindXrayDownloadLeg(object, dialFields->bind_interface);
-        // Xray refuses XDRIVE without Mux, so Keep Default turns it on there.
-        const bool muxRequired = NormalizeXrayNetwork(streamSetting->network) == "xdrive";
-        // Each XDNS connection is its own mKCP session that opens a socket per resolver; Mux shares one.
-        const bool muxDefaultOn = muxRequired || streamSetting->IsXdns() || Configs::dataManager->settingsRepo->xray_mux_default_on;
-        if (auto muxObj = multiplex->BuildMux(muxDefaultOn); !muxObj.isEmpty()) {
-            // It also refuses any traffic leaving the mux there, which a preset may ask for.
-            if (muxRequired) {
-                if (muxObj["concurrency"].toInt() < 0) muxObj.remove("concurrency");
-                if (muxObj["xudpConcurrency"].toInt() < 0) muxObj.remove("xudpConcurrency");
-                if (muxObj["xudpProxyUDP443"].toString() == "skip") muxObj.remove("xudpProxyUDP443");
-            }
-            object["mux"] = muxObj;
-        }
         return {object, ""};
     }
 
     SecurityInfo xrayVless::GetSecurity() {
         auto info = outbound::GetSecurity();
-        // VLESS Encryption wraps the whole XHTTP connection, so the download leg cannot weaken it.
+        if (const auto &tls = *streamSetting->TLS;
+            streamSetting->security == "tls" && !XrayTlsPinsPeer(tls.pinnedPeerCertSha256, tls.verifyPeerCertByName)) {
+            // Without a pin or names only the CA check stands, which allowInsecure and the global skip_cert turn off.
+            if (tls.allowInsecure) {
+                info.label = QObject::tr("Insecure TLS");
+                info.level = SecurityLevel::Weak;
+            } else {
+                info.caVerified = true;
+            }
+        }
+        // VLESS Encryption wraps the whole XHTTP connection and authenticates the server, so neither TLS nor the download leg can weaken it.
         if (IsVlessEncrypted(encryption)) {
-            if (info.level == SecurityLevel::None) {
+            if (info.level == SecurityLevel::None || info.level == SecurityLevel::Weak) {
                 info.label = QObject::tr("Encrypted");
                 info.level = SecurityLevel::Secure;
             }
+            info.caVerified = false;
             return info;
         }
         if (NormalizeXrayNetwork(streamSetting->network) != "xhttp") return info;
@@ -327,7 +345,7 @@ namespace Configs {
             issues.append({Severity::Error, "encryption", message});
         }
         if (auto message = Checks::XrayXDriveMux(multiplex->getMuxState(), streamSetting->network); !message.isEmpty()) {
-            issues.append({Severity::Error, "mux", message});
+            issues.append({Severity::Warning, "mux", message});
         }
         multiplex->Validate(issues);
     }

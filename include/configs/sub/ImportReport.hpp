@@ -5,6 +5,8 @@
 #include <QHash>
 #include <QStringList>
 
+#include <functional>
+
 namespace Subscription {
     // Aggregates per-item parse reports: identical (severity, field, message) issues collapse into one line with a count.
     class ImportReport {
@@ -18,9 +20,16 @@ namespace Subscription {
             QStringList examples;
         };
 
+        // A button of the report box; run is called on the UI thread.
+        struct Action {
+            QString label;
+            std::function<void()> run;
+        };
+
         void add(const ParseReport &report);
         void addFatal(const QString &reason);
         void setImported(int count);
+        void addAction(const QString &label, std::function<void()> run);
 
         [[nodiscard]] int imported() const { return importedCount; }
         [[nodiscard]] int failed() const { return failedCount; }
@@ -36,6 +45,9 @@ namespace Subscription {
         // The grouped issues, errors first.
         [[nodiscard]] QList<Line> lines() const;
         [[nodiscard]] QStringList fatalReasons() const { return fatal; }
+        [[nodiscard]] const QList<Action> &actions() const { return actionList; }
+        // The subscriptions the documents point to without carrying their profiles, each URL once.
+        [[nodiscard]] const QList<LinkedSubscription> &linkedSubscriptions() const { return linked; }
 
     private:
         using Group = Line;
@@ -46,8 +58,11 @@ namespace Subscription {
         QStringList fatal;
         QList<Group> groups;
         QHash<QString, qsizetype> groupIndex;
+        QList<Action> actionList;
+        QList<LinkedSubscription> linked;
     };
 
-    // Thread-safe: queues a non-modal box on the UI thread; a repeat with the same title updates the open box. Without a GUI it logs the report.
+    // Thread-safe: queues a non-modal box on the UI thread; a repeat with the same title updates the open box and its action buttons.
+    // Without a GUI it logs the report.
     void ShowImportReport(const QString &title, const ImportReport &report);
 }

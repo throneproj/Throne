@@ -14,6 +14,7 @@
 #include <QStandardPaths>
 #include <QThread>
 
+#include "include/configs/outbounds/tailscale.h"
 #include "include/database/MarkersRepo.h"
 #include "include/engine/app/DataDirLock.h"
 #include "include/engine/app/InstanceServer.h"
@@ -381,6 +382,7 @@ namespace Engine::Bootstrap {
 
         Configs::initDB(QString(QDir::currentPath() + QDir::separator() + "throne.db").toStdString());
         bootstrapRemoveTorPsiphonLeftovers();
+        Configs::TidyTailscaleState();
 
         Logging::SetLevel(Logging::LevelFromString(Configs::dataManager->settingsRepo->log_file_level));
 

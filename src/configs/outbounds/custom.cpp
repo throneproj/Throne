@@ -233,13 +233,9 @@ namespace Configs
             if (protocol.isEmpty() || isXrayInfra(protocol)) return {};
             QJsonObject id;
             id["protocol"] = protocol;
-            const auto settings = o["settings"].toObject();
-            QJsonObject peer;
-            if (settings.contains("vnext")) peer = settings["vnext"].toArray().first().toObject();
-            else if (settings.contains("servers")) peer = settings["servers"].toArray().first().toObject();
-            if (!peer.isEmpty()) {
-                id["server"] = peer["address"];
-                id["server_port"] = peer["port"];
+            if (const auto peer = xrayOutboundPeer(o); !peer.isEmpty()) {
+                id.insert("server", xrayAgreed(peer, "address"));
+                id.insert("server_port", xrayAgreed(peer, "port"));
             }
             const auto stream = o["streamSettings"].toObject();
             QJsonObject sid;
@@ -366,6 +362,9 @@ namespace Configs
                 }
                 strip("taildrop_directory",
                       QCoreApplication::translate("Validation", "Removed the Taildrop folder from the imported configuration: devices on that tailnet could place files there. Received files now go to the default folder."),
+                      true);
+                strip("state_directory",
+                      QCoreApplication::translate("Validation", "Removed the Tailscale state folder from the imported configuration: it could reuse the Tailscale device of another profile. The default state folder is used instead."),
                       true);
             }
             return removed;

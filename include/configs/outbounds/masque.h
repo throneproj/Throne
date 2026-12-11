@@ -60,6 +60,8 @@ namespace Configs
         // Bare addresses get /32 or /128; the core needs a prefix.
         static QStringList HostPrefixed(const QStringList &addresses);
 
+        // The WARP dialects of v2rayNG, MahsaNG and Hiddify; a link for a generic MASQUE server is refused.
+        bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
         QString ExportToLink() override;

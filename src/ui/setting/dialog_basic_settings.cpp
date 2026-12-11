@@ -6,6 +6,7 @@
 #include "include/ui/setting/Icon.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/Configs.hpp"
+#include "include/configs/common/TLS.h"
 #include "include/global/DeviceDetailsHelper.hpp"
 #include "include/global/ExitLookup.hpp"
 #include "include/global/Validation.hpp"
@@ -456,6 +457,9 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     S_LOAD_BOOL(kill_switch)
 
     S_LOAD_BOOL(skip_cert)
+    ui->tls_engine->addItem(QStringLiteral("Go"), QString());
+    ui->tls_engine->addItem(tr("System"), Configs::tlsEngineSystem);
+    ui->tls_engine->setCurrentIndex(snapshot_.tls_engine == Configs::tlsEngineSystem ? 1 : 0);
 
     ui->tabWidget->addTab(new DiagnosticsTab(ui->tabWidget), tr("Diagnostics"));
     bindValidation();
@@ -574,6 +578,7 @@ QList<QWidget *> DialogBasicSettings::UnavailableWidgets(const Ui::DialogBasicSe
 #ifndef Q_OS_WIN
     widgets << ui->proxy_scheme_l << ui->proxy_scheme << ui->windows_no_admin;
 #endif
+    if (Configs::SystemTlsEngine().isEmpty()) widgets << ui->tls_engine_l << ui->tls_engine;
     return widgets;
 }
 
@@ -684,6 +689,7 @@ void DialogBasicSettings::accept() {
     proposed.ntp_outbound = ui->ntp_outbound->currentText().trimmed();
 
     S_SAVE_BOOL(skip_cert)
+    proposed.tls_engine = ui->tls_engine->currentData().toString();
     proposed.disable_privilege_req = ui->disable_priv_req->isChecked();
     proposed.disable_run_admin = ui->windows_no_admin->isChecked();
     proposed.use_mozilla_certs = ui->mozilla_cert->isChecked();

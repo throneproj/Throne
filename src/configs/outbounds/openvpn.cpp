@@ -1045,6 +1045,56 @@ namespace Configs {
         return {QObject::tr("TLS"), {}, SecurityLevel::Secure};
     }
 
+    // mihomo's openvpn options are .ovpn directives, so they go through the .ovpn importer.
+    bool openvpn::ParseFromClash(const clash::Proxies& object)
+    {
+        if (object.type != "openvpn") return false;
+        const auto text = [](const std::string& value) { return QString::fromStdString(value).remove('\r').trimmed(); };
+        QStringList lines{QStringLiteral("client")};
+        const auto directive = [&lines](const QString& key, const QString& value) {
+            if (!value.isEmpty()) lines << key + ' ' + value;
+        };
+        const auto block = [&lines](const QString& tag, const QString& body) {
+            if (!body.isEmpty()) lines << '<' + tag + '>' << body << "</" + tag + '>';
+        };
+        const int port = object.port;
+        lines << QStringLiteral("remote %1 %2").arg(text(object.server)).arg(port > 0 ? port : 1194);
+        directive("proto", text(object.proto));
+        directive("dev", text(object.dev));
+        directive("cipher", text(object.cipher));
+        QStringList ciphers;
+        for (const auto& item : object.data_ciphers) ciphers << text(item);
+        ciphers.removeAll(QString());
+        directive("data-ciphers", ciphers.join(':'));
+        directive("data-ciphers-fallback", text(object.data_ciphers_fallback));
+        // mihomo's own defaults, not OpenVPN's: auth SHA256, and LZO framing only for yes or adaptive ("no" means none at all).
+        const auto auth = text(object.auth);
+        directive("auth", auth.isEmpty() ? QStringLiteral("SHA256") : auth);
+        if (const auto lzo = text(object.comp_lzo).toLower(); lzo == QLatin1String("yes") || lzo == QLatin1String("adaptive")) directive("comp-lzo", lzo);
+        block("ca", text(object.ca));
+        block("cert", text(object.cert));
+        block("key", text(object.key));
+        block("tls-auth", text(object.tls_auth));
+        directive("key-direction", text(object.key_direction));
+        block("tls-crypt", text(object.tls_crypt));
+        block("tls-crypt-v2", text(object.tls_crypt_v2));
+        if (const int ping = object.ping; ping > 0) directive("ping", QString::number(ping));
+        if (const int restart = object.ping_restart; restart > 0) directive("ping-restart", QString::number(restart));
+        if (const int tunMtu = object.mtu; tunMtu > 0) directive("tun-mtu", QString::number(tunMtu));
+
+        QStringList problems;
+        const bool ok = ParseOvpnConfig(lines.join('\n'), *this, &problems);
+        for (qsizetype i = 0; i < problems.size(); ++i) {
+            if (!ok && i == problems.size() - 1) ParseDiag::Error({}, problems[i]);
+            else ParseDiag::Warn({}, problems[i]);
+        }
+        if (!ok) return false;
+        if (const auto proxyName = QString::fromStdString(object.name); !proxyName.isEmpty()) name = proxyName;
+        if (!object.username.empty()) username = QString::fromStdString(object.username);
+        if (!object.password.empty()) password = QString::fromStdString(object.password);
+        return true;
+    }
+
     bool openvpn::IsEndpoint()
     {
         return true;

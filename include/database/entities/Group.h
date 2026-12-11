@@ -20,6 +20,8 @@ namespace Configs
         qint64 download = 0;
         qint64 total = 0;
         qint64 expire = 0;
+        // Unix seconds of the next traffic reset.
+        qint64 refill = 0;
         QString title;
         QString web_url;
         QString support_url;

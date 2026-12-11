@@ -16,7 +16,8 @@
 
 namespace Configs {
     namespace {
-        constexpr int kDnsttMinMtu = 25;
+        constexpr int kDnsttMinMtu = 80;
+        constexpr int kVayDnsMinMtu = 25;
         constexpr qsizetype kDnsttMaxLinkSize = 64 * 1024;
         // The core's defaults: dnstt and VayDNS's compat mode, then native VayDNS.
         constexpr qint64 kDnsttIdleNs = 120'000'000'000;
@@ -87,6 +88,7 @@ namespace Configs {
             if (bean.rps > 0) object["rps"] = bean.rps;
             if (const auto idle = bean.idle_timeout.trimmed(); !idle.isEmpty()) object["idle_timeout"] = idle;
             if (const auto keepalive = bean.keepalive_interval.trimmed(); !keepalive.isEmpty()) object["keepalive_interval"] = keepalive;
+            if (const auto handshake = bean.handshake_timeout.trimmed(); !handshake.isEmpty()) object["handshake_timeout"] = handshake;
             if (!bean.resolver_strategy.isEmpty()) object["resolver_strategy"] = bean.resolver_strategy;
             if (!bean.backend.isEmpty() && dnsttBackends.contains(bean.backend)) object[bean.backend] = dnsttBackendObject(bean);
         }
@@ -167,22 +169,34 @@ namespace Configs {
             return true;
         }
 
-        // "ip:port:flag" in every published sample; the transport field names how the resolver is reached.
-        QString dnsttSlipnetResolver(const QString& text, const QString& transport)
+        // Entries are host:port:authoritative, where the flag only concerns Slipstream.
+        QStringList dnsttSlipnetResolvers(const QString& list, const QString& type)
         {
-            auto parts = text.split(u':');
-            if (parts.size() == 3) parts.removeLast();
-            const auto address = parts.join(u':');
-            if (address.isEmpty()) return {};
-            const auto kind = transport.trimmed().toLower();
-            if (kind.isEmpty() || kind == QLatin1String("udp")) return address;
-            if (kind == QLatin1String("tcp")) return QStringLiteral("tcp://") + address;
-            if (kind == QLatin1String("dot") || kind == QLatin1String("tls")) return QStringLiteral("tls://") + address;
-            ParseDiag::Warn("resolvers", QCoreApplication::translate("Validation", "The resolver's transport is unknown, so it is used over UDP."), kind);
-            return address;
+            QStringList lines;
+            for (const auto& entry : list.split(u',', Qt::SkipEmptyParts)) {
+                auto parts = entry.trimmed().split(u':');
+                if (parts.size() >= 3) parts.removeLast();
+                bool ok = false;
+                int port = parts.size() >= 2 ? parts.takeLast().trimmed().toInt(&ok) : 0;
+                if (!ok) port = 53;
+                const auto host = parts.join(u':').trimmed();
+                if (host.isEmpty() || port < 1 || port > 65535) continue;
+                // SlipNet dials DoT on 853 when an entry keeps the DNS port.
+                if (type == QLatin1String("tls") && port == 53) port = 853;
+                lines << DnsttResolverObjectLine(QJsonObject{{"type", type}, {"server", host}, {"server_port", port}}, nullptr, nullptr);
+            }
+            return lines;
         }
 
-        // SlipNet publishes no spec: positional '|' fields inferred from public links of versions 16 to 28.
+        // The PEM text in base64, or a bare key body told from its DER structure.
+        QString dnsttSlipnetPrivateKey(const QString& text)
+        {
+            if (text.contains(QLatin1String("-----BEGIN "))) return text;
+            if (const auto pem = QString::fromUtf8(DnsTunnelBase64(text)).trimmed(); pem.contains(QLatin1String("-----BEGIN "))) return pem;
+            return DnstPrivateKeyPem(text);
+        }
+
+        // SlipNet's exporter format (ConfigExporter.kt) of versions 16 to 30: positional '|' fields.
         bool dnsttParseSlipnet(dnstt& bean, const QString& link)
         {
             auto payload = link.mid(10);
@@ -205,8 +219,13 @@ namespace Configs {
                 ParseDiag::Error("link", QCoreApplication::translate("Validation", "The link is damaged: it is shorter than its version allows."));
                 return false;
             }
-            if (version > 28) {
+            if (version > 30) {
                 ParseDiag::Warn("link", QCoreApplication::translate("Validation", "This link comes from a newer SlipNet version; check the imported settings."), field(0));
+            }
+            // SlipNet exports a locked profile only encrypted or inside a password-protected bundle.
+            if (field(31) == QLatin1String("1")) {
+                ParseDiag::Error("link", QCoreApplication::translate("Validation", "Locked SlipNet profiles cannot be imported."));
+                return false;
             }
 
             auto type = field(1).toLower();
@@ -225,17 +244,47 @@ namespace Configs {
             bean.name = field(2);
             bean.domain = toAceHost(field(3));
             bean.public_key = field(11);
-            if (const auto resolver = dnsttSlipnetResolver(field(4), field(22)); !resolver.isEmpty()) {
-                bean.resolvers.lines = ImportResolverLines({resolver}, ResolverFlavor::Dnstt, "resolvers");
+
+            QStringList resolvers;
+            const auto transport = field(22).toLower();
+            if (transport == QLatin1String("doh") || transport == QLatin1String("https")) {
+                // The DoH server SlipNet falls back to when the profile names none.
+                resolvers << (field(21).isEmpty() ? QStringLiteral("https://dns.google/dns-query") : field(21));
+            } else {
+                auto type = QStringLiteral("udp");
+                if (transport == QLatin1String("tcp")) {
+                    type = QStringLiteral("tcp");
+                } else if (transport == QLatin1String("dot") || transport == QLatin1String("tls")) {
+                    type = QStringLiteral("tls");
+                } else if (!transport.isEmpty() && transport != QLatin1String("udp")) {
+                    ParseDiag::Warn("resolvers", QCoreApplication::translate("Validation", "The resolver's transport is unknown, so it is used over UDP."), transport.left(16));
+                }
+                // A profile exported with hidden resolvers leaves the visible list empty.
+                resolvers = dnsttSlipnetResolvers(field(36) == QLatin1String("1") && !field(37).isEmpty() ? field(37) : field(4), type);
             }
+            bean.resolvers.lines = ImportResolverLines(resolvers, ResolverFlavor::Dnstt, "resolvers");
+            // SlipNet reads any mode but "roundrobin", or none before version 23, as fanout.
+            if (field(60) != QLatin1String("roundrobin")) bean.resolver_strategy = "fanout";
+
             if (sshType || field(14) == QLatin1String("1")) {
                 bean.backend = "ssh";
                 bean.ssh_user = field(15);
-                bean.ssh_password = fields.value(16);
-                if (const auto key = field(24); !key.isEmpty()) {
-                    const auto pem = key.contains(QLatin1String("-----BEGIN ")) ? key : DnstPrivateKeyPem(key);
-                    if (pem.isEmpty()) ParseDiag::Warn("ssh_private_key", QCoreApplication::translate("Validation", "The SSH private key in the link could not be read; it was ignored."));
-                    bean.ssh_private_key = pem;
+                if (field(23) == QLatin1String("key")) {
+                    if (const auto key = field(24); !key.isEmpty()) {
+                        bean.ssh_private_key = dnsttSlipnetPrivateKey(key);
+                        if (bean.ssh_private_key.isEmpty()) {
+                            ParseDiag::Warn("ssh_private_key", QCoreApplication::translate("Validation", "The SSH private key in the link could not be read; it was ignored."));
+                        }
+                    }
+                    if (const auto text = field(25); !text.isEmpty()) {
+                        const auto passphrase = DnsTunnelBase64(text);
+                        if (passphrase.isEmpty()) {
+                            ParseDiag::Warn("ssh_private_key_passphrase", QCoreApplication::translate("Validation", "The SSH key passphrase in the link could not be read; it was ignored."));
+                        }
+                        bean.ssh_private_key_passphrase = QString::fromUtf8(passphrase);
+                    }
+                } else {
+                    bean.ssh_password = fields.value(16);
                 }
             } else {
                 bean.backend = "socks";
@@ -244,18 +293,31 @@ namespace Configs {
             }
 
             if (bean.mode == QLatin1String("vaydns")) {
-                if (const auto text = field(42).toLower(); !text.isEmpty()) {
+                bean.dnstt_compat = field(41) == QLatin1String("1");
+                // SlipNet passes TXT and a 101-byte QNAME as defaults, and the compat wire always uses TXT.
+                if (const auto text = field(42).toLower(); !text.isEmpty() && text != QLatin1String("txt") && !bean.dnstt_compat) {
                     if (AcceptOptional("record_type", Checks::DnsttRecordType(bean.mode, false, text), text)) bean.record_type = text;
                 }
-                if (const auto text = field(43); !text.isEmpty() && text != QLatin1String("0")) {
+                if (const auto text = field(43); !text.isEmpty() && text != QLatin1String("0") && text != QLatin1String("101")) {
                     if (AcceptOptional("max_qname_len", Validation::Int(text, 1, 253), text)) bean.max_qname_len = text.toInt();
                 }
-                if (const auto text = field(44); !text.isEmpty() && text != QLatin1String("0")) {
+                if (const auto text = field(44); !text.isEmpty()) {
                     bool ok = false;
                     const double rps = text.toDouble(&ok);
-                    if (AcceptOptional("rps", Checks::DnsttRps(ok ? rps : qQNaN()), text)) bean.rps = rps;
+                    if (!ok || rps != 0) {
+                        if (AcceptOptional("rps", Checks::DnsttRps(ok ? rps : qQNaN()), text)) bean.rps = rps;
+                    }
                 }
-                if (const auto text = field(49); !text.isEmpty() && text != QLatin1String("0")) {
+                // Whole seconds, 0 for the mode's default.
+                const auto readSeconds = [&field](int index, const QString& name, QString& target) {
+                    if (const auto text = field(index); !text.isEmpty() && text != QLatin1String("0")) {
+                        const auto duration = text + QLatin1Char('s');
+                        if (AcceptOptional(name, Validation::Duration(duration, dnsttPositiveDuration()), text)) target = duration;
+                    }
+                };
+                readSeconds(45, QStringLiteral("idle_timeout"), bean.idle_timeout);
+                readSeconds(46, QStringLiteral("keepalive_interval"), bean.keepalive_interval);
+                if (const auto text = field(49); !bean.dnstt_compat && !text.isEmpty() && text != QLatin1String("0")) {
                     if (AcceptOptional("client_id_size", Validation::Int(text, 1, 253), text)) bean.client_id_size = text.toInt();
                 }
             }
@@ -306,10 +368,17 @@ namespace Configs {
         QString DnsttMtuError(const QString& mode, bool compat, const QString& domain, int maxQnameLen, int clientIdSize)
         {
             const int mtu = DnsttMtu(mode, compat, domain, maxQnameLen, clientIdSize);
-            if (mtu >= kDnsttMinMtu) return {};
+            const bool vay = mode == QLatin1String("vaydns");
+            const int floor = vay ? kVayDnsMinMtu : kDnsttMinMtu;
+            if (mtu >= floor) return {};
+            if (!vay) {
+                return QCoreApplication::translate("Validation", "Each query would carry %1 bytes, fewer than the %2 the tunnel needs: use a shorter domain.")
+                    .arg(std::max(mtu, 0))
+                    .arg(floor);
+            }
             return QCoreApplication::translate("Validation", "Each query would carry %1 bytes, fewer than the %2 the tunnel needs: use a shorter domain or a longer maximum QNAME length.")
                 .arg(std::max(mtu, 0))
-                .arg(kDnsttMinMtu);
+                .arg(floor);
         }
 
         QString DnsttRps(double rps)
@@ -367,6 +436,7 @@ namespace Configs {
         rps = object["rps"].toDouble();
         if (object.contains("idle_timeout")) idle_timeout = object["idle_timeout"].toString().trimmed();
         if (object.contains("keepalive_interval")) keepalive_interval = object["keepalive_interval"].toString().trimmed();
+        if (object.contains("handshake_timeout")) handshake_timeout = object["handshake_timeout"].toString().trimmed();
         if (object.contains("resolver_strategy")) resolver_strategy = object["resolver_strategy"].toString().trimmed().toLower();
         tcp_fallback = object["tcp_fallback"].toBool();
 
@@ -546,6 +616,7 @@ namespace Configs {
         report("idle_timeout", Validation::Duration(idle_timeout, dnsttPositiveDuration()), idle_timeout);
         report("keepalive_interval", Validation::Duration(keepalive_interval, dnsttPositiveDuration()), keepalive_interval);
         report("keepalive_interval", Checks::DnsttKeepalive(mode, dnstt_compat, idle_timeout, keepalive_interval), keepalive_interval);
+        report("handshake_timeout", Validation::Duration(handshake_timeout, dnsttPositiveDuration()), handshake_timeout);
         for (const auto& line : resolvers.lines) {
             if (const auto message = Checks::DnsttResolverLine(line); !message.isEmpty()) {
                 report("resolvers", message, line.trimmed());

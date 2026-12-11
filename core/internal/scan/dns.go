@@ -349,6 +349,7 @@ type xdnsSettings struct {
 		LenLimit   int32    `json:"lenLimit"`
 		LabelLimit int32    `json:"labelLimit"`
 		EDNS0      int32    `json:"edns0"`
+		Alphabet   string   `json:"alphabet"`
 	} `json:"domains"`
 }
 
@@ -362,7 +363,7 @@ func newXDNSProbe(config string) (dnsProbe, error) {
 			if name = strings.TrimSpace(name); name == "" {
 				continue
 			}
-			prober, err := newXDNSProber(name, domain.LenLimit, domain.LabelLimit, domain.EDNS0)
+			prober, err := newXDNSProber(name, domain.LenLimit, domain.LabelLimit, domain.EDNS0, domain.Alphabet)
 			if err != nil {
 				return nil, err
 			}
@@ -387,7 +388,7 @@ type xdnsProber struct {
 	short    int
 }
 
-func newXDNSProber(name string, lenLimit, labelLimit, edns0 int32) (*xdnsProber, error) {
+func newXDNSProber(name string, lenLimit, labelLimit, edns0 int32, alphabet string) (*xdnsProber, error) {
 	if lenLimit == 0 {
 		lenLimit = xdnsMaxLenLimit
 	}
@@ -397,7 +398,7 @@ func newXDNSProber(name string, lenLimit, labelLimit, edns0 int32) (*xdnsProber,
 	if edns0 < 0 || edns0 > xdnsMaxEDNS0 {
 		return nil, fmt.Errorf("xdns domain %s: edns0 %d is out of range", name, edns0)
 	}
-	domain, err := xdns.NewDomain(name, int(lenLimit), int(labelLimit), []uint16{xdns.TypeTXT}, uint16(edns0))
+	domain, err := xdns.NewDomain(name, int(lenLimit), int(labelLimit), []uint16{xdns.TypeTXT}, uint16(edns0), alphabet)
 	if err != nil {
 		return nil, fmt.Errorf("xdns domain %s: %w", name, err)
 	}

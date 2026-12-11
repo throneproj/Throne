@@ -147,6 +147,7 @@ namespace Configs::SettingsSchema {
                 {"allow_stopping_active_profile", &SettingsValues::allow_stopping_active_profile},
                 {"skip_cert", &SettingsValues::skip_cert, Portable, RestartProfile | UiProfileList},
                 {"utlsFingerprint", &SettingsValues::utlsFingerprint, Portable, RestartProfile},
+                {"tls_engine", &SettingsValues::tls_engine, Host, RestartProfile},
                 {"disable_win_admin", &SettingsValues::disable_run_admin, Host, AutoRun},
                 {"use_mozilla_certs", &SettingsValues::use_mozilla_certs, Portable, RestartProfile},
                 {"kill_switch", &SettingsValues::kill_switch, Host, RestartProfile | RestartTun | KillSwitch},

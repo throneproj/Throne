@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include "include/configs/common/utils.h"
+#include "include/configs/common/xrayMultiplex.h"
 #include "include/configs/ParseDiagnostics.h"
 #include "include/database/entities/Profile.h"
 #include "include/database/entities/RouteProfile.h"
@@ -283,6 +284,18 @@ namespace Configs {
             return !value.empty();
         }
 
+        // mihomo's ech-opts.config is the base64 list Xray takes; without one mihomo looks it up through its own resolver.
+        QString clashEchConfigList(const std::optional<clash::echOpts>& opts, const QString& field, bool report) {
+            if (!opts || !opts->enable) return {};
+            const auto config = qs(opts->config).trimmed();
+            const auto message = config.isEmpty()
+                ? QCoreApplication::translate("Validation", "Add the server's base64 ECH config here: Xray cannot look it up the way mihomo does.")
+                : Validation::Base64(config);
+            if (message.isEmpty()) return config;
+            if (report) ParseDiag::Error(field, message, config);
+            return {};
+        }
+
         QStringList splitList(const QString& value) {
             QStringList result;
             for (const auto& part : value.split(',', Qt::SkipEmptyParts)) {
@@ -327,6 +340,8 @@ namespace Configs {
             object["network"] = "xhttp";
 
             const bool uploadReality = proxy.tls && !proxy.reality_opts.public_key.empty();
+            // The upload leg has already checked the TLS values it lends.
+            const bool uploadTls = proxy.tls && !uploadReality;
             // The upload leg uses its REALITY options only with tls on.
             const auto downloadReality = settings.reality_opts.value_or(proxy.tls ? proxy.reality_opts : clash::realityOpts{});
             const auto serverName = qs(settings.servername.value_or(proxy.servername.empty() ? proxy.sni : proxy.servername)).trimmed();
@@ -383,12 +398,17 @@ namespace Configs {
                 }
                 if (const auto pin = qs(settings.fingerprint.value_or(proxy.fingerprint)).trimmed(); !pin.isEmpty()) {
                     tls["pinnedPeerCertSha256"] = pin;
-                    // An inherited pin on a TLS upload leg is already checked there by Validate.
-                    const bool uploadPinned = proxy.tls && !uploadReality;
-                    if (const auto message = Checks::XrayPinnedSha256(pin); !message.isEmpty() && (settings.fingerprint || !uploadPinned)) {
+                    if (const auto message = Checks::XrayPinnedSha256(pin); !message.isEmpty() && (settings.fingerprint || !uploadTls)) {
                         ParseDiag::Error(settings.fingerprint ? "xhttp-opts.download-settings.fingerprint" : "fingerprint", message);
                     }
                 }
+                if (settings.skip_cert_verify.value_or(proxy.skip_cert_verify)) tls["allowInsecure"] = true;
+                if (const auto name = qs(settings.name_cert_verify.value_or(proxy.name_cert_verify)).trimmed(); !name.isEmpty()) {
+                    tls["verifyPeerCertByName"] = name;
+                }
+                const auto& ech = settings.ech_opts ? settings.ech_opts : proxy.ech_opts;
+                const auto echField = settings.ech_opts ? QStringLiteral("xhttp-opts.download-settings.ech-opts.config") : QStringLiteral("ech-opts.config");
+                if (const auto list = clashEchConfigList(ech, echField, settings.ech_opts || !uploadTls); !list.isEmpty()) tls["echConfigList"] = list;
                 object["tlsSettings"] = tls;
             }
 
@@ -699,6 +719,7 @@ namespace Configs {
                 x.headers.remove(i, 2);
             }
             drop("xPaddingBytes", Checks::XrayXPaddingBytes(x.xPaddingBytes), x.xPaddingBytes);
+            drop("scMaxEachPostBytes", Checks::XrayXPaddingBytes(x.scMaxEachPostBytes), x.scMaxEachPostBytes);
             drop("xPaddingMethod", Checks::XrayPaddingMethod(x.xPaddingMethod), x.xPaddingMethod);
             drop("xPaddingPlacement", Checks::XrayPaddingPlacement(x.xPaddingPlacement), x.xPaddingPlacement);
             drop("uplinkDataPlacement", Validation::OneOf(x.uplinkDataPlacement, XrayXHTTPUplinkDataPlacements), x.uplinkDataPlacement);
@@ -706,7 +727,6 @@ namespace Configs {
             drop("seqPlacement", Checks::XrayMetaPlacement(x.seqPlacement), x.seqPlacement);
             for (const auto& [name, field] : {std::pair{"sessionIDLength", &xrayXHTTP::sessionIDLength},
                                               std::pair{"uplinkChunkSize", &xrayXHTTP::uplinkChunkSize},
-                                              std::pair{"scMaxEachPostBytes", &xrayXHTTP::scMaxEachPostBytes},
                                               std::pair{"scMinPostsIntervalMs", &xrayXHTTP::scMinPostsIntervalMs},
                                               std::pair{"scStreamUpServerSecs", &xrayXHTTP::scStreamUpServerSecs},
                                               std::pair{"xmux.maxConcurrency", &xrayXHTTP::maxConcurrency},
@@ -947,6 +967,19 @@ namespace Configs {
             return names;
         }
 
+        // Xray lower-cases it, then takes 32 distinct letters or digits as the base32 alphabet of its queries; empty is the default.
+        bool xrayXdnsAlphabet(const QString& alphabet)
+        {
+            const auto lower = XrayLower(alphabet);
+            if (lower.isEmpty()) return true;
+            if (lower.size() != 32) return false;
+            for (qsizetype i = 0; i < lower.size(); ++i) {
+                const QChar c = lower.at(i);
+                if (!((c >= u'a' && c <= u'z') || (c >= u'0' && c <= u'9')) || lower.indexOf(c) != i) return false;
+            }
+            return true;
+        }
+
         void xrayXdnsIssues(Validation::Issues& issues, const QString& at, const QJsonObject& mask, bool resolversReplaced)
         {
             using Validation::Severity;
@@ -957,6 +990,26 @@ namespace Configs {
             if (xrayXdnsNames(settings).isEmpty()) {
                 xrayStreamAdd(issues, Severity::Error, base + "domains",
                               QCoreApplication::translate("Validation", "Add the tunnel domain the server answers for, for example \"domains\": [{\"names\": [\"t.example.com\"]}]."));
+            }
+            static const QStringList domainKeys = {"names", "lenlimit", "labellimit", "types", "edns0", "alphabet"};
+            const auto domains = xrayStreamValue(settings, QStringLiteral("domains"), true).toArray();
+            for (qsizetype i = 0; i < domains.size(); ++i) {
+                auto domain = domains.at(i).toObject();
+                const auto domainAt = QStringLiteral("%1domains[%2].").arg(base).arg(i);
+                for (const auto& key : domain.keys()) {
+                    if (domainKeys.contains(XrayLower(key))) continue;
+                    xrayStreamAdd(issues, Severity::Warning, domainAt + key,
+                                  QCoreApplication::translate("Validation", "Xray does not know this xdns domain setting, so it ignores it."), key);
+                }
+                QString alphabetAt = domainAt + "alphabet";
+                const auto alphabet = xrayStreamLast(xrayStreamRoot(domain, domainAt), QStringLiteral("alphabet"), false, &alphabetAt);
+                // Xray checks the letters only for each name it builds, but cannot decode an alphabet that is no string at all.
+                const bool named = !xrayStreamValue(domain, QStringLiteral("names"), true).toArray().isEmpty();
+                if (!alphabet.isUndefined() && (!alphabet.isString() || (named && !xrayXdnsAlphabet(alphabet.toString())))) {
+                    xrayStreamAdd(issues, Severity::Error, alphabetAt,
+                                  QCoreApplication::translate("Validation", "Must be 32 different letters or digits, the same as on the server; leave it out for the default."),
+                                  alphabet.toVariant().toString());
+                }
             }
             bool resolved = false;
             const auto resolvers = xrayStreamValue(settings, QStringLiteral("resolvers"), true).toArray();
@@ -975,6 +1028,12 @@ namespace Configs {
                                       QCoreApplication::translate("Validation", "Use udp://, tcp:// or https:// resolver addresses."), text);
                     }
                 }
+                // Xray refuses it on every resolver, not only those it dials over h3.
+                const auto quic = xrayStreamValue(resolver, QStringLiteral("quicConfig"), true).toObject();
+                if (XrayLower(xrayStreamValue(quic, QStringLiteral("congestion"), false).toString()) == "brutal") {
+                    xrayStreamAdd(issues, Severity::Error, resolverAt + "quicConfig.congestion",
+                                  QCoreApplication::translate("Validation", "Xray takes brutal only for Hysteria; use force-brutal, bbr or reno."));
+                }
                 if (!doh) continue;
                 const auto tls = xrayStreamValue(resolver, QStringLiteral("tlsConfig"), true);
                 if (!tls.isObject()) {
@@ -985,14 +1044,7 @@ namespace Configs {
                 const auto tlsConfig = tls.toObject();
                 const auto alpn = xrayStreamValue(tlsConfig, QStringLiteral("alpn"), true);
                 const bool h3 = alpn.isString() ? alpn.toString() == "h3" : alpn.toArray() == QJsonArray{"h3"};
-                if (h3) {
-                    const auto quic = xrayStreamValue(resolver, QStringLiteral("quicConfig"), true).toObject();
-                    if (XrayLower(xrayStreamValue(quic, QStringLiteral("congestion"), false).toString()) == "brutal") {
-                        xrayStreamAdd(issues, Severity::Error, resolverAt + "quicConfig.congestion",
-                                      QCoreApplication::translate("Validation", "Over h3 the brutal congestion control crashes Xray; use bbr, reno or force-brutal."));
-                    }
-                    continue;
-                }
+                if (h3) continue;
                 const auto text = [&](const char* name) { return xrayStreamValue(tlsConfig, QLatin1String(name), false).toString().trimmed(); };
                 if (text("serverName").isEmpty() && text("pinnedPeerCertSha256").isEmpty() && text("verifyPeerCertByName").isEmpty()
                     && !xrayStreamValue(tlsConfig, QStringLiteral("allowInsecure"), false).toBool()) {
@@ -1211,13 +1263,19 @@ namespace Configs {
         bool pinned = false;
         xrayStreamEditLive(nodes, QStringLiteral("tlsSettings"), false, [&](const QList<XrayStreamNode>& tls) {
             insecure = xrayStreamLast(tls, QStringLiteral("allowInsecure"), false).toBool();
-            // Xray verifies against a pin or the names it is given even with allowInsecure; it splits both on commas and skips blanks.
-            for (const auto& name : {QStringLiteral("pinnedPeerCertSha256"), QStringLiteral("verifyPeerCertByName")}) {
-                const auto entries = xrayStreamLast(tls, name, false).toString().split(u',');
-                pinned = pinned || std::any_of(entries.cbegin(), entries.cend(), [](const QString& entry) { return !entry.trimmed().isEmpty(); });
-            }
+            pinned = XrayTlsPinsPeer(xrayStreamLast(tls, QStringLiteral("pinnedPeerCertSha256"), false).toString(),
+                                     xrayStreamLast(tls, QStringLiteral("verifyPeerCertByName"), false).toString());
         });
         return insecure && !pinned ? XrayLegProtection::Unverified : XrayLegProtection::Verified;
+    }
+
+    bool XrayTlsPinsPeer(const QString& pinnedPeerCertSha256, const QString& verifyPeerCertByName)
+    {
+        for (const auto* list : {&pinnedPeerCertSha256, &verifyPeerCertByName}) {
+            const auto entries = list->split(u',');
+            if (std::any_of(entries.cbegin(), entries.cend(), [](const QString& entry) { return !entry.trimmed().isEmpty(); })) return true;
+        }
+        return false;
     }
 
     void SetXrayDialerProxy(QJsonObject& outbound, const QString& tag)
@@ -1336,6 +1394,187 @@ namespace Configs {
         }
     }
 
+    namespace {
+        // Xray refuses the nested list whenever it is present; before that a non-null flat address outranked it, and only
+        // its first server and user counted. Their fields replace every spelling of the same flat field.
+        bool xrayFlattenServers(QJsonObject& settings, const QString& list, bool users)
+        {
+            if (xrayStreamKeysNamed(settings, list).isEmpty()) return false;
+            const auto address = xrayStreamValue(settings, QStringLiteral("address"), true);
+            const auto servers = xrayStreamValue(settings, list, true).toArray();
+            const auto server = servers.isEmpty() ? QJsonObject() : servers.first().toObject();
+            const bool flat = !address.isUndefined() && !address.isNull();
+            if (!flat && server.isEmpty()) return false;
+            xrayStreamRemoveNamed(settings, list);
+            if (flat) return true;
+            const auto merge = [&settings](const QJsonObject& from) {
+                for (auto it = from.constBegin(); it != from.constEnd(); ++it) {
+                    // Xray ignored a server's reverse and refused a user's, and the importer strips only the flat one.
+                    if (it.key().compare(QLatin1String("reverse"), Qt::CaseInsensitive) == 0) continue;
+                    xrayStreamRemoveNamed(settings, it.key());
+                    settings.insert(it.key(), it.value());
+                }
+            };
+            auto endpoint = server;
+            if (users) {
+                const auto accounts = xrayStreamValue(endpoint, QStringLiteral("users"), true).toArray();
+                xrayStreamRemoveNamed(endpoint, QStringLiteral("users"));
+                if (!accounts.isEmpty()) merge(accounts.first().toObject());
+            }
+            merge(endpoint);
+            return true;
+        }
+
+        // Xray ignores the top-level mux now and reads the same counts from settings.multiplex, mapped as XrayMuxSettings::Build().
+        bool xrayUpgradeLegacyMux(QJsonObject& outbound, QJsonObject& settings)
+        {
+            if (xrayStreamKeysNamed(outbound, QStringLiteral("mux")).isEmpty()) return false;
+            const auto mux = xrayStreamValue(outbound, QStringLiteral("mux"), true).toObject();
+            xrayStreamRemoveNamed(outbound, QStringLiteral("mux"));
+            if (!xrayStreamValue(settings, QStringLiteral("multiplex"), true).isUndefined()) return true;
+            if (!xrayStreamValue(mux, QStringLiteral("enabled"), false).toBool()) return true;
+            XrayMuxSettings legacy;
+            legacy.concurrency = xrayStreamValue(mux, QStringLiteral("concurrency"), false).toInt();
+            legacy.max_connections = xrayStreamValue(mux, QStringLiteral("maxConnections"), false).toInt();
+            legacy.xudp_concurrency = xrayStreamValue(mux, QStringLiteral("xudpConcurrency"), false).toInt();
+            legacy.xudp_proxy_udp443 = xrayStreamValue(mux, QStringLiteral("xudpProxyUDP443"), false).toString();
+            if (const auto multiplex = legacy.Build(); !multiplex.isEmpty()) settings.insert(QStringLiteral("multiplex"), multiplex);
+            return true;
+        }
+
+        // Freedom's proxyProtocol 1 or 2 is now the proxy-protocol mask Xray appends to finalmask.tcp unless one is there.
+        bool xrayUpgradeProxyProtocol(QJsonObject& outbound, QJsonObject& settings)
+        {
+            const auto value = xrayStreamValue(settings, QStringLiteral("proxyProtocol"), false);
+            const double version = value.toDouble(-1);
+            // Anything but a whole uint32 fails Xray's decoder, which a rewrite must not hide.
+            if (!value.isDouble() || version < 0 || version > 4294967295.0 || version != std::floor(version)) return false;
+            if (version == 1 || version == 2) {
+                auto edited = outbound;
+                bool usable = false;
+                xrayStreamEditLive(xrayStreamRoot(edited), QStringLiteral("streamSettings"), true, [&](const QList<XrayStreamNode>& streams) {
+                    xrayStreamEditLive(streams, QStringLiteral("finalmask"), true, [&](const QList<XrayStreamNode>& finalmasks) {
+                        const auto tcp = xrayStreamLast(finalmasks, QStringLiteral("tcp"), true);
+                        if (!tcp.isUndefined() && !tcp.isNull() && !tcp.isArray()) return;
+                        usable = true;
+                        auto masks = tcp.toArray();
+                        for (const auto& mask : masks) {
+                            if (xrayMaskType(mask) == "proxy-protocol") return;
+                        }
+                        masks.append(QJsonObject{{"type", "proxy-protocol"}, {"settings", QJsonObject{{"version", int(version)}}}});
+                        for (const auto& finalmask : finalmasks) xrayStreamRemoveNamed(*finalmask.object, QStringLiteral("tcp"));
+                        finalmasks.last().object->insert(QStringLiteral("tcp"), masks);
+                    });
+                });
+                if (!usable) return false;
+                outbound = edited;
+            }
+            xrayStreamRemoveNamed(settings, QStringLiteral("proxyProtocol"));
+            return true;
+        }
+
+        // finalRules and blockDelay are deprecated names: a firewall, even an empty one, outranks finalRules, and blockDelay outranks delay.
+        bool xrayUpgradeFreedom(QJsonObject& outbound, QJsonObject& settings)
+        {
+            bool changed = false;
+            if (const auto finalRules = xrayStreamValue(settings, QStringLiteral("finalRules"), true); !finalRules.isUndefined()) {
+                const auto firewall = xrayStreamValue(settings, QStringLiteral("firewall"), true);
+                xrayStreamRemoveNamed(settings, QStringLiteral("finalRules"));
+                if ((firewall.isUndefined() || firewall.isNull()) && !finalRules.isNull()) {
+                    xrayStreamRemoveNamed(settings, QStringLiteral("firewall"));
+                    settings.insert(QStringLiteral("firewall"), finalRules);
+                }
+                changed = true;
+            }
+            for (const auto& key : xrayStreamKeysNamed(settings, QStringLiteral("firewall"))) {
+                if (!settings.value(key).isArray()) continue;
+                auto rules = settings.value(key).toArray();
+                bool edited = false;
+                for (qsizetype i = 0; i < rules.size(); ++i) {
+                    auto rule = rules.at(i).toObject();
+                    const auto blockDelay = xrayStreamValue(rule, QStringLiteral("blockDelay"), true);
+                    if (blockDelay.isUndefined()) continue;
+                    xrayStreamRemoveNamed(rule, QStringLiteral("blockDelay"));
+                    if (!blockDelay.isNull()) {
+                        xrayStreamRemoveNamed(rule, QStringLiteral("delay"));
+                        rule.insert(QStringLiteral("delay"), blockDelay);
+                    }
+                    rules[i] = rule;
+                    edited = true;
+                }
+                if (!edited) continue;
+                settings[key] = rules;
+                changed = true;
+            }
+            return xrayUpgradeProxyProtocol(outbound, settings) || changed;
+        }
+
+        // Xray builds blackhole as this one blocking Freedom rule, without the transport and proxy settings it never used.
+        bool xrayUpgradeBlackhole(QJsonObject& outbound)
+        {
+            const auto settings = xrayStreamValue(outbound, QStringLiteral("settings"), true);
+            if (!settings.isUndefined() && !settings.isNull() && !settings.isObject()) return false;
+            const auto response = xrayStreamValue(settings.toObject(), QStringLiteral("response"), true);
+            if (!response.isUndefined() && !response.isNull() && !response.isObject()) return false;
+            QJsonObject rule{{"action", "block"}, {"delay", 0}, {"logLevel", "none"}};
+            if (response.isObject()) rule.insert(QStringLiteral("reply"), response);
+            for (const auto& key : {QStringLiteral("protocol"), QStringLiteral("settings"), QStringLiteral("streamSettings"), QStringLiteral("proxySettings")}) {
+                xrayStreamRemoveNamed(outbound, key);
+            }
+            outbound.insert(QStringLiteral("protocol"), QStringLiteral("freedom"));
+            outbound.insert(QStringLiteral("settings"), QJsonObject{{"firewall", QJsonArray{rule}}});
+            return true;
+        }
+    }
+
+    bool UpgradeXrayOutbound(QJsonObject& outbound)
+    {
+        // Xray matches the protocol lower-cased, and settings is a json.RawMessage whose last spelling replaces the rest.
+        const auto protocol = XrayLower(xrayStreamValue(outbound, QStringLiteral("protocol"), false).toString());
+        // Xray's own conversion also drops the dialerProxy a chain hop gets later, which would switch a Freedom firewall off.
+        if (protocol == "blackhole" || protocol == "block") return false;
+        QString settingsKey;
+        const auto settingsValue = xrayStreamLast(xrayStreamRoot(outbound), QStringLiteral("settings"), true, &settingsKey);
+        if (!settingsValue.isObject()) return false;
+        auto settings = settingsValue.toObject();
+        bool changed = false;
+        if (protocol == "vless" || protocol == "vmess") {
+            changed = xrayFlattenServers(settings, QStringLiteral("vnext"), true);
+            changed = xrayUpgradeLegacyMux(outbound, settings) || changed;
+        } else if (protocol == "trojan" || protocol == "shadowsocks") {
+            changed = xrayFlattenServers(settings, QStringLiteral("servers"), false);
+        } else if (protocol == "socks" || protocol == "http") {
+            changed = xrayFlattenServers(settings, QStringLiteral("servers"), true);
+        } else if (protocol == "freedom" || protocol == "direct") {
+            changed = xrayUpgradeFreedom(outbound, settings);
+        }
+        if (changed) outbound.insert(settingsKey, settings);
+        return changed;
+    }
+
+    bool UpgradeXrayConfig(QJsonObject& config)
+    {
+        bool changed = false;
+        for (const auto& key : xrayStreamKeysNamed(config, QStringLiteral("outbounds"))) {
+            if (!config.value(key).isArray()) continue;
+            auto outbounds = config.value(key).toArray();
+            bool edited = false;
+            for (qsizetype i = 0; i < outbounds.size(); ++i) {
+                auto outbound = outbounds.at(i).toObject();
+                // Throne gives no outbound of a full config a dialerProxy, so its blackholes can become the blocking Freedom.
+                const auto protocol = XrayLower(xrayStreamValue(outbound, QStringLiteral("protocol"), false).toString());
+                const bool blackhole = protocol == "blackhole" || protocol == "block";
+                if (!(blackhole ? xrayUpgradeBlackhole(outbound) : UpgradeXrayOutbound(outbound))) continue;
+                outbounds[i] = outbound;
+                edited = true;
+            }
+            if (!edited) continue;
+            config[key] = outbounds;
+            changed = true;
+        }
+        return changed;
+    }
+
     bool xrayTLS::ParseFromLink(const QString &link) {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
@@ -1351,6 +1590,9 @@ namespace Configs {
         if (query.hasQueryItem("fp")) fingerprint = xrayStreamKnownFingerprint(query.queryItemValue("fp", QUrl::FullyDecoded), false, "fp");
         if (query.hasQueryItem("cs")) cipherSuites = splitCipherSuites(query.queryItemValue("cs", QUrl::FullyDecoded)).join(':');
         if (query.hasQueryItem("ech")) echConfigList = query.queryItemValue("ech", QUrl::FullyDecoded).trimmed();
+        for (const auto& key : {QStringLiteral("allowInsecure"), QStringLiteral("allow_insecure"), QStringLiteral("insecure")}) {
+            if (query.hasQueryItem(key)) allowInsecure = query.queryItemValue(key, QUrl::FullyDecoded).replace("1", "true") == "true";
+        }
         return true;
     }
 
@@ -1373,6 +1615,7 @@ namespace Configs {
         if (object.contains("cipherSuites")) cipherSuites = object["cipherSuites"].toString();
         if (object.contains("echConfigList")) echConfigList = object["echConfigList"].toString();
         if (object.contains("useSystemCA")) useSystemCA = object["useSystemCA"].toBool();
+        if (object.contains("allowInsecure")) allowInsecure = object["allowInsecure"].toBool();
         return true;
     }
 
@@ -1395,6 +1638,10 @@ namespace Configs {
         } else if (!object.client_fingerprint.empty()) {
             fingerprint = xrayStreamKnownFingerprint(QString::fromStdString(object.client_fingerprint), false, "client-fingerprint");
         }
+        allowInsecure = object.skip_cert_verify;
+        // mihomo checks the certificate against this name in place of the SNI, as vcn does.
+        if (const auto name = QString::fromStdString(object.name_cert_verify).trimmed(); !name.isEmpty()) verifyPeerCertByName = name;
+        echConfigList = clashEchConfigList(object.ech_opts, QStringLiteral("ech-opts.config"), true);
         return true;
     }
 
@@ -1422,12 +1669,14 @@ namespace Configs {
         if (!cipherSuites.isEmpty()) object["cipherSuites"] = cipherSuites;
         if (!echConfigList.isEmpty()) object["echConfigList"] = echConfigList;
         if (useSystemCA) object["useSystemCA"] = true;
+        if (allowInsecure) object["allowInsecure"] = true;
         return object;
     }
 
     BuildResult xrayTLS::Build() {
         auto obj = ExportToJson();
         if (fingerprint.isEmpty() && !Configs::dataManager->settingsRepo->utlsFingerprint.isEmpty()) obj["fingerprint"] = Configs::dataManager->settingsRepo->utlsFingerprint;
+        if (Configs::dataManager->settingsRepo->skip_cert) obj["allowInsecure"] = true;
         return {obj, ""};
     }
 
@@ -1743,6 +1992,7 @@ namespace Configs {
         ReadQueryInt(query, "ed", ed);
         if (query.hasQueryItem("headers")) headers = linkHeaders(query);
         ReadQueryInt(query, "heartbeat_period", heartbeatPeriod);
+        ReadQueryInt(query, "heartbeatPeriod", heartbeatPeriod);
         return true;
     }
 
@@ -1897,7 +2147,8 @@ namespace Configs {
     }
 
     bool xrayGRPC::ParseFromClash(const clash::Proxies& object) {
-        if (!object.grpc_opts.grpc_service_name.empty()) serviceName = QString::fromStdString(object.grpc_opts.grpc_service_name);
+        // mihomo's default; an empty name would make Xray dial //Tun.
+        serviceName = object.grpc_opts.grpc_service_name.empty() ? QStringLiteral("GunService") : QString::fromStdString(object.grpc_opts.grpc_service_name);
         return true;
     }
 
@@ -2566,7 +2817,8 @@ namespace Configs {
                 if (v.isArray() || (v.isObject() && !v.toObject().contains("from") && !v.toObject().contains("to"))) {
                     add(key, QCoreApplication::translate("Validation", "Must be a whole number or a range like 10-20."));
                 } else {
-                    add(key, key == QLatin1String("xPaddingBytes") ? XrayXPaddingBytes(ranges[key]) : XrayInt32Range(ranges[key]));
+                    const bool positive = key == QLatin1String("xPaddingBytes") || key == QLatin1String("scMaxEachPostBytes");
+                    add(key, positive ? XrayXPaddingBytes(ranges[key]) : XrayInt32Range(ranges[key]));
                 }
             }
             // Integers are checked as written: the importer would read a word as 0.
@@ -2821,11 +3073,19 @@ namespace Configs {
             return;
         }
         if (net != "xhttp") return;
+        // Xray refuses brutal on XHTTP whether or not it dials over h3.
+        const auto quic = xrayStreamValue(finalmask, QStringLiteral("quicParams"), true).toObject();
+        if (XrayLower(xrayStreamValue(quic, QStringLiteral("congestion"), false).toString()) == "brutal") {
+            xrayStreamAdd(issues, Severity::Error, root + "finalmask.quicParams.congestion",
+                          QCoreApplication::translate("Validation", "Xray takes brutal only for Hysteria; use force-brutal, bbr or reno."));
+        }
         const auto& x = *xhttp;
         const QString extra = root + "xhttpSettings.extra.";
         xrayStreamAdd(issues, Severity::Error, root + "xhttpSettings.mode", Checks::XrayXHTTPMode(x.mode), x.mode);
         xrayStreamAdd(issues, Severity::Error, extra + "headers", Checks::XrayHeadersHost(x.headers));
         xrayStreamAdd(issues, Severity::Error, extra + "xPaddingBytes", Checks::XrayXPaddingBytes(x.xPaddingBytes), x.xPaddingBytes);
+        // Xray holds scMaxEachPostBytes to the same rule: 0 for its default, else both bounds above 0.
+        xrayStreamAdd(issues, Severity::Error, extra + "scMaxEachPostBytes", Checks::XrayXPaddingBytes(x.scMaxEachPostBytes), x.scMaxEachPostBytes);
         xrayStreamAdd(issues, Severity::Error, extra + "xPaddingMethod", Checks::XrayPaddingMethod(x.xPaddingMethod), x.xPaddingMethod);
         xrayStreamAdd(issues, Severity::Error, extra + "xPaddingPlacement", Checks::XrayPaddingPlacement(x.xPaddingPlacement), x.xPaddingPlacement);
         xrayStreamAdd(issues, Severity::Error, extra + "uplinkHTTPMethod", Checks::XrayUplinkMethod(x.uplinkHTTPMethod, x.mode), x.uplinkHTTPMethod);
@@ -2839,7 +3099,6 @@ namespace Configs {
         }
         for (const auto& [name, value] : {std::pair{QStringLiteral("sessionIDLength"), x.sessionIDLength},
                                           std::pair{QStringLiteral("uplinkChunkSize"), x.uplinkChunkSize},
-                                          std::pair{QStringLiteral("scMaxEachPostBytes"), x.scMaxEachPostBytes},
                                           std::pair{QStringLiteral("scMinPostsIntervalMs"), x.scMinPostsIntervalMs},
                                           std::pair{QStringLiteral("scStreamUpServerSecs"), x.scStreamUpServerSecs},
                                           std::pair{QStringLiteral("xmux.maxConcurrency"), x.maxConcurrency},

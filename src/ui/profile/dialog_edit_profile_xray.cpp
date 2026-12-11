@@ -41,7 +41,10 @@ void DialogEditProfile::setupXrayStream() {
     });
     connect(ui->xray_mux, &QComboBox::currentIndexChanged, this, [this] { relayout(); });
     connect(ui->xray_mux_custom, &QPushButton::clicked, this, [this] {
-        XrayMuxSettingsWidget::openDialog(this, CACHE.xrayMux, [this](const Configs::XrayMuxSettings &settings) { CACHE.xrayMux = settings; });
+        XrayMuxSettingsWidget::openDialog(this, CACHE.xrayMux, [this](const Configs::XrayMuxSettings &settings) {
+            CACHE.xrayMux = settings;
+            form->revalidate(ui->xray_mux);
+        });
     });
     bindXrayStream();
 }
@@ -62,7 +65,13 @@ void DialogEditProfile::bindXrayStream() {
     });
     form->addRule({ui->xray_mux, ui->xray_network}, [this] {
         return Checks::XrayXDriveMux(ui->xray_mux->currentIndex(), ui->xray_network->currentText());
-    });
+    }, nullptr, Severity::Warning);
+    form->addRule({ui->xray_mux, ui->xray_network}, [this] {
+        const int state = ui->xray_mux->currentIndex();
+        if (state != 1 && state != Configs::kXrayMuxCustom) return QString();
+        const auto settings = state == Configs::kXrayMuxCustom ? CACHE.xrayMux : Configs::XrayMuxSettings::Preset();
+        return Checks::XrayXHTTPMux(settings.Build(), ui->xray_network->currentText());
+    }, nullptr, Severity::Warning);
 
     form->bind(ui->xray_sni, Checks::ServerName).warning();
     form->addRule({ui->xray_fp}, [this, reality] { return Checks::XrayFingerprint(ui->xray_fp->currentText(), reality()); });
@@ -128,6 +137,7 @@ void DialogEditProfile::loadXrayStream() {
     ui->xray_pinned_peer_cert_sha256->setText(stream->TLS->pinnedPeerCertSha256);
     ui->xray_verify_peer_cert_by_name->setText(stream->TLS->verifyPeerCertByName);
     ui->xray_ech_config_list->setText(stream->TLS->echConfigList);
+    ui->xray_allow_insecure->setChecked(stream->TLS->allowInsecure);
     ui->xray_reality_pbk->setText(stream->reality->password);
     ui->xray_reality_sid->setText(stream->reality->shortId);
     ui->xray_reality_spiderx->setText(stream->reality->spiderX);
@@ -185,6 +195,7 @@ void DialogEditProfile::saveXrayStream() {
     stream->TLS->pinnedPeerCertSha256 = ui->xray_pinned_peer_cert_sha256->text().trimmed();
     stream->TLS->verifyPeerCertByName = ui->xray_verify_peer_cert_by_name->text().trimmed();
     stream->TLS->echConfigList = ui->xray_ech_config_list->text().trimmed();
+    stream->TLS->allowInsecure = ui->xray_allow_insecure->isChecked();
     stream->TLS->cipherSuites = Configs::splitCipherSuites(ui->xray_cipher_suites->text()).join(':');
     stream->reality->password = ui->xray_reality_pbk->text().trimmed();
     stream->reality->shortId = ui->xray_reality_sid->text().trimmed();

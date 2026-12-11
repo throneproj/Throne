@@ -3,8 +3,8 @@
 
 namespace Configs
 {
-    // Client versions the core can speak; the library ships a v5 server only.
-    inline QStringList snellVersions = {"4", "6"};
+    // The core has v4 and v6 clients; v5 servers take the v4 client, so Build() dials v5 as v4.
+    inline QStringList snellVersions = {"4", "5", "6"};
     inline QStringList snellObfsModes = {"", "none", "http", "tls"};
     inline QStringList snellV6Modes = {"", "default", "unshaped", "unsafe-raw"};
     inline QStringList snellNetworks = {"", "tcp", "udp"};
@@ -12,6 +12,8 @@ namespace Configs
     namespace Checks {
         // The core counts the user key in UTF-8 bytes.
         QString SnellUserKey(const QString &userkey);
+        // A warning, not an error: the v6 mode has to match the server's.
+        QString SnellModeWarning(const QString &mode);
     }
 
     class snell : public outbound

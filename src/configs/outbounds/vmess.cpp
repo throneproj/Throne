@@ -33,10 +33,28 @@ namespace Configs {
         // The TLS::ExportToLink items the V2RayN fields already carry; the rest travels in throneExtra.
         const QStringList v2rayNTlsKeys = {"security", "sni", "allowInsecure", "alpn", "cs", "fp"};
 
+        // Panels write these V2RayN keys with their share-link spelling and meaning.
+        const QStringList v2rayNLinkTlsKeys = {"sni", "alpn", "fp", "cs", "pcs", "pinSHA256", "ech", "pbk", "sid"};
+
         // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
         void reportRawHttpOverTls()
         {
-            ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS"));
+            ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS, and Throne runs %1 only on sing-box.").arg("VMess"));
+        }
+
+        void reportRealityPqv()
+        {
+            ParseDiag::Error("pqv", QCoreApplication::translate("Validation", "sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.").arg("VMess"));
+        }
+
+        // Generators write some V2RayN values as numbers, lists or (fm) objects.
+        QString v2rayNText(const QJsonValue& value)
+        {
+            if (value.isObject()) return QJsonObject2QString(value.toObject(), true);
+            if (!value.isArray()) return value.toVariant().toString().trimmed();
+            QStringList items;
+            for (const auto& item : value.toArray()) items << item.toVariant().toString().trimmed();
+            return items.join(',');
         }
     }
 
@@ -67,42 +85,54 @@ namespace Configs {
                     transport->method = "GET";
                     transport->path = transport->path.section(',', 0, 0, QString::SectionSkipEmpty).trimmed();
                 }
-                
+                transport->TakeWsEarlyData();
+
                 QString scy = objN["scy"].toString();
                 if (!scy.isEmpty()) security = vmessImportSecurity(scy);
 
-                const QString tlsStr = objN["tls"].toString().trimmed();
-                if (!tlsStr.isEmpty() && tlsStr.compare("tls", Qt::CaseInsensitive) != 0 && tlsStr.compare("none", Qt::CaseInsensitive) != 0) {
-                    ParseDiag::Error("tls", QCoreApplication::translate("Validation", "Unsupported TLS mode; a VMess link can use only tls or none."), tlsStr);
+                const QString tlsMode = objN["tls"].toString().trimmed().toLower();
+                const bool reality = tlsMode == "reality";
+                if (!tlsMode.isEmpty() && tlsMode != "tls" && tlsMode != "none" && !reality) {
+                    ParseDiag::Error("tls", QCoreApplication::translate("Validation", "Unsupported TLS mode; a VMess link can use only tls, reality or none."), objN["tls"].toString().trimmed());
                 }
-                if (tlsStr.compare("tls", Qt::CaseInsensitive) == 0) {
-                    tls->enabled = true;
-                    tls->server_name = objN["sni"].toString();
-                    tls->alpn = SplitAndTrim(objN["alpn"].toString(), ",", false);
-                    const auto insecure = objN.contains("insecure")
-                                              ? objN["insecure"].toVariant().toString()
-                                              : objN["allowInsecure"].toVariant().toString();
-                    tls->insecure = insecure == "1" || insecure == "true";
-                    if (const auto fingerprint = objN["fp"].toString(); !fingerprint.trimmed().isEmpty()) {
-                        tls->utls->fingerPrint = ImportTlsFingerprint(fingerprint, "fp");
-                        tls->utls->enabled = !tls->utls->fingerPrint.isEmpty();
+                if (tlsMode == "tls" || reality) {
+                    if (reality && !v2rayNText(objN.value("pbk")).isEmpty() && !v2rayNText(objN.value("pqv")).isEmpty()) {
+                        reportRealityPqv();
+                        return false;
                     }
-                    tls->cipher_suites = ImportTlsCipherSuites(splitCipherSuites(objN["cs"].toString()), "cs");
+                    QUrlQuery tlsQuery;
+                    tlsQuery.addQueryItem("security", reality ? "reality" : "tls");
+                    for (const auto& key : v2rayNLinkTlsKeys) {
+                        if (const auto value = v2rayNText(objN.value(key)); !value.isEmpty()) tlsQuery.addQueryItem(key, queryLiteral(value));
+                    }
+                    const auto insecure = v2rayNText(objN.contains("insecure") ? objN.value("insecure") : objN.value("allowInsecure"));
+                    if (insecure == "1" || insecure == "true") tlsQuery.addQueryItem("allowInsecure", "1");
+                    tls->ParseFromLink("vmess://x@127.0.0.1:1?" + tlsQuery.toString(QUrl::FullyEncoded));
                 }
+                QUrlQuery xrayOnlyQuery;
+                for (const auto& key : {QStringLiteral("fm"), QStringLiteral("finalmask"), QStringLiteral("vcn")}) {
+                    // Xray checks certificate names only under TLS.
+                    if (key == "vcn" && tlsMode != "tls") continue;
+                    if (const auto value = v2rayNText(objN.value(key)); !value.isEmpty()) xrayOnlyQuery.addQueryItem(key, queryLiteral(value));
+                }
+                ReportXrayOnlyLinkKeys(xrayOnlyQuery, XrayOnlyLinkLayer::Tcp);
 
                 // throneExtra holds what the V2RayN schema cannot; the dummy authority only satisfies QUrl.
-                if (const auto extra = objN["throneExtra"].toString(); !extra.isEmpty()) {
+                const auto extra = objN["throneExtra"].toString();
+                const QUrlQuery extraQuery(extra);
+                if (!extra.isEmpty()) {
                     const QString extraLink = "vmess://x@127.0.0.1:1?" + extra;
                     transport->ParseFromLink(extraLink);
                     multiplex->ParseFromLink(extraLink);
                     // Only under the V2RayN tls switch, so the extra never turns TLS on by itself.
                     if (tls->enabled) tls->ParseFromLink(extraLink);
                     dialFields->ParseFromLink(extraLink);
-                    const auto extraQuery = QUrlQuery(extra);
                     if (extraQuery.hasQueryItem("globalPadding")) global_padding = extraQuery.queryItemValue("globalPadding", QUrl::FullyDecoded) == "true";
                     if (extraQuery.hasQueryItem("authenticatedLength")) authenticated_length = extraQuery.queryItemValue("authenticatedLength", QUrl::FullyDecoded) == "true";
                     if (extraQuery.hasQueryItem("packetEncoding")) packet_encoding = vmessImportPacketEncoding(extraQuery.queryItemValue("packetEncoding", QUrl::FullyDecoded));
                 }
+                // The extra's own serviceName was reported by its parse.
+                if (transport->type == "grpc" && !extraQuery.hasQueryItem("serviceName")) ReportGrpcCustomPath(transport->service_name, "path");
 
                 if (rawHttp && transport->type == "http" && tls->enabled) reportRawHttpOverTls();
                 return !(uuid.isEmpty() || server.isEmpty());
@@ -121,11 +151,17 @@ namespace Configs {
         security = vmessImportSecurity(query.queryItemValue("encryption", QUrl::FullyDecoded));
 
         transport->ParseFromLink(link);
-        
+
+        if (query.hasQueryItem("pbk") && !query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty()) {
+            reportRealityPqv();
+            return false;
+        }
         tls->ParseFromLink(link);
 
         multiplex->ParseFromLink(link);
-        
+        // Xray reads vcn only under TLS.
+        ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Tcp, tls->enabled && !tls->reality->enabled ? QStringList{} : QStringList{"vcn"});
+
         if (query.hasQueryItem("alterId")) alter_id = query.queryItemValue("alterId", QUrl::FullyDecoded).toInt();
         if (query.hasQueryItem("globalPadding")) global_padding = query.queryItemValue("globalPadding", QUrl::FullyDecoded) == "true";
         if (query.hasQueryItem("authenticatedLength")) authenticated_length = query.queryItemValue("authenticatedLength", QUrl::FullyDecoded) == "true";
@@ -149,6 +185,7 @@ namespace Configs {
         if (object.contains("global-padding")) global_padding = object["global-padding"].toBool();
         if (object.contains("authenticated_length")) authenticated_length = object["authenticated_length"].toBool();
         if (object.contains("packet_encoding")) packet_encoding = object["packet_encoding"].toString();
+        if (object.contains("network")) network = ParseDiag::Active() ? ImportOutboundNetwork(object["network"]) : object["network"].toString();
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (object.contains("transport")) transport->ParseFromJson(object["transport"].toObject());
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
@@ -161,16 +198,19 @@ namespace Configs {
 
     bool vmess::ParseFromClash(const clash::Proxies& object)
     {
-        if (object.type != "vmess") return false;
+        if (object.type != "vmess" || clash::ReportTlsWrapper(object, "VMess")) return false;
         outbound::ParseFromClash(object);
         uuid = QString::fromStdString(object.uuid);
         if (!object.cipher.empty()) security = vmessImportSecurity(QString::fromStdString(object.cipher));
         alter_id = object.alterId;
         global_padding = object.global_padding;
         authenticated_length = object.authenticated_length;
-        packet_encoding = vmessImportPacketEncoding(QString::fromStdString(object.packet_encoding));
-        // mihomo turns packet-addr off when xudp is on.
-        if (object.xudp) packet_encoding = "xudp";
+        // mihomo: xudp, from the flag or the encoding, wins over packetaddr, from the packet-addr flag, packetaddr or packet.
+        if (const auto encoding = QString::fromStdString(object.packet_encoding).trimmed(); object.xudp || encoding == "xudp") packet_encoding = "xudp";
+        else if (object.packet_addr || encoding == "packetaddr" || encoding == "packet") packet_encoding = "packetaddr";
+        else packet_encoding = vmessImportPacketEncoding(encoding);
+        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
+        if (!object.udp && object.has_udp) network = "tcp";
 
         tls->ParseFromClash(object, object.tls);
         transport->ParseFromClash(object);
@@ -237,6 +277,7 @@ namespace Configs {
         if (global_padding) object["global_padding"] = global_padding;
         if (authenticated_length) object["authenticated_length"] = authenticated_length;
         object["packet_encoding"] = packet_encoding;
+        if (!network.isEmpty()) object["network"] = network;
         if (auto tlsObj = tls->ExportToJson(); !tlsObj.isEmpty()) object["tls"] = tlsObj;
         if (auto transportObj = transport->ExportToJson(); !transportObj.isEmpty()) object["transport"] = transportObj;
         if (auto muxObj = multiplex->ExportToJson(); !muxObj.isEmpty()) object["multiplex"] = muxObj;
@@ -256,12 +297,13 @@ namespace Configs {
         if (global_padding) object["global_padding"] = global_padding;
         if (authenticated_length) object["authenticated_length"] = authenticated_length;
         object["packet_encoding"] = packet_encoding;
+        if (!network.isEmpty()) object["network"] = network;
         const auto tlsResult = tls->Build();
         if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
         if (!tlsResult.object.isEmpty()) object["tls"] = TlsForTransport(tlsResult.object, transport->type);
         const auto transportResult = transport->Build();
         if (!transportResult.error.isEmpty()) return {{}, transportResult.error};
-        if (!transportResult.object.isEmpty()) object["transport"] = transportResult.object;
+        if (!transportResult.object.isEmpty()) object["transport"] = TransportForTls(transportResult.object, tlsResult.object);
         const auto muxResult = multiplex->Build();
         if (!muxResult.error.isEmpty()) return {{}, muxResult.error};
         if (!muxResult.object.isEmpty()) object["multiplex"] = muxResult.object;
@@ -281,6 +323,7 @@ namespace Configs {
         if (auto message = Validation::OneOf(security, vmessSecurity); !message.isEmpty()) issues.append({Severity::Error, "security", message, security});
         if (auto message = Validation::OneOf(packet_encoding, vPacketEncoding); !message.isEmpty())
             issues.append({Severity::Error, "packet_encoding", message, packet_encoding});
+        if (auto message = Validation::OneOf(network, outboundNetworks); !message.isEmpty()) issues.append({Severity::Error, "network", message, network});
     }
 
     SecurityInfo vmess::GetSecurity()

@@ -82,6 +82,9 @@
               </item>
               <item>
                <widget class="QCheckBox" name="xray_default_mux">
+                <property name="toolTip">
+                 <string>Not applied to XHTTP, which pools connections itself.</string>
+                </property>
                 <property name="text">
                  <string>Multiplex by default</string>
                 </property>

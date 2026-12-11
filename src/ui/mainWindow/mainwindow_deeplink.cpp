@@ -137,6 +137,8 @@ void MainWindow::importFromFiles(const QStringList &paths)
             import_text(text);
         } else if (text.startsWith("throne://") && !text.contains('\n')) {
             import_or_handle_deeplink(text);
+        } else if (!Subscription::UnwrapSubscriptionLink(text).none()) {
+            import_text(text);
         } else {
             batch << payload;
         }
@@ -163,6 +165,17 @@ void MainWindow::handle_deeplink_impl(const QString &url) {
         return;
     }
 
+    // From the raw link: QUrl splits a plain subscription URL's own query off the path.
+    if (cmd.compare("addsub", Qt::CaseInsensitive) == 0) {
+        const auto wrapped = Subscription::UnwrapSubscriptionLink(url);
+        if (!wrapped.refusal.isEmpty()) {
+            MessageBoxWarning(tr("Add subscription"), wrapped.refusal);
+            return;
+        }
+        handle_addsub(wrapped.url, wrapped.name);
+        return;
+    }
+
     QString base64 = u.path();
     if (base64.startsWith('/')) {
         base64 = base64.mid(1);
@@ -173,16 +186,6 @@ void MainWindow::handle_deeplink_impl(const QString &url) {
 
     if (cmd.compare("route", Qt::CaseInsensitive) == 0) {
         handle_import_route(base64);
-        return;
-    }
-
-    const QString data = DecodeB64IfValid(base64);
-    if (data.isEmpty()) return;
-    const QUrl link(data);
-    if (!link.isValid()) return;
-
-    if (cmd.compare("addsub", Qt::CaseInsensitive) == 0) {
-        handle_addsub(link.toString(QUrl::RemoveFragment), link.fragment());
         return;
     }
 
@@ -312,6 +315,15 @@ void MainWindow::import_or_handle_deeplink(const QString &text) {
 
 void MainWindow::import_text(const QString &text) {
     const auto content = text.trimmed();
+    // Another app's subscription link (happ://add/..., *://install-config?url=...) is added like throne://addsub.
+    if (const auto wrapped = Subscription::UnwrapSubscriptionLink(content); !wrapped.none()) {
+        if (!wrapped.refusal.isEmpty()) {
+            MessageBoxWarning(tr("Add subscription"), wrapped.refusal);
+            return;
+        }
+        handle_addsub(wrapped.url, wrapped.name);
+        return;
+    }
     if (content.startsWith("http://") || content.startsWith("https://")) {
         const QStringList items{
             QObject::tr("Add profiles to this group"),

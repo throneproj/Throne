@@ -189,7 +189,7 @@ XrayMuxSettingsWidget::XrayMuxSettingsWidget(QWidget *parent) : QWidget(parent) 
     m_maxConnectionsLabel->setToolTip(tr("Most connections for TCP and for XUDP each. Empty: no limit."));
     m_xudpConcurrency = countEdit(-1);
     m_xudpConcurrencyLabel = addMuxField(this, grid, 1, 0, "xray_mux_xudp_concurrency_l", tr("XUDP Concurrency"), m_xudpConcurrency);
-    m_xudpConcurrencyLabel->setToolTip(tr("UDP streams per XUDP connection. 0: use TCP connections; -1: skip the mux."));
+    m_xudpConcurrencyLabel->setToolTip(tr("UDP streams per XUDP connection. 0: share the TCP mux; -1: a connection per flow."));
     // Same order as Configs::xrayXudpProxyUDP443Modes.
     m_xudpProxyUDP443 = new QComboBox(this);
     m_xudpProxyUDP443->addItems({tr("Reject"), tr("Allow"), tr("Skip")});

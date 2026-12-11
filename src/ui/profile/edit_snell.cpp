@@ -66,4 +66,5 @@ void EditSnell::bindValidation(Validation::Form &form) {
         if (ui->obfs_host->text().trimmed().isEmpty() || mode == "http" || mode == "tls") return QString();
         return tr("Obfuscation Host is used only with http or tls obfuscation.");
     }, this, Validation::Severity::Warning);
+    form.addRule({ui->mode}, [this] { return Configs::Checks::SnellModeWarning(ui->mode->currentText()); }, this, Validation::Severity::Warning);
 }

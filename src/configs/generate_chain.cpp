@@ -189,6 +189,8 @@ namespace Configs {
             bool tailResolvesViaDns = false;
             // A custom Xray full config hop is emitted as a socks outbound into this bridge.
             std::optional<BridgeEndpoint> xrayFullConfigBridge;
+            // Off while a custom DNS object leaves out the dns-ech servers.
+            bool echResolverServers = true;
         };
 
     } // namespace
@@ -205,33 +207,24 @@ namespace Configs {
 
     namespace {
 
-        // A resolver ParseDnsAddress refuses, or a dhcp one, falls back to dns-direct like an unset one.
-        bool usableEchResolver(const QString &resolver) {
+        // The resolver a hop's ECH fetches its config list through; one ParseDnsAddress refuses, or a dhcp one, counts as unset.
+        QString hopEchResolver(const Profile &hop) {
+            if (!hop.outbound->HasTLS()) return {};
+            const auto tls = hop.outbound->GetTLS();
+            if (!tls->enabled || !tls->ech->enabled) return {};
+            if (!tls->ech->config.isEmpty() || !tls->ech->config_path.isEmpty()) return {};
+            const auto resolver = tls->ech->resolver.trimmed();
             DnsAddress parsed;
-            return ParseDnsAddress(resolver, &parsed) && parsed.type != "dhcp";
+            if (!ParseDnsAddress(resolver, &parsed) || parsed.type == "dhcp") return {};
+            return resolver;
         }
 
     } // namespace
 
     namespace gen {
 
-        // Without a static config the core fetches the ECH list over DNS first; via dns-remote that dials the same hop.
         void collectEchQueryName(HopNeeds &needs, const Profile &hop) {
-            if (!hop.outbound->HasTLS()) return;
-            const auto tls = hop.outbound->GetTLS();
-            if (!tls->enabled || !tls->ech->enabled) return;
-            if (!tls->ech->config.isEmpty() || !tls->ech->config_path.isEmpty()) return;
-            // The core queries query_server_name when set, else the TLS server name, else the dial host.
-            QString name = tls->ech->serverName;
-            if (name.isEmpty()) name = tls->server_name;
-            if (name.isEmpty()) name = hop.outbound->server;
-            name = toAceHost(name.trimmed());
-            if (name.isEmpty() || IsIpAddress(name)) return;
-            if (usableEchResolver(tls->ech->resolver)) {
-                if (!needs.echResolvers.contains(name)) needs.echResolvers.insert(name, tls->ech->resolver);
-            } else if (!needs.echQueryNames.contains(name)) {
-                needs.echQueryNames << name;
-            }
+            if (const auto resolver = hopEchResolver(hop); !resolver.isEmpty()) needs.echResolvers.insert(echResolverTag(resolver), resolver);
         }
 
     } // namespace gen
@@ -286,10 +279,17 @@ namespace Configs {
                     return;
                 }
                 object["tag"] = tag;
-                collectEchQueryName(out.needs, *ent);
                 collectDnsTunnelDomains(out.needs, *ent);
+                // ECH fetches its config list through this key alone; the dns-ech server is direct and rule-free, so it also serves the realm and detour cases below.
+                if (const auto echResolver = opts.echResolverServers ? hopEchResolver(*ent) : QString(); !echResolver.isEmpty()) {
+                    const auto echTag = echResolverTag(echResolver);
+                    out.needs.echResolvers.insert(echTag, echResolver);
+                    auto resolver = directDomainResolver();
+                    resolver["server"] = echTag;
+                    object["domain_resolver"] = resolver;
+                }
                 // Realm reads its STUN resolver off this key only; without it the hosts go through DNS rules.
-                if (auto hy = ent->Hysteria(); hy != nullptr && hy->RealmActive())
+                if (auto hy = ent->Hysteria(); hy != nullptr && hy->RealmActive() && !object.contains("domain_resolver"))
                     object["domain_resolver"] = QJsonObject{{"server", tags::dnsDirect}};
                 const bool tail = nextTag.isEmpty() && !opts.tailDetour.isEmpty();
                 if (!nextTag.isEmpty() && opts.link) object["detour"] = nextTag;
@@ -300,6 +300,7 @@ namespace Configs {
                                                        : !nextTag.isEmpty() && opts.link && resolvesHostnamesViaDnsRules(*ents[idx + 1]);
                 if (detourResolvesViaDns && !ent->outbound->IsEndpoint() && !object.contains("domain_resolver"))
                     object["domain_resolver"] = directDomainResolver();
+                if (ent->outbound->HasTLS()) ent->outbound->GetTLS()->ApplyEngine(object);
                 if (ent->outbound->IsEndpoint())
                 {
                     out.endpoints.append(object);
@@ -372,6 +373,7 @@ namespace Configs {
                     out.error = "Custom Xray full config is not valid JSON";
                     return out;
                 }
+                UpgradeXrayConfig(userXrayConfig);
                 // A pre-probed 0 means the caller's probe failed; re-probe rather than bake in a dead port.
                 BridgeEndpoint bridge{.port = req.xrayFullConfigPort};
                 if (bridge.port <= 0) bridge.port = MkManyPorts(1, bridge.host)[0];
@@ -467,6 +469,7 @@ namespace Configs {
                 out.bridges.append({Bridge::Kind::XrayToSing, *xrayToSingBridgeConf, xrayTail ? req.tailDetour : hopTag(req.prefix, tailingStartSuffix)});
             }
 
+            const bool echResolverServers = !customDnsObject(ctx);
             const hopChainOptions leadingOpts{
                 .prefix = req.prefix,
                 .includeProxy = req.includeProxy,
@@ -478,6 +481,7 @@ namespace Configs {
                 .tailDetour = xrayEnts.isEmpty() ? req.tailDetour : QString(),
                 .tailResolvesViaDns = req.tailResolvesViaDns,
                 .xrayFullConfigBridge = fullConfigBridge,
+                .echResolverServers = echResolverServers,
             };
             if (!initialSingEnts.isEmpty()) {
                 buildSingboxChain(out, initialSingEnts, leadingOpts);
@@ -494,6 +498,7 @@ namespace Configs {
                     .warpWrap = false,
                     .tailDetour = req.tailDetour,
                     .tailResolvesViaDns = req.tailResolvesViaDns,
+                    .echResolverServers = echResolverServers,
                 });
             }
 
@@ -518,17 +523,14 @@ namespace Configs {
             QJSONARRAY_ADD(ctx.xrayOutbounds, out.xrayOutbounds)
             for (const auto &bridge : out.bridges) ctx.bridges.add(bridge);
             ctx.needs.merge(out.needs);
+            // The test build writes DNS before its chains, whose group front and landing hops it did not see.
+            if (ctx.result->coreConfig.contains("dns")) addEchResolverServers(ctx, out.needs);
             ctx.result->vpnEndpointProfiles.insert(out.vpnEndpointProfiles);
         }
 
         void HopNeeds::merge(const HopNeeds &later)
         {
-            for (const auto &name : later.echQueryNames) {
-                if (!echQueryNames.contains(name)) echQueryNames << name;
-            }
-            for (auto it = later.echResolvers.cbegin(); it != later.echResolvers.cend(); ++it) {
-                if (!echResolvers.contains(it.key())) echResolvers.insert(it.key(), it.value());
-            }
+            echResolvers.insert(later.echResolvers);
             for (const auto &domain : later.dnsTunnelDomains) {
                 if (!dnsTunnelDomains.contains(domain)) dnsTunnelDomains << domain;
             }

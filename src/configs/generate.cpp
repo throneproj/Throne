@@ -353,6 +353,8 @@ namespace Configs {
                 }
                 // Throne never runs these; it prepends its own bridge inbound instead.
                 xrayConf.remove("inbounds");
+                // Checked as buildOutboundChain runs it: Xray now refuses the legacy shapes this rewrites.
+                UpgradeXrayConfig(xrayConf);
                 if (offline) return true;
                 bool ok;
                 auto resp = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(xrayConf, true), true);

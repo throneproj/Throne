@@ -19,6 +19,7 @@ namespace Configs
         double rps = 0;
         QString idle_timeout;
         QString keepalive_interval;
+        QString handshake_timeout;
         ResolverSource resolvers;
         QString resolver_strategy;
         // Sets tcp_fallback on every udp resolver.
@@ -69,7 +70,7 @@ namespace Configs
         QString DnsttPublicKey(const QString& text);
         QString DnsttRecordType(const QString& mode, bool compat, const QString& recordType);
         QString DnsttClientIdSize(const QString& mode, bool compat, int size);
-        // Payload bytes per query as the core computes them; it refuses fewer than 25.
+        // Payload bytes per query as the core computes them; it refuses fewer than 80 in dnstt mode, 25 in either VayDNS mode.
         int DnsttMtu(const QString& mode, bool compat, const QString& domain, int maxQnameLen, int clientIdSize);
         QString DnsttMtuError(const QString& mode, bool compat, const QString& domain, int maxQnameLen, int clientIdSize);
         QString DnsttRps(double rps);

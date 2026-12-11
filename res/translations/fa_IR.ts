@@ -1045,6 +1045,22 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Download failed: the file arrived incomplete.</source>
         <translation>دانلود ناموفق بود: فایل به‌طور کامل دریافت نشد.</translation>
     </message>
+    <message>
+        <source>Subscription traffic of %1 resets on %2</source>
+        <translation>ترافیک اشتراک %1 در %2 بازنشانی می‌شود</translation>
+    </message>
+    <message>
+        <source>The OpenConnect protocol &quot;%1&quot; is not supported; use anyconnect, nc, gp, pulse, f5 or fortinet.</source>
+        <translation>پروتکل OpenConnect «%1» پشتیبانی نمی‌شود؛ از anyconnect، nc، gp، pulse، f5 یا fortinet استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>`%1` was ignored, so this profile connects to the server directly. To keep the proxy, add it as its own profile and build a chain profile with the proxy first and this profile last.</source>
+        <translation>`%1` نادیده گرفته شد، بنابراین این نمایه مستقیماً به سرور وصل می‌شود. برای حفظ پروکسی، آن را به‌صورت نمایه‌ای جداگانه اضافه کنید و یک نمایهٔ زنجیره بسازید که پروکسی اول و این نمایه آخر باشد.</translation>
+    </message>
+    <message>
+        <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
+        <translation>`scramble` یک مبهم‌سازی از OpenVPN وصله‌شده است که نقطهٔ پایانی OpenVPN آن را پیاده‌سازی نمی‌کند، بنابراین سرور همهٔ اتصال‌ها را رد می‌کرد.</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -1501,6 +1517,18 @@ Included: %2</source>
     <message>
         <source>Log lines matching this regular expression are dropped before they reach the log.</source>
         <translation>خطوطی که با این عبارت باقاعده مطابقت دارند، پیش از رسیدن به لاگ حذف می‌شوند.</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>سیستم</translation>
+    </message>
+    <message>
+        <source>System uses the OS TLS for profiles without uTLS, REALITY, ECH or fragment.</source>
+        <translation>«سیستم» برای نمایه‌هایی که uTLS، REALITY، ECH یا قطعه‌بندی ندارند، از TLS سیستم‌عامل استفاده می‌کند.</translation>
+    </message>
+    <message>
+        <source>TLS engine</source>
+        <translation>موتور TLS</translation>
     </message>
 </context>
 <context>
@@ -2232,6 +2260,18 @@ Included: %2</source>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
         <translation>تنظیمات اضافی XHTTP به صورت JSON: padding، تنظیم آپلود، کلیدهای نشست، xmux و downloadSettings.</translation>
+    </message>
+    <message>
+        <source>Handshake Timeout</source>
+        <translation>مهلت دست‌دهی</translation>
+    </message>
+    <message>
+        <source>Longest wait for the TLS handshake.</source>
+        <translation>بیشترین زمان انتظار برای دست‌دهی TLS.</translation>
+    </message>
+    <message>
+        <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
+        <translation>allowInsecure: از بررسی گواهی صرف‌نظر می‌کند؛ گواهی پین‌شده یا نام همچنان اعمال می‌شود.</translation>
     </message>
 </context>
 <context>
@@ -3005,6 +3045,14 @@ Close without saving?</source>
         <source>Advanced</source>
         <translation>پیشرفته</translation>
     </message>
+    <message>
+        <source>Client Metadata</source>
+        <translation>فراداده‌های کلاینت</translation>
+    </message>
+    <message>
+        <source>Client name sent to the server with the session settings.</source>
+        <translation>نام کلاینت که همراه تنظیمات نشست به سرور فرستاده می‌شود.</translation>
+    </message>
 </context>
 <context>
     <name>EditChain</name>
@@ -3298,6 +3346,14 @@ Close without saving?</source>
         <source>%1 bytes</source>
         <translation>%1 بایت</translation>
     </message>
+    <message>
+        <source>A tls:// or https:// line takes sni, fp, alpn and insecure options, as in ?sni=dns.example&amp;fp=chrome</source>
+        <translation>خط tls:// یا https:// گزینه‌های sni، fp، alpn و insecure را می‌پذیرد، مانند ?sni=dns.example&amp;fp=chrome</translation>
+    </message>
+    <message>
+        <source>Handshake Timeout</source>
+        <translation>مهلت دست‌دهی</translation>
+    </message>
 </context>
 <context>
     <name>EditExtraCore</name>
@@ -3572,6 +3628,10 @@ Close without saving?</source>
         <source>Plugin</source>
         <translation>پلاگین</translation>
     </message>
+    <message>
+        <source>Carry UDP inside TCP connections; multiplex goes unused while this is on.</source>
+        <translation>UDP را درون اتصال‌های TCP حمل می‌کند؛ تا وقتی این روشن است، چندگانه‌سازی استفاده نمی‌شود.</translation>
+    </message>
 </context>
 <context>
     <name>EditSocks</name>
@@ -3644,6 +3704,14 @@ Close without saving?</source>
     <message>
         <source>Password</source>
         <translation type="unfinished">کلمه عبور</translation>
+    </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>این خروجی را به یک شبکه محدود می‌کند. خالی: هم TCP و هم UDP.</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ترافیک</translation>
     </message>
 </context>
 <context>
@@ -3722,6 +3790,14 @@ Close without saving?</source>
         <source>Generate UUID</source>
         <translation>تولید شناسه یکتا</translation>
     </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>این خروجی را به یک شبکه محدود می‌کند. خالی: هم TCP و هم UDP.</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ترافیک</translation>
+    </message>
 </context>
 <context>
     <name>EditVless</name>
@@ -3736,6 +3812,14 @@ Close without saving?</source>
     <message>
         <source>Flow</source>
         <translation>جریان (Flow)</translation>
+    </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>این خروجی را به یک شبکه محدود می‌کند. خالی: هم TCP و هم UDP.</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>ترافیک</translation>
     </message>
 </context>
 <context>
@@ -4949,6 +5033,10 @@ Error: %2</source>
     <message>
         <source>Compound test finished!</source>
         <translation>تست ترکیبی به پایان رسید!</translation>
+    </message>
+    <message>
+        <source>Traffic resets on %1</source>
+        <translation>بازنشانی ترافیک در %1</translation>
     </message>
 </context>
 <context>
@@ -6208,6 +6296,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Hide this card; the group&apos;s settings can show it again</source>
         <translation>پنهان کردن این کارت؛ در تنظیمات گروه می‌توان دوباره نمایشش داد</translation>
     </message>
+    <message>
+        <source>Traffic resets</source>
+        <translation>بازنشانی ترافیک</translation>
+    </message>
+    <message>
+        <source>Traffic resets on %1</source>
+        <translation>بازنشانی ترافیک در %1</translation>
+    </message>
 </context>
 <context>
     <name>Validation</name>
@@ -6236,8 +6332,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>ریزالور DoH به &quot;tlsConfig&quot; نیاز دارد، برای مثال &quot;tlsConfig&quot;: {&quot;serverName&quot;: &quot;dns.google&quot;}.</translation>
     </message>
     <message>
-        <source>Over h3 the brutal congestion control crashes Xray; use bbr, reno or force-brutal.</source>
-        <translation>روی h3، کنترل ازدحام brutal باعث از کار افتادن Xray می‌شود؛ از bbr، reno یا force-brutal استفاده کنید.</translation>
+        <source>Xray takes brutal only for Hysteria; use force-brutal, bbr or reno.</source>
+        <translation>Xray گزینهٔ brutal را فقط برای Hysteria می‌پذیرد؛ از force-brutal، bbr یا reno استفاده کنید.</translation>
     </message>
     <message>
         <source>Set &quot;serverName&quot; in tlsConfig: over HTTP/2 Xray does not take it from the URL, so the TLS handshake fails.</source>
@@ -6340,8 +6436,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>فقط system و ریزالورهای udp، tcp، tls و https دارای سرور پشتیبانی می‌شوند.</translation>
     </message>
     <message>
-        <source>A TLS server name other than the resolver&apos;s own host is not kept.</source>
-        <translation>نام سرور TLS که با میزبان خود ریزالور فرق دارد نگه داشته نمی‌شود.</translation>
+        <source>These TLS settings of the resolver are not kept: %1.</source>
+        <translation>این تنظیمات TLS ریزالور نگه داشته نمی‌شوند: %1.</translation>
     </message>
     <message>
         <source>Only the first %1 resolvers were kept.</source>
@@ -6628,12 +6724,418 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Xray در کنار extra فقط host، path و mode را می‌خواند، بنابراین این کلیدها نادیده گرفته شدند.</translation>
     </message>
     <message>
-        <source>sing-box cannot send the raw TCP HTTP header over TLS</source>
-        <translation>sing-box نمی‌تواند سرآیند خام HTTP روی TCP را از طریق TLS بفرستد</translation>
+        <source>sing-box cannot send the raw TCP HTTP header over TLS, and Throne runs %1 only on sing-box.</source>
+        <translation>sing-box نمی‌تواند سرآیند خام HTTP روی TCP را از طریق TLS بفرستد، و Throne پروتکل %1 را فقط روی sing-box اجرا می‌کند.</translation>
     </message>
     <message>
         <source>sing-box&apos;s SOCKS outbound cannot run over TLS.</source>
         <translation>خروجی SOCKS در sing-box نمی‌تواند روی TLS اجرا شود.</translation>
+    </message>
+    <message>
+        <source>%1 blocked this device, so the group was left unchanged.</source>
+        <translation>%1 این دستگاه را مسدود کرد، بنابراین گروه بدون تغییر ماند.</translation>
+    </message>
+    <message>
+        <source>%1 did not accept this device&apos;s ID (HWID), so the group was left unchanged.</source>
+        <translation>%1 شناسهٔ این دستگاه (HWID) را نپذیرفت، بنابراین گروه بدون تغییر ماند.</translation>
+    </message>
+    <message>
+        <source>%1 refused this device because the subscription&apos;s device limit is reached, so the group was left unchanged. Remove a device in your provider&apos;s panel or bot, then update the group.</source>
+        <translation>%1 این دستگاه را رد کرد، چون سقف تعداد دستگاه‌های اشتراک پر شده است؛ بنابراین گروه بدون تغییر ماند. یک دستگاه را در پنل یا ربات ارائه‌دهنده حذف کنید، سپس گروه را به‌روزرسانی کنید.</translation>
+    </message>
+    <message>
+        <source>%1 serves its profiles only to apps that send this device&apos;s ID (HWID), so the group was left unchanged. Throne sends it only for the subscriptions you allow.</source>
+        <translation>%1 نمایه‌هایش را فقط به برنامه‌هایی می‌دهد که شناسهٔ این دستگاه (HWID) را بفرستند، بنابراین گروه بدون تغییر ماند. Throne آن را فقط برای اشتراک‌هایی می‌فرستد که شما اجازه داده‌اید.</translation>
+    </message>
+    <message>
+        <source>A realm link carries the Hysteria password in its auth parameter, and it is missing.</source>
+        <translation>پیوند realm کلمه عبور Hysteria را در پارامتر auth خود دارد، و این پارامتر وجود ندارد.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Add %n linked subscription(s)</source>
+        <translation>
+            <numerusform>افزودن %n اشتراک مرتبط</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Add the server&apos;s base64 ECH config here: Xray cannot look it up the way mihomo does.</source>
+        <translation>پیکربندی ECH سرور را به‌صورت base64 اینجا اضافه کنید: Xray نمی‌تواند مانند mihomo آن را پیدا کند.</translation>
+    </message>
+    <message>
+        <source>AnyTLS inside ShadowTLS, Restls or JLS is not supported.</source>
+        <translation>AnyTLS درون ShadowTLS، Restls یا JLS پشتیبانی نمی‌شود.</translation>
+    </message>
+    <message>
+        <source>ECH looks its config up by domain name, and the server name is an IP address. Add query-server-name or an ECH config.</source>
+        <translation>ECH پیکربندی‌اش را با نام دامنه پیدا می‌کند، اما نام سرور یک نشانی IP است. query-server-name یا یک پیکربندی ECH اضافه کنید.</translation>
+    </message>
+    <message>
+        <source>Each query would carry %1 bytes, fewer than the %2 the tunnel needs: use a shorter domain.</source>
+        <translation>هر پرس‌وجو %1 بایت حمل می‌کرد، کمتر از %2 بایتی که تونل نیاز دارد: از دامنهٔ کوتاه‌تر استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Ignored; Throne opens a WARP tunnel with Cloudflare&apos;s own request, without custom headers, host or path.</source>
+        <translation>نادیده گرفته شد؛ Throne تونل WARP را با درخواست خود Cloudflare و بدون سرآیند، میزبان یا مسیر سفارشی باز می‌کند.</translation>
+    </message>
+    <message>
+        <source>Its packetSize turns the link&apos;s salamander obfuscation into gecko, as Xray runs it.</source>
+        <translation>packetSize آن، مبهم‌سازی salamander پیوند را به gecko تبدیل می‌کند، همان‌طور که Xray اجرا می‌کند.</translation>
+    </message>
+    <message>
+        <source>Locked SlipNet profiles cannot be imported.</source>
+        <translation>نمایه‌های قفل‌شدهٔ SlipNet را نمی‌توان وارد کرد.</translation>
+    </message>
+    <message>
+        <source>Most Xray servers refuse TCP sent through Multiplex over XHTTP, which pools connections itself.</source>
+        <translation>بیشتر سرورهای Xray ترافیک TCP فرستاده‌شده از طریق چندگانه‌سازی روی XHTTP را رد می‌کنند؛ XHTTP خودش اتصال‌ها را تجمیع می‌کند.</translation>
+    </message>
+    <message>
+        <source>Must be 32 different letters or digits, the same as on the server; leave it out for the default.</source>
+        <translation>باید 32 حرف یا رقم متفاوت و همانند سرور باشد؛ برای مقدار پیش‌فرض آن را حذف کنید.</translation>
+    </message>
+    <message>
+        <source>Not a JSON object, so the AmneziaWG settings in it cannot be read.</source>
+        <translation>یک شیء JSON نیست، بنابراین تنظیمات AmneziaWG درون آن خوانده نمی‌شود.</translation>
+    </message>
+    <message>
+        <source>Not a number of seconds such as 30, or a range such as 30-60.</source>
+        <translation>نه عددی از ثانیه‌ها مانند 30 است و نه بازه‌ای مانند 30-60.</translation>
+    </message>
+    <message>
+        <source>Not a speed such as 100 Mbps.</source>
+        <translation>سرعتی مانند 100 Mbps نیست.</translation>
+    </message>
+    <message>
+        <source>Not supported for the realm server, so it was ignored.</source>
+        <translation>برای سرور realm پشتیبانی نمی‌شود، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>Only Snell versions 4, 5 and 6 are supported.</source>
+        <translation>فقط نسخه‌های 4، 5 و 6 از Snell پشتیبانی می‌شوند.</translation>
+    </message>
+    <message>
+        <source>Only one of the %1 [Peer] sections is used.</source>
+        <translation>از %1 بخش [Peer] فقط یکی استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>Only tls:// and https:// addresses take options.</source>
+        <translation>فقط نشانی‌های tls:// و https:// گزینه می‌پذیرند.</translation>
+    </message>
+    <message>
+        <source>Removed the Tailscale state folder from the imported configuration: it could reuse the Tailscale device of another profile. The default state folder is used instead.</source>
+        <translation>پوشهٔ وضعیت Tailscale از پیکربندی واردشده حذف شد: ممکن بود دستگاه Tailscale نمایهٔ دیگری را دوباره به کار ببرد. به‌جای آن از پوشهٔ وضعیت پیش‌فرض استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>Send HWID for this subscription</source>
+        <translation>ارسال HWID برای این اشتراک</translation>
+    </message>
+    <message>
+        <source>The &lt;c&gt; counter tag became &lt;r 4&gt;, four random bytes: the core has no counter, and the server does not check these packets.</source>
+        <translation>برچسب شمارندهٔ &lt;c&gt; به &lt;r 4&gt;، یعنی چهار بایت تصادفی، تبدیل شد: هسته شمارنده ندارد و سرور این بسته‌ها را بررسی نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>The ECH config is not valid base64.</source>
+        <translation>پیکربندی ECH یک base64 معتبر نیست.</translation>
+    </message>
+    <message>
+        <source>The SOCKS5 dialer was not imported; chain a SOCKS5 profile in front instead.</source>
+        <translation>dialer از نوع SOCKS5 وارد نشد؛ به‌جای آن، یک نمایهٔ SOCKS5 را در زنجیره جلوی این نمایه بگذارید.</translation>
+    </message>
+    <message>
+        <source>The SSH key passphrase in the link could not be read; it was ignored.</source>
+        <translation>گذرواژه کلید SSH در پیوند خوانده نشد؛ نادیده گرفته شد.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The configuration has %n more profile(s); only the active one was imported.</source>
+        <translation>
+            <numerusform>پیکربندی %n نمایهٔ دیگر هم دارد؛ فقط نمایهٔ فعال وارد شد.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The configuration holds only a hashed password; Throne needs the password itself.</source>
+        <translation>پیکربندی فقط هش کلمه عبور را دارد؛ Throne به خود کلمه عبور نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>The link has no WARP device key. Create a MASQUE profile and use Generate WARP identity instead.</source>
+        <translation>پیوند کلید دستگاه WARP ندارد. به‌جای آن، یک نمایهٔ MASQUE بسازید و از «Generate WARP identity» استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>The link lets the app pick a WARP endpoint; Throne uses %1:%2. If it does not connect, use Find WARP endpoint in the editor.</source>
+        <translation>پیوند انتخاب نقطهٔ پایانی WARP را به برنامه می‌سپارد؛ Throne از %1:%2 استفاده می‌کند. اگر وصل نشد، در ویرایشگر از «یافتن نقطهٔ پایانی WARP» استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>The mode is used only by Snell v6; set the version to 6 or remove the mode.</source>
+        <translation>این حالت فقط در Snell v6 استفاده می‌شود؛ نسخه را روی 6 بگذارید یا حالت را حذف کنید.</translation>
+    </message>
+    <message>
+        <source>The option &quot;%1&quot; appears more than once.</source>
+        <translation>گزینهٔ «%1» بیش از یک بار آمده است.</translation>
+    </message>
+    <message>
+        <source>The private key is neither a PEM block nor base64 of one, so it was ignored.</source>
+        <translation>کلید خصوصی نه یک بلوک PEM است و نه base64 آن، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The profile lists %n more server(s); only the first one was imported.</source>
+        <translation>
+            <numerusform>نمایه %n سرور دیگر هم دارد؛ فقط سرور نخست وارد شد.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The proxy-provider &quot;%1&quot; was not downloaded; add it as a subscription: %2</source>
+        <translation>proxy-provider «%1» دانلود نشد؛ آن را به‌عنوان اشتراک اضافه کنید: %2</translation>
+    </message>
+    <message>
+        <source>The proxy-provider &quot;%1&quot; was not read.</source>
+        <translation>proxy-provider «%1» خوانده نشد.</translation>
+    </message>
+    <message>
+        <source>The realm name must be a single path segment.</source>
+        <translation>نام realm باید فقط یک بخش از مسیر باشد.</translation>
+    </message>
+    <message>
+        <source>The realm token before &apos;@&apos; is missing.</source>
+        <translation>توکن realm پیش از «@» وجود ندارد.</translation>
+    </message>
+    <message>
+        <source>The server blocked this device.</source>
+        <translation>سرور این دستگاه را مسدود کرد.</translation>
+    </message>
+    <message>
+        <source>The server did not accept this device&apos;s ID (HWID).</source>
+        <translation>سرور شناسهٔ این دستگاه (HWID) را نپذیرفت.</translation>
+    </message>
+    <message>
+        <source>The server refused this device because the subscription&apos;s device limit is reached.</source>
+        <translation>سرور این دستگاه را رد کرد، چون سقف تعداد دستگاه‌های اشتراک پر شده است.</translation>
+    </message>
+    <message>
+        <source>The server serves its profiles only to apps that send this device&apos;s ID (HWID). Add the URL as a subscription, then allow Send HWID for it.</source>
+        <translation>سرور نمایه‌هایش را فقط به برنامه‌هایی می‌دهد که شناسهٔ این دستگاه (HWID) را بفرستند. نشانی را به‌عنوان اشتراک اضافه کنید، سپس «Send HWID» را برای آن روشن کنید.</translation>
+    </message>
+    <message>
+        <source>This %1:// link carries no http or https subscription URL.</source>
+        <translation>این پیوند %1:// هیچ نشانی اشتراک http یا https ندارد.</translation>
+    </message>
+    <message>
+        <source>This %1:// link is encrypted for that app, so Throne cannot read it. Ask your provider for the plain subscription URL.</source>
+        <translation>این پیوند %1:// برای همان برنامه رمزگذاری شده است، بنابراین Throne نمی‌تواند آن را بخواند. نشانی سادهٔ اشتراک را از ارائه‌دهنده‌تان بخواهید.</translation>
+    </message>
+    <message>
+        <source>This finalmask entry has no mask type, so it was ignored.</source>
+        <translation>این مورد finalmask نوع ماسک ندارد، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>This finalmask layer must be a list of masks, so it was ignored.</source>
+        <translation>این لایهٔ finalmask باید فهرستی از ماسک‌ها باشد، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>This link adds a subscription in another app; it was not added here.</source>
+        <translation>این پیوند در برنامهٔ دیگری اشتراک اضافه می‌کند؛ اینجا اضافه نشد.</translation>
+    </message>
+    <message>
+        <source>This link has no WARP key: the app it was made for registers a WARP device itself. Create a WireGuard profile and use Generate WARP config instead.</source>
+        <translation>این پیوند کلید WARP ندارد: برنامه‌ای که پیوند برای آن ساخته شده، خودش یک دستگاه WARP ثبت می‌کند. به‌جای آن، یک نمایهٔ WireGuard بسازید و از «Generate WARP config» استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>This link holds only a subscription address; add that address as a subscription, or ask your provider for a full link.</source>
+        <translation>این پیوند فقط نشانی اشتراک را دارد؛ آن نشانی را به‌عنوان اشتراک اضافه کنید یا پیوند کامل را از ارائه‌دهنده‌تان بخواهید.</translation>
+    </message>
+    <message>
+        <source>This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP.</source>
+        <translation>این پیوند برای سروری از نوع MASQUE است که با کلمه عبور وارد می‌شود، مانند پنل 3x-ui. این کار به یک کلاینت عمومی MASQUE نیاز دارد که Throne هنوز ندارد؛ Throne فقط به Cloudflare WARP وصل می‌شود.</translation>
+    </message>
+    <message>
+        <source>This noise mode is not available, so it was ignored.</source>
+        <translation>این حالت نویز در دسترس نیست، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>This profile connects to the server directly, not through &quot;%1&quot;. To keep that, build a chain profile with &quot;%1&quot; first and this profile last.</source>
+        <translation>این نمایه مستقیماً به سرور وصل می‌شود، نه از طریق «%1». برای حفظ آن، یک نمایهٔ زنجیره بسازید که «%1» اول و این نمایه آخر باشد.</translation>
+    </message>
+    <message>
+        <source>Throne always opens the tunnel at https://cloudflareaccess.com, so a server that needs this address refuses it.</source>
+        <translation>Throne همیشه تونل را در https://cloudflareaccess.com باز می‌کند، بنابراین سروری که به این نشانی نیاز دارد اتصال را رد می‌کند.</translation>
+    </message>
+    <message>
+        <source>Throne cannot build this masquerade packet, so none is sent; the server does not need it.</source>
+        <translation>Throne نمی‌تواند این بستهٔ استتار را بسازد، بنابراین هیچ بسته‌ای فرستاده نمی‌شود؛ سرور به آن نیازی ندارد.</translation>
+    </message>
+    <message>
+        <source>Throne cannot store these settings, so they were ignored: %1.</source>
+        <translation>Throne نمی‌تواند این تنظیمات را ذخیره کند، بنابراین نادیده گرفته شدند: %1.</translation>
+    </message>
+    <message>
+        <source>Throne has no OpenSSL fingerprint, so the default one is used.</source>
+        <translation>Throne اثر انگشت OpenSSL ندارد، بنابراین از اثر انگشت پیش‌فرض استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>Throne has no TCP-only proxy mode, so this runs as a full MASQUE tunnel, UDP included.</source>
+        <translation>Throne حالت پروکسی فقط برای TCP ندارد، بنابراین این نمایه به‌صورت یک تونل کامل MASQUE، همراه با UDP، اجرا می‌شود.</translation>
+    </message>
+    <message>
+        <source>Throne runs Shadowsocks over ShadowTLS as a chain: add a ShadowTLS profile for this server, then a chain with that profile first and a Shadowsocks profile with this method and password second.</source>
+        <translation>Throne اجرای Shadowsocks روی ShadowTLS را به‌صورت زنجیره انجام می‌دهد: یک نمایهٔ ShadowTLS برای این سرور اضافه کنید، سپس یک زنجیره بسازید که نخست آن نمایه و دوم یک نمایهٔ Shadowsocks با همین روش رمزگذاری و کلمه عبور باشد.</translation>
+    </message>
+    <message>
+        <source>Throne sends at most five special packets, as I1 to I5; the rest were ignored.</source>
+        <translation>Throne حداکثر پنج بستهٔ ویژه، یعنی I1 تا I5، می‌فرستد؛ بقیه نادیده گرفته شدند.</translation>
+    </message>
+    <message>
+        <source>Throne&apos;s TrustTunnel has no cwnd or bbr-profile option, so the core&apos;s defaults are used.</source>
+        <translation>TrustTunnel در Throne گزینهٔ cwnd یا bbr-profile ندارد، بنابراین از مقادیر پیش‌فرض هسته استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>TrustTunnel subscription</source>
+        <translation>اشتراک TrustTunnel</translation>
+    </message>
+    <message>
+        <source>Unknown TLS profile.</source>
+        <translation>پروفایل TLS ناشناخته است.</translation>
+    </message>
+    <message>
+        <source>Unknown UDP over TCP version, so version 2 was used. Use 1 or 2.</source>
+        <translation>نسخهٔ UDP روی TCP ناشناخته است، بنابراین نسخهٔ 2 استفاده شد. از 1 یا 2 استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Unknown UDP over TCP version. Use 1 or 2.</source>
+        <translation>نسخهٔ UDP روی TCP ناشناخته است. از 1 یا 2 استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Unknown Xray mask, which the server may need. Import the server&apos;s Xray configuration instead.</source>
+        <translation>ماسک ناشناختهٔ Xray که شاید سرور به آن نیاز داشته باشد. به‌جای آن، پیکربندی Xray سرور را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>Unknown obfuscation, ignored; the server may not accept the connection without it.</source>
+        <translation>مبهم‌سازی ناشناخته نادیده گرفته شد؛ ممکن است سرور بدون آن اتصال را نپذیرد.</translation>
+    </message>
+    <message>
+        <source>Unknown option &quot;%1&quot;: use sni, insecure, fp or alpn.</source>
+        <translation>گزینهٔ ناشناختهٔ «%1»: از sni، insecure، fp یا alpn استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Unsupported TLS mode; a VMess link can use only tls, reality or none.</source>
+        <translation>حالت TLS پشتیبانی نمی‌شود؛ پیوند VMess فقط می‌تواند از tls، reality یا none استفاده کند.</translation>
+    </message>
+    <message>
+        <source>With skip-cert-verify on, the certificate is not checked at all. Turn off Allow insecure to check it against this name.</source>
+        <translation>با روشن بودن skip-cert-verify، گواهی اصلاً بررسی نمی‌شود. برای بررسی آن با این نام، «اجازه ناامن بودن» را خاموش کنید.</translation>
+    </message>
+    <message>
+        <source>Without a server address and port, this profile works only as the last hop of a chain, after a ShadowTLS profile.</source>
+        <translation>بدون نشانی و پورت سرور، این نمایه فقط به‌عنوان آخرین هاپ یک زنجیره، پس از یک نمایهٔ ShadowTLS، کار می‌کند.</translation>
+    </message>
+    <message>
+        <source>Write /TCP or /UDP after the port.</source>
+        <translation>پس از پورت، /TCP یا /UDP بنویسید.</translation>
+    </message>
+    <message>
+        <source>Xray always multiplexes XDRIVE, so Off has no effect.</source>
+        <translation>Xray همیشه XDRIVE را چندگانه‌سازی می‌کند، بنابراین «خاموش» اثری ندارد.</translation>
+    </message>
+    <message>
+        <source>Xray does not know this xdns domain setting, so it ignores it.</source>
+        <translation>Xray این تنظیم دامنهٔ xdns را نمی‌شناسد، بنابراین آن را نادیده می‌گیرد.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against these names, so it checks it against the server name instead.</source>
+        <translation>sing-box نمی‌تواند گواهی را با این نام‌ها بررسی کند، بنابراین به‌جای آن، گواهی را با نام سرور بررسی می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against this name, and with skip-cert-verify on it does not check the certificate at all.</source>
+        <translation>sing-box نمی‌تواند گواهی را با این نام بررسی کند و با روشن بودن skip-cert-verify اصلاً گواهی را بررسی نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against this name, so it checks it against the server name instead.</source>
+        <translation>sing-box نمی‌تواند گواهی را با این نام بررسی کند، بنابراین به‌جای آن، گواهی را با نام سرور بررسی می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot dial a custom gRPC path (a service name starting with /), so the connection will fail.</source>
+        <translation>sing-box نمی‌تواند با مسیر سفارشی gRPC (نام سرویسی که با / شروع می‌شود) وصل شود، بنابراین اتصال شکست می‌خورد.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot pick the local UDP port, so the system chooses one.</source>
+        <translation>sing-box نمی‌تواند پورت UDP محلی را انتخاب کند، بنابراین سیستم یکی را انتخاب می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot run this Xray mask, and the server needs it. Import the server&apos;s Xray configuration instead.</source>
+        <translation>sing-box نمی‌تواند این ماسک Xray را اجرا کند و سرور به آن نیاز دارد. به‌جای آن، پیکربندی Xray سرور را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
+        <translation>sing-box نمی‌تواند کلید REALITY ML-DSA-65 را تأیید کند و نادیده گرفتن آن بررسی سرور را ضعیف می‌کند. Throne پروتکل %1 را فقط روی sing-box اجرا می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
+        <translation>sing-box تنظیمات QUIC مربوط به Xray را نمی‌خواند، بنابراین کنار گذاشته شدند.</translation>
+    </message>
+    <message>
+        <source>sing-box does not run this Xray mask, so it was dropped; the server accepts the connection without it.</source>
+        <translation>sing-box این ماسک Xray را اجرا نمی‌کند، بنابراین کنار گذاشته شد؛ سرور بدون آن هم اتصال را می‌پذیرد.</translation>
+    </message>
+    <message>
+        <source>sing-box has no Reno congestion control, so BBR is used.</source>
+        <translation>sing-box کنترل ازدحام Reno ندارد، بنابراین از BBR استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>sing-box has no TCP-only multiplex, so UDP goes through the multiplex too instead of the protocol&apos;s own UDP.</source>
+        <translation>sing-box چندگانه‌سازی فقط برای TCP ندارد، بنابراین UDP هم به‌جای UDP خود پروتکل از چندگانه‌سازی عبور می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box has no such TLS fingerprint, so the default one is sent.</source>
+        <translation>sing-box چنین اثر انگشت TLS ندارد، بنابراین اثر انگشت پیش‌فرض فرستاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>sing-box hops between ports only, so these addresses were dropped.</source>
+        <translation>sing-box فقط بین پورت‌ها پرش می‌کند، بنابراین این نشانی‌ها کنار گذاشته شدند.</translation>
+    </message>
+    <message>
+        <source>sing-box ignores multiplex while UDP over TCP is on.</source>
+        <translation>تا وقتی UDP روی TCP روشن است، sing-box چندگانه‌سازی را نادیده می‌گیرد.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s Shadowsocks has no Xray transports or TLS. Import the server&apos;s Xray configuration instead.</source>
+        <translation>Shadowsocks در sing-box روش‌های انتقال Xray یا TLS ندارد. به‌جای آن، پیکربندی Xray سرور را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin always checks the certificate, so a self-signed one fails.</source>
+        <translation>v2ray-plugin در sing-box همیشه گواهی را بررسی می‌کند، بنابراین گواهی خودامضا رد می‌شود.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot check the certificate against this name, so it checks it against the server name instead.</source>
+        <translation>v2ray-plugin در sing-box نمی‌تواند گواهی را با این نام بررسی کند، بنابراین به‌جای آن، گواهی را با نام سرور بررسی می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot pin the certificate, so it checks it against the system&apos;s CAs instead; a self-signed one fails.</source>
+        <translation>v2ray-plugin در sing-box نمی‌تواند گواهی را پین کند، بنابراین به‌جای آن، گواهی را با CAهای سیستم بررسی می‌کند؛ گواهی خودامضا رد می‌شود.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot run HTTPUpgrade, which this server uses.</source>
+        <translation>v2ray-plugin در sing-box نمی‌تواند HTTPUpgrade را اجرا کند، در حالی که این سرور از آن استفاده می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot send a client certificate, which this server asks for.</source>
+        <translation>v2ray-plugin در sing-box نمی‌تواند گواهی کلاینت بفرستد، در حالی که این سرور آن را درخواست می‌کند.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot use ECH, so the server name would be sent in the clear.</source>
+        <translation>v2ray-plugin در sing-box نمی‌تواند از ECH استفاده کند، بنابراین نام سرور به‌صورت آشکار فرستاده می‌شد.</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin sends no headers but Host, so these were dropped.</source>
+        <translation>v2ray-plugin در sing-box به‌جز Host هیچ سرآیندی نمی‌فرستد، بنابراین این‌ها کنار گذاشته شدند.</translation>
+    </message>
+    <message>
+        <source>unsafe-raw does not encrypt traffic; anyone on the path can read or change it.</source>
+        <translation>unsafe-raw ترافیک را رمزگذاری نمی‌کند؛ هر کسی در مسیر می‌تواند آن را بخواند یا تغییر دهد.</translation>
+    </message>
+    <message>
+        <source>Throne runs %1 over ShadowTLS as a chain: add a ShadowTLS profile for this server, then a chain with that profile first and a %1 profile with TLS off second.</source>
+        <translation>Throne اجرای %1 روی ShadowTLS را به‌صورت زنجیره انجام می‌دهد: یک نمایهٔ ShadowTLS برای این سرور اضافه کنید، سپس یک زنجیره بسازید که نخست آن نمایه و دوم یک نمایهٔ %1 با TLS خاموش باشد.</translation>
+    </message>
+    <message>
+        <source>%1 inside %2 is not supported.</source>
+        <translation>%1 درون %2 پشتیبانی نمی‌شود.</translation>
     </message>
 </context>
 <context>
@@ -8592,6 +9094,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Default on</source>
         <translation>به صورت پیشفرض فعال</translation>
     </message>
+    <message>
+        <source>Not applied to XHTTP, which pools connections itself.</source>
+        <translation>برای XHTTP اعمال نمی‌شود، چون خودش اتصال‌ها را تجمیع می‌کند.</translation>
+    </message>
 </context>
 <context>
     <name>DialogVpnAuth</name>
@@ -8654,6 +9160,59 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Select profile</source>
         <translation>انتخاب نمایه</translation>
+    </message>
+</context>
+<context>
+    <name>EditMieru</name>
+    <message>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
+    </message>
+    <message>
+        <source>Extra ports or ranges; add /UDP or /TCP to override Transport.</source>
+        <translation>پورت‌ها یا بازه‌های اضافی؛ برای جایگزینی Transport، پسوند /UDP یا /TCP اضافه کنید.</translation>
+    </message>
+    <message>
+        <source>Fixed Nonce (Mobile DPI)</source>
+        <translation>Nonce ثابت (DPI موبایل)</translation>
+    </message>
+    <message>
+        <source>For DPI that drops new sessions, as on Russian mobile networks.</source>
+        <translation>برای DPI که نشست‌های تازه را قطع می‌کند، مانند شبکه‌های موبایل روسیه.</translation>
+    </message>
+    <message>
+        <source>Handshake</source>
+        <translation>دست‌دهی</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>NO_WAIT sends data with the handshake, saving a round trip.</source>
+        <translation>NO_WAIT داده‌ها را همراه دست‌دهی می‌فرستد و یک رفت‌وبرگشت کم می‌کند.</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>پیش‌تنظیم</translation>
+    </message>
+    <message>
+        <source>UDP only, 1280 to 1500. Empty: mieru&apos;s default.</source>
+        <translation>فقط UDP، از 1280 تا 1500. خالی: مقدار پیش‌فرض mieru.</translation>
+    </message>
+</context>
+<context>
+    <name>EditSnell</name>
+    <message>
+        <source>Snell v6 traffic shaping, as set on the server; unsafe-raw is unencrypted.</source>
+        <translation>شکل‌دهی ترافیک Snell v6، مطابق تنظیمات سرور؛ unsafe-raw رمزگذاری نمی‌شود.</translation>
+    </message>
+</context>
+<context>
+    <name>XrayMuxSettingsWidget</name>
+    <message>
+        <source>UDP streams per XUDP connection. 0: share the TCP mux; -1: a connection per flow.</source>
+        <translation>تعداد جریان‌های UDP در هر اتصال XUDP. 0: استفادهٔ مشترک از mux با TCP؛ -1: یک اتصال برای هر جریان.</translation>
     </message>
 </context>
 </TS>

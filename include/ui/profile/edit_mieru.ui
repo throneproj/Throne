@@ -54,33 +54,10 @@
     <widget class="QComboBox" name="transport"/>
    </item>
    <item row="3" column="0">
-    <widget class="QLabel" name="label_4">
-     <property name="text">
-      <string>Multiplexing</string>
-     </property>
-     <property name="buddy">
-      <cstring>multiplexing</cstring>
-     </property>
-    </widget>
-   </item>
-   <item row="3" column="1">
-    <widget class="QComboBox" name="multiplexing"/>
-   </item>
-   <item row="4" column="0">
-    <widget class="QLabel" name="label_5">
-     <property name="text">
-      <string>Traffic Pattern</string>
-     </property>
-     <property name="buddy">
-      <cstring>traffic_pattern</cstring>
-     </property>
-    </widget>
-   </item>
-   <item row="4" column="1">
-    <widget class="QLineEdit" name="traffic_pattern"/>
-   </item>
-   <item row="5" column="0">
     <widget class="QLabel" name="label_6">
+     <property name="toolTip">
+      <string>Extra ports or ranges; add /UDP or /TCP to override Transport.</string>
+     </property>
      <property name="text">
       <string>Server Ports</string>
      </property>
@@ -89,11 +66,105 @@
      </property>
     </widget>
    </item>
-   <item row="5" column="1">
+   <item row="3" column="1">
     <widget class="QLineEdit" name="server_ports">
      <property name="placeholderText">
-      <string notr="true">9000-9010,9020-9030</string>
+      <string notr="true">9000-9010,8964/UDP</string>
      </property>
+    </widget>
+   </item>
+   <item row="4" column="0" colspan="2" alignment="Qt::AlignLeft">
+    <widget class="QToolButton" name="advanced_toggle">
+     <property name="text">
+      <string>Advanced</string>
+     </property>
+    </widget>
+   </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="QWidget" name="advanced_box" native="true">
+     <layout class="QGridLayout" name="advanced_layout" columnstretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="label_4">
+        <property name="text">
+         <string>Multiplexing</string>
+        </property>
+        <property name="buddy">
+         <cstring>multiplexing</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="multiplexing"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="label_7">
+        <property name="toolTip">
+         <string>NO_WAIT sends data with the handshake, saving a round trip.</string>
+        </property>
+        <property name="text">
+         <string>Handshake</string>
+        </property>
+        <property name="buddy">
+         <cstring>handshake_mode</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="handshake_mode"/>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="label_8">
+        <property name="toolTip">
+         <string>UDP only, 1280 to 1500. Empty: mieru's default.</string>
+        </property>
+        <property name="text">
+         <string>MTU</string>
+        </property>
+        <property name="buddy">
+         <cstring>mtu</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLineEdit" name="mtu"/>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="label_5">
+        <property name="text">
+         <string>Traffic Pattern</string>
+        </property>
+        <property name="buddy">
+         <cstring>traffic_pattern</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <layout class="QHBoxLayout" name="traffic_pattern_row">
+        <item>
+         <widget class="QLineEdit" name="traffic_pattern"/>
+        </item>
+        <item>
+         <widget class="QToolButton" name="traffic_pattern_preset">
+          <property name="text">
+           <string>Preset</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
     </widget>
    </item>
   </layout>
@@ -109,9 +180,13 @@
   <tabstop>username</tabstop>
   <tabstop>password</tabstop>
   <tabstop>transport</tabstop>
-  <tabstop>multiplexing</tabstop>
-  <tabstop>traffic_pattern</tabstop>
   <tabstop>server_ports</tabstop>
+  <tabstop>advanced_toggle</tabstop>
+  <tabstop>multiplexing</tabstop>
+  <tabstop>handshake_mode</tabstop>
+  <tabstop>mtu</tabstop>
+  <tabstop>traffic_pattern</tabstop>
+  <tabstop>traffic_pattern_preset</tabstop>
  </tabstops>
  <resources/>
  <connections/>

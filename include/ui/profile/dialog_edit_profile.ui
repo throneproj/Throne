@@ -698,6 +698,26 @@
              </property>
             </widget>
            </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="handshake_timeout_l">
+             <property name="toolTip">
+              <string>Longest wait for the TLS handshake.</string>
+             </property>
+             <property name="text">
+              <string>Handshake Timeout</string>
+             </property>
+             <property name="buddy">
+              <cstring>handshake_timeout</cstring>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="MyLineEdit" name="handshake_timeout">
+             <property name="placeholderText">
+              <string notr="true">15s</string>
+             </property>
+            </widget>
+           </item>
           </layout>
          </item>
         </layout>
@@ -978,6 +998,16 @@
              <widget class="QLineEdit" name="xray_cipher_suites">
               <property name="toolTip">
                <string>cipherSuites: colon-separated TLS 1.2 suites; needs the "unsafe" fingerprint.</string>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="0" colspan="2">
+             <widget class="QCheckBox" name="xray_allow_insecure">
+              <property name="toolTip">
+               <string>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</string>
+              </property>
+              <property name="text">
+               <string>Allow insecure</string>
               </property>
              </widget>
             </item>
@@ -1709,6 +1739,7 @@
   <tabstop>certificate_edit</tabstop>
   <tabstop>sni</tabstop>
   <tabstop>alpn</tabstop>
+  <tabstop>handshake_timeout</tabstop>
   <tabstop>fragment</tabstop>
   <tabstop>utlsFingerprint</tabstop>
   <tabstop>cipher_suites</tabstop>
@@ -1721,6 +1752,7 @@
   <tabstop>xray_verify_peer_cert_by_name</tabstop>
   <tabstop>xray_ech_config_list</tabstop>
   <tabstop>xray_cipher_suites</tabstop>
+  <tabstop>xray_allow_insecure</tabstop>
   <tabstop>xray_reality_pbk</tabstop>
   <tabstop>xray_reality_sid</tabstop>
   <tabstop>xray_reality_spiderx</tabstop>

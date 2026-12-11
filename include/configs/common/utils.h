@@ -75,6 +75,15 @@ namespace Configs
 
     bool useXrayVless(const QString& link);
 
+    // The finalmask layer Xray would apply to the link's traffic; Quic also reads quicParams.
+    enum class XrayOnlyLinkLayer { Tcp, Udp, Quic };
+
+    // For a link sing-box runs: warns for each Xray-only key it drops (fm/finalmask masks on this layer, quicParams, vcn)
+    // and reports an error, returning false, for a mask the server needs. Names in handled (mask types, "quicParams",
+    // "vcn") are skipped: the caller maps them itself, reading their settings from parsed, the upgraded fm object.
+    bool ReportXrayOnlyLinkKeys(const QUrlQuery& query, XrayOnlyLinkLayer layer, const QStringList& handled = {},
+                                QJsonObject* parsed = nullptr);
+
     QString toAceHost(const QString& host);
 
     // Xray's own private list (common/geodata/consts.go): loopback, LAN, CGNAT and reserved ranges, local-only names.

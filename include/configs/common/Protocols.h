@@ -32,7 +32,7 @@ namespace Configs::Protocols {
         outbound *(*create)() = nullptr;
         unsigned flags = 0;
         // nullptr marks a free slot: GCC before 13 cannot read value-initialized std::string_view slots at compile time.
-        std::array<const char *, 4> importSchemes{};
+        std::array<const char *, 8> importSchemes{};
         std::array<const char *, 2> importSingBox{};
         std::array<const char *, 2> importClash{};
         // QT_TRANSLATE_NOOP in the Validation context.

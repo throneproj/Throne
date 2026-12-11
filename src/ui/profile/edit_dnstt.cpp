@@ -67,6 +67,7 @@ EditDnstt::EditDnstt(QWidget *parent) : QWidget(parent), ui(new Ui::EditDnstt) {
     const auto payloadTip = tr("Tunnel data each query carries; a longer domain leaves less room.");
     ui->payload_l->setToolTip(payloadTip);
     ui->payload->setToolTip(payloadTip);
+    ui->resolvers->linesEdit()->setToolTip(tr("A tls:// or https:// line takes sni, fp, alpn and insecure options, as in ?sni=dns.example&fp=chrome"));
 
     const auto relayout = [this] {
         updateControls();
@@ -127,6 +128,7 @@ void EditDnstt::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->tcp_fallback->setChecked(outbound->tcp_fallback);
     ui->idle_timeout->setText(outbound->idle_timeout);
     ui->keepalive_interval->setText(outbound->keepalive_interval);
+    ui->handshake_timeout->setText(outbound->handshake_timeout);
     ui->rps->setText(outbound->rps > 0 ? QString::number(outbound->rps) : QString());
 
     editDnsttSelect(ui->backend, outbound->backend);
@@ -163,6 +165,7 @@ bool EditDnstt::onEnd() {
     outbound->tcp_fallback = ui->tcp_fallback->isChecked();
     outbound->idle_timeout = ui->idle_timeout->text().trimmed();
     outbound->keepalive_interval = ui->keepalive_interval->text().trimmed();
+    outbound->handshake_timeout = ui->handshake_timeout->text().trimmed();
     auto rps = ui->rps->text().trimmed();
     if (rps.endsWith(u'.')) rps.chop(1);
     bool ok = false;
@@ -215,6 +218,7 @@ void EditDnstt::bindValidation(Validation::Form &form) {
     form.addRule({ui->keepalive_interval, ui->idle_timeout}, [this] {
         return DnsttKeepalive(mode(), compat(), ui->idle_timeout->text(), ui->keepalive_interval->text());
     }, this);
+    form.bind(ui->handshake_timeout, Rules::Duration(editDnsttDuration()), this);
 
     form.addRule({ui->backend}, [this] { return OneOf(backend(), Configs::dnsttBackends); }, this);
     form.addRule({ui->backend}, [this] { return DnsttChainOnly(backend()); }, this, Severity::Warning);

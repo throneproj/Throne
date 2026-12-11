@@ -1,6 +1,7 @@
 #include "include/configs/outbounds/socks.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QUrlQuery>
 #include <include/global/Utils.hpp>
 
@@ -20,6 +21,36 @@ namespace Configs {
             if (!value.isEmpty() && version == 5 && value != "5") {
                 ParseDiag::Warn("version", QCoreApplication::translate("Validation", "Unknown SOCKS version, so SOCKS5 was used. Use 4, 4a or 5."), text.trimmed());
             }
+        }
+
+        // udp_over_tcp is a bool or {enabled, version}; the core knows versions 1 and 2.
+        void parseSocksUot(const QJsonValue& value, bool& enabled, int& version)
+        {
+            if (value.isBool()) enabled = value.toBool();
+            if (!value.isObject()) return;
+            const auto object = value.toObject();
+            enabled = object["enabled"].toBool();
+            version = object["version"].toInt();
+            if (version < 0 || version > 2) {
+                ParseDiag::Warn("udp_over_tcp.version", QCoreApplication::translate("Validation", "Unknown UDP over TCP version, so version 2 was used. Use 1 or 2."), QString::number(version));
+                version = 0;
+            }
+        }
+
+        // The core takes tcp, udp or a list of them; both means the empty default.
+        QString parseSocksNetwork(const QJsonValue& value)
+        {
+            QStringList items;
+            if (value.isArray()) {
+                for (const auto& item : value.toArray()) items << item.toString().trimmed().toLower();
+                items.removeAll(QString());
+            } else {
+                items = Validation::Items(value.toString().toLower(), Validation::Split::Comma);
+            }
+            if (std::all_of(items.begin(), items.end(), [](const QString& item) { return item == "tcp" || item == "udp"; }))
+                return items.contains("tcp") && items.contains("udp") ? QString() : items.value(0);
+            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so both TCP and UDP are used. Use tcp or udp."), items.join(','));
+            return {};
         }
     }
 
@@ -81,11 +112,8 @@ namespace Configs {
         if (object.contains("version")) parseSocksVersion(object["version"].toVariant().toString(), version, socks4a);
         if (object.contains("uot")) uot = object["uot"].toBool();
         if (object.contains("use_gateway")) use_gateway = object["use_gateway"].toBool();
-        if (object.contains("udp_over_tcp"))
-        {
-            if (object["udp_over_tcp"].isBool()) uot = object["udp_over_tcp"].toBool();
-            if (object["udp_over_tcp"].isObject()) uot = object["udp_over_tcp"].toObject()["enabled"].toBool();
-        }
+        if (object.contains("udp_over_tcp")) parseSocksUot(object["udp_over_tcp"], uot, uot_version);
+        if (object.contains("network")) network = parseSocksNetwork(object["network"]);
         return true;
     }
 
@@ -95,6 +123,8 @@ namespace Configs {
         outbound::ParseFromClash(object);
         username = QString::fromStdString(object.username);
         password = QString::fromStdString(object.password);
+        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
+        if (!object.udp && object.has_udp) network = "tcp";
         // mihomo wraps the connection in TLS; the core's SOCKS outbound has no TLS options.
         if (object.tls) ParseDiag::Error("tls", QCoreApplication::translate("Validation", "sing-box's SOCKS outbound cannot run over TLS."));
         return true;
@@ -129,7 +159,12 @@ namespace Configs {
         if (!username.isEmpty()) object["username"] = username;
         if (!password.isEmpty()) object["password"] = password;
         if (version == 4) object["version"] = socks4a ? "4a" : "4";
-        if (uot) object["uot"] = uot;
+        if (uot_version != 0) {
+            object["udp_over_tcp"] = QJsonObject{{"enabled", uot}, {"version", uot_version}};
+        } else if (uot) {
+            object["uot"] = uot;
+        }
+        if (!network.isEmpty()) object["network"] = network;
         if (use_gateway) object["use_gateway"] = true;
         return object;
     }
@@ -151,7 +186,8 @@ namespace Configs {
         if (!username.isEmpty()) object["username"] = username;
         if (!password.isEmpty()) object["password"] = password;
         if (version == 4) object["version"] = socks4a ? "4a" : "4";
-        if (uot) object["udp_over_tcp"] = true;
+        if (uot) object["udp_over_tcp"] = uot_version != 0 ? QJsonValue(QJsonObject{{"enabled", true}, {"version", uot_version}}) : QJsonValue(true);
+        if (!network.isEmpty()) object["network"] = network;
         if (use_gateway) object["use_gateway"] = true;
         return {object, ""};
     }
@@ -189,5 +225,8 @@ namespace Configs {
         }
         if (auto message = Checks::SocksAuth(version, username, password); !message.isEmpty())
             issues.append({Validation::Severity::Warning, "password", message});
+        static const QStringList networks = {"", "tcp", "udp"};
+        if (auto message = Validation::OneOf(network, networks); !message.isEmpty())
+            issues.append({Validation::Severity::Error, "network", message, network});
     }
 }

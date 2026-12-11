@@ -63,6 +63,7 @@ namespace Configs {
     };
 
     namespace Checks {
+        // A tls:// or https:// line takes ?sni=, insecure=, fp= and alpn= options, which become its own tls object.
         QString DnsttResolverLine(const QString &line);
         QString MasterDnsResolverLine(const QString &line);
         QString XdnsResolverLine(const QString &line);

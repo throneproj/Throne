@@ -320,7 +320,12 @@ namespace Configs {
             }
             if (out->HasTransport()) {
                 auto transport = out->GetTransport();
-                if (transport != nullptr && transport->host.isEmpty() &&
+                const auto tls = out->HasTLS() ? out->GetTLS() : nullptr;
+                const bool reality = tls != nullptr && (tls->reality->enabled || !tls->reality->public_key.isEmpty());
+                // Xray's host > SNI > address: Build sends a non-REALITY SNI as the ws Host, and the core's httpupgrade falls back to the SNI.
+                const bool sniHost = transport != nullptr && tls != nullptr && tls->enabled && !tls->server_name.isEmpty() &&
+                                     (transport->type == "httpupgrade" || (transport->type == "ws" && !reality));
+                if (transport != nullptr && transport->host.isEmpty() && !sniHost &&
                     (transport->type == "ws" || transport->type == "httpupgrade" || transport->type == "http"))
                     transport->host = original;
             }
@@ -329,10 +334,13 @@ namespace Configs {
                     if (stream->security == "tls" && stream->TLS->serverName.isEmpty()) stream->TLS->serverName = original;
                     if (stream->security == "reality" && stream->reality->serverName.isEmpty())
                         stream->reality->serverName = original;
-                    if (stream->network == "ws" && stream->ws->host.isEmpty()) stream->ws->host = original;
-                    if (stream->network == "httpupgrade" && stream->httpupgrade->host.isEmpty())
+                    // Xray's Host falls back to the SNI (for XHTTP the REALITY one too), set by now, before the address.
+                    const bool xrayTls = stream->security == "tls";
+                    if (!xrayTls && stream->network == "ws" && stream->ws->host.isEmpty()) stream->ws->host = original;
+                    if (!xrayTls && stream->network == "httpupgrade" && stream->httpupgrade->host.isEmpty())
                         stream->httpupgrade->host = original;
-                    if (stream->network == "xhttp" && stream->xhttp->host.isEmpty()) stream->xhttp->host = original;
+                    if (!xrayTls && stream->security != "reality" && stream->network == "xhttp" && stream->xhttp->host.isEmpty())
+                        stream->xhttp->host = original;
                 }
             }
             if (auto *ocon = clone->OpenConnect(); ocon != nullptr && ocon->tls->server_name.isEmpty())
@@ -345,7 +353,10 @@ namespace Configs {
                 hy->hop_interval.clear();
                 hy->hop_interval_max.clear();
             }
-            if (auto *mi = clone->Mieru(); mi != nullptr) mi->server_ports.clear();
+            if (auto *mi = clone->Mieru(); mi != nullptr) {
+                mi->server_ports.clear();
+                mi->port_bindings.clear();
+            }
         }
 
         QString host = address.trimmed();

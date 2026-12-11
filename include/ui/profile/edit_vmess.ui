@@ -123,6 +123,22 @@
    <item row="4" column="1">
     <widget class="QComboBox" name="packet_encoding"/>
    </item>
+   <item row="6" column="0">
+    <widget class="QLabel" name="network_l">
+     <property name="toolTip">
+      <string>Restrict this outbound to one network. Empty: both TCP and UDP.</string>
+     </property>
+     <property name="text">
+      <string>Traffic</string>
+     </property>
+     <property name="buddy">
+      <cstring>network</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QComboBox" name="network"/>
+   </item>
   </layout>
  </widget>
  <customwidgets>
@@ -138,6 +154,7 @@
   <tabstop>uuidgen</tabstop>
   <tabstop>packet_encoding</tabstop>
   <tabstop>security</tabstop>
+  <tabstop>network</tabstop>
  </tabstops>
  <resources/>
  <connections/>

@@ -3,7 +3,9 @@
 #include <QCoreApplication>
 #include <QHash>
 #include <QHostAddress>
+#include <QJsonDocument>
 #include <QSet>
+#include <QUrl>
 
 #include <algorithm>
 #include <limits>
@@ -53,6 +55,10 @@ namespace Configs {
             QString path;
             int bits = 0;
             bool v6 = false;
+            QString serverName;
+            bool insecure = false;
+            QString fingerprint;
+            QStringList alpn;
             QString error;
         };
 
@@ -94,6 +100,46 @@ namespace Configs {
             return true;
         }
 
+        bool resolverSourceFingerprint(const QString &fingerprint) {
+            // "custom" needs the padding settings of a whole TLS profile.
+            return fingerprint != QLatin1String("custom") && Checks::SingBoxFingerprint(fingerprint).isEmpty();
+        }
+
+        // The options of a tls:// or https:// dnstt line, named as in share links.
+        QString resolverSourceTlsOptions(const QString &query, ResolverSourceLine &line) {
+            static const QStringList keys = {QStringLiteral("sni"), QStringLiteral("insecure"), QStringLiteral("fp"), QStringLiteral("alpn")};
+            QSet<QString> seen;
+            for (const auto &pair : query.split(u'&', Qt::SkipEmptyParts)) {
+                const auto eq = pair.indexOf(u'=');
+                const auto key = PercentDecodeLenient(eq < 0 ? pair : pair.left(eq)).trimmed().toLower();
+                const auto raw = eq < 0 ? QString() : pair.mid(eq + 1);
+                const auto value = PercentDecodeLenient(raw).trimmed();
+                if (!keys.contains(key)) return QCoreApplication::translate("Validation", "Unknown option \"%1\": use sni, insecure, fp or alpn.").arg(key);
+                if (seen.contains(key)) return QCoreApplication::translate("Validation", "The option \"%1\" appears more than once.").arg(key);
+                seen.insert(key);
+                if (key == QLatin1String("sni")) {
+                    if (const auto message = Validation::Host(value, Validation::Empty::Allowed); !message.isEmpty()) return message;
+                    line.serverName = toAceHost(value);
+                    if (line.serverName.startsWith(u'[')) line.serverName = line.serverName.mid(1, line.serverName.size() - 2);
+                } else if (key == QLatin1String("insecure")) {
+                    const auto flag = value.toLower();
+                    if (flag == QLatin1String("1") || flag == QLatin1String("true")) line.insecure = true;
+                    else if (!flag.isEmpty() && flag != QLatin1String("0") && flag != QLatin1String("false")) return QCoreApplication::translate("Validation", "Use true or false.");
+                } else if (key == QLatin1String("fp")) {
+                    if (!resolverSourceFingerprint(value.toLower())) {
+                        return QCoreApplication::translate("Validation", "Unknown fingerprint \"%1\". Use chrome, firefox, safari, ios, android, edge, 360, qq, random, randomized or unsafe.").arg(value);
+                    }
+                    line.fingerprint = value.toLower();
+                } else {
+                    // Split before decoding, so an escaped comma stays inside its protocol.
+                    for (const auto &item : raw.split(u',')) {
+                        if (const auto protocol = PercentDecodeLenient(item).trimmed(); !protocol.isEmpty()) line.alpn << protocol;
+                    }
+                }
+            }
+            return {};
+        }
+
         ResolverSourceLine resolverSourceParseUrl(const QString &text, ResolverFlavor flavor) {
             ResolverSourceLine line;
             const auto invalid = [&line, flavor] {
@@ -105,13 +151,20 @@ namespace Configs {
             static const QStringList schemes = {QStringLiteral("udp"), QStringLiteral("tcp"), QStringLiteral("tls"), QStringLiteral("https")};
             if (!schemes.contains(scheme) || (flavor == ResolverFlavor::Xdns && scheme == QLatin1String("tls"))) return invalid();
             auto authority = text.mid(sep + 3);
+            QString options;
+            const auto mark = resolverSourceDnstt(flavor) ? authority.indexOf(u'?') : -1;
+            if (mark >= 0) {
+                options = authority.mid(mark + 1);
+                authority = authority.left(mark);
+            }
             QString path;
             if (const auto slash = authority.indexOf(u'/'); slash >= 0) {
                 path = authority.mid(slash);
                 authority = authority.left(slash);
             }
             const auto bad = [](QChar c) { return c.isSpace() || c == u'?' || c == u'#' || c == u'@'; };
-            if (authority.isEmpty() || std::any_of(authority.begin(), authority.end(), bad) || std::any_of(path.begin(), path.end(), bad))
+            if (authority.isEmpty() || std::any_of(authority.begin(), authority.end(), bad) || std::any_of(path.begin(), path.end(), bad) ||
+                std::any_of(options.begin(), options.end(), bad))
                 return invalid();
             if (!path.isEmpty() && path != QLatin1String("/") && scheme != QLatin1String("https")) {
                 line.error = QCoreApplication::translate("Validation", "Only https:// addresses take a path.");
@@ -151,6 +204,12 @@ namespace Configs {
             line.host = Validation::Ip(host).isEmpty() ? resolverSourceCanonicalIp(host) : toAceHost(host);
             line.v6 = host.contains(u':');
             line.path = path == QLatin1String("/") ? QString() : path;
+            if (mark >= 0) {
+                if (scheme != QLatin1String("tls") && scheme != QLatin1String("https"))
+                    line.error = QCoreApplication::translate("Validation", "Only tls:// and https:// addresses take options.");
+                else
+                    line.error = resolverSourceTlsOptions(options, line);
+            }
             return line;
         }
 
@@ -335,9 +394,13 @@ namespace Configs {
             if (line.scheme == QLatin1String("https") && !line.path.isEmpty()) object["path"] = line.path;
             if (line.scheme == QLatin1String("tls") || line.scheme == QLatin1String("https")) {
                 QJsonObject tls{{"enabled", true}};
-                if (!Validation::Ip(line.host).isEmpty()) tls["server_name"] = line.host;
-                // uTLS::Build's rule: the global fingerprint, never "unsafe".
-                const auto fingerprint = dataManager != nullptr ? dataManager->settingsRepo->utlsFingerprint.trimmed() : QString();
+                if (!line.serverName.isEmpty()) tls["server_name"] = line.serverName;
+                else if (!Validation::Ip(line.host).isEmpty()) tls["server_name"] = line.host;
+                if (line.insecure) tls["insecure"] = true;
+                if (!line.alpn.isEmpty()) tls["alpn"] = QListStr2QJsonArray(line.alpn);
+                // uTLS::Build's rule: the line's fingerprint, else the global one, never "unsafe".
+                auto fingerprint = line.fingerprint;
+                if (fingerprint.isEmpty() && dataManager != nullptr) fingerprint = dataManager->settingsRepo->utlsFingerprint.trimmed();
                 if (!fingerprint.isEmpty() && fingerprint != tlsUnsafeFingerprint) {
                     tls["utls"] = QJsonObject{{"enabled", true}, {"fingerprint", fingerprint}};
                 }
@@ -347,8 +410,58 @@ namespace Configs {
         }
 
         QString resolverSourceKey(const QJsonObject &object) {
-            return QStringLiteral("%1|%2|%3|%4").arg(object.value("type").toString(), object.value("server").toString(),
-                                                    QString::number(object.value("server_port").toInt()), object.value("path").toString());
+            auto key = QStringLiteral("%1|%2|%3|%4").arg(object.value("type").toString(), object.value("server").toString(),
+                                                        QString::number(object.value("server_port").toInt()), object.value("path").toString());
+            if (const auto tls = object.value("tls"); tls.isObject()) key += QLatin1Char('|') + QString::fromUtf8(QJsonDocument(tls.toObject()).toJson(QJsonDocument::Compact));
+            return key;
+        }
+
+        bool resolverSourceJsonSet(const QJsonValue &value) {
+            switch (value.type()) {
+                case QJsonValue::Bool:
+                    return value.toBool();
+                case QJsonValue::Double:
+                    return value.toDouble() != 0;
+                case QJsonValue::String:
+                    return !value.toString().trimmed().isEmpty();
+                case QJsonValue::Array:
+                    return !value.toArray().isEmpty();
+                case QJsonValue::Object: {
+                    const auto object = value.toObject();
+                    return object.contains("enabled") ? object.value("enabled").toBool() : !object.isEmpty();
+                }
+                default:
+                    return false;
+            }
+        }
+
+        // A sing-box resolver's TLS settings as line options; set ones a line cannot carry go to dropped.
+        QString resolverSourceTlsLine(const QJsonObject &tls, const QString &server, QStringList &dropped) {
+            QStringList options;
+            if (const auto name = toAceHost(tls.value("server_name").toString().trimmed()); !name.isEmpty() && name.compare(server, Qt::CaseInsensitive) != 0) {
+                if (Validation::Host(name).isEmpty()) options << QStringLiteral("sni=") + QString::fromLatin1(QUrl::toPercentEncoding(name));
+                else dropped << QStringLiteral("server_name");
+            }
+            if (tls.value("insecure").toBool()) options << QStringLiteral("insecure=1");
+            if (const auto utls = tls.value("utls").toObject(); utls.value("enabled").toBool()) {
+                // sing-box's own default when uTLS is on without a fingerprint.
+                auto fingerprint = utls.value("fingerprint").toString().trimmed().toLower();
+                if (fingerprint.isEmpty()) fingerprint = QStringLiteral("chrome");
+                if (resolverSourceFingerprint(fingerprint)) options << QStringLiteral("fp=") + fingerprint;
+                else dropped << QStringLiteral("utls");
+            }
+            QStringList protocols;
+            const auto alpn = tls.value("alpn");
+            for (const auto &item : alpn.isArray() ? alpn.toArray() : QJsonArray{alpn}) {
+                if (const auto protocol = item.toString().trimmed(); !protocol.isEmpty()) protocols << QString::fromLatin1(QUrl::toPercentEncoding(protocol, "/"));
+            }
+            if (!protocols.isEmpty()) options << QStringLiteral("alpn=") + protocols.join(u',');
+            static const QStringList kept = {QStringLiteral("enabled"), QStringLiteral("server_name"), QStringLiteral("insecure"), QStringLiteral("utls"),
+                                             QStringLiteral("alpn")};
+            for (auto it = tls.constBegin(); it != tls.constEnd(); ++it) {
+                if (!kept.contains(it.key()) && resolverSourceJsonSet(it.value())) dropped << it.key();
+            }
+            return options.join(u'&');
         }
 
         ResolverSourceList resolverSourceReadList(int id) {
@@ -561,9 +674,12 @@ namespace Configs {
             if (const auto path = object.value("path").toString().trimmed(); type == QLatin1String("https") && !path.isEmpty())
                 line += path.startsWith(u'/') ? path : QLatin1Char('/') + path;
         }
-        const auto serverName = object.value("tls").toObject().value("server_name").toString().trimmed();
-        if (why != nullptr && !serverName.isEmpty() && toAceHost(serverName) != server)
-            *why = QCoreApplication::translate("Validation", "A TLS server name other than the resolver's own host is not kept.");
+        if (type == QLatin1String("tls") || type == QLatin1String("https")) {
+            QStringList dropped;
+            if (const auto options = resolverSourceTlsLine(object.value("tls").toObject(), server, dropped); !options.isEmpty()) line += QLatin1Char('?') + options;
+            if (why != nullptr && !dropped.isEmpty())
+                *why = QCoreApplication::translate("Validation", "These TLS settings of the resolver are not kept: %1.").arg(dropped.join(QStringLiteral(", ")));
+        }
         return line;
     }
 

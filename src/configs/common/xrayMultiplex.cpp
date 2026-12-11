@@ -23,6 +23,14 @@ namespace Configs {
             if (ParseDiag::Active() && !AcceptOptional("mux." + key, Validation::Int(text, -1, kXrayMuxMaxCount), text)) return;
             target = value;
         }
+
+        // Xray refuses a negative count in settings.multiplex.
+        int readMultiplexCount(const QJsonObject& object, const QString& key) {
+            const auto value = object.value(key).toInt();
+            const auto text = QString::number(value);
+            if (ParseDiag::Active() && !AcceptOptional("settings.multiplex." + key, Validation::Int(text, 0, kXrayMuxMaxCount), text)) return 0;
+            return value;
+        }
     }
 
     // Every On profile used to store the then built-in xudpConcurrency 16; alone it is no setting of its own.
@@ -59,6 +67,25 @@ namespace Configs {
         }
         dropLegacyXudpDefault();
         return true;
+    }
+
+    void xrayMultiplex::ParseFromMultiplex(const QJsonObject &object) {
+        XrayMuxSettings settings;
+        const int tcp = readMultiplexCount(object, "concurrency");
+        settings.concurrency = tcp > 0 ? tcp : -1;
+        settings.xudp_concurrency = readMultiplexCount(object, "xudpConcurrency");
+        settings.max_connections = readMultiplexCount(object, "maxConnections");
+        if (object.contains("xudpProxyUDP443")) {
+            const auto value = object["xudpProxyUDP443"].toString();
+            if (!ParseDiag::Active() || AcceptOptional("settings.multiplex.xudpProxyUDP443", Checks::XrayXudpProxyUDP443(value), value)) {
+                if (!value.isEmpty()) settings.xudp_proxy_udp443 = value;
+            }
+        }
+        useDefault = false;
+        enabled = tcp > 0 || settings.xudp_concurrency > 0;
+        // Every field is set, so neither the preset nor the legacy xudp default can fill one in.
+        if (enabled) SetCustomSettings(settings);
+        else ClearOwnSettings();
     }
 
     bool xrayMultiplex::ParseFromClash(const clash::Proxies& object) {
@@ -169,11 +196,14 @@ namespace Configs {
     }
 
     QJsonObject XrayMuxSettings::Build() const {
+        // In settings.multiplex 0 turns a pool off and UDP without a pool rides the TCP one; UDP kept out of a TCP mux gets a connection per flow.
+        const int tcp = concurrency < 0 ? 0 : concurrency == 0 ? 8 : concurrency;
+        const int udp = xudp_concurrency >= 0 ? xudp_concurrency : tcp > 0 ? 1 : 0;
+        if (tcp == 0 && udp == 0) return {};
         QJsonObject object;
-        object["enabled"] = true;
-        if (concurrency != 0) object["concurrency"] = concurrency;
+        if (tcp > 0) object["concurrency"] = tcp;
+        if (udp > 0) object["xudpConcurrency"] = udp;
         if (max_connections > 0) object["maxConnections"] = max_connections;
-        if (xudp_concurrency != 0) object["xudpConcurrency"] = xudp_concurrency;
         if (!xudp_proxy_udp443.isEmpty()) object["xudpProxyUDP443"] = xudp_proxy_udp443;
         return object;
     }

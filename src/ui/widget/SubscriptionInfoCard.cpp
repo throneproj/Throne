@@ -560,6 +560,9 @@ void SubscriptionInfoCard::updateData() {
         setStyleProperty(m_progressBar, "level", sub.isExpired() || (sub.total > 0 && pct >= 90) ? QStringLiteral("danger") : QStringLiteral("ok"));
         const QString usage = QuotaUsage(sub.used(), sub.total);
         m_quotaLabel->setText(sub.total > 0 ? QStringLiteral("%1 · %2%").arg(usage, QString::number(pct)) : usage);
+        const QString reset = sub.refill > 0 ? Qt::convertFromPlainText(tr("Traffic resets on %1").arg(DisplayTime(sub.refill, QLocale::ShortFormat))) : QString();
+        m_progressBar->setToolTip(reset);
+        m_quotaLabel->setToolTip(reset);
     }
 
     if (sub.expire > 0) {
@@ -643,6 +646,8 @@ void SubscriptionInfoCard::showDetails() {
         else
             addRow(tr("Expires"), QStringLiteral("%1 (%2)").arg(when, expiryText(sub.expire)), expiryUrgent(sub.expire));
     }
+    if (sub.refill > 0)
+        addRow(tr("Traffic resets"), DisplayTime(sub.refill, QLocale::ShortFormat));
     if (group->sub_last_update > 0)
         addRow(tr("Last updated"), DisplayTime(group->sub_last_update, QLocale::ShortFormat));
     if (const auto plan = Subscription::ResolveAutoUpdate(*group); plan.interval > 0) {

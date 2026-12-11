@@ -71,6 +71,18 @@ struct WgReserved {
     std::string text;
 };
 
+struct echOpts {
+    MyBool enable;
+    std::string config;
+    std::string query_server_name;
+};
+
+struct brutalOpts {
+    MyBool enabled;
+    std::string up;
+    std::string down;
+};
+
 struct smuxOpts {
     MyBool enabled;
     MyInt max_connections;
@@ -78,10 +90,14 @@ struct smuxOpts {
     MyInt min_streams;
     MyBool padding;
     std::string protocol;
+    MyBool only_tcp;
+    std::optional<brutalOpts> brutal_opts;
 };
 
 struct grpcOpts {
     std::string grpc_service_name;
+    std::string grpc_user_agent;
+    MyInt ping_interval;
 };
 
 struct httpOpts {
@@ -101,11 +117,13 @@ struct wsOpts {
     MyInt max_early_data;
     std::string path;
     MyBool v2ray_http_upgrade;
+    MyBool v2ray_http_upgrade_fast_open;
 };
 
 struct realityOpts {
     std::string public_key;
     std::string short_id;
+    MyBool support_x25519mlkem768;
 };
 
 struct xhttpReuseSettings {
@@ -131,7 +149,16 @@ struct xhttpDownloadSettings {
     std::optional<std::string> client_fingerprint;
     // The certificate pin.
     std::optional<std::string> fingerprint;
+    std::optional<std::string> certificate;
+    std::optional<std::string> private_key;
+    std::optional<MyBool> skip_cert_verify;
+    std::optional<std::string> name_cert_verify;
+    std::optional<echOpts> ech_opts;
     std::optional<realityOpts> reality_opts;
+    // As on Proxies.
+    bool has_shadow_tls_opts = false;
+    bool has_restls_opts = false;
+    bool has_jls_opts = false;
     MyBool x_padding_obfs_mode;
     std::string x_padding_key;
     std::string x_padding_header;
@@ -181,6 +208,52 @@ struct v2rayPlugin {
     std::string path;
     // Unset means mihomo's default, on.
     std::optional<MyBool> mux;
+    TextMap headers;
+    MyBool skip_cert_verify;
+    std::string fingerprint;
+    std::string certificate;
+    std::string private_key;
+    std::string name_cert_verify;
+    std::optional<echOpts> ech_opts;
+    MyBool v2ray_http_upgrade;
+    MyBool v2ray_http_upgrade_fast_open;
+};
+
+struct shadowTlsPlugin {
+    std::string host;
+    std::string password;
+    // mihomo's default.
+    MyInt version{2};
+    // Unset means mihomo's default, h2 and http/1.1.
+    std::optional<TextList> alpn;
+    MyBool skip_cert_verify;
+    std::string fingerprint;
+    std::string certificate;
+    std::string private_key;
+    std::string name_cert_verify;
+};
+
+// trojan-go's Shadowsocks layer inside the Trojan stream.
+struct trojanSSOpts {
+    MyBool enabled;
+    std::string method;
+    std::string password;
+};
+
+// The TLS fields are for server-url.
+struct realmOpts {
+    MyBool enable;
+    std::string server_url;
+    std::string token;
+    std::string realm_id;
+    TextList stun_servers;
+    std::string sni;
+    MyBool skip_cert_verify;
+    std::string name_cert_verify;
+    std::string fingerprint;
+    std::string certificate;
+    std::string private_key;
+    TextList alpn;
 };
 
 struct wgPeer {
@@ -196,6 +269,7 @@ struct wgPeer {
 
 // Numbers are kept as text so the WireGuard parser can validate them like its link counterparts.
 struct wgAmneziaOpts {
+    std::string version;
     std::string jc;
     std::string jmin;
     std::string jmax;
@@ -212,6 +286,11 @@ struct wgAmneziaOpts {
     std::string i3;
     std::string i4;
     std::string i5;
+    // AmneziaWG 1.5 only.
+    std::string j1;
+    std::string j2;
+    std::string j3;
+    std::string itime;
     std::string header_protection_key;
     std::string content_padding_addition;
     std::string rekey_after_time;
@@ -232,6 +311,9 @@ struct Proxies {
     std::string uuid;
     MyInt alterId;
     MyBool udp;
+    // Set when udp holds a valid value. mihomo's default, off, passes the proxy's UDP on to later rules, which sing-box
+    // cannot do, so only an explicit false turns UDP off.
+    bool has_udp = false;
     MyBool tls;
     MyBool skip_cert_verify;
     std::string servername;
@@ -264,6 +346,7 @@ struct Proxies {
     MyBool xudp;
     realityOpts reality_opts;
     std::string auth_str;
+    // The *1 members read only their exact underscore spelling, which the members they back also match.
     std::string auth_str1;
     MyBool disable_mtu_discovery;
     std::string down;
@@ -320,15 +403,93 @@ struct Proxies {
     MyInt version;
     // Qualified: the plain `obfs` member above shadows the struct name here.
     clash::obfs obfs_opts;
+    // Decoded when plugin is shadow-tls.
+    shadowTlsPlugin shadow_tls_plugin;
+    std::string interface_name;
+    MyInt routing_mark;
+    std::string ip_version;
+    // The mTLS client certificate; its key is private_key.
+    std::string certificate;
+    std::string name_cert_verify;
+    std::optional<echOpts> ech_opts;
+    // Set when mihomo wraps TLS in these (a field that turns them on is set), or cannot decode them.
+    bool has_shadow_tls_opts = false;
+    bool has_restls_opts = false;
+    bool has_jls_opts = false;
+    bool has_tlsmirror_opts = false;
+    MyBool packet_addr;
+    trojanSSOpts ss_opts;
+    std::string obfs_protocol;
+    MyInt up_speed;
+    MyInt down_speed;
+    // Hysteria v1's base64 auth; OpenVPN's digest.
+    std::string auth;
+    MyInt obfs_min_packet_size;
+    MyInt obfs_max_packet_size;
+    MyInt cwnd;
+    std::string bbr_profile;
+    MyInt udp_mtu;
+    MyInt handshake_timeout;
+    std::optional<realmOpts> realm_opts;
+    // Bytes, as text: mihomo reads them as uint64.
+    std::string initial_stream_receive_window;
+    std::string max_stream_receive_window;
+    std::string initial_connection_receive_window;
+    std::string max_connection_receive_window;
+    // TUIC v4's.
+    std::string token;
+    MyInt request_timeout;
+    MyInt max_udp_relay_packet_size;
+    MyInt max_open_streams;
+    MyInt udp_over_stream_version;
+    std::string client_metadata;
+    std::string handshake_mode;
+    std::string mode;
+    MyBool reuse;
+    std::string uri;
+    MyBool health_check;
+    MyBool quic;
+    std::string proto;
+    std::string dev;
+    TextList data_ciphers;
+    std::string data_ciphers_fallback;
+    std::string comp_lzo;
+    std::string ca;
+    std::string cert;
+    std::string key;
+    std::string tls_auth;
+    std::string key_direction;
+    std::string tls_crypt;
+    std::string tls_crypt_v2;
+    MyInt ping;
+    MyInt ping_restart;
+    std::string hostname;
+    std::string auth_key;
+    std::string control_url;
+    MyBool ephemeral;
+    // Unset keeps tailscale's default.
+    std::optional<MyBool> accept_routes;
+    std::string exit_node;
+    std::optional<MyBool> exit_node_allow_lan_access;
+};
+
+// An entry of the top-level proxy-providers mapping, named by its key.
+struct proxyProvider {
+    std::string name;
+    std::string type;
+    std::string url;
 };
 
 struct Clash {
     std::vector<Proxies> proxies;
+    std::vector<proxyProvider> proxy_providers;
 };
 
 void from_node(const fkyaml::node& node, MyBool& b);
 void from_node(const fkyaml::node& node, MyInt& i);
 void from_node(const fkyaml::node& node, WgReserved& w);
+void from_node(const fkyaml::node& node, echOpts& opts);
+void from_node(const fkyaml::node& node, brutalOpts& opts);
 void from_node(const fkyaml::node& node, smuxOpts& opts);
 void from_node(const fkyaml::node& node, grpcOpts& opts);
 void from_node(const fkyaml::node& node, xhttpReuseSettings& opts);
@@ -340,9 +501,21 @@ void from_node(const fkyaml::node& node, wsOpts& opts);
 void from_node(const fkyaml::node& node, realityOpts& opts);
 void from_node(const fkyaml::node& node, obfs& opts);
 void from_node(const fkyaml::node& node, v2rayPlugin& opts);
+void from_node(const fkyaml::node& node, shadowTlsPlugin& opts);
+void from_node(const fkyaml::node& node, trojanSSOpts& opts);
+void from_node(const fkyaml::node& node, realmOpts& opts);
 void from_node(const fkyaml::node& node, wgPeer& peer);
 void from_node(const fkyaml::node& node, wgAmneziaOpts& opts);
 void from_node(const fkyaml::node& node, Proxies& p);
 void from_node(const fkyaml::node& node, Clash& c);
+
+// The value of the top-level proxy-providers key.
+std::vector<proxyProvider> ReadProxyProviders(const fkyaml::node& providers);
+
+// A proxies entry's name as Proxies::name reads it; empty when there is none.
+std::string ProxyName(const fkyaml::node& node);
+
+// mihomo runs these in place of the entry's TLS handshake (Trojan-Go's ss-opts inside it); reports the first one set.
+bool ReportTlsWrapper(const Proxies& p, const char* protocol);
 
 } // namespace clash

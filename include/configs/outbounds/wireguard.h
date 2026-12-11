@@ -5,7 +5,7 @@ namespace Configs
 {
     // Shared by the WireGuard editors (widget text) and wireguard::Validate (bean fields).
     namespace Checks {
-        // Three bytes separated by ',' or '-', as the editor and links write them.
+        // Three bytes separated by ',', '-', ';' or spaces, optionally in brackets, as the editor, links and WARP generators write them.
         QString WireguardReserved(const QString &text, QList<int> *bytes = nullptr);
         // Seconds, or an AmneziaWG range such as 22-30.
         QString WireguardKeepalive(const QString &text);
@@ -113,7 +113,6 @@ namespace Configs
         private:
         QJsonObject AmneziaToJson();
         void AmneziaFromJson(const QJsonObject& object);
-        static QString AmneziaRangeFromJson(const QJsonValue& value);
     };
 }
 

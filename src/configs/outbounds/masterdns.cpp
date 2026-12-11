@@ -19,9 +19,9 @@ namespace Configs {
     namespace {
         constexpr qsizetype kMasterDnsMaxLinkSize = 64 * 1024;
         constexpr int kMasterDnsMaxSetupDuplication = 12;
-        // RESOLVER_BALANCING_STRATEGY ids: 0 and 2 are both round robin.
+        // RESOLVER_BALANCING_STRATEGY ids: 0 and 2 are both round robin; 9, common score ranking, has no core counterpart and takes its default.
         const QStringList kMasterDnsBalancingIds = {"round_robin", "random", "round_robin", "least_loss", "lowest_latency", "hybrid",
-                                                    "loss_then_latency", "least_loss_top_random", "least_loss_top_round_robin"};
+                                                    "loss_then_latency", "least_loss_top_random", "least_loss_top_round_robin", "least_loss"};
 
         Validation::DurationRule masterDnsPositiveDuration()
         {

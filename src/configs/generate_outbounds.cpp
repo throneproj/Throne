@@ -318,25 +318,16 @@ namespace Configs {
         }
 
         // The group already holds warp-bypass, so the exit itself is emitted here as "proxy" and points at it.
-        void buildExitInFrontOfSelector(BuildContext &ctx)
+        // A one-hop chain, so the exit gets a hop's domain_resolver and TLS engine; its traffic is already the group's.
+        void buildExitInFrontOfSelector(BuildContext &ctx, bool headsResolveViaDns)
         {
-            QString refusal;
-            const auto exitEnt = exitProfile(&refusal);
-            if (exitEnt == nullptr)
-            {
-                ctx.error += refusal;
-                return;
-            }
-            auto [exitObject, exitBuildError] = exitEnt->outbound->Build();
-            if (!exitBuildError.isEmpty())
-            {
-                ctx.error += exitBuildError;
-                return;
-            }
-            exitObject["tag"] = tags::proxy;
-            exitObject["detour"] = tags::warpBypass;
-            if (exitEnt->outbound->IsEndpoint()) ctx.endpoints.append(exitObject);
-            else ctx.outbounds.append(exitObject);
+            absorbChain(ctx, buildOutboundChain(ctx, {
+                .hopIDs = {warpProfileID},
+                .prefix = tags::mainChainPrefix,
+                .includeProxy = true,
+                .tailDetour = tags::warpBypass,
+                .tailResolvesViaDns = headsResolveViaDns,
+            }));
         }
 
         // The hops above the selector are built once and every member detours into them; the hops below detour into the group.
@@ -438,11 +429,13 @@ namespace Configs {
             if (selector && !groupWrapsSelector)
             {
                 // With an exit in front every member sits behind the single "proxy"-tagged exit outbound, so the group takes warp-bypass.
-                buildAutoSelectorGroup(ctx, ctx.ent, {.groupTag = warpWrap ? tags::warpBypass : tags::proxy, .warpWrap = warpWrap});
+                bool headsResolveViaDns = false;
+                buildAutoSelectorGroup(ctx, ctx.ent, {.groupTag = warpWrap ? tags::warpBypass : tags::proxy, .warpWrap = warpWrap,
+                                                      .headsResolveViaDns = &headsResolveViaDns});
                 if (!ctx.error.isEmpty()) return;
                 if (warpWrap)
                 {
-                    buildExitInFrontOfSelector(ctx);
+                    buildExitInFrontOfSelector(ctx, headsResolveViaDns);
                     if (!ctx.error.isEmpty()) return;
                 }
             }

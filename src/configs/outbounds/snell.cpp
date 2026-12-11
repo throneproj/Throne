@@ -11,10 +11,10 @@
 
 namespace Configs {
     namespace {
-        // The core registers a v4 and a v6 client only; no outbound exists for v1-v3 / v5.
+        // The core registers a v4 and a v6 client only; v1-v3 have no outbound.
         bool supportedVersion(int version) {
-            if (version == 4 || version == 6) return true;
-            ParseDiag::Error("version", QCoreApplication::translate("Validation", "Only Snell versions 4 and 6 are supported."), QString::number(version));
+            if (version >= 4 && version <= 6) return true;
+            ParseDiag::Error("version", QCoreApplication::translate("Validation", "Only Snell versions 4, 5 and 6 are supported."), QString::number(version));
             return false;
         }
 
@@ -45,6 +45,11 @@ namespace Configs {
             const auto bytes = userkey.toUtf8().size();
             if (bytes <= 255) return {};
             return QCoreApplication::translate("Validation", "Must be at most 255 bytes; this one is %1 bytes.").arg(bytes);
+        }
+
+        QString SnellModeWarning(const QString &mode) {
+            if (mode != "unsafe-raw") return {};
+            return QCoreApplication::translate("Validation", "unsafe-raw does not encrypt traffic; anyone on the path can read or change it.");
         }
     }
 
@@ -115,6 +120,13 @@ namespace Configs {
         obfs_mode = snellImportObfsMode(QString::fromStdString(object.obfs_opts.mode));
         if (!supportedObfsMode(obfs_mode)) return false;
         obfs_host = QString::fromStdString(object.obfs_opts.host);
+        // mihomo refuses a mode on other versions rather than ignoring it.
+        mode = QString::fromStdString(object.mode).trimmed();
+        if (!mode.isEmpty() && version != 6) {
+            ParseDiag::Error("mode", QCoreApplication::translate("Validation", "The mode is used only by Snell v6; set the version to 6 or remove the mode."), mode);
+            return false;
+        }
+        reuse = object.reuse;
         if (!object.udp) network = "tcp";
         return true;
     }
@@ -173,7 +185,7 @@ namespace Configs {
         const auto base = outbound::Build();
         if (!base.error.isEmpty()) return {{}, base.error};
         mergeJsonObjects(object, base.object);
-        object["version"] = version;
+        object["version"] = version == 5 ? 4 : version;
         if (!psk.isEmpty()) object["psk"] = psk;
         if (!userkey.isEmpty()) object["userkey"] = userkey;
         if (reuse) object["reuse"] = true;
@@ -216,6 +228,7 @@ namespace Configs {
 
     SecurityInfo snell::GetSecurity()
     {
+        if (version == 6 && mode == "unsafe-raw") return {QObject::tr("Raw"), {}, SecurityLevel::None};
         return {QObject::tr("Encrypted"), {}, SecurityLevel::Secure};
     }
 }

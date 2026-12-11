@@ -2,6 +2,7 @@
 
 #include "include/global/Utils.hpp"
 
+#include <QPushButton>
 #include <QCoreApplication>
 #include <QMessageBox>
 #include <QPointer>
@@ -46,6 +47,10 @@ namespace Subscription {
             }
             if (!example.isEmpty() && !group.examples.contains(example)) group.examples << example;
         }
+        for (const auto &subscription : report.subscriptions) {
+            const auto known = std::any_of(linked.cbegin(), linked.cend(), [&](const LinkedSubscription &item) { return item.url == subscription.url; });
+            if (!known) linked << subscription;
+        }
     }
 
     void ImportReport::addFatal(const QString &reason) {
@@ -55,6 +60,10 @@ namespace Subscription {
 
     void ImportReport::setImported(int count) {
         importedCount = count;
+    }
+
+    void ImportReport::addAction(const QString &label, std::function<void()> run) {
+        actionList.append(Action{label, std::move(run)});
     }
 
     bool ImportReport::hasProblems() const {
@@ -127,11 +136,27 @@ namespace Subscription {
             if (!details.isEmpty()) text += "\n\n" + QCoreApplication::translate("Validation", "See the details below.");
             const auto icon = report.imported() == 0 || report.hasErrors() ? QMessageBox::Warning : QMessageBox::Information;
 
+            // The details toggle is an ActionRole button too, so the report's own buttons carry a marker.
+            static constexpr auto kActionProperty = "importReportAction";
+            const auto setActions = [&report](QMessageBox *target) {
+                for (auto *button : target->buttons()) {
+                    if (!button->property(kActionProperty).toBool()) continue;
+                    target->removeButton(button);
+                    button->deleteLater();
+                }
+                for (const auto &action : report.actions()) {
+                    auto *button = target->addButton(action.label, QMessageBox::ActionRole);
+                    button->setProperty(kActionProperty, true);
+                    QObject::connect(button, &QAbstractButton::clicked, QCoreApplication::instance(), action.run);
+                }
+            };
+
             auto &box = boxes[title];
             if (box) {
                 box->setIcon(icon);
                 box->setText(text);
                 box->setDetailedText(details);
+                setActions(box);
                 box->raise();
                 return;
             }
@@ -141,6 +166,9 @@ namespace Subscription {
             // Profile names and server messages are foreign text: AutoText would render a tag-like one as HTML.
             box->setTextFormat(Qt::PlainText);
             box->setDetailedText(details);
+            setActions(box);
+            // With an action button Qt finds no escape button, and Esc and the title bar's close stop working.
+            box->setEscapeButton(QMessageBox::Ok);
             box->setAttribute(Qt::WA_DeleteOnClose);
             box->setWindowModality(Qt::NonModal);
             box->show();

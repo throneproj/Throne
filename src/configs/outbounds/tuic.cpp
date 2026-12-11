@@ -110,6 +110,14 @@ namespace Configs {
         tls->ParseFromClash(object);
         tls->enabled = true;
         tls->disable_sni = object.disable_sni;
+        // mihomo offers h3 when alpn is unset, which TUIC servers expect.
+        if (tls->alpn.isEmpty()) tls->alpn = QStringList{"h3"};
+        // mihomo runs recv-window-conn as the stream window and recv-window as the connection one.
+        const int streamWindow = object.recv_window_conn > 0 ? object.recv_window_conn : object.recv_window_conn1;
+        const int connectionWindow = object.recv_window > 0 ? object.recv_window : object.recv_window1;
+        if (streamWindow > 0) quic->stream_receive_window = QString::number(streamWindow);
+        if (connectionWindow > 0) quic->connection_receive_window = QString::number(connectionWindow);
+        if (object.disable_mtu_discovery) quic->savePathMtuState(1);
         return true;
     }
 

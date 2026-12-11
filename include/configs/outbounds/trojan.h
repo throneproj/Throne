@@ -10,6 +10,7 @@ namespace Configs
     {
         public:
         QString password;
+        QString network;
         std::shared_ptr<TLS> tls = std::make_shared<TLS>();
         std::shared_ptr<Multiplex> multiplex = std::make_shared<Multiplex>();
         std::shared_ptr<Transport> transport = std::make_shared<Transport>();

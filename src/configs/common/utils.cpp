@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QHostAddress>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
 
 #include "include/configs/common/xrayStreamSetting.h"
@@ -313,12 +314,107 @@ namespace Configs
                           || (!encryption.isEmpty() && encryption != "none")
                           || !query.queryItemValue("extra", QUrl::FullyDecoded).isEmpty()
                           // sing-box REALITY cannot verify the ML-DSA-65 signature
-                          || (traits.reality && !query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty());
+                          || (traits.reality && !query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty())
+                          // sing-box's gRPC escapes a custom path (a service name starting with '/'), which Xray dials
+                          || (traits.transport == "grpc" && query.queryItemValue("serviceName", QUrl::FullyDecoded).startsWith('/'));
         // sing-box's http transport speaks the raw HTTP header only in plaintext; TLS (which a bare sni also enables) turns it into h2
         traits.rawHttpOverTls = (traits.transport.isEmpty() || traits.transport == "raw")
                                 && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http"
                                 && linkEnablesTls(query);
         return useXrayVless(traits);
+    }
+
+    namespace {
+        enum class XrayMaskEffect { None, Dropped, Needed, Unknown };
+
+        // Xray's tcpmaskLoader and udpmaskLoader (infra/conf/transport_finalmask.go).
+        XrayMaskEffect xrayLinkMaskEffect(const QString& type, bool udp)
+        {
+            // filter screens inbound sources, so a client never applies it.
+            if (type == "filter") return XrayMaskEffect::None;
+            // The server accepts the connection without these.
+            static const QStringList droppedTcp = {"fragment"};
+            static const QStringList droppedUdp = {"noise", "udphop"};
+            static const QStringList neededTcp = {"header-custom", "proxy-protocol", "sudoku", "xmc"};
+            static const QStringList neededUdp = {"header-custom", "mkcp-legacy", "salamander", "sudoku", "xdns", "xicmp", "realm"};
+            if ((udp ? droppedUdp : droppedTcp).contains(type)) return XrayMaskEffect::Dropped;
+            if ((udp ? neededUdp : neededTcp).contains(type)) return XrayMaskEffect::Needed;
+            return XrayMaskEffect::Unknown;
+        }
+    }
+
+    bool ReportXrayOnlyLinkKeys(const QUrlQuery& query, XrayOnlyLinkLayer layer, const QStringList& handled, QJsonObject* parsed)
+    {
+        bool usable = true;
+        const QString key = query.hasQueryItem("fm") ? QStringLiteral("fm") : QStringLiteral("finalmask");
+        QJsonObject finalmask;
+        if (query.hasQueryItem(key)) {
+            // Mask values are mostly base64 and hex, where a bare '+' is more likely literal than a space.
+            QJsonParseError err;
+            QJsonDocument doc;
+            for (const auto& text : queryValueDecodings(query, key, false)) {
+                doc = QJsonDocument::fromJson(text.toUtf8(), &err);
+                if (err.error == QJsonParseError::NoError) break;
+            }
+            if (err.error != QJsonParseError::NoError) {
+                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value is not valid JSON (%1), so it was ignored.").arg(err.errorString()));
+            } else if (!doc.isObject()) {
+                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value must be a JSON object, so it was ignored."));
+            } else {
+                finalmask = doc.object();
+                UpgradeXrayFinalmask(finalmask);
+            }
+        }
+        if (parsed != nullptr) *parsed = finalmask;
+
+        // Xray leaves the other layer's masks unused on this traffic, so they are not reported.
+        const bool udp = layer != XrayOnlyLinkLayer::Tcp;
+        const QString layerKey = udp ? QStringLiteral("udp") : QStringLiteral("tcp");
+        const auto masks = finalmask.value(layerKey);
+        if (!masks.isUndefined() && !masks.isNull() && !masks.isArray()) {
+            ParseDiag::Warn(key + "." + layerKey, QCoreApplication::translate("Validation", "This finalmask layer must be a list of masks, so it was ignored."));
+        }
+        const auto list = masks.toArray();
+        for (qsizetype i = 0; i < list.size(); ++i) {
+            const auto field = QStringLiteral("%1.%2[%3]").arg(key, layerKey).arg(i);
+            const auto type = list.at(i).toObject().value("type");
+            if (!type.isString()) {
+                ParseDiag::Warn(field, QCoreApplication::translate("Validation", "This finalmask entry has no mask type, so it was ignored."));
+                continue;
+            }
+            const auto name = type.toString();
+            if (handled.contains(name)) continue;
+            switch (xrayLinkMaskEffect(name, udp)) {
+            case XrayMaskEffect::None: break;
+            case XrayMaskEffect::Dropped:
+                ParseDiag::Warn(field, QCoreApplication::translate("Validation", "sing-box does not run this Xray mask, so it was dropped; the server accepts the connection without it."), name);
+                break;
+            case XrayMaskEffect::Needed:
+                ParseDiag::Error(field, QCoreApplication::translate("Validation", "sing-box cannot run this Xray mask, and the server needs it. Import the server's Xray configuration instead."), name);
+                usable = false;
+                break;
+            case XrayMaskEffect::Unknown:
+                ParseDiag::Error(field, QCoreApplication::translate("Validation", "Unknown Xray mask, which the server may need. Import the server's Xray configuration instead."), name);
+                usable = false;
+                break;
+            }
+        }
+
+        // Go's encoding/json matches quicParams in any letter case.
+        if (layer == XrayOnlyLinkLayer::Quic && !handled.contains("quicParams")) {
+            for (auto it = finalmask.constBegin(); it != finalmask.constEnd(); ++it) {
+                if (it.key().compare(QLatin1String("quicParams"), Qt::CaseInsensitive) != 0 || it.value().isNull()) continue;
+                ParseDiag::Warn(key + ".quicParams", QCoreApplication::translate("Validation", "sing-box does not read Xray's QUIC settings, so they were dropped."));
+                break;
+            }
+        }
+
+        if (!handled.contains("vcn")) {
+            if (const auto names = query.queryItemValue("vcn", QUrl::FullyDecoded).trimmed(); !names.isEmpty()) {
+                ParseDiag::Warn("vcn", QCoreApplication::translate("Validation", "sing-box cannot check the certificate against these names, so it checks it against the server name instead."), names);
+            }
+        }
+        return usable;
     }
 
     QString toAceHost(const QString& host)

@@ -6,6 +6,9 @@ EditShadowSocks::EditShadowSocks(QWidget *parent) : QWidget(parent),
                                                     ui(new Ui::EditShadowSocks) {
     ui->setupUi(this);
     ui->method->addItems(Configs::shadowsocksMethods);
+    connect(ui->uot, &QCheckBox::toggled, this, [this] {
+        if (editor_state_changed) editor_state_changed();
+    });
 }
 
 EditShadowSocks::~EditShadowSocks() {
@@ -24,8 +27,7 @@ void EditShadowSocks::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->uot->setChecked(outbound->uot);
     ui->password->setText(outbound->password);
     // Older entries may hold the obfs-local plugin under its simple-obfs or Clash name.
-    const QString plugin = outbound->plugin.trimmed();
-    ui->plugin->setCurrentText(plugin == "simple-obfs" || plugin == "obfs" ? QStringLiteral("obfs-local") : plugin);
+    ui->plugin->setCurrentText(Configs::ShadowsocksPluginName(outbound->plugin));
     ui->plugin_opts->setText(outbound->plugin_opts);
 }
 
@@ -39,6 +41,10 @@ bool EditShadowSocks::onEnd() {
     outbound->plugin_opts = ui->plugin_opts->text().trimmed();
 
     return true;
+}
+
+bool EditShadowSocks::blocksMultiplex() {
+    return ui->uot->isChecked();
 }
 
 void EditShadowSocks::bindValidation(Validation::Form &form) {

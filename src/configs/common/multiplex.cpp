@@ -2,10 +2,34 @@
 #include "include/configs/common/utils.h"
 
 #include <QCoreApplication>
+#include <QRegularExpression>
+
+#include <algorithm>
+#include <climits>
+#include <cmath>
 
 #include "include/configs/ParseDiagnostics.h"
 
 namespace Configs {
+    namespace {
+        // mihomo StringToBps: a bare integer is Mbps, else "<n> [K|M|G|T]bps" in bits or "...Bps" in bytes. 0 when missing or unreadable.
+        int clashBrutalMbps(const QString& field, const std::string& raw)
+        {
+            auto text = QString::fromStdString(raw).trimmed();
+            if (text.isEmpty()) return 0;
+            bool bare = false;
+            if (const auto mbps = text.toLongLong(&bare); bare) text = QString::number(mbps) + " Mbps";
+            static const QRegularExpression rate(QStringLiteral("^(\\d+)\\s*([KMGT]?)([Bb])ps$"));
+            const auto match = rate.match(text);
+            if (!AcceptOptional(field, match.hasMatch() ? QString() : QCoreApplication::translate("Validation", "Not a speed such as 100 Mbps."), QString::fromStdString(raw))) return 0;
+            const auto prefix = match.captured(2);
+            auto mbps = match.captured(1).toDouble() * (prefix == "K" ? 1e-3 : prefix == "M" ? 1 : prefix == "G" ? 1e3 : prefix == "T" ? 1e6 : 1e-6);
+            if (match.captured(3) == "B") mbps *= 8;
+            if (mbps <= 0) return 0;
+            return static_cast<int>(std::clamp(std::round(mbps), 1.0, static_cast<double>(INT_MAX)));
+        }
+    }
+
     bool TcpBrutal::ParseFromLink(const QString& link)
     {
         auto url = QUrl(link);
@@ -104,6 +128,16 @@ namespace Configs {
             min_streams = object.smux.min_streams;
         }
         padding = object.smux.padding;
+        if (!enabled) return true;
+        if (const auto& opts = object.smux.brutal_opts; opts && opts->enabled) {
+            brutal->enabled = true;
+            brutal->up_mbps = clashBrutalMbps("smux.brutal-opts.up", opts->up);
+            brutal->down_mbps = clashBrutalMbps("smux.brutal-opts.down", opts->down);
+        }
+        // Only an explicit udp: false turns UDP off, and the shadowsocks import never does.
+        if (object.smux.only_tcp && (object.udp || !object.has_udp || object.type == "ss")) {
+            ParseDiag::Warn("smux.only-tcp", QCoreApplication::translate("Validation", "sing-box has no TCP-only multiplex, so UDP goes through the multiplex too instead of the protocol's own UDP."));
+        }
         return true;
     }
     QString Multiplex::ExportToLink()

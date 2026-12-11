@@ -12,6 +12,8 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <tuple>
+#include <utility>
 
 namespace Configs {
     namespace {
@@ -115,6 +117,69 @@ namespace Configs {
                 quic.stream_receive_window = bytes;
             }
             if (disableMtuDiscovery) quic.savePathMtuState(1);
+        }
+
+        // The official client's STUN servers, for a realm link without stun=.
+        const QStringList kHysteriaRealmStunServers = {"stun.nextcloud.com:3478", "stun.sip.us:3478", "global.stun.twilio.com:3478"};
+
+        // Go's encoding/json falls back to a key in another letter case.
+        QJsonValue hysteriaJsonField(const QJsonObject &object, const QString &key) {
+            if (const auto it = object.constFind(key); it != object.constEnd()) return it.value();
+            for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
+                if (it.key().compare(key, Qt::CaseInsensitive) == 0) return it.value();
+            }
+            return QJsonValue(QJsonValue::Undefined);
+        }
+
+        // Xray's Int32Range: a number, or "a-b" in either order; unset is 0-0.
+        std::optional<std::pair<int, int>> hysteriaXrayRange(const QJsonValue &value) {
+            if (value.isUndefined() || value.isNull()) return std::pair{0, 0};
+            if (value.isDouble()) {
+                const double number = value.toDouble();
+                if (number != std::trunc(number) || std::abs(number) > std::numeric_limits<int>::max()) return std::nullopt;
+                return std::pair{int(number), int(number)};
+            }
+            if (!value.isString()) return std::nullopt;
+            const auto text = value.toString().trimmed();
+            if (text.isEmpty()) return std::pair{0, 0};
+            static const QRegularExpression range(QStringLiteral("^(\\d{1,9})(?:-(\\d{1,9}))?$"));
+            const auto match = range.match(text);
+            if (!match.hasMatch()) return std::nullopt;
+            const int from = match.captured(1).toInt();
+            const int to = match.captured(2).isEmpty() ? from : match.captured(2).toInt();
+            return std::pair{std::min(from, to), std::max(from, to)};
+        }
+
+        // mihomo's splitHysteria2Ports, IPv6 hosts included: a port list in the address is cut out, leaving its first port for QUrl.
+        QString hysteriaCutPortList(const QString &link, QString &ports) {
+            const auto schemeEnd = link.indexOf(QStringLiteral("://"));
+            if (schemeEnd < 0) return link;
+            const qsizetype from = schemeEnd + 3;
+            qsizetype end = link.size();
+            for (qsizetype i = from; i < link.size(); ++i) {
+                const auto c = link.at(i);
+                if (c == u'/' || c == u'?' || c == u'#') {
+                    end = i;
+                    break;
+                }
+            }
+            qsizetype host = from;
+            if (const auto at = link.lastIndexOf(u'@', end - 1); at >= from) host = at + 1;
+            qsizetype colon = -1;
+            if (host < end && link.at(host) == u'[') {
+                if (const auto closing = link.indexOf(u']', host); closing > host && closing + 1 < end && link.at(closing + 1) == u':') colon = closing + 1;
+            } else if (const auto last = link.lastIndexOf(u':', end - 1); last >= host) {
+                colon = last;
+            }
+            if (colon < 0) return link;
+            const auto text = link.mid(colon + 1, end - colon - 1);
+            static const QRegularExpression separator(QStringLiteral("[,-]"));
+            const auto listed = text.indexOf(separator);
+            if (listed < 0) return link;
+            ports = text;
+            const auto first = text.left(listed).trimmed();
+            // QUrl would wrap an overlong port into range, so only a valid first port stays.
+            return link.left(colon) + (Validation::Port(first).isEmpty() ? QStringLiteral(":") + first : QString()) + link.mid(end);
         }
     }
 
@@ -317,23 +382,218 @@ namespace Configs {
         }
     }
 
+    // Xray's Bandwidth is bits per second with decimal units in any letter case; a bare number is Mbps, as Remnawave reads brutalUp for other clients.
+    static int hysteriaXrayBandwidth(const QString &field, const QJsonValue &value)
+    {
+        if (value.isDouble()) return hysteriaBandwidth(field, QString::number(value.toDouble(), 'g', 15));
+        return value.isString() ? hysteriaBandwidth(field, value.toString().toLower()) : 0;
+    }
+
+    // Xray's PortList: a number, or a comma list of ports and a-b ranges.
+    static QStringList hysteriaXrayPorts(const QJsonValue &value)
+    {
+        return portsToPorts(value.isDouble() ? QStringList{QString::number(value.toInteger())} : value.toString().split(u','));
+    }
+
+    // Xray's port hopping (the udphop mask, or quicParams.udpHop before Xray 26.9.9); the link's own ports and interval win.
+    static void hysteriaFinalmaskHops(hysteria &out, const QString &field, const QStringList &ports, const QJsonValue &interval, bool periodic)
+    {
+        if (out.server_ports.isEmpty()) out.server_ports = ports;
+        if (!periodic || !out.hop_interval.isEmpty()) return;
+        const auto range = hysteriaXrayRange(interval);
+        const auto text = interval.isDouble() ? QString::number(interval.toDouble()) : interval.toString();
+        if (!range) {
+            AcceptOptional(field + ".interval", QCoreApplication::translate("Validation", "Not a number of seconds such as 30, or a range such as 30-60."), text);
+        } else if (range->first < 5 && range->second > 0) {
+            // Xray refuses these as well.
+            AcceptOptional(field + ".interval", QCoreApplication::translate("Validation", "Port hopping needs at least 5s between hops, for example 30s."), text);
+        } else if (range->second > 0) {
+            out.hop_interval = QString::number(range->first) + u's';
+            if (range->second > range->first && out.hop_interval_max.isEmpty()) out.hop_interval_max = QString::number(range->second) + u's';
+        }
+    }
+
+    // Xray's salamander mask, which a packetSize turns into gecko; the link's own obfs keys win otherwise.
+    static void hysteriaFinalmaskSalamander(hysteria &out, const QString &field, const QJsonObject &settings)
+    {
+        const auto sizeValue = hysteriaJsonField(settings, "packetSize");
+        const auto sizeText = sizeValue.isDouble() ? QString::number(sizeValue.toDouble()) : sizeValue.toString();
+        auto size = hysteriaXrayRange(sizeValue);
+        if (!size) {
+            AcceptOptional(field + ".settings.packetSize", Validation::IntOrRange(sizeText, 1, 2048, Validation::Empty::Required), sizeText);
+            size = std::pair{0, 0};
+        }
+        const bool gecko = size->second > 0;
+        if (!out.ObfsActive()) {
+            out.obfs = hysteriaJsonField(settings, "password").toString();
+            out.obfs_type = gecko ? "gecko" : "salamander";
+        } else if (gecko && out.obfs_type == "salamander") {
+            ParseDiag::Warn(field, QCoreApplication::translate("Validation", "Its packetSize turns the link's salamander obfuscation into gecko, as Xray runs it."), sizeText);
+            out.obfs_type = "gecko";
+        }
+        if (gecko && out.obfs_type == "gecko" && out.min_packet_size == 0 && out.max_packet_size == 0) {
+            out.min_packet_size = size->first;
+            out.max_packet_size = size->second;
+        }
+    }
+
+    // Xray's quicParams; the link's own keys win.
+    static void hysteriaFinalmaskQuicParams(hysteria &out, const QString &at, const QJsonObject &params, bool hopMask)
+    {
+        if (const auto hop = hysteriaJsonField(params, "udpHop"); !hopMask && hop.isObject()) {
+            const auto ports = hysteriaXrayPorts(hysteriaJsonField(hop.toObject(), "ports"));
+            if (!ports.isEmpty()) hysteriaFinalmaskHops(out, at + ".udpHop", ports, hysteriaJsonField(hop.toObject(), "interval"), true);
+        }
+        auto congestion = hysteriaJsonField(params, "congestion").toString().trimmed().toLower();
+        if (!hysteriaKeep(at + ".congestion", congestion, Validation::Rules::OneOf({"brutal", "force-brutal", "bbr", "reno"}))) congestion.clear();
+        // The link's own upmbps already picks Brutal for clients that ignore finalmask.
+        if (congestion == QLatin1String("reno") && out.up_mbps == 0) {
+            ParseDiag::Warn(at + ".congestion", QCoreApplication::translate("Validation", "sing-box has no Reno congestion control, so BBR is used."), congestion);
+        }
+        // sing-box sends with Brutal whenever up is set, so BBR and Reno leave brutalUp out.
+        if (out.up_mbps == 0 && congestion != QLatin1String("bbr") && congestion != QLatin1String("reno")) {
+            out.up_mbps = hysteriaXrayBandwidth(at + ".brutalUp", hysteriaJsonField(params, "brutalUp"));
+        }
+        if (out.down_mbps == 0) out.down_mbps = hysteriaXrayBandwidth(at + ".brutalDown", hysteriaJsonField(params, "brutalDown"));
+        if (const auto profile = hysteriaJsonField(params, "bbrProfile").toString().trimmed().toLower();
+            out.bbr_profile.isEmpty() && !profile.isEmpty() && hysteriaKeep(at + ".bbrProfile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
+            out.bbr_profile = profile;
+        }
+        auto &quic = *out.quic;
+        const auto seconds = [&params](const char *key, QString &target) {
+            if (const auto value = hysteriaJsonField(params, key).toInteger(); value > 0 && target.isEmpty()) target = QString::number(value) + u's';
+        };
+        seconds("maxIdleTimeout", quic.idle_timeout);
+        seconds("keepAlivePeriod", quic.keep_alive_period);
+        // quic-go grows each window from init to max; sing-box runs one fixed size, so the maximum wins.
+        const auto window = [&params](const char *maxKey, const char *initKey, QString &target) {
+            auto bytes = hysteriaJsonField(params, maxKey).toInteger();
+            if (bytes <= 0) bytes = hysteriaJsonField(params, initKey).toInteger();
+            if (bytes > 0 && target.isEmpty()) target = QString::number(bytes);
+        };
+        window("maxStreamReceiveWindow", "initStreamReceiveWindow", quic.stream_receive_window);
+        window("maxConnectionReceiveWindow", "initConnectionReceiveWindow", quic.connection_receive_window);
+        if (hysteriaJsonField(params, "disablePathMTUDiscovery").toBool() && quic.getPathMtuState() == 0) quic.savePathMtuState(1);
+        if (hysteriaJsonField(params, "disableChromeParrot").toBool()) out.disable_chrome_parrot = true;
+    }
+
+    // Xray's finalmask on a hysteria2 link, which Remnawave and PasarGuard write next to the plain keys; ReportXrayOnlyLinkKeys reported the rest.
+    static void hysteriaApplyFinalmask(hysteria &out, const QString &key, const QJsonObject &finalmask)
+    {
+        bool salamander = false;
+        bool hopMask = false;
+        const auto masks = finalmask.value(QStringLiteral("udp")).toArray();
+        for (qsizetype i = 0; i < masks.size(); ++i) {
+            const auto mask = masks.at(i).toObject();
+            const auto type = mask.value(QStringLiteral("type")).toString();
+            const auto settings = mask.value(QStringLiteral("settings")).toObject();
+            const auto field = QStringLiteral("%1.udp[%2]").arg(key).arg(i);
+            if (type == QLatin1String("salamander")) {
+                // A second one would obfuscate twice.
+                if (salamander) {
+                    ParseDiag::Error(field, QCoreApplication::translate("Validation", "sing-box cannot run this Xray mask, and the server needs it. Import the server's Xray configuration instead."), type);
+                    continue;
+                }
+                salamander = true;
+                hysteriaFinalmaskSalamander(out, field, settings);
+            } else if (type == QLatin1String("udphop")) {
+                hopMask = true;
+                QStringList modes;
+                for (const auto &mode : hysteriaJsonField(settings, "mode").toString().split(u',')) modes << mode.trimmed().toLower();
+                const auto ports = hysteriaXrayPorts(hysteriaJsonField(settings, "remotePorts"));
+                // intervalLocal alone only renews the local socket.
+                if (ports.isEmpty() || !(modes.contains("intervalremote") || modes.contains("perconnremote"))) {
+                    ParseDiag::Warn(field, QCoreApplication::translate("Validation", "sing-box does not run this Xray mask, so it was dropped; the server accepts the connection without it."), type);
+                    continue;
+                }
+                hysteriaFinalmaskHops(out, field + ".settings", ports, hysteriaJsonField(settings, "interval"), modes.contains("intervalremote"));
+                if (const auto ips = hysteriaJsonField(settings, "remoteIPs").toArray(); !ips.isEmpty()) {
+                    QStringList addresses;
+                    for (const auto &ip : ips) addresses << ip.toString();
+                    ParseDiag::Warn(field + ".settings.remoteIPs", QCoreApplication::translate("Validation", "sing-box hops between ports only, so these addresses were dropped."), addresses.join(u','));
+                }
+            }
+        }
+        if (const auto params = hysteriaJsonField(finalmask, "quicParams"); params.isObject()) hysteriaFinalmaskQuicParams(out, key + ".quicParams", params.toObject(), hopMask);
+    }
+
+    // mihomo's hy2 hop-interval: seconds as "a" or "a-b" in either order, read only with ports; 0 is 30 and anything under 5 is 5.
+    static bool hysteriaClashHopRange(hysteria &out, const QString &text)
+    {
+        static const QRegularExpression range(QStringLiteral("^[\\[ \\]]*(\\d{1,18})[\\[ \\]]*(?:-[\\[ \\]]*(\\d{1,18})[\\[ \\]]*)?$"));
+        const auto match = range.match(text);
+        if (!match.hasMatch()) return false;
+        qint64 start = match.captured(1).toLongLong();
+        qint64 end = match.captured(2).isEmpty() ? start : match.captured(2).toLongLong();
+        if (start > end) std::swap(start, end);
+        if (out.server_ports.isEmpty()) return true;
+        start = start == 0 ? 30 : std::max<qint64>(start, 5);
+        end = std::max(end, start);
+        out.hop_interval = QString::number(start) + u's';
+        if (end > start) out.hop_interval_max = QString::number(end) + u's';
+        return true;
+    }
+
+    // mihomo's realm-opts. Its TLS settings are for server-url, which the core reaches through realm.http_client.
+    static void hysteriaRealmFromClash(hysteria &out, const clash::realmOpts &opts)
+    {
+        out.realm_enabled = true;
+        out.realm_server_url = QString::fromStdString(opts.server_url).trimmed();
+        out.realm_token = QString::fromStdString(opts.token);
+        out.realm_id = QString::fromStdString(opts.realm_id);
+        for (const auto &stun : opts.stun_servers) {
+            if (const auto server = QString::fromStdString(stun).trimmed(); !server.isEmpty()) out.realm_stun_servers << server;
+        }
+        QJsonObject tls;
+        if (const auto sni = QString::fromStdString(opts.sni).trimmed(); !sni.isEmpty()) tls["server_name"] = sni;
+        if (opts.skip_cert_verify) tls["insecure"] = true;
+        QJsonArray alpn;
+        for (const auto &protocol : opts.alpn) {
+            if (const auto value = QString::fromStdString(protocol).trimmed(); !value.isEmpty()) alpn.append(value);
+        }
+        if (!alpn.isEmpty()) tls["alpn"] = alpn;
+        if (const auto pin = QString::fromStdString(opts.fingerprint).trimmed().remove(u':'); !pin.isEmpty()) {
+            if (Validation::Hex(pin, 64, 64, true, Validation::Empty::Required).isEmpty()) {
+                tls["certificate_sha256"] = QJsonArray{QString::fromLatin1(QByteArray::fromHex(pin.toLatin1()).toBase64())};
+            } else {
+                ParseDiag::Error("realm-opts.fingerprint", QCoreApplication::translate("Validation", "Each pin must be a SHA-256 in hexadecimal (64 characters, colons allowed)."), pin);
+            }
+        }
+        for (const auto &[key, value] : {std::pair{"realm-opts.certificate", &opts.certificate}, std::pair{"realm-opts.private-key", &opts.private_key},
+                                         std::pair{"realm-opts.name-cert-verify", &opts.name_cert_verify}}) {
+            if (!value->empty()) ParseDiag::Warn(key, QCoreApplication::translate("Validation", "Not supported for the realm server, so it was ignored."));
+        }
+        if (!tls.isEmpty()) out.realm_http_client = QJsonObject{{"tls", tls}};
+    }
+
+    // A mihomo hysteria2 receive window; sing-box runs one fixed size, so the maximum wins over the initial one.
+    static void hysteriaClashWindow(QString &target, const char *maxKey, const std::string &maxText, const char *initialKey, const std::string &initialText)
+    {
+        const bool useMax = !maxText.empty();
+        const auto value = QString::fromStdString(useMax ? maxText : initialText).trimmed();
+        if (value.isEmpty() || value == u"0") return;
+        if (hysteriaKeep(useMax ? maxKey : initialKey, value, Validation::Rules::Int(1, std::numeric_limits<qint64>::max()))) target = value;
+    }
+
     bool hysteria::ParseFromLink(const QString& link)
     {
-        auto url = QUrl(link);
-        if (!url.isValid())
-        {
-            if(!url.errorString().startsWith("Invalid port"))
-                return false;
-            QString authority = url.authority();
-            int portStartIndex = link.indexOf(authority) + authority.length();
-            QRegularExpressionMatch match = QRegularExpression("^:([\\d,\\-]+)").match(link.mid(portStartIndex));
-            if (match.hasMatch()) {
-                server_ports = portsToPorts(match.captured(1).split(",", Qt::SkipEmptyParts));
-            }
+        // The official realm URI, which mihomo also reads as hy2+realm: the address is the rendezvous server's and auth= the password.
+        static const QRegularExpression realmScheme(QStringLiteral("^(?:hysteria2|hy2)\\+realm(\\+http)?://"));
+        const auto realmMatch = realmScheme.match(link);
+        const bool realm = realmMatch.hasMatch();
+        QString portList;
+        // Read as a hysteria2:// link, a realm one leaves pinSHA256 to the code below as well.
+        const auto parsedLink = realm ? QStringLiteral("hysteria2") + link.mid(realmMatch.capturedLength() - 3) : hysteriaCutPortList(link, portList);
+        auto url = QUrl(parsedLink);
+        if (!url.isValid()) {
+            // A port list is cut out by now, so this is a single port QUrl cannot read.
+            if (url.errorString().startsWith("Invalid port")) ParseDiag::Error("server_port", QCoreApplication::translate("Validation", "Must be a port number from 1 to 65535."));
+            return false;
         }
         auto query = QUrlQuery(url.query());
 
-        outbound::ParseFromLink(link);
+        outbound::ParseFromLink(parsedLink);
+        if (!portList.isEmpty()) server_ports = portsToPorts(portList.split(u','));
 
         QString bareMax;
         if (url.scheme() == "hysteria") {
@@ -350,29 +610,54 @@ namespace Configs {
             }
         } else {
             protocol_version = "2";
-            if (url.password().isEmpty()) {
-                password = url.userName();
+            const auto userInfo = url.password().isEmpty() ? url.userName() : url.userName() + ":" + url.password();
+            if (realm) {
+                password = query.queryItemValue("auth", QUrl::FullyDecoded);
+                if (password.isEmpty()) {
+                    ParseDiag::Error("auth", QCoreApplication::translate("Validation", "A realm link carries the Hysteria password in its auth parameter, and it is missing."));
+                }
+                realm_enabled = true;
+                auto serverUrl = url.adjusted(QUrl::RemoveUserInfo | QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment);
+                serverUrl.setScheme(realmMatch.captured(1).isEmpty() ? QStringLiteral("https") : QStringLiteral("http"));
+                realm_server_url = serverUrl.toString(QUrl::FullyEncoded);
+                realm_token = userInfo;
+                if (realm_token.isEmpty()) {
+                    ParseDiag::Error("token", QCoreApplication::translate("Validation", "The realm token before '@' is missing."));
+                }
+                const auto path = url.path(QUrl::FullyEncoded);
+                realm_id = QUrl::fromPercentEncoding(path.mid(path.startsWith(u'/') ? 1 : 0).toUtf8());
+                if (realm_id.contains(u'/')) {
+                    ParseDiag::Error("realm_id", QCoreApplication::translate("Validation", "The realm name must be a single path segment."), realm_id);
+                }
+                for (const auto &stun : query.allQueryItemValues("stun", QUrl::FullyDecoded)) {
+                    if (const auto server = stun.trimmed(); !server.isEmpty()) realm_stun_servers << server;
+                }
+                if (realm_stun_servers.isEmpty()) realm_stun_servers = kHysteriaRealmStunServers;
+                if (const auto port = query.queryItemValue("lport", QUrl::FullyDecoded).trimmed(); !port.isEmpty()) {
+                    ParseDiag::Warn("lport", QCoreApplication::translate("Validation", "sing-box cannot pick the local UDP port, so the system chooses one."), port);
+                }
             } else {
-                password = url.userName() + ":" + url.password();
+                password = userInfo;
             }
             if (query.hasQueryItem("obfs-password")) {
                 obfs = query.queryItemValue("obfs-password", QUrl::FullyDecoded);
             }
+            // 3x-ui writes the gecko sizes as v2rayN does, in camelCase.
+            const auto sizeKey = [&query](const QString &snake, const QString &camel) {
+                return query.hasQueryItem(snake) ? snake : query.hasQueryItem(camel) ? camel : QString();
+            };
+            const auto minKey = sizeKey("min_packet_size", "minPacketSize");
+            const auto maxKey = sizeKey("max_packet_size", "maxPacketSize");
             if (query.hasQueryItem("obfs")) {
                 obfs_type = hysteriaObfsType(query.queryItemValue("obfs", QUrl::FullyDecoded));
+            } else {
+                obfs_type = minKey.isEmpty() && maxKey.isEmpty() ? "salamander" : "gecko";
             }
-            else if (query.hasQueryItem("min_packet_size") || query.hasQueryItem("max_packet_size")) {
-                obfs_type = "gecko";
-            }
-            else {
-                obfs_type = "salamander";
-            }
-            for (const auto &[key, target] : {std::pair{"min_packet_size", &min_packet_size}, std::pair{"max_packet_size", &max_packet_size}}) {
-                if (!query.hasQueryItem(key)) continue;
+            for (const auto &[key, target] : {std::pair{minKey, &min_packet_size}, std::pair{maxKey, &max_packet_size}}) {
+                if (key.isEmpty()) continue;
                 const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
                 if (hysteriaKeep(key, value, Validation::Rules::Int(0, 2048))) *target = value.toInt();
             }
-            if (obfs_type == "gecko") hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
             if (query.hasQueryItem("hop_interval_max")) {
                 const auto raw = query.queryItemValue("hop_interval_max", QUrl::FullyDecoded).trimmed();
                 const auto value = hysteriaHopDuration(raw);
@@ -401,14 +686,15 @@ namespace Configs {
                 if (value != raw) bareInterval = raw;
             }
         }
-        if (query.hasQueryItem("mport")) {
-            server_ports = portsToPorts(query.queryItemValue("mport", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts));
+        // v2rayN and 3x-ui write mport, PasarGuard mports; either replaces a port list in the address. Realm has no port hopping.
+        for (const auto key : {"mport", "mports"}) {
+            if (realm || !query.hasQueryItem(key)) continue;
+            if (const auto ports = portsToPorts(query.queryItemValue(key, QUrl::FullyDecoded).split(u',')); !ports.isEmpty()) server_ports = ports;
         }
-        hysteriaDropBadBareHops(*this, "hop_interval", bareInterval, bareMax);
 
-        tls->ParseFromLink(link);
+        tls->ParseFromLink(parsedLink);
         tls->enabled = true; // Hysteria always uses tls
-        // Hex here, base64 in sing-box's certificate_sha256, which (unlike the official client) matches only the leaf certificate.
+        // Hex here, base64 in sing-box's certificate_sha256; both match only the leaf certificate.
         if (query.hasQueryItem("pinSHA256")) {
             for (auto pin : query.queryItemValue("pinSHA256", QUrl::FullyDecoded).split(u',', Qt::SkipEmptyParts)) {
                 pin = pin.trimmed();
@@ -426,13 +712,28 @@ namespace Configs {
                 if (!tls->certificate_sha256.contains(hash)) tls->certificate_sha256 << hash;
             }
         }
-        quic->ParseFromLink(link);
+        quic->ParseFromLink(parsedLink);
         if (protocol_version == "1") {
             hysteriaFoldV1Quic(*quic, query.queryItemValue("recv_window_conn", QUrl::FullyDecoded), query.queryItemValue("recv_window", QUrl::FullyDecoded),
                                query.queryItemValue("disable_mtu_discovery", QUrl::FullyDecoded) == "true");
         }
 
-        if (server_port == 0 && server_ports.isEmpty()) server_port = 443;
+        if (protocol_version == "2" && !realm) {
+            QJsonObject finalmask;
+            ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Quic, {"salamander", "udphop", "quicParams"}, &finalmask);
+            hysteriaApplyFinalmask(*this, query.hasQueryItem("fm") ? QStringLiteral("fm") : QStringLiteral("finalmask"), finalmask);
+        } else {
+            ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Quic);
+        }
+        if (protocol_version == "2" && obfs_type == "gecko") hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
+        hysteriaDropBadBareHops(*this, "hop_interval", bareInterval, bareMax);
+
+        if (realm) {
+            server.clear();
+            server_port = 0;
+        } else if (server_port == 0 && server_ports.isEmpty()) {
+            server_port = 443;
+        }
 
         return true;
     }
@@ -561,18 +862,31 @@ namespace Configs {
             return false;
         }
         outbound::ParseFromClash(object);
+        const bool v1 = protocol_version == "1";
+        // mihomo wants a server and port next to realm-opts as well, but dials neither.
+        const bool realm = !v1 && object.realm_opts && object.realm_opts->enable;
 
-        if (!object.ports.empty()) server_ports = portsToPorts(QString::fromStdString(object.ports).split(QRegularExpression("[,/]"), Qt::SkipEmptyParts));
+        if (!realm && !object.ports.empty()) server_ports = portsToPorts(QString::fromStdString(object.ports).split(QRegularExpression("[,/]"), Qt::SkipEmptyParts));
         const auto rawHop = QString::fromStdString(object.hop_interval).trimmed();
-        if (const auto hopInterval = hysteriaHopDuration(rawHop); !hopInterval.isEmpty() && hysteriaKeep("hop-interval", hopInterval, Validation::Rules::Duration())) {
-            hop_interval = hopInterval;
-            hysteriaDropBadBareHops(*this, "hop-interval", hopInterval != rawHop ? rawHop : QString(), {});
+        if (!realm && !rawHop.isEmpty() && (v1 || !hysteriaClashHopRange(*this, rawHop))) {
+            if (const auto hopInterval = hysteriaHopDuration(rawHop); hysteriaKeep("hop-interval", hopInterval, Validation::Rules::Duration())) {
+                hop_interval = hopInterval;
+                hysteriaDropBadBareHops(*this, "hop-interval", hopInterval != rawHop ? rawHop : QString(), {});
+            }
         }
         if (!object.up.empty()) up_mbps = hysteriaBandwidth("up", QString::fromStdString(object.up));
         if (!object.down.empty()) down_mbps = hysteriaBandwidth("down", QString::fromStdString(object.down));
-        if (protocol_version == "1") {
-            hysteriaRejectTransport("protocol", QString::fromStdString(object.protocol));
-            if (!object.auth_str.empty()) {
+        if (v1) {
+            // mihomo's Stash spellings win over up and down, and obfs-protocol over protocol.
+            if (object.up_speed > 0) up_mbps = object.up_speed;
+            if (object.down_speed > 0) down_mbps = object.down_speed;
+            const bool obfsProtocol = !object.obfs_protocol.empty();
+            hysteriaRejectTransport(obfsProtocol ? "obfs-protocol" : "protocol", QString::fromStdString(obfsProtocol ? object.obfs_protocol : object.protocol));
+            // mihomo sends the base64 auth over auth-str.
+            if (!object.auth.empty()) {
+                auth = QString::fromStdString(object.auth);
+                auth_type = "BASE64";
+            } else if (!object.auth_str.empty()) {
                 auth = QString::fromStdString(object.auth_str);
                 auth_type = "STRING";
             } else if (!object.auth_str1.empty()) {
@@ -582,16 +896,37 @@ namespace Configs {
             if (!object.obfs.empty()) obfs = QString::fromStdString(object.obfs);
             const int recvWindowConn = object.recv_window_conn > 0 ? object.recv_window_conn : object.recv_window_conn1;
             const int recvWindow = object.recv_window > 0 ? object.recv_window : object.recv_window1;
-            hysteriaFoldV1Quic(*quic, QString::number(recvWindowConn), QString::number(recvWindow), object.disable_mtu_discovery);
+            // mihomo runs recv-window-conn as the stream window and recv-window as the connection one, the reverse of sing-box's keys.
+            hysteriaFoldV1Quic(*quic, QString::number(recvWindow), QString::number(recvWindowConn), object.disable_mtu_discovery);
         } else {
             if (!object.password.empty()) password = QString::fromStdString(object.password);
             // mihomo turns obfs on only by its type; a lone obfs-password is ignored there.
             obfs_type = hysteriaObfsType(QString::fromStdString(object.obfs));
             if (!object.obfs_password.empty()) obfs = QString::fromStdString(object.obfs_password);
+            if (obfs_type == "gecko") {
+                for (const auto &[key, value, target] : {std::tuple{"obfs-min-packet-size", int(object.obfs_min_packet_size), &min_packet_size},
+                                                         std::tuple{"obfs-max-packet-size", int(object.obfs_max_packet_size), &max_packet_size}}) {
+                    if (value != 0 && hysteriaKeep(key, QString::number(value), Validation::Rules::Int(0, 2048))) *target = value;
+                }
+                hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
+            }
+            if (const auto profile = QString::fromStdString(object.bbr_profile).trimmed().toLower();
+                !profile.isEmpty() && hysteriaKeep("bbr-profile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
+                bbr_profile = profile;
+            }
+            hysteriaClashWindow(quic->stream_receive_window, "max-stream-receive-window", object.max_stream_receive_window,
+                                "initial-stream-receive-window", object.initial_stream_receive_window);
+            hysteriaClashWindow(quic->connection_receive_window, "max-connection-receive-window", object.max_connection_receive_window,
+                                "initial-connection-receive-window", object.initial_connection_receive_window);
+            if (realm) hysteriaRealmFromClash(*this, *object.realm_opts);
         }
 
         tls->ParseFromClash(object);
         tls->enabled = true;
+        if (realm) {
+            server.clear();
+            server_port = 0;
+        }
         return true;
     }
 

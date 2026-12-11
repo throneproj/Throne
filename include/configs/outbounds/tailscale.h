@@ -21,6 +21,7 @@ namespace Configs
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
+        bool ParseFromClash(const clash::Proxies& object) override;
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
@@ -33,6 +34,15 @@ namespace Configs
         bool IsEndpoint() override;
         void Validate(Validation::Issues& issues) override;
     };
+
+    // A profile's node state, relative to the core's working directory (the config folder); the core accepts no other name.
+    QString TailscaleStateFolder(int profileId);
+
+    // For deleted profiles, of any type; a folder the running core still uses waits for TidyTailscaleState at the next launch.
+    void RemoveTailscaleState(const QList<int>& profileIds);
+
+    // At startup, before any core runs: gives the node all profiles shared to the oldest Tailscale profile once, drops deleted ones' folders.
+    void TidyTailscaleState();
 
     namespace Checks {
         QString TailscaleControlUrl(const QString& text);

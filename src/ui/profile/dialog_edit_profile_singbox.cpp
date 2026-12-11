@@ -97,6 +97,7 @@ void DialogEditProfile::bindSingboxStream() {
     }, nullptr, Severity::Warning);
 
     form->bind(ui->sni, Checks::ServerName).warning();
+    form->bind(ui->handshake_timeout, Validation::Rules::Duration());
     form->bind(ui->utlsFingerprint, Checks::SingBoxFingerprint);
     form->bind(ui->cipher_suites, Checks::SingBoxCipherSuites);
     form->bind(ui->reality_pbk, [](const QString &text) { return Checks::RealityPublicKey(text); });
@@ -154,6 +155,7 @@ void DialogEditProfile::loadSingboxStream() {
         CACHE.certificate = tls->certificate;
         ui->sni->setText(tls->server_name);
         ui->alpn->setText(tls->alpn.join(","));
+        ui->handshake_timeout->setText(tls->handshake_timeout);
         fragmentLoadedIndex = fragmentIndex(*tls);
         ui->fragment->setCurrentIndex(fragmentLoadedIndex);
         if (!tls->utls->supported || outbound->LimitedTLS()) {
@@ -193,6 +195,7 @@ void DialogEditProfile::saveSingboxStream() {
         tls->certificate = CACHE.certificate;
         tls->server_name = ui->sni->text().trimmed();
         tls->alpn = SplitAndTrim(ui->alpn->text(), ",", false);
+        tls->handshake_timeout = ui->handshake_timeout->text().trimmed();
         if (const int fragment = ui->fragment->currentIndex(); fragment != fragmentLoadedIndex) {
             tls->fragment = fragment == kFragmentHandshake || fragment == kFragmentBoth;
             tls->fragment_unspecified = fragment == kFragmentDefault;
@@ -264,6 +267,11 @@ void DialogEditProfile::updateTlsControlsEnabled() {
     for (QWidget *w: std::initializer_list<QWidget *>{ui->alpn_l, ui->alpn, ui->insecure}) {
         w->setEnabled(!limited);
     }
+    // QUIC handshakes ignore it, except MASQUE's; the v2ray QUIC transport's too.
+    const bool quicTransport = outbound->HasTransport() && ui->network->currentText() == "quic";
+    const bool handshakeTimeout = !limited && !quic && !quicTransport && (ent->type == "masque" || !outbound->HasQUIC());
+    ui->handshake_timeout_l->setEnabled(handshakeTimeout);
+    ui->handshake_timeout->setEnabled(handshakeTimeout);
     for (QWidget *w: std::initializer_list<QWidget *>{ui->reality_pbk_l, ui->reality_pbk, ui->reality_sid_l, ui->reality_sid}) {
         w->setEnabled(reality);
     }

@@ -88,6 +88,9 @@
    </item>
    <item row="4" column="1">
     <widget class="QCheckBox" name="uot">
+     <property name="toolTip">
+      <string>Carry UDP inside TCP connections; multiplex goes unused while this is on.</string>
+     </property>
      <property name="text">
       <string>UDP over TCP</string>
      </property>

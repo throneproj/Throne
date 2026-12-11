@@ -21,6 +21,7 @@ namespace Configs
         if (download > 0) json["download"] = download;
         if (total > 0) json["total"] = total;
         if (expire > 0) json["expire"] = expire;
+        if (refill > 0) json["refill"] = refill;
         if (!title.isEmpty()) json["title"] = title;
         if (!web_url.isEmpty()) json["web_url"] = web_url;
         if (!support_url.isEmpty()) json["support_url"] = support_url;
@@ -38,6 +39,7 @@ namespace Configs
         res.download = json["download"].toVariant().toLongLong();
         res.total = json["total"].toVariant().toLongLong();
         res.expire = json["expire"].toVariant().toLongLong();
+        res.refill = json["refill"].toVariant().toLongLong();
         res.title = json["title"].toString();
         res.web_url = json["web_url"].toString();
         res.support_url = json["support_url"].toString();

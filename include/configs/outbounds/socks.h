@@ -18,6 +18,10 @@ namespace Configs
         // With version 4: SOCKS4a, the server resolves host names (plain SOCKS4 makes the core resolve them).
         bool socks4a = false;
         bool uot = false;
+        // 1 or 2; 0 is the core's default, 2.
+        int uot_version = 0;
+        // tcp or udp restricts the outbound to that network; empty carries both.
+        QString network;
         // The core dials the current default network's gateway on server_port; the server address goes unused.
         bool use_gateway = false;
 

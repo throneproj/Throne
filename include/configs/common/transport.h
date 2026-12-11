@@ -18,6 +18,18 @@ namespace Configs
     // REALITY keeps it, since it cannot run without uTLS; Validate refuses that profile.
     QJsonObject TlsForTransport(QJsonObject tls, const QString& transportType);
 
+    // The built transport for the built TLS: sing-box ws sends the server address as the Host, Xray the SNI.
+    QJsonObject TransportForTls(QJsonObject transport, const QJsonObject& tls);
+
+    // Xray and mihomo dial a gRPC service name that starts with / as the request path, which sing-box cannot.
+    void ReportGrpcCustomPath(const QString& serviceName, const QString& field);
+
+    // sing-box's network restriction on VMess, VLESS and Trojan; empty carries both TCP and UDP.
+    inline const QStringList outboundNetworks = {"", "tcp", "udp"};
+
+    // A sing-box network (tcp, udp, or a list of them) as an outboundNetworks item; an unknown one is reported.
+    QString ImportOutboundNetwork(const QJsonValue& value);
+
     namespace Checks {
         QString TransportType(const QString& type);
         // A warning: the Host header may carry a port; http takes a comma list.
@@ -47,6 +59,11 @@ namespace Configs
 
         // gRPC
         QString service_name;
+        bool permit_without_stream = false;
+
+        // Moves Xray's early data, an ed item anywhere in a ws or httpupgrade path's query, into max_early_data.
+        // sing-box would send the item escaped inside the path, which an Xray server refuses.
+        void TakeWsEarlyData();
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;

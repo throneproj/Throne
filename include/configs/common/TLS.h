@@ -57,6 +57,11 @@ namespace Configs
     // mihomo's client-fingerprint "none", its way of turning uTLS off.
     bool IsClashNoFingerprint(const std::string& fingerprint);
 
+    // The tls_engine setting that hands TLS to the operating system; empty is Go's.
+    inline const QString tlsEngineSystem = "system";
+    // The core's engine for this OS ("windows" or "apple"), empty where the core has none.
+    QString SystemTlsEngine();
+
     // Each returns an empty string when acceptable, else one sentence; shared by the editors and the import check.
     namespace Checks {
         QString SingBoxFingerprint(const QString& fingerprint);
@@ -158,6 +163,7 @@ namespace Configs
         QString client_certificate_path;
         QStringList client_key;
         QString client_key_path;
+        QString handshake_timeout;
         // Tri-state: unspecified == "Keep Default", resolved against the global setting at Build.
         bool fragment = false;
         bool fragment_unspecified = true;
@@ -204,11 +210,14 @@ namespace Configs
         // The editor's TLS rules over the stored fields; limited mirrors outbound::LimitedTLS().
         void Validate(Validation::Issues& issues, const QString& serverAddress, bool limited);
 
+        // Under the System tls_engine setting, puts the OS engine on a built outbound it can serve; anything else stays on Go.
+        void ApplyEngine(QJsonObject& outbound);
+
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
-        // readPin false skips the certificate pin, which mihomo ignores where the protocol's tls switch is off.
-        bool ParseFromClash(const clash::Proxies& object, bool readPin);
+        // tlsOn false skips what mihomo reads only under TLS: the pin, client certificate, ech-opts and name-cert-verify.
+        bool ParseFromClash(const clash::Proxies& object, bool tlsOn);
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         QJsonObject ExportIdentity() override;

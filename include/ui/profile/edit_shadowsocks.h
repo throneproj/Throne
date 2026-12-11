@@ -20,6 +20,9 @@ public:
 
     bool onEnd() override;
 
+    // The core builds no multiplex client while UDP over TCP is on.
+    bool blocksMultiplex() override;
+
     void bindValidation(Validation::Form &form) override;
 
 private:

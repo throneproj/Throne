@@ -6,6 +6,7 @@
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/utils.h"
 #include "include/configs/common/xrayStreamSetting.h"
+#include "include/configs/outbounds/trusttunnel.h"
 #include "include/configs/sub/SubscriptionScan.hpp"
 #include "include/configs/sub/clash.hpp"
 #include "include/configs/sub/vpnFileImport.hpp"
@@ -58,7 +59,10 @@ namespace Subscription {
             traits.reality = out.tls && !out.reality_opts.public_key.empty();
             // sing-box VLESS rejects the vision-udp443 flow; Xray accepts it.
             traits.xrayOnly = (!out.encryption.empty() && out.encryption != "none")
-                              || !(flow.isEmpty() || flow == "none" || flow == "xtls-rprx-vision");
+                              || !(flow.isEmpty() || flow == "none" || flow == "xtls-rprx-vision")
+                              || !QString::fromStdString(out.name_cert_verify).trimmed().isEmpty()
+                              // sing-box's gRPC escapes a custom path (a service name starting with '/'), which Xray dials.
+                              || (traits.transport == "grpc" && out.grpc_opts.grpc_service_name.starts_with('/'));
             return Configs::useXrayVless(traits);
         }
 
@@ -331,6 +335,61 @@ namespace Subscription {
             return SingBoxSubType::invalid;
         }
 
+        // SIP008 also comes as the bare "servers" array.
+        bool looksLikeSip008Array(const QJsonDocument &doc) {
+            if (!doc.isArray() || doc.array().isEmpty()) return false;
+            const auto first = doc.array().first().toObject();
+            return first.contains("server") && first.contains("server_port") && first.contains("method");
+        }
+
+        // The JSON a TrustTunnel endpoint serves at its subscription path (lib/src/subscription.rs).
+        bool looksLikeTrustTunnelSubscription(const QJsonDocument &doc) {
+            if (!doc.isObject()) return false;
+            const auto obj = doc.object();
+            return obj.contains("upstream_protocol") && obj.contains("hostname") && obj.contains("address") && obj.contains("username");
+        }
+
+        // The same fields as the official deep link, in the sing-box shape trusttunnel::ParseFromJson reads.
+        QJsonObject trustTunnelSubscriptionOutbound(const QJsonObject &sub) {
+            QJsonObject out{{"type", "trusttunnel"}};
+            const auto address = QUrl(QStringLiteral("tt://") + sub["address"].toString().trimmed());
+            out["server"] = address.host(QUrl::FullyEncoded);
+            out["server_port"] = address.port(443);
+            out["username"] = sub["username"].toString();
+            out["password"] = sub["password"].toString();
+            if (sub["upstream_protocol"].toString() == QLatin1String("http3")) out["quic"] = true;
+            for (const auto &[from, to] : {std::pair{"custom_sni", "custom_sni"}, std::pair{"client_random_prefix", "client_random"},
+                                           std::pair{"client_random_auth_key", "client_random_auth_key"}}) {
+                if (const auto value = sub[QLatin1String(from)].toString().trimmed(); !value.isEmpty()) out[QLatin1String(to)] = value;
+            }
+            // The auth key takes priority over client_random_prefix, as in the official client.
+            if (out.contains("client_random_auth_key")) out.remove("client_random");
+            QJsonObject tls{{"enabled", true}, {"server_name", sub["hostname"].toString().trimmed()}};
+            if (sub["skip_verification"].toBool()) tls["insecure"] = true;
+            if (const auto pem = sub["certificate"].toString().remove('\r').trimmed(); !pem.isEmpty()) tls["certificate"] = pem;
+            // anti_dpi splits the ClientHello across segments, as the deep link's tag 0x0A does.
+            if (sub["anti_dpi"].toBool()) tls["fragment"] = true;
+            if (const auto profile = sub["tls_profile"].toString().trimmed(); !profile.isEmpty() && !Configs::trustTunnelTlsProfiles.contains(profile.toLower())) {
+                Configs::ParseDiag::Warn(QStringLiteral("tls_profile"), QCoreApplication::translate("Validation", "sing-box has no such TLS fingerprint, so the default one is sent."), profile);
+            }
+            out["tls"] = tls;
+            if (const auto name = sub["name"].toString().trimmed(); !name.isEmpty()) out["tag"] = name;
+            return out;
+        }
+
+        // Set sing-box keys no bean stores; local knobs such as kernel TLS are Throne's to choose and go silently.
+        void singBoxReportUnmodelled(const QJsonObject &out, Validation::Issues &issues) {
+            QStringList dropped;
+            const auto tls = out["tls"].toObject();
+            if (const auto engine = tls["engine"].toString().trimmed(); !engine.isEmpty() && engine != QLatin1String("go")) dropped << QStringLiteral("tls.engine");
+            const auto tricks = tls["tls_tricks"].toObject();
+            for (const auto *key : {"padding_mode", "padding_size", "padding_sni"}) {
+                if (!tricks[QLatin1String(key)].toString().trimmed().isEmpty()) dropped << QStringLiteral("tls.tls_tricks.") + QLatin1String(key);
+            }
+            if (dropped.isEmpty()) return;
+            issues << parserWarning(QCoreApplication::translate("Validation", "Throne cannot store these settings, so they were ignored: %1.").arg(dropped.join(", ")));
+        }
+
         // Xray tags outbounds with "protocol" where sing-box uses "type".
         XraySubType getXraySubType(const QJsonDocument &doc) {
             if (doc.isObject()) {
@@ -384,6 +443,7 @@ namespace Subscription {
             simpleSettings["id"] = user["id"];
             simpleSettings["encryption"] = user.contains("encryption") ? user["encryption"] : QJsonValue("none");
             simpleSettings["flow"] = user["flow"];
+            if (settings.contains("multiplex")) simpleSettings["multiplex"] = settings["multiplex"];
             QJsonObject normalized = out;
             normalized["settings"] = simpleSettings;
             return normalized;
@@ -455,7 +515,7 @@ namespace Subscription {
                     {"serverName", V::Text, true, false}, {"pinnedPeerCertSha256", V::Text, true, true},
                     {"verifyPeerCertByName", V::Text, true, true}, {"alpn", V::TextOrList, true, false},
                     {"fingerprint", V::Text, true, false}, {"cipherSuites", V::Text, true, false},
-                    {"echConfigList", V::Text, true, true}, {"useSystemCA", V::Flag, true, false}, {"allowInsecure", V::Flag, false, false},
+                    {"echConfigList", V::Text, true, true}, {"useSystemCA", V::Flag, true, false}, {"allowInsecure", V::Flag, true, false},
                     {"minVersion", V::Text, false, false}, {"maxVersion", V::Text, false, false},
                     {"curvePreferences", V::TextOrList, false, false}}, found);
             } else if (security == "reality") {
@@ -542,8 +602,9 @@ namespace Subscription {
 
         bool looksLikeOpenConnectProfile(std::string_view text) {
             if (text.find("<AnyConnectProfile") != npos || text.find("<ServerList") != npos) return true;
-            static const QRegularExpression cliRe(R"((?:^|\s)--protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet)\b)");
-            static const QRegularExpression fileRe(R"(^[ \t]*protocol(?:[ \t]*=[ \t]*|[ \t]+)(?:anyconnect|nc|gp|pulse|f5|fortinet)[ \t]*$)",
+            // array is refused later with its reason.
+            static const QRegularExpression cliRe(R"((?:^|\s)--protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet|array)\b)");
+            static const QRegularExpression fileRe(R"(^[ \t]*protocol(?:[ \t]*=[ \t]*|[ \t]+)(?:anyconnect|nc|gp|pulse|f5|fortinet|array)[ \t]*$)",
                                                    QRegularExpression::MultilineOption);
             bool matched = false;
             if (text.find("protocol") != npos) {
@@ -599,8 +660,7 @@ namespace Subscription {
         // Diagnostics only: a hostile entry can make even the name lookup throw.
         QString clashEntryName(const fkyaml::node &node) {
             try {
-                if (!node.is_mapping() || !node.contains("name") || !node["name"].is_string()) return {};
-                return parserElide(QString::fromStdString(node["name"].get_value<std::string>()));
+                return parserElide(QString::fromStdString(clash::ProxyName(node)));
             } catch (...) {
                 return {};
             }
@@ -794,17 +854,17 @@ namespace Subscription {
 
             // `source` is a callable: labels are only built for items that have something to report.
             template <typename Source>
-            void report(Source &&source, bool imported, Validation::Issues issues) {
+            void report(Source &&source, bool imported, Validation::Issues issues, QList<LinkedSubscription> subscriptions = {}) {
                 if (!sink.report) return;
                 ++reported;
-                sink.report(ParseReport{source(), imported, std::move(issues)});
+                sink.report(ParseReport{source(), imported, std::move(issues), false, std::move(subscriptions)});
             }
 
             // About the whole document rather than one profile: its errors become the import's reasons.
-            void reportDocument(const QString &source, Validation::Issues issues) {
+            void reportDocument(const QString &source, Validation::Issues issues, QList<LinkedSubscription> subscriptions = {}) {
                 if (!sink.report) return;
                 ++reported;
-                sink.report(ParseReport{source, false, std::move(issues), true});
+                sink.report(ParseReport{source, false, std::move(issues), true, std::move(subscriptions)});
             }
 
             // The scope covers the parse only: it must be closed before any sink callback runs.
@@ -818,7 +878,8 @@ namespace Subscription {
 
             // Import checks after a parse; an Error refuses the profile, warnings travel with it.
             template <typename Source>
-            void accept(const ProfilePtr &ent, bool parsed, Validation::Issues issues, Source &&source) {
+            void accept(const ProfilePtr &ent, bool parsed, Validation::Issues issues, Source &&source,
+                        QList<LinkedSubscription> subscriptions = {}) {
                 bool imported = false;
                 if (!parsed) {
                     if (!Validation::HasError(issues)) issues << parserError(QCoreApplication::translate("Validation", "Could not be parsed."));
@@ -827,7 +888,7 @@ namespace Subscription {
                     ent->outbound->Validate(issues);
                     imported = !Validation::HasError(issues);
                 }
-                if (!imported || !issues.isEmpty()) report(source, imported, std::move(issues));
+                if (!imported || !issues.isEmpty() || !subscriptions.isEmpty()) report(source, imported, std::move(issues), std::move(subscriptions));
                 if (imported) produce(ent);
             }
 
@@ -837,7 +898,8 @@ namespace Subscription {
             void singBox(const QJsonDocument &doc, SingBoxSubType type);
             void xray(const QJsonDocument &doc, XraySubType type);
             void xrayOutbound(const QJsonObject &out, int index);
-            void sip008(const QJsonDocument &doc);
+            void sip008(const QJsonArray &servers);
+            void trustTunnelSubscription(const QJsonObject &sub);
             void clash(std::string_view text);
             void clashProxy(const fkyaml::node &node, int index);
             void wireguardFile(std::string_view text, const QString &overrideName);
@@ -948,8 +1010,16 @@ namespace Subscription {
                 return;
             }
 
+            if (looksLikeSip008Array(doc)) {
+                sip008(doc.array());
+                return;
+            }
+            if (looksLikeTrustTunnelSubscription(doc)) {
+                trustTunnelSubscription(doc.object());
+                return;
+            }
             if (text.find("version") != npos && text.find("servers") != npos) {
-                sip008(doc);
+                sip008(doc.object()["servers"].toArray());
                 return;
             }
             // mihomo loads JSON configs too: YAML is a superset of JSON.
@@ -992,6 +1062,9 @@ namespace Subscription {
                 auto ent = Configs::ProfilesRepo::NewProfile(protocol->Id());
                 Validation::Issues issues;
                 const bool parsed = scoped([&] { return ent->outbound->ParseFromJson(out); }, issues);
+                // PasarGuard marks every WireGuard endpoint system; a kernel interface needs privileges and is Throne's to choose.
+                if (auto *wireguard = ent->Wireguard(); parsed && wireguard != nullptr) wireguard->system = false;
+                if (parsed) singBoxReportUnmodelled(out, issues);
                 accept(ent, parsed, std::move(issues), source);
             };
             int index = 0;
@@ -1109,9 +1182,24 @@ namespace Subscription {
             accept(ent, true, std::move(verbatimIssues), source);
         }
 
-        void Parser::sip008(const QJsonDocument &doc) {
+        void Parser::trustTunnelSubscription(const QJsonObject &sub) {
+            auto ent = Configs::ProfilesRepo::NewProfile("trusttunnel");
+            Validation::Issues issues;
+            const bool parsed = scoped([&] {
+                if (!ent->outbound->ParseFromJson(trustTunnelSubscriptionOutbound(sub))) return false;
+                // The deep link's mapping: chrome_canary, okhttp and boringssl have no fingerprint of their own name.
+                if (const auto profile = sub["tls_profile"].toString().trimmed(); Configs::trustTunnelTlsProfiles.contains(profile.toLower())) {
+                    ent->TrustTunnel()->ApplyTlsProfile(profile);
+                }
+                return true;
+            }, issues);
+            if (parsed && ent->outbound->name.isEmpty()) ent->outbound->name = sub["hostname"].toString().trimmed();
+            accept(ent, parsed, std::move(issues), [&] { return QCoreApplication::translate("Validation", "TrustTunnel subscription"); });
+        }
+
+        void Parser::sip008(const QJsonArray &servers) {
             int index = 0;
-            for (const auto &o : doc.object()["servers"].toArray()) {
+            for (const auto &o : servers) {
                 ++index;
                 const auto source = [&] { return QCoreApplication::translate("Validation", "SIP008 server #%1").arg(index); };
                 const auto out = o.toObject();
@@ -1132,13 +1220,31 @@ namespace Subscription {
                 ClashMerges merges(text);
                 const bool mapping = root.is_mapping();
                 const fkyaml::node *proxies = mapping ? merges.rootValue(root, "proxies") : nullptr;
+                const fkyaml::node *providers = mapping ? merges.rootValue(root, "proxy-providers") : nullptr;
+                Validation::Issues providerIssues;
+                QList<LinkedSubscription> linked;
+                if (providers != nullptr) {
+                    for (const auto &provider : clash::ReadProxyProviders(*providers)) {
+                        const auto name = QString::fromStdString(provider.name);
+                        const auto url = QString::fromStdString(provider.url).trimmed();
+                        const auto scheme = QUrl(url).scheme().toLower();
+                        if (scheme == QLatin1String("http") || scheme == QLatin1String("https")) {
+                            providerIssues << parserWarning(QCoreApplication::translate("Validation", "The proxy-provider \"%1\" was not downloaded; add it as a subscription: %2").arg(name, url));
+                            linked << LinkedSubscription{name, url};
+                        } else {
+                            providerIssues << parserWarning(QCoreApplication::translate("Validation", "The proxy-provider \"%1\" was not read.").arg(name));
+                        }
+                    }
+                }
                 if (proxies == nullptr || !proxies->is_sequence() || proxies->empty()) {
-                    const auto message = mapping && merges.rootValue(root, "proxy-providers") != nullptr
+                    const auto message = providers != nullptr
                         ? QCoreApplication::translate("Validation", "This Clash config only lists proxy-providers, which are not downloaded. Add each provider's URL as a subscription instead.")
                         : QCoreApplication::translate("Validation", "This Clash config has no proxies list.");
-                    reportDocument({}, {parserError(message)});
+                    providerIssues.prepend(parserError(message));
+                    reportDocument({}, std::move(providerIssues), std::move(linked));
                     return;
                 }
+                if (!providerIssues.isEmpty()) reportDocument({}, std::move(providerIssues), std::move(linked));
 
                 int index = 0;
                 for (const auto &node : *proxies) {
@@ -1183,6 +1289,9 @@ namespace Subscription {
                 } else {
                     ent = Configs::ProfilesRepo::NewProfile(clashUsesXrayVless(out) ? QLatin1String("xrayvless") : protocol->Id());
                     parsed = ent->outbound->ParseFromClash(out);
+                    if (const auto dialer = QString::fromStdString(out.dialer_proxy).trimmed(); !dialer.isEmpty()) {
+                        Configs::ParseDiag::Warn(QStringLiteral("dialer-proxy"), QCoreApplication::translate("Validation", "This profile connects to the server directly, not through \"%1\". To keep that, build a chain profile with \"%1\" first and this profile last.").arg(dialer));
+                    }
                 }
                 issues = scope.take();
             }
@@ -1283,6 +1392,15 @@ namespace Subscription {
             const auto *protocol = Configs::Protocols::ForLink(line);
             if (protocol == nullptr) {
                 if (isRoutingLink(line)) return;
+                if (const auto wrapped = UnwrapSubscriptionLink(toQString(line)); !wrapped.none()) {
+                    const auto message = wrapped.refusal.isEmpty()
+                        ? QCoreApplication::translate("Validation", "This link adds a subscription in another app; it was not added here.")
+                        : wrapped.refusal;
+                    QList<LinkedSubscription> linked;
+                    if (!wrapped.url.isEmpty()) linked << LinkedSubscription{wrapped.name, wrapped.url};
+                    reportDocument(linkSource(toQString(line), nullptr), {parserWarning(message)}, std::move(linked));
+                    return;
+                }
                 if (const auto scheme = linkScheme(line); !scheme.empty() && sink.report) {
                     const auto written = toQString(scheme);
                     const auto lower = written.toLower();
@@ -1310,7 +1428,14 @@ namespace Subscription {
 
             if (parsed && protocol->id == "wireguard") setNameIfEmpty(*ent, {overrideName});
 
-            accept(ent, parsed, std::move(issues), [&] { return linkSource(str, ent->outbound.get()); });
+            // A refused TrustTunnel deep link may still name its subscription, which the report offers to add.
+            QList<LinkedSubscription> linked;
+            if (!parsed && protocol->id == "trusttunnel") {
+                if (const auto url = Configs::trusttunnel::DeepLinkSubscription(str); !url.isEmpty()) {
+                    linked << LinkedSubscription{ent->outbound->name.trimmed(), url};
+                }
+            }
+            accept(ent, parsed, std::move(issues), [&] { return linkSource(str, ent->outbound.get()); }, std::move(linked));
         }
 
         void Parser::jsonLink(const QString &str, bool throneAdd) {
@@ -1497,5 +1622,113 @@ namespace Subscription {
 
     void ParseText(const QString &text, const ParseSink &sink) {
         ParseDocument(text.toUtf8(), sink);
+    }
+
+    namespace {
+        QString wrappedHttpUrl(const QString &candidate) {
+            const auto text = candidate.trimmed();
+            const QUrl url(text);
+            const auto scheme = url.scheme().toLower();
+            if (!url.isValid() || url.host().isEmpty() || (scheme != QLatin1String("http") && scheme != QLatin1String("https"))) return {};
+            return text;
+        }
+
+        // The url parameter: percent-encoded up to the next '&', or raw to the end of the query (Remnawave appends it last)
+        // unless an '&' comes before the raw URL's own '?' (Marzban pages append &name= after it).
+        QString wrappedQueryUrl(const QString &query, QString &name) {
+            qsizetype start = query.startsWith(QLatin1String("url="), Qt::CaseInsensitive) ? 0 : -1;
+            if (start < 0) {
+                if (const auto found = query.indexOf(QLatin1String("&url="), 0, Qt::CaseInsensitive); found >= 0) start = found + 1;
+            }
+            if (start < 0) return {};
+            const auto readName = [&name](const QString &params) {
+                for (const auto &param : params.split('&')) {
+                    if (name.isEmpty() && param.startsWith(QLatin1String("name="), Qt::CaseInsensitive)) {
+                        name = QUrl::fromPercentEncoding(param.mid(5).toUtf8()).trimmed();
+                    }
+                }
+            };
+            readName(query.left(start));
+            const auto value = query.mid(start + 4);
+            if (value.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) || value.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
+                const auto cut = value.indexOf('&');
+                const auto ownQuery = value.indexOf('?');
+                if (cut < 0 || (ownQuery >= 0 && ownQuery < cut)) return value;
+                readName(value.mid(cut + 1));
+                return value.left(cut);
+            }
+            const auto amp = value.indexOf('&');
+            if (amp >= 0) readName(value.mid(amp + 1));
+            return QUrl::fromPercentEncoding(value.left(amp < 0 ? value.size() : amp).toUtf8());
+        }
+    }
+
+    WrappedSubscription UnwrapSubscriptionLink(const QString &link) {
+        WrappedSubscription result;
+        const auto text = link.trimmed();
+        const auto sep = text.indexOf(QLatin1String("://"));
+        if (sep <= 0 || text.contains('\n')) return result;
+        const auto scheme = text.left(sep).toLower();
+        // A share link of a protocol Throne imports is never a wrapper, whatever its host is called.
+        if (const auto utf8 = text.toUtf8(); Configs::Protocols::ForLink(std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size()))) != nullptr) {
+            return result;
+        }
+        auto rest = text.mid(sep + 3);
+        // The fragment names the subscription (hiddify, sing-box); it is never sent to the server.
+        QString fragment;
+        if (const auto hash = rest.indexOf('#'); hash >= 0) {
+            fragment = QUrl::fromPercentEncoding(rest.mid(hash + 1).toUtf8()).trimmed();
+            rest.truncate(hash);
+        }
+        qsizetype end = 0;
+        while (end < rest.size() && rest[end] != '/' && rest[end] != '?') ++end;
+        const auto command = rest.left(end).toLower();
+        const auto tail = rest.mid(end);
+
+        // happ://crypt/ to crypt5/, v2raytun://crypt/: encrypted with the app's own key.
+        static const QRegularExpression cryptRe(QStringLiteral("^crypt\\d*$"));
+        QString name;
+        QString candidate;
+        if (scheme == QLatin1String("throne")) {
+            if (command != QLatin1String("addsub")) return result;
+            const auto payload = tail.startsWith('/') ? tail.mid(1) : QString();
+            // A plain URL, else base64 (which never starts with "http") of the URL with its name as the fragment.
+            if (payload.startsWith(QLatin1String("http"), Qt::CaseInsensitive)) {
+                candidate = payload;
+            } else {
+                // As QUrl::path() gave it before: without the link's own query, percent-decoded.
+                const auto query = payload.indexOf('?');
+                const auto encoded = QUrl::fromPercentEncoding(payload.left(query < 0 ? payload.size() : query).toUtf8());
+                auto decoded = QString::fromUtf8(DecodeB64IfValid(encoded));
+                if (decoded.isEmpty()) decoded = QString::fromUtf8(DecodeB64IfValid(encoded, QByteArray::Base64UrlEncoding));
+                const QUrl inner(decoded.trimmed());
+                name = inner.fragment();
+                candidate = inner.toString(QUrl::RemoveFragment);
+            }
+        } else if (scheme == QLatin1String("http") || scheme == QLatin1String("https")) {
+            return result;
+        } else if (cryptRe.match(command).hasMatch()) {
+            result.refusal = QCoreApplication::translate("Validation", "This %1:// link is encrypted for that app, so Throne cannot read it. Ask your provider for the plain subscription URL.").arg(scheme);
+            return result;
+        } else if (command == QLatin1String("add") || command == QLatin1String("import")) {
+            // happ://add/<url>, streisand://import/<url>, hiddify://import/<url>#name
+            if (tail.startsWith('?') || tail.startsWith(QLatin1String("/?"))) candidate = wrappedQueryUrl(tail.mid(tail.indexOf('?') + 1), name);
+            else if (tail.startsWith('/')) candidate = tail.mid(1);
+        } else if (command == QLatin1String("install-config") || command == QLatin1String("import-remote-profile") || command == QLatin1String("subscription")) {
+            if (tail.startsWith('?') || tail.startsWith(QLatin1String("/?"))) candidate = wrappedQueryUrl(tail.mid(tail.indexOf('?') + 1), name);
+        } else {
+            return result;
+        }
+
+        if (candidate.startsWith(QLatin1String("http%3a"), Qt::CaseInsensitive) || candidate.startsWith(QLatin1String("https%3a"), Qt::CaseInsensitive)) {
+            candidate = QUrl::fromPercentEncoding(candidate.toUtf8());
+        }
+        result.url = wrappedHttpUrl(candidate);
+        if (result.url.isEmpty()) {
+            result.refusal = QCoreApplication::translate("Validation", "This %1:// link carries no http or https subscription URL.").arg(scheme);
+            return result;
+        }
+        result.name = name.isEmpty() ? fragment : name;
+        return result;
     }
 }

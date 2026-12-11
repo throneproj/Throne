@@ -20,6 +20,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QMutexLocker>
 #include <QRegularExpression>
 #include <QThreadPool>
@@ -347,6 +348,121 @@ namespace Subscription {
             return surface == GroupUpdater::Surface::Report
                 ? QCoreApplication::translate("Validation", "New subscription: %1").arg(groupName)
                 : QCoreApplication::translate("Validation", "Update of %1").arg(groupName);
+        }
+
+        HwidAnswer hwidAnswerOf(const HTTPResponse &resp) {
+            const auto flag = [&resp](const QString &name) {
+                return NetworkRequestHelper::GetHeader(resp.header, name).trimmed().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0;
+            };
+            HwidAnswer answer;
+            answer.status = resp.status;
+            answer.active = flag(QStringLiteral("x-hwid-active"));
+            answer.notSupported = flag(QStringLiteral("x-hwid-not-supported"));
+            answer.limitReached = flag(QStringLiteral("x-hwid-max-devices-reached"));
+            answer.blocked = flag(QStringLiteral("x-hwid-blocked"));
+            // PasarGuard sends no x-hwid headers, only these 403 texts.
+            if (resp.status == 403) {
+                answer.notSupported = answer.notSupported || resp.data.contains("HWID header required");
+                answer.limitReached = answer.limitReached || resp.data.contains("Device limit reached");
+            }
+            return answer;
+        }
+
+        // RFC 6266: filename*=UTF-8''<percent-encoded> wins over filename="..." or a bare token.
+        QString dispositionName(const QString &header) {
+            QString plain;
+            QString extended;
+            // A quoted filename may hold a ';'.
+            QStringList parts(QString{});
+            bool quoted = false;
+            for (const QChar c : header) {
+                if (c == u'"') quoted = !quoted;
+                if (c == u';' && !quoted) parts.append(QString{});
+                else parts.last().append(c);
+            }
+            for (const auto &part : parts) {
+                const auto eq = part.indexOf('=');
+                if (eq < 0) continue;
+                const auto key = part.left(eq).trimmed().toLower();
+                auto value = part.mid(eq + 1).trimmed();
+                if (key == QLatin1String("filename*")) {
+                    if (const auto quote = value.indexOf(QLatin1String("''")); quote >= 0) extended = QUrl::fromPercentEncoding(value.mid(quote + 2).toLatin1());
+                } else if (key == QLatin1String("filename")) {
+                    if (value.size() >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.mid(1, value.size() - 2);
+                    plain = value;
+                }
+            }
+            auto name = extended.isEmpty() ? plain : extended;
+            // filename* must encode a '/', so a decoded one is part of the title (3x-ui path-escapes its profile title there).
+            if (extended.isEmpty()) name = name.mid(std::max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+            name = name.trimmed();
+            for (const auto &extension : {".yaml", ".yml", ".json", ".txt", ".conf"}) {
+                if (name.endsWith(QLatin1String(extension), Qt::CaseInsensitive)) {
+                    name.chop(static_cast<qsizetype>(qstrlen(extension)));
+                    break;
+                }
+            }
+            name = name.trimmed();
+            static const QStringList generic = {"subscription", "sub", "config", "clash", "proxies", "profile", "profiles", "singbox", "sing-box"};
+            if (name.size() > 64 || generic.contains(name, Qt::CaseInsensitive)) return {};
+            return name;
+        }
+
+        // The body is the panel's placeholder or an error, so the group keeps its profiles.
+        UpdateOutcome hwidRefusal(const std::shared_ptr<Configs::Group> &group, bool sentHwid, const HwidAnswer &hwid,
+                                  const Configs::SubUserInfo &subInfo, GroupUpdater::Surface surface) {
+            const int gid = group->id;
+            auto outcome = groupUpdaterFailure(gid, UpdateOutcome::Failure::Fetch, {});
+            auto &report = outcome.report;
+            if (!sentHwid && hwid.required()) {
+                outcome.error = QStringLiteral("The server serves only apps that send their HWID; the group was left unchanged.");
+                report.addFatal(QCoreApplication::translate("Validation", "%1 serves its profiles only to apps that send this device's ID (HWID), so the group was left unchanged. Throne sends it only for the subscriptions you allow.").arg(group->name));
+                report.addAction(QCoreApplication::translate("Validation", "Send HWID for this subscription"), [gid, surface] {
+                    const auto target = Configs::dataManager->groupsRepo->GetGroup(gid);
+                    if (target == nullptr || target->archive) return;
+                    target->sub_options.send_hwid = Configs::sendHwid::on;
+                    if (!Configs::dataManager->groupsRepo->Save(target)) return;
+                    Engine::EngineEvents::GroupsChanged();
+                    updater()->RefreshGroup(gid, nullptr, surface);
+                });
+            } else if (hwid.limitReached) {
+                outcome.error = QStringLiteral("The subscription's device limit is reached; the group was left unchanged.");
+                report.addFatal(QCoreApplication::translate("Validation", "%1 refused this device because the subscription's device limit is reached, so the group was left unchanged. Remove a device in your provider's panel or bot, then update the group.").arg(group->name));
+            } else if (hwid.blocked) {
+                outcome.error = QStringLiteral("The server blocked this device; the group was left unchanged.");
+                report.addFatal(QCoreApplication::translate("Validation", "%1 blocked this device, so the group was left unchanged.").arg(group->name));
+            } else {
+                outcome.error = QStringLiteral("The server did not accept this device's HWID; the group was left unchanged.");
+                report.addFatal(QCoreApplication::translate("Validation", "%1 did not accept this device's ID (HWID), so the group was left unchanged.").arg(group->name));
+            }
+            if (subInfo.valid) {
+                if (!subInfo.announce.isEmpty()) report.addFatal(QObject::tr("Announcement from %1: %2").arg(group->name, subInfo.announce));
+                group->sub_info = subInfo;
+                group->info.clear();
+                Configs::dataManager->groupsRepo->Save(group);
+            }
+            logImportReport(report);
+            if (surface != GroupUpdater::Surface::Log) ShowImportReport(reportTitle(surface, group->name), report);
+            return outcome;
+        }
+
+        // A one-off download has no group to send the HWID for.
+        QString hwidImportRefusal(bool sentHwid, const HwidAnswer &hwid) {
+            if (!sentHwid && hwid.required()) {
+                return QCoreApplication::translate("Validation", "The server serves its profiles only to apps that send this device's ID (HWID). Add the URL as a subscription, then allow Send HWID for it.");
+            }
+            if (hwid.limitReached) return QCoreApplication::translate("Validation", "The server refused this device because the subscription's device limit is reached.");
+            if (hwid.blocked) return QCoreApplication::translate("Validation", "The server blocked this device.");
+            return QCoreApplication::translate("Validation", "The server did not accept this device's ID (HWID).");
+        }
+
+        // The documents name subscriptions they do not carry; one click adds them all.
+        void offerLinkedSubscriptions(ImportReport &report) {
+            const auto linked = report.linkedSubscriptions();
+            if (linked.isEmpty()) return;
+            report.addAction(QCoreApplication::translate("Validation", "Add %n linked subscription(s)", nullptr, static_cast<int>(linked.size())), [linked] {
+                for (const auto &subscription : linked) updater()->SubscribeUrl(subscription.url, nullptr, subscription.name);
+            });
         }
 
         void reportDeleteFailure() {
@@ -749,11 +865,11 @@ namespace Subscription {
         return next;
     }
 
-    void GroupUpdater::SubscribeUrl(const QString &url, const Finish &finish) {
+    void GroupUpdater::SubscribeUrl(const QString &url, const Finish &finish, const QString &name) {
         const auto content = url.trimmed();
         enqueue({-1, false, [=, this] {
             auto group = Configs::GroupsRepo::NewGroup();
-            group->name = QUrl(content).host();
+            group->name = name.trimmed().isEmpty() ? QUrl(content).host() : name.trimmed();
             group->url = content;
             // Stored before the download: a failed one is fixed through the group's own TLS, HTTP and User Agent settings.
             Configs::dataManager->groupsRepo->AddGroup(group);
@@ -769,12 +885,16 @@ namespace Subscription {
             QByteArray body;
             Configs::SubUserInfo subInfo;
             QString error;
-            if (fetch(content, QUrl(content).host(), ResolveIdentity(nullptr), body, subInfo, &error)) {
+            FetchAnswer answer;
+            const auto identity = ResolveIdentity(nullptr);
+            const bool fetched = fetch(content, QUrl(content).host(), identity, body, subInfo, &error, &answer);
+            if (fetched && !answer.hwid.refused()) {
                 const auto emptyReason = groupUpdaterWebPageReason(body);
                 importDocuments(-1, {std::move(body)}, emptyReason);
             } else {
                 ImportReport report;
-                report.addFatal(fetchFailure(error));
+                report.addFatal(answer.hwid.refused() ? hwidImportRefusal(identity.sendHwid, answer.hwid) : fetchFailure(error));
+                logImportReport(report);
                 ShowImportReport(QCoreApplication::translate("Validation", "Import"), report);
             }
             emit asyncUpdateCallback(-1);
@@ -825,7 +945,15 @@ namespace Subscription {
             QByteArray body;
             Configs::SubUserInfo subInfo;
             QString error;
-            if (fetch(content, QUrl(content).host(), ResolveIdentity(nullptr), body, subInfo, &error)) {
+            FetchAnswer answer;
+            const auto identity = ResolveIdentity(nullptr);
+            const bool fetched = fetch(content, QUrl(content).host(), identity, body, subInfo, &error, &answer);
+            if (answer.hwid.refused()) {
+                const auto reason = hwidImportRefusal(identity.sendHwid, answer.hwid);
+                MW_show_log(reason);
+                *outcome = groupUpdaterFailure(gid, UpdateOutcome::Failure::Fetch, QStringLiteral("The server refused to serve this device (HWID); nothing was imported."));
+                outcome->report.addFatal(reason);
+            } else if (fetched) {
                 const auto emptyReason = groupUpdaterWebPageReason(body);
                 *outcome = importDocuments(gid, {std::move(body)}, emptyReason, true);
             } else {
@@ -930,7 +1058,7 @@ namespace Subscription {
     }
 
     bool GroupUpdater::fetch(const QString &url, const QString &name, const RequestIdentity &identity, QByteArray &body,
-                             Configs::SubUserInfo &subInfo, QString *error, QString *routing) {
+                             Configs::SubUserInfo &subInfo, QString *error, FetchAnswer *answer) {
         MW_show_log(">>>>>>>> " + QObject::tr("Requesting subscription: %1").arg(name));
         HttpGetOptions options;
         options.maxBytes = kMaxSubscriptionBytes;
@@ -939,6 +1067,7 @@ namespace Subscription {
         options.tlsProtocol = tlsProtocolOf(identity.tlsVersion);
         options.http2 = identity.httpVersion != Configs::subHttpVersion::http11;
         auto resp = NetworkRequestHelper::HttpGet(url, options);
+        if (answer != nullptr) answer->hwid = hwidAnswerOf(resp);
         if (!resp.error.isEmpty()) {
             const auto reason = withoutUrls(resp.error, url);
             MW_show_log("<<<<<<<< " + QObject::tr("Requesting subscription %1 error: %2").arg(name, reason + "\n" + withoutUrls(QString::fromUtf8(resp.data), url)));
@@ -946,7 +1075,10 @@ namespace Subscription {
             return false;
         }
         body = std::move(resp.data);
-        if (routing != nullptr) *routing = NetworkRequestHelper::GetHeader(resp.header, "routing").trimmed();
+        if (answer != nullptr) {
+            answer->routing = NetworkRequestHelper::GetHeader(resp.header, "routing").trimmed();
+            answer->fileName = dispositionName(NetworkRequestHelper::GetHeader(resp.header, "Content-Disposition"));
+        }
 
         const QString userInfoHeader = NetworkRequestHelper::GetHeader(resp.header, "Subscription-UserInfo");
         if (!userInfoHeader.isEmpty()) subInfo = Configs::ParseSubUserInfo(userInfoHeader);
@@ -980,6 +1112,15 @@ namespace Subscription {
         QString announceMsg = decodeHeaderValue(NetworkRequestHelper::GetHeader(resp.header, "Announce"));
         if (!announceMsg.isEmpty()) {
             subInfo.announce = announceMsg;
+            subInfo.valid = true;
+        }
+
+        // Unix seconds of the next traffic reset (Remnawave).
+        bool refillOk = false;
+        const qint64 refill = NetworkRequestHelper::GetHeader(resp.header, "subscription-refill-date").trimmed().toLongLong(&refillOk);
+        if (refillOk && refill > 0) {
+            MW_show_log(QObject::tr("Subscription traffic of %1 resets on %2").arg(name, QLocale().toString(QDateTime::fromSecsSinceEpoch(refill), QLocale::ShortFormat)));
+            subInfo.refill = refill;
             subInfo.valid = true;
         }
 
@@ -1068,6 +1209,7 @@ namespace Subscription {
         if (quiet) {
             Engine::EngineEvents::SubscriptionFinished(count, true);
         } else if (report.hasProblems()) {
+            offerLinkedSubscriptions(report);
             ShowImportReport(QCoreApplication::translate("Validation", "Import"), report);
             Engine::EngineEvents::SubscriptionFinished(-1, true);
         } else {
@@ -1098,8 +1240,17 @@ namespace Subscription {
         QByteArray body;
         Configs::SubUserInfo subInfo;
         QString error;
-        QString routing;
-        if (!fetch(url, group->name, ResolveIdentity(group.get()), body, subInfo, &error, &routing)) {
+        FetchAnswer answer;
+        const auto identity = ResolveIdentity(group.get());
+        const bool fetched = fetch(url, group->name, identity, body, subInfo, &error, &answer);
+        // A new subscription still named after its host takes the server's file name (Remnawave: the user name).
+        if (fetched && surface == Surface::Report && !answer.fileName.isEmpty() && group->name == QUrl(url).host()) {
+            group->name = answer.fileName;
+            if (Configs::dataManager->groupsRepo->Save(group)) Engine::EngineEvents::GroupsChanged();
+        }
+        if (answer.hwid.refused()) return hwidRefusal(group, identity.sendHwid, answer.hwid, subInfo, surface);
+        QString routing = answer.routing;
+        if (!fetched) {
             auto outcome = groupUpdaterFailure(gid, UpdateOutcome::Failure::Fetch, groupUpdaterFetchError(error));
             outcome.report.addFatal(fetchFailure(error));
             if (surface == Surface::Report) {
@@ -1156,6 +1307,7 @@ namespace Subscription {
             }
             probeReport.addFatal(QObject::tr("No profiles found in the subscription: %1 was left unchanged.").arg(group->name));
             logImportReport(probeReport);
+            offerLinkedSubscriptions(probeReport);
             if (surface != Surface::Log) ShowImportReport(reportTitle(surface, group->name), probeReport);
             result.failure = UpdateOutcome::Failure::Empty;
             result.error = probeReport.fatalReasons().join('\n');
@@ -1437,6 +1589,7 @@ namespace Subscription {
             }
             Engine::EngineEvents::SubscriptionDiff(diffTitle, diffBody);
         } else if (surface != Surface::Log && report.hasProblems()) {
+            offerLinkedSubscriptions(report);
             ShowImportReport(reportTitle(surface, group->name), report);
         }
         if (stoppedRunning != nullptr) reconnectSuccessor(members(), stoppedRunning);

@@ -4,6 +4,11 @@
 
 namespace Configs
 {
+    namespace Checks {
+        // The client sends its settings as key=value lines.
+        QString AnyTlsClientMetadata(const QString &text);
+    }
+
     class anyTLS : public outbound
     {
         public:
@@ -11,6 +16,7 @@ namespace Configs
         QString idle_session_check_interval = "30s";
         QString idle_session_timeout = "30s";
         int min_idle_session = 5;
+        QString client_metadata;
         std::shared_ptr<TLS> tls = std::make_shared<TLS>();
 
         bool HasTLS() override {

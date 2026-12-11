@@ -32,6 +32,11 @@ namespace Configs
         bool ParseFromDeepLink(const QString& payload);
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
+        bool ParseFromClash(const clash::Proxies& object) override;
+        // An official client tls_profile (chrome, safari, okhttp...) as the nearest uTLS fingerprint; false when unknown.
+        bool ApplyTlsProfile(const QString& profile);
+        // The subscription URL (tag 0x0E) of an official tt://?<payload> deep link, credentials included; empty otherwise.
+        static QString DeepLinkSubscription(const QString& link);
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
@@ -43,6 +48,9 @@ namespace Configs
 
     // sing-trusttunnel quic.go: cubic and reno are distinct, every other name (and an unknown one) is BBR.
     inline const QStringList trustTunnelCongestionControls = {"", "bbr", "cubic", "reno", "bbr_standard", "bbr2", "bbr_variant"};
+
+    // The official client's TLS profiles in deep-link code order (tag 0x10).
+    inline const QStringList trustTunnelTlsProfiles = {"chrome", "chrome_canary", "safari", "firefox", "okhttp", "openssl", "boringssl"};
 
     namespace Checks {
         // hex prefix[/mask], 1 to 32 bytes, the mask as long as the prefix.

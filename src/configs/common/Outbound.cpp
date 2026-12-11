@@ -161,8 +161,8 @@ namespace Configs {
     SecurityInfo outbound::EffectiveSecurity()
     {
         auto info = GetSecurity();
-        // Only TLS::Build injects skip_cert: naive builds its own TLS object, and custom JSON passes through untouched.
-        if (info.caVerified && HasTLS() && !LimitedTLS() && Configs::dataManager->settingsRepo->skip_cert) {
+        // TLS::Build and xrayTLS::Build inject skip_cert: naive builds its own TLS object, and custom JSON passes through untouched.
+        if (info.caVerified && (IsXray() || (HasTLS() && !LimitedTLS())) && Configs::dataManager->settingsRepo->skip_cert) {
             info.label = QObject::tr("Compromised");
             info.level = SecurityLevel::Weak;
             info.compromised = true;

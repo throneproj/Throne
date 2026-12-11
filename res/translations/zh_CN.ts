@@ -1497,6 +1497,18 @@ Included: %2</source>
         <source>Log lines matching this regular expression are dropped before they reach the log.</source>
         <translation>匹配这个正则表达式的日志行将会在到达日志前被丢弃。</translation>
     </message>
+    <message>
+        <source>System</source>
+        <translation>系统</translation>
+    </message>
+    <message>
+        <source>System uses the OS TLS for profiles without uTLS, REALITY, ECH or fragment.</source>
+        <translation>“系统”会为未使用 uTLS、REALITY、ECH 或分片的配置档使用操作系统的 TLS。</translation>
+    </message>
+    <message>
+        <source>TLS engine</source>
+        <translation>TLS 引擎</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -2845,6 +2857,18 @@ Included: %2</source>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
         <translation>XHTTP 额外设置使用 JSON 格式: 填充, 上传调优, 会话幺四号, xmux 和 downloadSettings。</translation>
+    </message>
+    <message>
+        <source>Handshake Timeout</source>
+        <translation>握手超时</translation>
+    </message>
+    <message>
+        <source>Longest wait for the TLS handshake.</source>
+        <translation>TLS 握手的最长等待时间。</translation>
+    </message>
+    <message>
+        <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
+        <translation>allowInsecure：跳过证书检查；固定的证书或名称仍然生效。</translation>
     </message>
 </context>
 <context>
@@ -4315,6 +4339,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <source>Disable Path MTU Discovery</source>
         <translation>禁用路径 MTU 发现</translation>
     </message>
+    <message>
+        <source>Not applied to XHTTP, which pools connections itself.</source>
+        <translation>不应用于 XHTTP，它自己管理连接池。</translation>
+    </message>
 </context>
 <context>
     <name>DialogScanInstance</name>
@@ -5245,6 +5273,14 @@ Close without saving?</source>
         <source>Advanced</source>
         <translation>高级</translation>
     </message>
+    <message>
+        <source>Client Metadata</source>
+        <translation>客户端元数据</translation>
+    </message>
+    <message>
+        <source>Client name sent to the server with the session settings.</source>
+        <translation>随会话设置一起发送给服务器的客户端名称。</translation>
+    </message>
 </context>
 <context>
     <name>EditAutoSelector</name>
@@ -5952,6 +5988,14 @@ Close without saving?</source>
         <source>%1 bytes</source>
         <translation>%1 字节</translation>
     </message>
+    <message>
+        <source>A tls:// or https:// line takes sni, fp, alpn and insecure options, as in ?sni=dns.example&amp;fp=chrome</source>
+        <translation>tls:// 或 https:// 行可带 sni、fp、alpn 和 insecure 选项，例如 ?sni=dns.example&amp;fp=chrome</translation>
+    </message>
+    <message>
+        <source>Handshake Timeout</source>
+        <translation>握手超时</translation>
+    </message>
 </context>
 <context>
     <name>EditExtraCore</name>
@@ -6368,6 +6412,42 @@ Close without saving?</source>
     <message>
         <source>Server Ports</source>
         <translation>服务器端口</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Extra ports or ranges; add /UDP or /TCP to override Transport.</source>
+        <translation>额外的端口或端口范围；添加 /UDP 或 /TCP 可覆盖“传输”。</translation>
+    </message>
+    <message>
+        <source>Fixed Nonce (Mobile DPI)</source>
+        <translation>固定 Nonce (移动网络 DPI)</translation>
+    </message>
+    <message>
+        <source>For DPI that drops new sessions, as on Russian mobile networks.</source>
+        <translation>用于会丢弃新会话的 DPI，例如俄罗斯的移动网络。</translation>
+    </message>
+    <message>
+        <source>Handshake</source>
+        <translation>握手</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>NO_WAIT sends data with the handshake, saving a round trip.</source>
+        <translation>NO_WAIT 随握手一起发送数据，节省一次往返。</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>预设</translation>
+    </message>
+    <message>
+        <source>UDP only, 1280 to 1500. Empty: mieru&apos;s default.</source>
+        <translation>仅限 UDP，1280 到 1500。空：mieru 的默认值。</translation>
     </message>
 </context>
 <context>
@@ -7323,6 +7403,10 @@ Close without saving?</source>
         <source>UDP over TCP</source>
         <translation>基于 TCP 的 UDP</translation>
     </message>
+    <message>
+        <source>Carry UDP inside TCP connections; multiplex goes unused while this is on.</source>
+        <translation>在 TCP 连接中承载 UDP；开启时不使用多路复用。</translation>
+    </message>
 </context>
 <context>
     <name>EditShadowTLS</name>
@@ -7370,8 +7454,8 @@ Close without saving?</source>
         <translation>混淆主机</translation>
     </message>
     <message>
-        <source>Snell v6 traffic shaping; unsafe-raw is faster but easier to fingerprint.</source>
-        <translation>Snell v6 流量塑形；unsafe-raw 更快，但更容易被指纹识别。</translation>
+        <source>Snell v6 traffic shaping, as set on the server; unsafe-raw is unencrypted.</source>
+        <translation>Snell v6 流量塑形，按服务器上的设置填写；unsafe-raw 不加密。</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -7473,6 +7557,14 @@ Close without saving?</source>
     <message>
         <source>Password</source>
         <translation>密码</translation>
+    </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>限制这个出站只使用一种网络（协议）。空：同时使用 TCP 和 UDP。</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>流量</translation>
     </message>
 </context>
 <context>
@@ -7599,6 +7691,14 @@ Close without saving?</source>
         <source>Packet Encoding</source>
         <translation>数据包编码</translation>
     </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>限制这个出站只使用一种网络（协议）。空：同时使用 TCP 和 UDP。</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>流量</translation>
+    </message>
 </context>
 <context>
     <name>EditVless</name>
@@ -7613,6 +7713,14 @@ Close without saving?</source>
     <message>
         <source>Flow</source>
         <translation>流</translation>
+    </message>
+    <message>
+        <source>Restrict this outbound to one network. Empty: both TCP and UDP.</source>
+        <translation>限制这个出站只使用一种网络（协议）。空：同时使用 TCP 和 UDP。</translation>
+    </message>
+    <message>
+        <source>Traffic</source>
+        <translation>流量</translation>
     </message>
 </context>
 <context>
@@ -9878,6 +9986,10 @@ Error: %2</source>
         <source>Compound test finished!</source>
         <translation>组合测试完成！</translation>
     </message>
+    <message>
+        <source>Traffic resets on %1</source>
+        <translation>流量将于 %1 重置</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -10622,8 +10734,8 @@ Deleted %5 Profiles:
         <translation>`remote-cert-eku` 替代了 `remote-cert-tls`；后者已被弃用。</translation>
     </message>
     <message>
-        <source>Unsupported OpenConnect protocol, ignored: %1</source>
-        <translation>不支持的 OpenConnect 协议，已忽略： %1</translation>
+        <source>The OpenConnect protocol &quot;%1&quot; is not supported; use anyconnect, nc, gp, pulse, f5 or fortinet.</source>
+        <translation>不支持 OpenConnect 协议“%1”；请使用 anyconnect、nc、gp、pulse、f5 或 fortinet。</translation>
     </message>
     <message>
         <source>Unknown compression mode, ignored: %1</source>
@@ -11792,6 +11904,18 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>Extra Core</source>
         <translation>额外核心</translation>
+    </message>
+    <message>
+        <source>Subscription traffic of %1 resets on %2</source>
+        <translation>%1 的订阅流量将于 %2 重置</translation>
+    </message>
+    <message>
+        <source>`%1` was ignored, so this profile connects to the server directly. To keep the proxy, add it as its own profile and build a chain profile with the proxy first and this profile last.</source>
+        <translation>`%1` 已被忽略，因此这个配置档会直接连接服务器。要保留该代理，请将它添加为单独的配置档，再建立一个链式配置档，代理在最前，这个配置档在最后。</translation>
+    </message>
+    <message>
+        <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
+        <translation>`scramble` 是一种打过补丁的 OpenVPN 才有的混淆，OpenVPN 端点并未实现它，因此服务器会拒绝每个连接。</translation>
     </message>
 </context>
 <context>
@@ -13108,6 +13232,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Hide this card; the group&apos;s settings can show it again</source>
         <translation>隐藏此卡片；可在分组设置中重新显示</translation>
     </message>
+    <message>
+        <source>Traffic resets</source>
+        <translation>流量重置</translation>
+    </message>
+    <message>
+        <source>Traffic resets on %1</source>
+        <translation>流量将于 %1 重置</translation>
+    </message>
 </context>
 <context>
     <name>Sys::CoreDiagnostics</name>
@@ -13574,8 +13706,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>一个 DoH 解析器需要 &quot;tlsConfig&quot;，例如 &quot;tlsConfig&quot;: {&quot;serverName&quot;: &quot;dns.google&quot;} 。</translation>
     </message>
     <message>
-        <source>Over h3 the brutal congestion control crashes Xray; use bbr, reno or force-brutal.</source>
-        <translation>基于 h3 时，brutal 拥塞控制会导致 Xray 崩溃；请改用 bbr、reno，或 force-brutal。</translation>
+        <source>Xray takes brutal only for Hysteria; use force-brutal, bbr or reno.</source>
+        <translation>Xray 只对 Hysteria 接受 brutal；请使用 force-brutal、bbr 或 reno。</translation>
     </message>
     <message>
         <source>Set &quot;serverName&quot; in tlsConfig: over HTTP/2 Xray does not take it from the URL, so the TLS handshake fails.</source>
@@ -14318,8 +14450,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>ShadowTLS v2 和 v3 需要在服务器上设置的密码。</translation>
     </message>
     <message>
-        <source>Only Snell versions 4 and 6 are supported.</source>
-        <translation>仅支持 Snell 版本 4 和 6。</translation>
+        <source>Only Snell versions 4, 5 and 6 are supported.</source>
+        <translation>仅支持 Snell 版本 4、5 和 6。</translation>
     </message>
     <message>
         <source>Unsupported obfuscation; Snell can use only none, http or tls.</source>
@@ -14448,8 +14580,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>未知的安全性，所以使用了 auto (自动)。可使用 auto、 none、 zero、 aes-128-gcm、 chacha20-poly1305 或 aes-128-cfb。</translation>
     </message>
     <message>
-        <source>Unsupported TLS mode; a VMess link can use only tls or none.</source>
-        <translation>不支持的 TLS 模式；VMess 链接只能使用 tls 或 none。</translation>
+        <source>Unsupported TLS mode; a VMess link can use only tls, reality or none.</source>
+        <translation>不支持的 TLS 模式；VMess 链接只能使用 tls、reality 或 none。</translation>
     </message>
     <message>
         <source>Use three numbers from 0 to 255, for example 12,34,56.</source>
@@ -14492,8 +14624,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>未知设置，已忽略。</translation>
     </message>
     <message>
-        <source>Only the last of the %1 [Peer] sections is used.</source>
-        <translation>只有最后的 %1[Peer] 节被使用。</translation>
+        <source>Only one of the %1 [Peer] sections is used.</source>
+        <translation>在 %1 个 [Peer] 节中只使用一个。</translation>
     </message>
     <message>
         <source>Ignored; Throne sends all traffic of this profile through the tunnel.</source>
@@ -14564,8 +14696,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>XDRIVE 不支持 flow；清除它。</translation>
     </message>
     <message>
-        <source>XDRIVE needs Multiplex: set it to On or Keep default.</source>
-        <translation>XDRIVE 需要 Multiplex (复用)：设它为 On (开启)或 Keep default (保持默认)。</translation>
+        <source>Xray always multiplexes XDRIVE, so Off has no effect.</source>
+        <translation>Xray 总是对 XDRIVE 使用多路复用，因此“关闭”不起作用。</translation>
     </message>
     <message>
         <source>Expected a whole number; ignored.</source>
@@ -15470,8 +15602,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>仅支持带服务器的 system, udp, tcp, tls 和 https 解析器。</translation>
     </message>
     <message>
-        <source>A TLS server name other than the resolver&apos;s own host is not kept.</source>
-        <translation>解析器的自身主机以外的 TLS 服务器名称不会被保留。</translation>
+        <source>These TLS settings of the resolver are not kept: %1.</source>
+        <translation>解析器的以下 TLS 设置不会被保留：%1。</translation>
     </message>
     <message>
         <source>Only the first %1 resolvers were kept.</source>
@@ -15640,12 +15772,402 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Xray 在 extra 旁只读取 host、path 和 mode，因此这些键已被忽略。</translation>
     </message>
     <message>
-        <source>sing-box cannot send the raw TCP HTTP header over TLS</source>
-        <translation>sing-box 无法通过 TLS 发送原始 TCP HTTP 头部</translation>
+        <source>sing-box cannot send the raw TCP HTTP header over TLS, and Throne runs %1 only on sing-box.</source>
+        <translation>sing-box 无法通过 TLS 发送原始 TCP HTTP 头部，而 Throne 只在 sing-box 上运行 %1。</translation>
     </message>
     <message>
         <source>sing-box&apos;s SOCKS outbound cannot run over TLS.</source>
         <translation>sing-box 的 SOCKS 出站无法通过 TLS 运行。</translation>
+    </message>
+    <message>
+        <source>%1 blocked this device, so the group was left unchanged.</source>
+        <translation>%1 屏蔽了本设备，因此该分组保持不变。</translation>
+    </message>
+    <message>
+        <source>%1 did not accept this device&apos;s ID (HWID), so the group was left unchanged.</source>
+        <translation>%1 不接受本设备的 ID (HWID)，因此该分组保持不变。</translation>
+    </message>
+    <message>
+        <source>%1 refused this device because the subscription&apos;s device limit is reached, so the group was left unchanged. Remove a device in your provider&apos;s panel or bot, then update the group.</source>
+        <translation>%1 拒绝了本设备，因为该订阅的设备数已达上限，因此该分组保持不变。请在提供商的面板或机器人中移除一台设备，然后更新该分组。</translation>
+    </message>
+    <message>
+        <source>%1 serves its profiles only to apps that send this device&apos;s ID (HWID), so the group was left unchanged. Throne sends it only for the subscriptions you allow.</source>
+        <translation>%1 只向发送本设备 ID (HWID) 的应用提供配置档，因此该分组保持不变。Throne 只会为你允许的订阅发送它。</translation>
+    </message>
+    <message>
+        <source>A realm link carries the Hysteria password in its auth parameter, and it is missing.</source>
+        <translation>realm 链接在其 auth 参数中携带 Hysteria 密码，而该参数缺失。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Add %n linked subscription(s)</source>
+        <translation>
+            <numerusform>添加 %n 个关联订阅</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Add the server&apos;s base64 ECH config here: Xray cannot look it up the way mihomo does.</source>
+        <translation>请在此处添加服务器的 base64 ECH 配置：Xray 无法像 mihomo 那样查询它。</translation>
+    </message>
+    <message>
+        <source>AnyTLS inside ShadowTLS, Restls or JLS is not supported.</source>
+        <translation>不支持在 ShadowTLS、Restls 或 JLS 内运行 AnyTLS。</translation>
+    </message>
+    <message>
+        <source>ECH looks its config up by domain name, and the server name is an IP address. Add query-server-name or an ECH config.</source>
+        <translation>ECH 按域名查询其配置，而服务器名称是一个 IP 地址。请添加 query-server-name 或 ECH 配置。</translation>
+    </message>
+    <message>
+        <source>Each query would carry %1 bytes, fewer than the %2 the tunnel needs: use a shorter domain.</source>
+        <translation>每个查询将携带 %1 字节，少于隧道所需的 %2 字节：请使用更短的域名。</translation>
+    </message>
+    <message>
+        <source>Ignored; Throne opens a WARP tunnel with Cloudflare&apos;s own request, without custom headers, host or path.</source>
+        <translation>已忽略；Throne 使用 Cloudflare 自己的请求打开 WARP 隧道，不带自定义标头、主机或路径。</translation>
+    </message>
+    <message>
+        <source>Its packetSize turns the link&apos;s salamander obfuscation into gecko, as Xray runs it.</source>
+        <translation>它的 packetSize 会把链接中的 salamander 混淆变为 gecko，与 Xray 的运行方式一致。</translation>
+    </message>
+    <message>
+        <source>Locked SlipNet profiles cannot be imported.</source>
+        <translation>无法导入已锁定的 SlipNet 配置档。</translation>
+    </message>
+    <message>
+        <source>Most Xray servers refuse TCP sent through Multiplex over XHTTP, which pools connections itself.</source>
+        <translation>大多数 Xray 服务器会拒绝通过 XHTTP 上的多路复用发送的 TCP；XHTTP 自己管理连接池。</translation>
+    </message>
+    <message>
+        <source>Must be 32 different letters or digits, the same as on the server; leave it out for the default.</source>
+        <translation>必须是 32 个互不相同的字母或数字，并与服务器上的一致；省略则使用默认值。</translation>
+    </message>
+    <message>
+        <source>Not a JSON object, so the AmneziaWG settings in it cannot be read.</source>
+        <translation>不是 JSON 对象，因此无法读取其中的 AmneziaWG 设置。</translation>
+    </message>
+    <message>
+        <source>Not a number of seconds such as 30, or a range such as 30-60.</source>
+        <translation>不是像 30 这样的秒数，也不是像 30-60 这样的范围。</translation>
+    </message>
+    <message>
+        <source>Not a speed such as 100 Mbps.</source>
+        <translation>不是类似 100 Mbps 这样的速度。</translation>
+    </message>
+    <message>
+        <source>Not supported for the realm server, so it was ignored.</source>
+        <translation>realm 服务器不支持此项，因此已忽略。</translation>
+    </message>
+    <message>
+        <source>Only tls:// and https:// addresses take options.</source>
+        <translation>仅 tls:// 和 https:// 地址可带选项。</translation>
+    </message>
+    <message>
+        <source>Removed the Tailscale state folder from the imported configuration: it could reuse the Tailscale device of another profile. The default state folder is used instead.</source>
+        <translation>已从导入的配置中移除 Tailscale 状态文件夹：它可能会复用另一个配置档的 Tailscale 设备。现在改用默认状态文件夹。</translation>
+    </message>
+    <message>
+        <source>Send HWID for this subscription</source>
+        <translation>为这个订阅发送 HWID</translation>
+    </message>
+    <message>
+        <source>The &lt;c&gt; counter tag became &lt;r 4&gt;, four random bytes: the core has no counter, and the server does not check these packets.</source>
+        <translation>&lt;c&gt; 计数器标签已改为 &lt;r 4&gt;，即四个随机字节：核心没有计数器，而服务器不会检查这些数据包。</translation>
+    </message>
+    <message>
+        <source>The ECH config is not valid base64.</source>
+        <translation>ECH 配置不是有效的 base64。</translation>
+    </message>
+    <message>
+        <source>The SOCKS5 dialer was not imported; chain a SOCKS5 profile in front instead.</source>
+        <translation>SOCKS5 拨号器 (dialer) 未被导入；请改为用代理链在它前面放一个 SOCKS5 配置档。</translation>
+    </message>
+    <message>
+        <source>The SSH key passphrase in the link could not be read; it was ignored.</source>
+        <translation>无法读取链接中的 SSH 密钥口令；它已被忽略。</translation>
+    </message>
+    <message numerus="yes">
+        <source>The configuration has %n more profile(s); only the active one was imported.</source>
+        <translation>
+            <numerusform>该配置还有另外 %n 个配置档；仅导入了当前活动的那个。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The configuration holds only a hashed password; Throne needs the password itself.</source>
+        <translation>该配置只包含哈希后的密码；Throne 需要原始密码。</translation>
+    </message>
+    <message>
+        <source>The link has no WARP device key. Create a MASQUE profile and use Generate WARP identity instead.</source>
+        <translation>该链接没有 WARP 设备密钥。请改为创建一个 MASQUE 配置档，并使用“生成 WARP 身份标识”。</translation>
+    </message>
+    <message>
+        <source>The link lets the app pick a WARP endpoint; Throne uses %1:%2. If it does not connect, use Find WARP endpoint in the editor.</source>
+        <translation>该链接让应用自行选择 WARP 端点；Throne 使用 %1:%2。如果无法连接，请在编辑器中使用“查找 WARP 端点”。</translation>
+    </message>
+    <message>
+        <source>The mode is used only by Snell v6; set the version to 6 or remove the mode.</source>
+        <translation>该模式仅被 Snell v6 使用；请将版本设为 6，或移除该模式。</translation>
+    </message>
+    <message>
+        <source>The option &quot;%1&quot; appears more than once.</source>
+        <translation>选项“%1”出现了不止一次。</translation>
+    </message>
+    <message>
+        <source>The private key is neither a PEM block nor base64 of one, so it was ignored.</source>
+        <translation>该私钥既不是 PEM 块，也不是 PEM 块的 base64，因此已被忽略。</translation>
+    </message>
+    <message numerus="yes">
+        <source>The profile lists %n more server(s); only the first one was imported.</source>
+        <translation>
+            <numerusform>该配置档还列出了另外 %n 个服务器；仅导入了第一个。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The proxy-provider &quot;%1&quot; was not downloaded; add it as a subscription: %2</source>
+        <translation>未下载 proxy-provider “%1”；请将它添加为订阅：%2</translation>
+    </message>
+    <message>
+        <source>The proxy-provider &quot;%1&quot; was not read.</source>
+        <translation>未读取 proxy-provider “%1”。</translation>
+    </message>
+    <message>
+        <source>The realm name must be a single path segment.</source>
+        <translation>realm 名称必须是单个路径段。</translation>
+    </message>
+    <message>
+        <source>The realm token before &apos;@&apos; is missing.</source>
+        <translation>缺少“@”之前的 realm 令牌。</translation>
+    </message>
+    <message>
+        <source>The server blocked this device.</source>
+        <translation>服务器屏蔽了本设备。</translation>
+    </message>
+    <message>
+        <source>The server did not accept this device&apos;s ID (HWID).</source>
+        <translation>服务器不接受本设备的 ID (HWID)。</translation>
+    </message>
+    <message>
+        <source>The server refused this device because the subscription&apos;s device limit is reached.</source>
+        <translation>服务器拒绝了本设备，因为该订阅的设备数已达上限。</translation>
+    </message>
+    <message>
+        <source>The server serves its profiles only to apps that send this device&apos;s ID (HWID). Add the URL as a subscription, then allow Send HWID for it.</source>
+        <translation>服务器只向发送本设备 ID (HWID) 的应用提供配置档。请将该 URL 添加为订阅，然后为它开启“发送硬件标识”。</translation>
+    </message>
+    <message>
+        <source>This %1:// link carries no http or https subscription URL.</source>
+        <translation>这个 %1:// 链接不包含 http 或 https 订阅 URL。</translation>
+    </message>
+    <message>
+        <source>This %1:// link is encrypted for that app, so Throne cannot read it. Ask your provider for the plain subscription URL.</source>
+        <translation>这个 %1:// 链接是为该应用加密的，因此 Throne 无法读取它。请向你的提供商索取未加密的订阅 URL。</translation>
+    </message>
+    <message>
+        <source>This finalmask entry has no mask type, so it was ignored.</source>
+        <translation>这个 finalmask 条目没有掩码类型，因此被忽略。</translation>
+    </message>
+    <message>
+        <source>This finalmask layer must be a list of masks, so it was ignored.</source>
+        <translation>这个 finalmask 层必须是掩码列表，因此被忽略。</translation>
+    </message>
+    <message>
+        <source>This link adds a subscription in another app; it was not added here.</source>
+        <translation>这个链接用于在另一个应用中添加订阅；未在此处添加。</translation>
+    </message>
+    <message>
+        <source>This link has no WARP key: the app it was made for registers a WARP device itself. Create a WireGuard profile and use Generate WARP config instead.</source>
+        <translation>这个链接没有 WARP 密钥：它所面向的应用会自行注册 WARP 设备。请改为创建一个 WireGuard 配置档，并使用“生成 WARP 配置”。</translation>
+    </message>
+    <message>
+        <source>This link holds only a subscription address; add that address as a subscription, or ask your provider for a full link.</source>
+        <translation>这个链接只包含订阅地址；请将该地址添加为订阅，或向你的提供商索取完整链接。</translation>
+    </message>
+    <message>
+        <source>This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP.</source>
+        <translation>这个链接用于以密码登录的 MASQUE 服务器，例如 3x-ui 面板。这需要通用的 MASQUE 客户端，而 Throne 目前还没有；Throne 只能连接 Cloudflare WARP。</translation>
+    </message>
+    <message>
+        <source>This noise mode is not available, so it was ignored.</source>
+        <translation>这个噪声模式不可用，因此被忽略。</translation>
+    </message>
+    <message>
+        <source>This profile connects to the server directly, not through &quot;%1&quot;. To keep that, build a chain profile with &quot;%1&quot; first and this profile last.</source>
+        <translation>这个配置档会直接连接服务器，而不是通过“%1”。要保留这一点，请建立一个链式配置档，“%1”在最前，这个配置档在最后。</translation>
+    </message>
+    <message>
+        <source>Throne always opens the tunnel at https://cloudflareaccess.com, so a server that needs this address refuses it.</source>
+        <translation>Throne 总是在 https://cloudflareaccess.com 打开隧道，因此需要这个地址的服务器会拒绝连接。</translation>
+    </message>
+    <message>
+        <source>Throne cannot build this masquerade packet, so none is sent; the server does not need it.</source>
+        <translation>Throne 无法构建这个伪装数据包，因此不会发送；服务器并不需要它。</translation>
+    </message>
+    <message>
+        <source>Throne cannot store these settings, so they were ignored: %1.</source>
+        <translation>Throne 无法存储这些设置，因此它们已被忽略：%1。</translation>
+    </message>
+    <message>
+        <source>Throne has no OpenSSL fingerprint, so the default one is used.</source>
+        <translation>Throne 没有 OpenSSL 指纹，因此使用默认指纹。</translation>
+    </message>
+    <message>
+        <source>Throne has no TCP-only proxy mode, so this runs as a full MASQUE tunnel, UDP included.</source>
+        <translation>Throne 没有仅 TCP 的代理模式，因此它会作为完整的 MASQUE 隧道运行，包括 UDP。</translation>
+    </message>
+    <message>
+        <source>Throne runs Shadowsocks over ShadowTLS as a chain: add a ShadowTLS profile for this server, then a chain with that profile first and a Shadowsocks profile with this method and password second.</source>
+        <translation>Throne 以代理链的方式运行基于 ShadowTLS 的 Shadowsocks：请为这个服务器添加一个 ShadowTLS 配置档，再添加一条代理链，第一个是该配置档，第二个是使用此加密方法和密码的 Shadowsocks 配置档。</translation>
+    </message>
+    <message>
+        <source>Throne sends at most five special packets, as I1 to I5; the rest were ignored.</source>
+        <translation>Throne 最多发送五个特殊数据包，即 I1 到 I5；其余的已被忽略。</translation>
+    </message>
+    <message>
+        <source>Throne&apos;s TrustTunnel has no cwnd or bbr-profile option, so the core&apos;s defaults are used.</source>
+        <translation>Throne 的 TrustTunnel 没有 cwnd 或 bbr-profile 选项，因此使用核心的默认值。</translation>
+    </message>
+    <message>
+        <source>TrustTunnel subscription</source>
+        <translation>TrustTunnel 订阅</translation>
+    </message>
+    <message>
+        <source>Unknown TLS profile.</source>
+        <translation>未知的 TLS 配置文件。</translation>
+    </message>
+    <message>
+        <source>Unknown UDP over TCP version, so version 2 was used. Use 1 or 2.</source>
+        <translation>未知的“基于 TCP 的 UDP”版本，因此使用了版本 2。请使用 1 或 2。</translation>
+    </message>
+    <message>
+        <source>Unknown UDP over TCP version. Use 1 or 2.</source>
+        <translation>未知的“基于 TCP 的 UDP”版本。请使用 1 或 2。</translation>
+    </message>
+    <message>
+        <source>Unknown Xray mask, which the server may need. Import the server&apos;s Xray configuration instead.</source>
+        <translation>未知的 Xray 掩码，服务器可能需要它。请改为导入服务器的 Xray 配置。</translation>
+    </message>
+    <message>
+        <source>Unknown obfuscation, ignored; the server may not accept the connection without it.</source>
+        <translation>未知的混淆，已忽略；没有它，服务器可能不接受连接。</translation>
+    </message>
+    <message>
+        <source>Unknown option &quot;%1&quot;: use sni, insecure, fp or alpn.</source>
+        <translation>未知选项“%1”：请使用 sni、insecure、fp 或 alpn。</translation>
+    </message>
+    <message>
+        <source>With skip-cert-verify on, the certificate is not checked at all. Turn off Allow insecure to check it against this name.</source>
+        <translation>开启 skip-cert-verify 时，证书完全不会被检查。关闭“允许不安全”即可根据这个名称检查证书。</translation>
+    </message>
+    <message>
+        <source>Without a server address and port, this profile works only as the last hop of a chain, after a ShadowTLS profile.</source>
+        <translation>没有服务器地址和端口时，这个配置档只能作为代理链的最后一跳，位于 ShadowTLS 配置档之后。</translation>
+    </message>
+    <message>
+        <source>Write /TCP or /UDP after the port.</source>
+        <translation>请在端口后写 /TCP 或 /UDP。</translation>
+    </message>
+    <message>
+        <source>Xray does not know this xdns domain setting, so it ignores it.</source>
+        <translation>Xray 无法识别这个 xdns 域名设置，因此会忽略它。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against these names, so it checks it against the server name instead.</source>
+        <translation>sing-box 无法根据这些名称检查证书，因此改为根据服务器名称检查。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against this name, and with skip-cert-verify on it does not check the certificate at all.</source>
+        <translation>sing-box 无法根据这个名称检查证书，而开启 skip-cert-verify 时它根本不检查证书。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot check the certificate against this name, so it checks it against the server name instead.</source>
+        <translation>sing-box 无法根据这个名称检查证书，因此改为根据服务器名称检查。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot dial a custom gRPC path (a service name starting with /), so the connection will fail.</source>
+        <translation>sing-box 无法使用自定义 gRPC 路径（以 / 开头的服务名称）进行连接，因此连接将会失败。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot pick the local UDP port, so the system chooses one.</source>
+        <translation>sing-box 无法指定本地 UDP 端口，因此由系统选择。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot run this Xray mask, and the server needs it. Import the server&apos;s Xray configuration instead.</source>
+        <translation>sing-box 无法运行这个 Xray 掩码，而服务器需要它。请改为导入服务器的 Xray 配置。</translation>
+    </message>
+    <message>
+        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
+        <translation>sing-box 无法验证 REALITY ML-DSA-65 钥匙，而且忽略它会削弱服务器检查。Throne 只在 sing-box 上运行 %1。</translation>
+    </message>
+    <message>
+        <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
+        <translation>sing-box 不读取 Xray 的 QUIC 设置，因此它们已被丢弃。</translation>
+    </message>
+    <message>
+        <source>sing-box does not run this Xray mask, so it was dropped; the server accepts the connection without it.</source>
+        <translation>sing-box 不运行这个 Xray 掩码，因此它已被丢弃；没有它，服务器也接受连接。</translation>
+    </message>
+    <message>
+        <source>sing-box has no Reno congestion control, so BBR is used.</source>
+        <translation>sing-box 没有 Reno 拥塞控制，因此使用 BBR。</translation>
+    </message>
+    <message>
+        <source>sing-box has no TCP-only multiplex, so UDP goes through the multiplex too instead of the protocol&apos;s own UDP.</source>
+        <translation>sing-box 没有仅 TCP 的多路复用，因此 UDP 也会经过多路复用，而不是使用协议自身的 UDP。</translation>
+    </message>
+    <message>
+        <source>sing-box has no such TLS fingerprint, so the default one is sent.</source>
+        <translation>sing-box 没有这种 TLS 指纹，因此发送默认指纹。</translation>
+    </message>
+    <message>
+        <source>sing-box hops between ports only, so these addresses were dropped.</source>
+        <translation>sing-box 只在端口之间跳变，因此这些地址已被丢弃。</translation>
+    </message>
+    <message>
+        <source>sing-box ignores multiplex while UDP over TCP is on.</source>
+        <translation>开启“基于 TCP 的 UDP”时，sing-box 会忽略多路复用。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s Shadowsocks has no Xray transports or TLS. Import the server&apos;s Xray configuration instead.</source>
+        <translation>sing-box 的 Shadowsocks 没有 Xray 传输或 TLS。请改为导入服务器的 Xray 配置。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin always checks the certificate, so a self-signed one fails.</source>
+        <translation>sing-box 的 v2ray-plugin 总是检查证书，因此自签名证书会失败。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot check the certificate against this name, so it checks it against the server name instead.</source>
+        <translation>sing-box 的 v2ray-plugin 无法根据这个名称检查证书，因此改为根据服务器名称检查。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot pin the certificate, so it checks it against the system&apos;s CAs instead; a self-signed one fails.</source>
+        <translation>sing-box 的 v2ray-plugin 无法固定证书，因此改为根据系统的 CA 检查；自签名证书会失败。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot run HTTPUpgrade, which this server uses.</source>
+        <translation>sing-box 的 v2ray-plugin 无法运行 HTTPUpgrade，而这个服务器使用了它。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot send a client certificate, which this server asks for.</source>
+        <translation>sing-box 的 v2ray-plugin 无法发送客户端证书，而这个服务器要求提供。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin cannot use ECH, so the server name would be sent in the clear.</source>
+        <translation>sing-box 的 v2ray-plugin 无法使用 ECH，因此服务器名称会以明文发送。</translation>
+    </message>
+    <message>
+        <source>sing-box&apos;s v2ray-plugin sends no headers but Host, so these were dropped.</source>
+        <translation>sing-box 的 v2ray-plugin 除 Host 外不发送任何标头，因此这些标头已被丢弃。</translation>
+    </message>
+    <message>
+        <source>unsafe-raw does not encrypt traffic; anyone on the path can read or change it.</source>
+        <translation>unsafe-raw 不加密流量；路径上的任何人都能读取或篡改它。</translation>
+    </message>
+    <message>
+        <source>Throne runs %1 over ShadowTLS as a chain: add a ShadowTLS profile for this server, then a chain with that profile first and a %1 profile with TLS off second.</source>
+        <translation>Throne 以代理链的方式运行基于 ShadowTLS 的 %1：请为这个服务器添加一个 ShadowTLS 配置档，再添加一条代理链，第一个是该配置档，第二个是关闭 TLS 的 %1 配置档。</translation>
+    </message>
+    <message>
+        <source>%1 inside %2 is not supported.</source>
+        <translation>不支持在 %2 内运行 %1。</translation>
     </message>
 </context>
 <context>
@@ -15675,8 +16197,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>XUDP 并发</translation>
     </message>
     <message>
-        <source>UDP streams per XUDP connection. 0: use TCP connections; -1: skip the mux.</source>
-        <translation>每个 XUDP 连接的 UDP 流数量。0：使用 TCP 连接；-1：跳过复用。</translation>
+        <source>UDP streams per XUDP connection. 0: share the TCP mux; -1: a connection per flow.</source>
+        <translation>每个 XUDP 连接的 UDP 流数量。0：与 TCP 共享复用；-1：每个流一个连接。</translation>
     </message>
     <message>
         <source>Reject</source>

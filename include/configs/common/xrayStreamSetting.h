@@ -40,6 +40,16 @@ namespace Configs {
     // How Xray protects a download leg made of these spellings, and the server it dials.
     XrayLegProtection XrayDownloadLegProtection(const QList<QJsonObject>& leg, QString& server);
 
+    // Xray checks the peer against a pin or these names even with allowInsecure; it splits both on commas and skips blanks.
+    bool XrayTlsPinsPeer(const QString& pinnedPeerCertSha256, const QString& verifyPeerCertByName);
+
+    // Rewrites what Xray now refuses or deprecates in an outbound of a custom config: the nested vnext/servers lists, the
+    // top-level mux of VLESS and VMess, and Freedom's finalRules, blockDelay and proxyProtocol; true when any changed.
+    bool UpgradeXrayOutbound(QJsonObject& outbound);
+
+    // UpgradeXrayOutbound on every outbound of an Xray full config, whose blackholes also become Freedom; true when any changed.
+    bool UpgradeXrayConfig(QJsonObject& config);
+
     // Routes every leg of an Xray outbound through the outbound tagged tag, the XHTTP download leg included.
     void SetXrayDialerProxy(QJsonObject& outbound, const QString& tag);
 
@@ -144,6 +154,8 @@ namespace Configs {
         QString echConfigList;
         // Only stored; the global xray_use_system_ca also turns it on at build time.
         bool useSystemCA = false;
+        // Throne's Xray fork still skips the CA check for it; the global skip_cert also turns it on at build time.
+        bool allowInsecure = false;
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;

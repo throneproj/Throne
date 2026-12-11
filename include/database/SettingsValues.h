@@ -153,6 +153,8 @@ namespace Configs {
         // Security
         bool skip_cert = false;
         QString utlsFingerprint = "";
+        // Configs::tlsEngineSystem, or empty for Go.
+        QString tls_engine = "";
         bool disable_run_admin = false; // windows only
         bool use_mozilla_certs = false;
         bool kill_switch = false;

@@ -163,6 +163,8 @@ namespace Configs {
                     const auto &layer = kDnstTransportParams.contains(name) ? transport : backend;
                     if (layer.contains(key)) out.params.insert(name, dnstJsonText(layer.value(key)));
                 }
+                // dnstm writes the SSH key's PEM text as backend.key.
+                if (!out.params.contains("pk") && backend.contains("key")) out.params.insert("pk", dnstJsonText(backend.value("key")));
                 if (full && root.contains("resolvers")) {
                     out.resolvers = JsonStringList(root.value("resolvers"), QStringLiteral("resolvers"));
                     out.hasResolvers = true;

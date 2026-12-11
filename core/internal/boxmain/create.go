@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -28,14 +30,26 @@ func parseConfig(ctx context.Context, configContent []byte) (*option.Options, er
 	return &options, nil
 }
 
-// Fixed so that a config cannot point Tailscale's state or received files at an arbitrary folder.
+// Fixed so that a config cannot point Tailscale's state or received files at an arbitrary folder; received files stay shared.
 func pinTailscaleDirectories(options *option.Options) {
 	for _, endpoint := range options.Endpoints {
 		if tailscaleOptions, isTailscale := endpoint.Options.(*option.TailscaleEndpointOptions); isTailscale {
-			tailscaleOptions.StateDirectory = tailscaleStateDirectory
+			if !isProfileStateDirectory(tailscaleOptions.StateDirectory) {
+				tailscaleOptions.StateDirectory = tailscaleStateDirectory
+			}
 			tailscaleOptions.TaildropDirectory = tailscaleTaildropDirectory
 		}
 	}
+}
+
+// tailscale/<profile id> in canonical decimal: no separator, traversal or second spelling of one folder.
+func isProfileStateDirectory(directory string) bool {
+	id, found := strings.CutPrefix(directory, tailscaleStateDirectory+"/")
+	if !found {
+		return false
+	}
+	value, err := strconv.ParseUint(id, 10, 31)
+	return err == nil && strconv.FormatUint(value, 10) == id
 }
 
 // Otherwise sing-box serves pprof on debug.listen and applies the config's GC and memory limits to this whole process.

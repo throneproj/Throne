@@ -113,8 +113,8 @@ namespace Configs {
         bool BatchDeleteProfiles(QList<int>& ids, bool stopRunningProfile = false, bool interactive = true,
                                  QList<HopReference>* clearedHops = nullptr);
 
-        // Runs deleteRows under this repo's lock; when it returns true, the ids it filled leave the identity map.
-        // Lock order: this repo, then GroupsRepo.
+        // Runs deleteRows under this repo's lock; when it returns true, the ids it filled leave the identity map, and once the lock
+        // is released their Tailscale state folders go too. Lock order: this repo, then GroupsRepo.
         bool DeleteAndForget(const std::function<bool(QList<int>& deletedIds)>& deleteRows);
         
         QList<int> GetAllProfileIds() const;

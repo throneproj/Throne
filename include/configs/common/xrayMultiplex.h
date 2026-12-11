@@ -22,17 +22,17 @@ namespace Configs {
     // A complete Xray mux setup: the global preset, or a profile's own under Custom.
     struct XrayMuxSettings
     {
-        // Streams per connection; 0 is Xray's 8 and -1 sends TCP outside the mux.
+        // Streams per connection; 0 stands for the old default of 8 and -1 sends TCP outside the mux.
         int concurrency = 8;
         // Throne's Xray fork caps the pool here; 0 leaves it unbounded.
         int max_connections = 0;
-        // 0 carries UDP on the TCP connections, -1 sends it outside the mux.
+        // 0 carries UDP on the TCP connections; -1 gives each UDP flow its own connection.
         int xudp_concurrency = 16;
         QString xudp_proxy_udp443 = "reject";
 
         static XrayMuxSettings Preset();
         void SaveAsPreset(SettingsValues &values) const;
-        // The enabled mux object for the Xray config.
+        // The VLESS/VMess settings.multiplex object; empty when neither TCP nor UDP is muxed.
         QJsonObject Build() const;
     };
 
@@ -70,10 +70,12 @@ namespace Configs {
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
+        // Upstream's settings.multiplex, where a count of 0 turns that pool off.
+        void ParseFromMultiplex(const QJsonObject& object);
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
-        // Keep Default resolves to defaultOn.
+        // The settings.multiplex object, empty when off; Keep Default resolves to defaultOn.
         QJsonObject BuildMux(bool defaultOn);
 
         void Validate(Validation::Issues& issues);

@@ -7,6 +7,7 @@
 
 #include "include/database/GroupsRepo.h"
 #include "include/configs/common/OutboundFactory.h"
+#include "include/configs/outbounds/tailscale.h"
 #include "include/engine/Lifecycle.h"
 #include "include/global/Configs.hpp"
 #include "include/global/Logger.hpp"
@@ -602,11 +603,14 @@ namespace Configs {
     }
 
     bool ProfilesRepo::DeleteAndForget(const std::function<bool(QList<int>& deletedIds)>& deleteRows) {
-        QMutexLocker locker(&mutex);
         QList<int> deletedIds;
-        if (!deleteRows(deletedIds)) return false;
-        for (const int id : deletedIds) identityMap.erase(id);
-        ++revision;
+        {
+            QMutexLocker locker(&mutex);
+            if (!deleteRows(deletedIds)) return false;
+            for (const int id : deletedIds) identityMap.erase(id);
+            ++revision;
+        }
+        RemoveTailscaleState(deletedIds);
         return true;
     }
 
