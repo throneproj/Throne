@@ -61,7 +61,7 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     addCombo(f, {}, "xPaddingPlacement", tr("Padding placement"), tr("xPaddingPlacement: where the padding goes."),
              {"", "queryInHeader", "header", "cookie", "query"});
     addCombo(f, {}, "xPaddingMethod", tr("Padding method"), tr("xPaddingMethod: how the padding is built."), {"", "repeat-x", "tokenish"});
-    root->addWidget(section(tr("Padding"), pad, false));
+    root->addWidget(section(tr("Padding"), pad));
 
     auto *up = newBody(f);
     addCombo(f, {}, "uplinkHTTPMethod", tr("Upload method"), tr("uplinkHTTPMethod: HTTP method for upload requests."), Configs::XrayXHTTPUplinkMethods);
@@ -74,7 +74,7 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     addText(f, {}, "scStreamUpServerSecs", tr("Stream-up keep-alive (s)"), tr("scStreamUpServerSecs: server keep-alive for stream-up, e.g. 20-80."), "20-80");
     addCheck(f, {}, "noGRPCHeader", tr("No gRPC header"), tr("noGRPCHeader: do not send the gRPC content type (stream-up/one)."));
     addCheck(f, {}, "noSSEHeader", tr("No SSE header"), tr("noSSEHeader: do not send the event-stream content type on download."));
-    root->addWidget(section(tr("Upload"), up, false));
+    root->addWidget(section(tr("Upload"), up));
 
     auto *ses = newBody(f);
     addCombo(f, {}, "sessionIDPlacement", tr("Session ID placement"), tr("sessionIDPlacement: where the session id is sent."), Configs::XrayXHTTPMetaPlacements);
@@ -82,7 +82,7 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     addText(f, {}, "sessionIDLength", tr("Session ID length"), tr("sessionIDLength: length of generated session ids."));
     addCombo(f, {}, "seqPlacement", tr("Sequence placement"), tr("seqPlacement: where the sequence number is sent."), Configs::XrayXHTTPMetaPlacements);
     addText(f, {}, "seqKey", tr("Sequence key"), tr("seqKey: parameter/header name of the sequence number."));
-    root->addWidget(section(tr("Session"), ses, false));
+    root->addWidget(section(tr("Session"), ses));
 
     auto *mux = newBody(f);
     addText(f, "xmux", "maxConcurrency", tr("Max concurrency"), tr("xmux.maxConcurrency: streams per connection, e.g. 16-32."), "16-32");
@@ -91,7 +91,7 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     addText(f, "xmux", "hMaxRequestTimes", tr("Max requests"), tr("xmux.hMaxRequestTimes: requests per connection, e.g. 600-900."), "600-900");
     addText(f, "xmux", "hMaxReusableSecs", tr("Reusable seconds"), tr("xmux.hMaxReusableSecs: lifetime of a reusable connection."), "1800-3000");
     addText(f, "xmux", "hKeepAlivePeriod", tr("Keep-alive period (s)"), tr("xmux.hKeepAlivePeriod: HTTP/2 ping period."));
-    root->addWidget(section(tr("Multiplexing (xmux)"), mux, false));
+    root->addWidget(section(tr("Multiplexing (xmux)"), mux));
 
     // Download path.
     auto *dl = newBody(f);
@@ -138,20 +138,20 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     df->addRow(tr("Path"), m_dlPath);
     df->addRow(tr("Mode"), m_dlMode);
     f->addRow(m_dlBody);
-    m_downloadSection = section(tr("Download"), dl, false);
+    m_downloadSection = section(tr("Download"), dl);
     root->addWidget(m_downloadSection);
 
     const auto syncDownload = [this] {
         m_dlBody->setVisible(m_dlEnabled->isChecked());
         m_dlRealityRows->setVisible(m_dlSecurity->currentText() == "reality");
     };
-    connect(m_dlEnabled, &QCheckBox::toggled, this, [this, syncDownload] { syncDownload(); if (!m_loading) emit edited(); });
-    connect(m_dlSecurity, &QComboBox::currentTextChanged, this, [this, syncDownload] { syncDownload(); if (!m_loading) emit edited(); });
+    connect(m_dlEnabled, &QCheckBox::toggled, this, [this, syncDownload] { syncDownload(); markEdited(); });
+    connect(m_dlSecurity, &QComboBox::currentTextChanged, this, [this, syncDownload] { syncDownload(); markEdited(); });
     for (auto *e : {m_dlAddress, m_dlPort, m_dlSni, m_dlAlpn, m_dlHost, m_dlPath, m_dlPbk, m_dlSid, m_dlSpx}) {
-        connect(e, &QLineEdit::textEdited, this, [this] { if (!m_loading) emit edited(); });
+        connect(e, &QLineEdit::textEdited, this, &XhttpExtraPanel::markEdited);
     }
-    connect(m_dlFingerprint, &QComboBox::currentTextChanged, this, [this] { if (!m_loading) emit edited(); });
-    connect(m_dlMode, &QComboBox::currentTextChanged, this, [this] { if (!m_loading) emit edited(); });
+    connect(m_dlFingerprint, &QComboBox::currentTextChanged, this, &XhttpExtraPanel::markEdited);
+    connect(m_dlMode, &QComboBox::currentTextChanged, this, &XhttpExtraPanel::markEdited);
     syncDownload();
 
     auto *json = new QPushButton(tr("Edit as JSON…"), this);
@@ -160,7 +160,7 @@ XhttpExtraPanel::XhttpExtraPanel(QWidget *parent) : QWidget(parent) {
     root->addWidget(json, 0, Qt::AlignLeft);
 }
 
-QWidget *XhttpExtraPanel::section(const QString &title, QWidget *body, bool open) {
+QWidget *XhttpExtraPanel::section(const QString &title, QWidget *body) {
     auto *box = new QWidget(this);
     auto *l = new QVBoxLayout(box);
     l->setContentsMargins(0, 0, 0, 0);
@@ -168,12 +168,11 @@ QWidget *XhttpExtraPanel::section(const QString &title, QWidget *body, bool open
     auto *head = new QToolButton(box);
     head->setText(title);
     head->setCheckable(true);
-    head->setChecked(open);
-    head->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    head->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+        head->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    head->setArrowType(Qt::RightArrow);
     head->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     head->setStyleSheet(QStringLiteral("QToolButton{text-align:left;font-weight:600;padding:4px 2px;}"));
-    body->setVisible(open);
+    body->hide();
     connect(head, &QToolButton::toggled, body, [head, body](bool on) {
         body->setVisible(on);
         head->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
@@ -191,7 +190,7 @@ void XhttpExtraPanel::addText(QFormLayout *form, const QString &group, const QSt
     auto *l = new QLabel(label, form->parentWidget());
     l->setToolTip(tip);
     form->addRow(l, e);
-    connect(e, &QLineEdit::textEdited, this, [this] { if (!m_loading) emit edited(); });
+    connect(e, &QLineEdit::textEdited, this, &XhttpExtraPanel::markEdited);
     Field fld;
     fld.key = key;
     fld.group = group;
@@ -207,7 +206,7 @@ void XhttpExtraPanel::addCombo(QFormLayout *form, const QString &group, const QS
     auto *l = new QLabel(label, form->parentWidget());
     l->setToolTip(tip);
     form->addRow(l, c);
-    connect(c, &QComboBox::currentTextChanged, this, [this] { if (!m_loading) emit edited(); });
+    connect(c, &QComboBox::currentTextChanged, this, &XhttpExtraPanel::markEdited);
     Field fld;
     fld.key = key;
     fld.group = group;
@@ -219,7 +218,7 @@ void XhttpExtraPanel::addCheck(QFormLayout *form, const QString &group, const QS
     auto *c = new QCheckBox(label, form->parentWidget());
     c->setToolTip(tip);
     form->addRow(c);
-    connect(c, &QCheckBox::toggled, this, [this] { if (!m_loading) emit edited(); });
+    connect(c, &QCheckBox::toggled, this, &XhttpExtraPanel::markEdited);
     Field fld;
     fld.key = key;
     fld.group = group;
@@ -309,10 +308,6 @@ void XhttpExtraPanel::setExtra(const QJsonObject &extra) {
         else if (f.check != nullptr) f.check->setChecked(v.toBool(false));
     }
     fillDownload(extra.value("downloadSettings").toObject());
-    // Open the groups that already hold something.
-    for (auto *section : findChildren<QToolButton *>()) {
-        Q_UNUSED(section)
-    }
     m_loading = false;
 }
 

@@ -1,3 +1,4 @@
+#include "include/ui/widget/SettingsPage.h"
 #include "include/ui/widget/ConnectCard.h"
 
 #include <QHBoxLayout>
@@ -133,13 +134,7 @@ void ConnectCard::setRoutingName(const QString &name) {
 ConnectCard::Row ConnectCard::addRow(const QString &iconName, const QString &title, const QString &subtitle, bool separatorAbove) {
     auto *lay = qobject_cast<QVBoxLayout *>(layout());
     if (separatorAbove) {
-        auto *sep = new QFrame(this);
-        sep->setObjectName(QStringLiteral("cardSeparator"));
-        sep->setFixedHeight(1);
-        auto *wrap = new QHBoxLayout;
-        wrap->setContentsMargins(44, 0, 0, 0);
-        wrap->addWidget(sep);
-        lay->addLayout(wrap);
+        SettingsPage::addCardSeparator(lay, 44);
     }
     Row row;
     row.widget = new QWidget(this);

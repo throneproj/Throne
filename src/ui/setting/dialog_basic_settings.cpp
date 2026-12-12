@@ -1,3 +1,4 @@
+#include "include/ui/widget/SettingsPage.h"
 #include "include/ui/setting/dialog_basic_settings.h"
 #include "include/ui/widget/ConnectCard.h"
 #include <QFrame>
@@ -15,7 +16,6 @@
 #include "include/ui/utils/LucideIcon.h"
 #include "include/ui/utils/ShellColors.h"
 #include <QGridLayout>
-#include <QHBoxLayout>
 #include <QListWidget>
 #include <QTabBar>
 #include "include/ui/setting/Icon.hpp"
@@ -253,8 +253,7 @@ void DialogBasicSettings::setupCategoryNav() {
     static const char *icons[] = {"settings", "palette", "network", "gauge", "rss", "wrench", "scroll-text", "shield-check", "folders", "puzzle"};
     const auto colors = ShellColors::from(qApp->palette());
     for (int i = 0; i < tabs->count(); ++i) {
-        auto *item = new QListWidgetItem(Lucide::icon(QString::fromLatin1(icons[i % 10]), colors.muted, colors.accent, 16), tabs->tabText(i).remove('&'), nav);
-        Q_UNUSED(item)
+        new QListWidgetItem(Lucide::icon(QString::fromLatin1(icons[i % 10]), colors.muted, colors.accent, 16), tabs->tabText(i).remove('&'), nav);
     }
     tabs->tabBar()->hide();
     tabs->setObjectName(QStringLiteral("tabWidget"));
@@ -296,26 +295,11 @@ void DialogBasicSettings::setupCategoryNav() {
 }
 
 namespace {
-    QFrame *settingsCardFrame(QWidget *parent) {
-        auto *f = new QFrame(parent);
-        f->setObjectName(QStringLiteral("settingsCard"));
-        auto *l = new QVBoxLayout(f);
-        l->setContentsMargins(0, 0, 0, 0);
-        l->setSpacing(0);
-        return f;
-    }
-
     // One row: title (+ optional hint) on the left, the real control on the right.
     void addSettingRow(QFrame *card, const QString &title, const QString &hint, QWidget *control, int controlWidth = 0) {
         auto *lay = static_cast<QVBoxLayout *>(card->layout());
         if (lay->count() > 0) {
-            auto *sep = new QFrame;
-            sep->setObjectName(QStringLiteral("cardSeparator"));
-            sep->setFixedHeight(1);
-            auto *wrap = new QHBoxLayout;
-            wrap->setContentsMargins(14, 0, 0, 0);
-            wrap->addWidget(sep);
-            lay->addLayout(wrap);
+            SettingsPage::addCardSeparator(lay, 14);
         }
         auto *row = new QWidget(card);
         row->setMinimumHeight(50);
@@ -352,12 +336,6 @@ namespace {
         return sw;
     }
 
-    QLabel *settingsHeadingLabel(const QString &text, QWidget *parent) {
-        auto *l = new QLabel(text.toUpper(), parent);
-        l->setObjectName(QStringLiteral("settingsHeading"));
-        return l;
-    }
-
     QString plain(QString text) {
         text.remove(QLatin1Char('&'));
         return text;
@@ -377,8 +355,8 @@ void DialogBasicSettings::rebuildConnectionTab() {
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(6);
 
-    v->addWidget(settingsHeadingLabel(tr("Local proxy"), body));
-    auto *local = settingsCardFrame(body);
+    v->addWidget(SettingsPage::heading(tr("Local proxy"), body));
+    auto *local = SettingsPage::newCard(body);
     addSettingRow(local, plain(ui->label->text()), tr("Address the local proxy listens on."), ui->inbound_address, 200);
     addSettingRow(local, plain(ui->inbound_socks_port_l->text()), tr("The port programs connect to."), ui->inbound_socks_port, 110);
     addSettingRow(local, plain(ui->random_listen_port->text()), {}, switchFor(ui->random_listen_port, local));
@@ -389,16 +367,16 @@ void DialogBasicSettings::rebuildConnectionTab() {
     v->addWidget(local);
 
     v->addSpacing(8);
-    v->addWidget(settingsHeadingLabel(tr("Authentication"), body));
-    auto *auth = settingsCardFrame(body);
+    v->addWidget(SettingsPage::heading(tr("Authentication"), body));
+    auto *auth = SettingsPage::newCard(body);
     addSettingRow(auth, plain(ui->inbound_auth->text()), tr("Require a user name and password on the local proxy."), switchFor(ui->inbound_auth, auth));
     addSettingRow(auth, plain(ui->inbound_user_l->text()), {}, ui->inbound_user, 200);
     addSettingRow(auth, plain(ui->inbound_pass_l->text()), {}, ui->inbound_pass, 200);
     v->addWidget(auth);
 
     v->addSpacing(8);
-    v->addWidget(settingsHeadingLabel(tr("DNS server"), body));
-    auto *dns = settingsCardFrame(body);
+    v->addWidget(SettingsPage::heading(tr("DNS server"), body));
+    auto *dns = SettingsPage::newCard(body);
     addSettingRow(dns, plain(ui->label_29->text()), tr("Port of the built-in DNS server."), ui->dns_in_port, 110);
     addSettingRow(dns, plain(ui->dns_in_lan->text()), {}, switchFor(ui->dns_in_lan, dns));
     v->addWidget(dns);
@@ -489,17 +467,11 @@ namespace {
     // One group box becomes a card of rows. The widgets are the .ui's own, moved, so loading, saving and validation
     // keep working; checkboxes stay as hidden sources of truth behind switches.
     QWidget *cardFromLayout(QWidget *host, QLayout *source) {
-        auto *card = settingsCardFrame(host);
+        auto *card = SettingsPage::newCard(host);
         const auto addRowWidget = [&](QWidget *row) {
             auto *lay = static_cast<QVBoxLayout *>(card->layout());
             if (lay->count() > 0) {
-                auto *sep = new QFrame;
-                sep->setObjectName(QStringLiteral("cardSeparator"));
-                sep->setFixedHeight(1);
-                auto *wrap = new QHBoxLayout;
-                wrap->setContentsMargins(14, 0, 0, 0);
-                wrap->addWidget(sep);
-                lay->addLayout(wrap);
+                SettingsPage::addCardSeparator(lay, 14);
             }
             lay->addWidget(row);
         };
@@ -603,7 +575,7 @@ namespace {
             if (g->isHidden() || g->layout() == nullptr) continue;
             if (!first) v->addSpacing(8);
             first = false;
-            if (!g->title().isEmpty()) v->addWidget(settingsHeadingLabel(g->title(), body));
+            if (!g->title().isEmpty()) v->addWidget(SettingsPage::heading(g->title(), body));
             const bool usable = g->isEnabled();
             auto *card = cardFromLayout(body, g->layout());
             v->addWidget(card);

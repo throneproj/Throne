@@ -510,7 +510,7 @@ void MainWindow::on_masterLogBrowser_customContextMenuRequested(const QPoint &po
 }
 
 void MainWindow::showSidebarTestError(const QString &text) {
-    auto *label = findChild<QLabel *>(QStringLiteral("sidebarTestError"));
+    auto *label = m_sidebarTestError;
     if (label == nullptr) return;
     QString shown = text.trimmed();
     if (shown.size() > 160) shown = shown.left(157) + QStringLiteral("...");
@@ -526,5 +526,5 @@ void MainWindow::showSidebarTestError(const QString &text) {
 }
 
 void MainWindow::clearSidebarTestError() {
-    if (auto *label = findChild<QLabel *>(QStringLiteral("sidebarTestError"))) label->hide();
+    if (m_sidebarTestError != nullptr) m_sidebarTestError->hide();
 }

@@ -1,3 +1,4 @@
+#include "include/ui/widget/SettingsPage.h"
 #include "include/ui/app/dialog_about.h"
 
 #include <QApplication>
@@ -69,35 +70,13 @@ namespace {
         QHBoxLayout *m_layout = nullptr;
     };
 
-    QFrame *card(QWidget *parent) {
-        auto *f = new QFrame(parent);
-        f->setObjectName(QStringLiteral("settingsCard"));
-        auto *l = new QVBoxLayout(f);
-        l->setContentsMargins(0, 0, 0, 0);
-        l->setSpacing(0);
-        return f;
-    }
-
     void addSeparator(QFrame *cardFrame) {
-        auto *sep = new QFrame;
-        sep->setObjectName(QStringLiteral("cardSeparator"));
-        sep->setFixedHeight(1);
-        auto *wrap = new QHBoxLayout;
-        wrap->setContentsMargins(50, 0, 0, 0);
-        wrap->addWidget(sep);
-        static_cast<QVBoxLayout *>(cardFrame->layout())->addLayout(wrap);
-    }
-
-    QLabel *heading(const QString &text, QWidget *parent) {
-        auto *l = new QLabel(text.toUpper(), parent);
-        l->setObjectName(QStringLiteral("settingsHeading"));
-        return l;
+        SettingsPage::addCardSeparator(static_cast<QVBoxLayout *>(cardFrame->layout()), 50);
     }
 }
 
 DialogAbout::DialogAbout(QWidget *parent) : QDialog(parent) {
     setWindowTitle(tr("About"));
-    const auto sc = ShellColors::from(qApp->palette());
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -129,8 +108,8 @@ DialogAbout::DialogAbout(QWidget *parent) : QDialog(parent) {
     root->addSpacing(10);
 
     // Components. The core answers --version a moment after the page opens.
-    root->addWidget(heading(tr("Components"), this));
-    auto *components = card(this);
+    root->addWidget(SettingsPage::heading(tr("Components"), this));
+    auto *components = SettingsPage::newCard(this);
     QLabel *singBoxVersion = nullptr, *xrayVersion = nullptr, *goVersion = nullptr;
     const auto addComponent = [&](const QString &icon, const QString &name, const QString &value, QLabel **out, bool last) {
         auto *row = new AboutRow(icon, name, components);
@@ -147,8 +126,8 @@ DialogAbout::DialogAbout(QWidget *parent) : QDialog(parent) {
     root->addSpacing(8);
 
     // Links.
-    root->addWidget(heading(tr("Community"), this));
-    auto *links = card(this);
+    root->addWidget(SettingsPage::heading(tr("Community"), this));
+    auto *links = SettingsPage::newCard(this);
     const auto addLink = [&](const QString &icon, const QString &caption, const QString &url, bool last) {
         auto *row = new AboutRow(icon, caption, links);
         row->makeLink();
@@ -164,7 +143,7 @@ DialogAbout::DialogAbout(QWidget *parent) : QDialog(parent) {
     root->addSpacing(8);
 
     // One-tap copy of the versions, for bug reports.
-    auto *copyCard = card(this);
+    auto *copyCard = SettingsPage::newCard(this);
     auto *copyRow = new AboutRow(QStringLiteral("copy"), tr("Copy version info"), copyCard);
     copyRow->makeLink();
     copyRow->onClick = [=] {
@@ -175,7 +154,6 @@ DialogAbout::DialogAbout(QWidget *parent) : QDialog(parent) {
     copyCard->layout()->addWidget(copyRow);
     root->addWidget(copyCard);
     root->addStretch(1);
-    Q_UNUSED(sc)
 
     // A core predating --version still prints its sing-box and Xray lines before failing for want of a GUI socket.
     auto *core = new QProcess(this);

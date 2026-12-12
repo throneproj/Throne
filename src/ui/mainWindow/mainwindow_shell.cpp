@@ -208,7 +208,8 @@ void MainWindow::setupShell() {
         plus->setToolTip(tr("Add"));
         plus->setFixedSize(30, 30);
         const auto paintPlus = [plus] {
-            plus->setIcon(Lucide::icon(QStringLiteral("plus"), ShellColors::from(qApp->palette()).text, ShellColors::from(qApp->palette()).accent, 18));
+            const auto c = ShellColors::from(qApp->palette());
+            plus->setIcon(Lucide::icon(QStringLiteral("plus"), c.text, c.accent, 18));
             plus->setIconSize(QSize(18, 18));
         };
         paintPlus();
@@ -262,6 +263,7 @@ void MainWindow::setupShell() {
     // Running state, inbound address and traffic live in the sidebar now.
     {
         auto *box = new QFrame(ui->sidebar);
+        m_sidebarStatus = box;
         box->setObjectName(QStringLiteral("sidebarStatus"));
         auto *sl = new QVBoxLayout(box);
         sl->setContentsMargins(10, 8, 10, 8);
@@ -269,11 +271,11 @@ void MainWindow::setupShell() {
         for (QLabel *l : {static_cast<QLabel *>(ui->label_running), ui->label_inbound, ui->label_speed}) {
             l->setParent(box);
             l->setWordWrap(l != static_cast<QLabel *>(ui->label_running));
-            l->setObjectName(l->objectName());
             sl->addWidget(l);
         }
         // What the app is busy with (tests, downloads, scans) with its progress; hidden while idle.
         auto *activity = new QLabel(box);
+        m_sidebarActivity = activity;
         activity->setObjectName(QStringLiteral("sidebarActivity"));
         activity->setWordWrap(true);
         activity->setTextFormat(Qt::RichText);
@@ -284,6 +286,7 @@ void MainWindow::setupShell() {
         sl->addWidget(activity);
         // The latest test failure (e.g. a timeout); clears itself.
         auto *testError = new QLabel(box);
+        m_sidebarTestError = testError;
         testError->setObjectName(QStringLiteral("sidebarTestError"));
         testError->setWordWrap(true);
         testError->setTextFormat(Qt::RichText);
@@ -292,6 +295,7 @@ void MainWindow::setupShell() {
         sl->addWidget(testError);
         // Where the last tested config really exits: IP and country.
         auto *exitInfo = new QLabel(box);
+        m_sidebarExitInfo = exitInfo;
         exitInfo->setObjectName(QStringLiteral("sidebarExitInfo"));
         exitInfo->setWordWrap(true);
         exitInfo->setTextFormat(Qt::PlainText);
@@ -365,7 +369,6 @@ void MainWindow::setupShell() {
     dialogTitle->setObjectName(QStringLiteral("pageTitle"));
     dialogTitle->setAlignment(Qt::AlignCenter);
     dialogApply = new QPushButton(tr("Apply"), pageDialog);
-    dialogApply->setObjectName(QStringLiteral("applyButton"));
     dialogApply->setCursor(Qt::PointingHandCursor);
     dialogApply->setDefault(false);
     dialogApply->setAutoDefault(false);
@@ -424,7 +427,6 @@ void MainWindow::setupShell() {
     for (const auto &e : entries) e.button->setText(e.text);
     paintIcons();
     connect(themeManager(), &ThemeManager::themeChanged, this, paintIcons);
-    // Data and Logs were the same page: one entry is enough.
     // A little air between the sidebar and every page, as in Shadowrocket.
     for (int i = 0; i < ui->pages->count(); ++i) {
         if (auto *l = ui->pages->widget(i)->layout()) {
@@ -463,7 +465,7 @@ void MainWindow::applyCompactSidebar() {
         b->setStyleSheet(compact ? QStringLiteral("padding:8px 0px;text-align:center;") : QString());
     }
     ui->sidebar->setFixedWidth(compact ? 52 : 200);
-    if (auto *box = ui->sidebar->findChild<QFrame *>(QStringLiteral("sidebarStatus"))) box->setVisible(!compact);
+    if (m_sidebarStatus != nullptr) m_sidebarStatus->setVisible(!compact);
 }
 
 void MainWindow::syncSidebar() {

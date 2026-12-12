@@ -35,10 +35,12 @@ namespace Lucide {
     QIcon icon(const QString &name, const QColor &color, const QColor &active, int size) {
         QIcon result;
         for (const qreal dpr : {1.0, 2.0}) {
-            result.addPixmap(pixmap(name, color, size, dpr), QIcon::Normal, QIcon::Off);
-            result.addPixmap(pixmap(name, active.isValid() ? active : color, size, dpr), QIcon::Active, QIcon::Off);
-            result.addPixmap(pixmap(name, active.isValid() ? active : color, size, dpr), QIcon::Normal, QIcon::On);
-            result.addPixmap(pixmap(name, active.isValid() ? active : color, size, dpr), QIcon::Selected, QIcon::Off);
+            const QPixmap normal = pixmap(name, color, size, dpr);
+            const QPixmap highlighted = active.isValid() && active != color ? pixmap(name, active, size, dpr) : normal;
+            result.addPixmap(normal, QIcon::Normal, QIcon::Off);
+            result.addPixmap(highlighted, QIcon::Active, QIcon::Off);
+            result.addPixmap(highlighted, QIcon::Normal, QIcon::On);
+            result.addPixmap(highlighted, QIcon::Selected, QIcon::Off);
         }
         return result;
     }

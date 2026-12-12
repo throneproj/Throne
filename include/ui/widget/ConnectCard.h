@@ -13,7 +13,6 @@ class ToggleSwitch : public QAbstractButton {
 public:
     explicit ToggleSwitch(QWidget *parent = nullptr);
 
-    bool isOn() const { return m_on; }
     void setOn(bool on, bool animate = true);
     void setBusy(bool busy);
 

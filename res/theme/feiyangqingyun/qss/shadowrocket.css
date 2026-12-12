@@ -105,9 +105,5 @@ QFrame#sidebarStatus QLabel[statusRole="title"]{color:#FAFAFA;font-size:12px;fon
 
 QToolButton#plusButton{background:transparent;border:none;border-radius:15px;}
 QToolButton#plusButton:hover{background:#2A2A30;}
-QPushButton#chipUnused{background:#222226;border:1px solid #3F3F46;border-radius:12px;padding:3px 12px;color:#D4D4D8;font-size:12px;}
-QToolButton#plusButton{background:transparent;border:none;border-radius:15px;}
-QToolButton#plusButton:hover{background:#2A2A30;}
-QPushButton#chipUnused:hover{background:#2F2F35;color:#FFFFFF;border-color:#52525B;}
 
 QLabel#activeBadge{background:#0A84FF;color:#FFFFFF;border-radius:9px;padding:2px 10px;font-size:11px;font-weight:600;}

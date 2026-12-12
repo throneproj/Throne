@@ -36,7 +36,9 @@ private:
         QCheckBox *check = nullptr;
     };
 
-    QWidget *section(const QString &title, QWidget *body, bool open);
+    // A collapsed, titled section (click the title to open it).
+    QWidget *section(const QString &title, QWidget *body);
+    void markEdited() { if (!m_loading) emit edited(); }
     void addText(class QFormLayout *form, const QString &group, const QString &key, const QString &label, const QString &tip, const QString &placeholder = {});
     void addCombo(class QFormLayout *form, const QString &group, const QString &key, const QString &label, const QString &tip, const QStringList &items);
     void addCheck(class QFormLayout *form, const QString &group, const QString &key, const QString &label, const QString &tip);

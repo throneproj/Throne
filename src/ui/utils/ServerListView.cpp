@@ -90,6 +90,25 @@ namespace {
         const QPixmap pm = Lucide::pixmap(name, color, size, dpr);
         p->drawPixmap(r.center().x() - size / 2 + 1, r.center().y() - size / 2 + 1, pm);
     }
+
+    // A row's two text lines: a semi-bold title and a small muted subtitle, each elided to the space between left and right.
+    void drawTitleAndSubtitle(QPainter *p, const QFont &base, int left, int right, int titleTop, int subtitleTop,
+                              const QColor &titleColor, const QColor &subtitleColor, const QString &title, const QString &subtitle) {
+        QFont titleFont = base;
+        titleFont.setWeight(QFont::DemiBold);
+        titleFont.setPixelSize(14);
+        p->setFont(titleFont);
+        p->setPen(titleColor);
+        const QRect titleRect(left, titleTop, right - left, 19);
+        p->drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(titleFont).elidedText(title, Qt::ElideRight, titleRect.width()));
+
+        QFont subFont = base;
+        subFont.setPixelSize(11);
+        p->setFont(subFont);
+        p->setPen(subtitleColor);
+        const QRect subRect(left, subtitleTop, right - left, 15);
+        p->drawText(subRect, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(subFont).elidedText(subtitle, Qt::ElideRight, subRect.width()));
+    }
 }
 
 // ---------------------------------------------------------------- model
@@ -169,8 +188,6 @@ QVariant ServerListModel::data(const QModelIndex &index, int role) const {
         if (!group) return {};
         switch (role) {
         case Qt::DisplayRole: return group->name;
-        case IsGroupRole: return true;
-        case GroupIdRole: return gid;
         case ExpiredRole: return group->sub_info.isExpired();
         case IsSubscriptionRole: return !group->url.isEmpty();
         case SubtitleRole: {
@@ -190,8 +207,6 @@ QVariant ServerListModel::data(const QModelIndex &index, int role) const {
     const int id = idsOf(gid).value(index.row(), -1);
     if (id < 0) return {};
     if (role == ProfileIdRole) return id;
-    if (role == GroupIdRole) return gid;
-    if (role == IsGroupRole) return false;
     if (role == RunningRole) return id == Engine::Lifecycle::ResumeTargetId();
 
     const auto profile = profileOf(id);
@@ -328,22 +343,9 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
         const int textLeft = r.left() + 34;
         const bool isSubscription = index.data(ServerListModel::IsSubscriptionRole).toBool();
         const int textRight = (isSubscription ? refreshButtonRect(r) : infoButtonRect(r)).left() - 6;
-        QFont title = base;
-        title.setWeight(QFont::DemiBold);
-        title.setPixelSize(14);
-        p->setFont(title);
-        p->setPen(index.data(ServerListModel::ExpiredRole).toBool() ? pal.color(QPalette::BrightText) : text);
-        const QRect titleRect(textLeft, r.top() + 9, textRight - textLeft, 19);
-        p->drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
-                    QFontMetrics(title).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, titleRect.width()));
-
-        QFont sub = base;
-        sub.setPixelSize(11);
-        p->setFont(sub);
-        p->setPen(muted);
-        const QRect subRect(textLeft, r.top() + 29, textRight - textLeft, 15);
-        p->drawText(subRect, Qt::AlignLeft | Qt::AlignVCenter,
-                    QFontMetrics(sub).elidedText(index.data(ServerListModel::SubtitleRole).toString(), Qt::ElideRight, subRect.width()));
+        drawTitleAndSubtitle(p, base, textLeft, textRight, r.top() + 9, r.top() + 29,
+                             index.data(ServerListModel::ExpiredRole).toBool() ? pal.color(QPalette::BrightText) : text, muted,
+                             index.data(Qt::DisplayRole).toString(), index.data(ServerListModel::SubtitleRole).toString());
 
         qreal angle = 0.0;
         const auto *listView = qobject_cast<const ServerListView *>(option.widget);
@@ -418,22 +420,8 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
     const int latW = latency.isEmpty() ? 0 : QFontMetrics(lat).horizontalAdvance(latency) + 8;
     const int textRight = infoR.left() - latW - 4;
 
-    QFont title = base;
-    title.setWeight(QFont::DemiBold);
-    title.setPixelSize(14);
-    p->setFont(title);
-    p->setPen(text);
-    const QRect nameRect(textLeft, r.top() + 8, textRight - textLeft, 19);
-    p->drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
-                QFontMetrics(title).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, nameRect.width()));
-
-    QFont sub = base;
-    sub.setPixelSize(11);
-    p->setFont(sub);
-    p->setPen(muted);
-    const QRect subRect(textLeft, r.top() + 27, textRight - textLeft, 15);
-    p->drawText(subRect, Qt::AlignLeft | Qt::AlignVCenter,
-                QFontMetrics(sub).elidedText(index.data(ServerListModel::SubtitleRole).toString(), Qt::ElideRight, subRect.width()));
+    drawTitleAndSubtitle(p, base, textLeft, textRight, r.top() + 8, r.top() + 27, text, muted,
+                         index.data(Qt::DisplayRole).toString(), index.data(ServerListModel::SubtitleRole).toString());
 
     if (!latency.isEmpty()) {
         QColor lc = muted;
@@ -452,7 +440,7 @@ void ServerItemDelegate::paint(QPainter *p, const QStyleOptionViewItem &option, 
 
     if (!last) {
         p->setPen(QPen(line, 1));
-        p->drawLine(textLeft - 10 + 0, r.bottom(), r.right() - 14, r.bottom());
+        p->drawLine(textLeft - 10, r.bottom(), r.right() - 14, r.bottom());
     }
     p->restore();
 }
@@ -464,7 +452,6 @@ ServerListView::ServerListView(QWidget *parent) : QTreeView(parent) {
     setHeaderHidden(true);
     setRootIsDecorated(false);
     setIndentation(0);
-    setItemsExpandable(true);
     setExpandsOnDoubleClick(false);
     setMouseTracking(true);
     m_liftAnim = new QVariantAnimation(this);
@@ -478,8 +465,6 @@ ServerListView::ServerListView(QWidget *parent) : QTreeView(parent) {
             if (i.isValid()) viewport()->update(visualRect(i).adjusted(-4, -6, 4, 6));
         }
     });
-    setUniformRowHeights(false);
-    setAnimated(false);
     setFrameShape(QFrame::NoFrame);
     setSelectionMode(QAbstractItemView::ExtendedSelection);
     setSelectionBehavior(QAbstractItemView::SelectRows);

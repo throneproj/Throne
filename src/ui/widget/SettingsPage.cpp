@@ -10,12 +10,16 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QScrollArea>
+#include <QStackedWidget>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include "include/ui/utils/LucideIcon.h"
+#include "include/ui/utils/ShellColors.h"
 #include "include/ui/widget/ConnectCard.h"
 
 namespace {
@@ -101,11 +105,63 @@ namespace {
         ToggleSwitch *m_toggle = nullptr;
         QString m_label;
     };
+}
 
-    QLabel *heading(const QString &text, QWidget *parent) {
-        auto *label = new QLabel(text.toUpper(), parent);
-        label->setObjectName(QStringLiteral("settingsHeading"));
-        return label;
+QLabel *SettingsPage::heading(const QString &text, QWidget *parent) {
+    auto *label = new QLabel(text.toUpper(), parent);
+    label->setObjectName(QStringLiteral("settingsHeading"));
+    return label;
+}
+
+QFrame *SettingsPage::newCard(QWidget *parent) {
+    auto *frame = new QFrame(parent);
+    frame->setObjectName(QStringLiteral("settingsCard"));
+    auto *layout = new QVBoxLayout(frame);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    return frame;
+}
+
+void SettingsPage::addCardSeparator(QVBoxLayout *card, int leftMargin) {
+    auto *sep = new QFrame;
+    sep->setObjectName(QStringLiteral("cardSeparator"));
+    sep->setFixedHeight(1);
+    auto *wrap = new QHBoxLayout;
+    wrap->setContentsMargins(leftMargin, 0, 0, 0);
+    wrap->addWidget(sep);
+    card->addLayout(wrap);
+}
+
+QWidget *SettingsPage::newScrollPage(QStackedWidget *pages, QVBoxLayout *&body) {
+    auto *page = new QWidget(pages);
+    page->setObjectName(QStringLiteral("settingsPage"));
+    auto *outer = new QVBoxLayout(page);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto *scroll = new QScrollArea(page);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    outer->addWidget(scroll);
+    auto *content = new QWidget;
+    content->setObjectName(QStringLiteral("settingsBody"));
+    body = new QVBoxLayout(content);
+    body->setContentsMargins(0, 4, 6, 16);
+    body->setSpacing(6);
+    scroll->setWidget(content);
+    pages->addWidget(page);
+    return page;
+}
+
+void SettingsPage::clearPage(QVBoxLayout *body) {
+    while (auto *item = body->takeAt(0)) {
+        if (auto *w = item->widget()) w->deleteLater();
+        if (auto *l = item->layout()) {
+            while (auto *sub = l->takeAt(0)) {
+                if (auto *sw = sub->widget()) sw->deleteLater();
+                delete sub;
+            }
+        }
+        delete item;
     }
 }
 
@@ -130,22 +186,13 @@ SettingsPage::SettingsPage(const QList<Section> &sections, QWidget *parent) : QW
     for (const auto &section : sections) {
         lay->addSpacing(8);
         lay->addWidget(heading(section.title, body));
-        auto *frame = new QFrame(body);
-        frame->setObjectName(QStringLiteral("settingsCard"));
-        auto *card = new QVBoxLayout(frame);
-        card->setContentsMargins(0, 0, 0, 0);
-        card->setSpacing(0);
+        auto *frame = SettingsPage::newCard(body);
+    auto *card = static_cast<QVBoxLayout *>(frame->layout());
         lay->addWidget(frame);
 
         bool first = true;
         const auto addSeparator = [&] {
-            auto *sep = new QFrame;
-            sep->setObjectName(QStringLiteral("cardSeparator"));
-            sep->setFixedHeight(1);
-            auto *wrap = new QHBoxLayout;
-            wrap->setContentsMargins(44, 0, 0, 0);
-            wrap->addWidget(sep);
-            card->addLayout(wrap);
+            SettingsPage::addCardSeparator(card, 44);
         };
 
         if (section.themePicker) {
@@ -187,25 +234,61 @@ void SettingsPage::setCurrentTheme(const QString &theme) {
 }
 
 QWidget *SettingsPage::cardOf(const QList<QAction *> &actions, QWidget *parent) {
-    auto *frame = new QFrame(parent);
-    frame->setObjectName(QStringLiteral("settingsCard"));
-    auto *card = new QVBoxLayout(frame);
-    card->setContentsMargins(0, 0, 0, 0);
-    card->setSpacing(0);
+    auto *frame = SettingsPage::newCard(parent);
+    auto *card = static_cast<QVBoxLayout *>(frame->layout());
     bool first = true;
     for (QAction *action : actions) {
         if (action == nullptr) continue;
         if (!first) {
-            auto *sep = new QFrame;
-            sep->setObjectName(QStringLiteral("cardSeparator"));
-            sep->setFixedHeight(1);
-            auto *wrap = new QHBoxLayout;
-            wrap->setContentsMargins(44, 0, 0, 0);
-            wrap->addWidget(sep);
-            card->addLayout(wrap);
+            SettingsPage::addCardSeparator(card, 44);
         }
         card->addWidget(new Row(action, frame));
         first = false;
     }
     return frame;
+}
+
+ListRow::ListRow(const QPixmap &leading, const QString &title, const QString &detail, int minHeight, bool wrapDetail,
+                 const QString &badge, QWidget *parent) : QWidget(parent) {
+    setCursor(Qt::PointingHandCursor);
+    setMinimumHeight(minHeight);
+    auto *h = new QHBoxLayout(this);
+    h->setContentsMargins(14, 6, 8, 6);
+    h->setSpacing(12);
+    auto *icon = new QLabel(this);
+    icon->setPixmap(leading);
+    icon->setFixedWidth(24);
+    h->addWidget(icon);
+    auto *col = new QVBoxLayout;
+    col->setSpacing(1);
+    auto *titleLabel = new QLabel(title, this);
+    titleLabel->setObjectName(QStringLiteral("cardTitle"));
+    auto *sub = new QLabel(detail, this);
+    sub->setObjectName(QStringLiteral("cardSubtitle"));
+    sub->setWordWrap(wrapDetail);
+    col->addWidget(titleLabel);
+    col->addWidget(sub);
+    h->addLayout(col, 1);
+    if (!badge.isEmpty()) {
+        auto *badgeLabel = new QLabel(badge, this);
+        badgeLabel->setObjectName(QStringLiteral("activeBadge"));
+        h->addWidget(badgeLabel);
+    }
+    for (auto *child : findChildren<QLabel *>()) child->setAttribute(Qt::WA_TransparentForMouseEvents);
+}
+
+QToolButton *ListRow::addButton(const QString &iconName, const QString &tip) {
+    const auto sc = ShellColors::from(qApp->palette());
+    auto *b = new QToolButton(this);
+    b->setIcon(Lucide::icon(iconName, sc.muted, sc.text, 16));
+    b->setIconSize(QSize(16, 16));
+    b->setToolTip(tip);
+    b->setFixedSize(30, 30);
+    b->setCursor(Qt::PointingHandCursor);
+    layout()->addWidget(b);
+    return b;
+}
+
+void ListRow::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton && onClick) onClick();
 }

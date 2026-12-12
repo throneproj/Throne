@@ -118,6 +118,7 @@ public:
     QSet<int> m_serverExpanded;
     QTimer *m_serverSyncTimer = nullptr;
     bool m_serverStructural = false;
+    int m_serverLastGroup = -1; // the group the server list last synced, to open it only when it changes
     bool m_syncingServerSelection = false;
     // Settings, dialogs and the connect card live inside the window: see mainwindow_shell.cpp.
     class ConnectCard *connectCard = nullptr;
@@ -409,6 +410,11 @@ private:
     int m_logCategory = 0;
     QTabBar *logCategoryBar = nullptr;
     QTimer *m_testErrorTimer = nullptr;
+    // The sidebar status card and its labels, made in setupShell.
+    class QFrame *m_sidebarStatus = nullptr;
+    class QLabel *m_sidebarActivity = nullptr;
+    class QLabel *m_sidebarTestError = nullptr;
+    class QLabel *m_sidebarExitInfo = nullptr;
     QWidget *pageConnections = nullptr;
     QPushButton *sideBtnConnections = nullptr;
     QHash<int, QString> m_exitShown;

@@ -36,58 +36,6 @@
 // subscription-related settings one click away, instead of a modal group manager.
 
 namespace {
-    class GroupRow : public QWidget {
-    public:
-        std::function<void()> onOpen;
-
-        GroupRow(const QString &name, const QString &detail, bool isSub, QWidget *parent) : QWidget(parent) {
-            setCursor(Qt::PointingHandCursor);
-            setMinimumHeight(58);
-            const auto sc = ShellColors::from(qApp->palette());
-            auto *h = new QHBoxLayout(this);
-            h->setContentsMargins(14, 6, 8, 6);
-            h->setSpacing(12);
-            auto *icon = new QLabel(this);
-            icon->setPixmap(Lucide::pixmap(isSub ? QStringLiteral("rss") : QStringLiteral("folders"), sc.accent, 20));
-            icon->setFixedWidth(24);
-            h->addWidget(icon);
-            auto *col = new QVBoxLayout;
-            col->setSpacing(1);
-            auto *title = new QLabel(name, this);
-            title->setObjectName(QStringLiteral("cardTitle"));
-            auto *sub = new QLabel(detail, this);
-            sub->setObjectName(QStringLiteral("cardSubtitle"));
-            sub->setWordWrap(true);
-            col->addWidget(title);
-            col->addWidget(sub);
-            h->addLayout(col, 1);
-            for (auto *child : findChildren<QLabel *>()) child->setAttribute(Qt::WA_TransparentForMouseEvents);
-        }
-
-        QToolButton *addButton(const QString &icon, const QString &tip) {
-            const auto sc = ShellColors::from(qApp->palette());
-            auto *b = new QToolButton(this);
-            b->setIcon(Lucide::icon(icon, sc.muted, sc.text, 16));
-            b->setIconSize(QSize(16, 16));
-            b->setToolTip(tip);
-            b->setFixedSize(30, 30);
-            b->setCursor(Qt::PointingHandCursor);
-            layout()->addWidget(b);
-            return b;
-        }
-
-    protected:
-        void mouseReleaseEvent(QMouseEvent *e) override {
-            if (e->button() == Qt::LeftButton && onOpen) onOpen();
-        }
-    };
-
-    QLabel *heading(const QString &text, QWidget *parent) {
-        auto *l = new QLabel(text.toUpper(), parent);
-        l->setObjectName(QStringLiteral("settingsHeading"));
-        return l;
-    }
-
     QString groupDetail(const Configs::Group &g) {
         QStringList bits;
         bits << (g.url.isEmpty() ? QObject::tr("Local group") : QObject::tr("Subscription"));
@@ -109,22 +57,7 @@ namespace {
 }
 
 void MainWindow::setupSubscriptionsPage() {
-    pageSubscriptions = new QWidget(ui->pages);
-    pageSubscriptions->setObjectName(QStringLiteral("settingsPage"));
-    auto *outer = new QVBoxLayout(pageSubscriptions);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto *scroll = new QScrollArea(pageSubscriptions);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    outer->addWidget(scroll);
-    auto *body = new QWidget;
-    body->setObjectName(QStringLiteral("settingsBody"));
-    subscriptionsBody = new QVBoxLayout(body);
-    subscriptionsBody->setContentsMargins(0, 4, 6, 16);
-    subscriptionsBody->setSpacing(6);
-    scroll->setWidget(body);
-    ui->pages->addWidget(pageSubscriptions);
+    pageSubscriptions = SettingsPage::newScrollPage(ui->pages, subscriptionsBody);
     connect(ui->pages, &QStackedWidget::currentChanged, this, [this] {
         if (ui->pages->currentWidget() == pageSubscriptions) rebuildSubscriptionsPage();
     });
@@ -173,16 +106,7 @@ void MainWindow::openSubscriptionSettings() {
 
 void MainWindow::rebuildSubscriptionsPage() {
     if (subscriptionsBody == nullptr) return;
-    while (auto *item = subscriptionsBody->takeAt(0)) {
-        if (auto *w = item->widget()) w->deleteLater();
-        if (auto *l = item->layout()) {
-            while (auto *sub = l->takeAt(0)) {
-                if (auto *sw = sub->widget()) sw->deleteLater();
-                delete sub;
-            }
-        }
-        delete item;
-    }
+    SettingsPage::clearPage(subscriptionsBody);
     auto *body = subscriptionsBody->parentWidget();
     const auto sc = ShellColors::from(qApp->palette());
     const auto &repo = Configs::dataManager->groupsRepo;
@@ -226,12 +150,9 @@ void MainWindow::rebuildSubscriptionsPage() {
     subscriptionsBody->addSpacing(6);
 
     // Groups.
-    subscriptionsBody->addWidget(heading(tr("Groups"), body));
-    auto *card = new QFrame(body);
-    card->setObjectName(QStringLiteral("settingsCard"));
-    auto *cl = new QVBoxLayout(card);
-    cl->setContentsMargins(0, 0, 0, 0);
-    cl->setSpacing(0);
+    subscriptionsBody->addWidget(SettingsPage::heading(tr("Groups"), body));
+    auto *card = SettingsPage::newCard(body);
+    auto *cl = static_cast<QVBoxLayout *>(card->layout());
     const auto order = repo->GetGroupsTabOrder();
     const bool canDelete = repo->GetAllGroupIds().size() > 1;
     bool first = true;
@@ -239,24 +160,20 @@ void MainWindow::rebuildSubscriptionsPage() {
         const auto group = repo->GetGroup(gid);
         if (group == nullptr) continue;
         if (!first) {
-            auto *sep = new QFrame;
-            sep->setObjectName(QStringLiteral("cardSeparator"));
-            sep->setFixedHeight(1);
-            auto *wrap = new QHBoxLayout;
-            wrap->setContentsMargins(50, 0, 0, 0);
-            wrap->addWidget(sep);
-            cl->addLayout(wrap);
+            SettingsPage::addCardSeparator(cl, 50);
         }
         first = false;
         const bool isSub = !group->url.isEmpty();
-        auto *row = new GroupRow(group->name.isEmpty() ? tr("Default") : group->name, groupDetail(*group), isSub, card);
-        row->onOpen = [this, gid] {
-            // Open the group on Home.
+        const auto sc = ShellColors::from(qApp->palette());
+        auto *row = new ListRow(Lucide::pixmap(isSub ? QStringLiteral("rss") : QStringLiteral("folders"), sc.accent, 20),
+                                group->name.isEmpty() ? tr("Default") : group->name, groupDetail(*group), 58, true, QString(), card);
+        const auto openOnHome = [this, gid] {
             Configs::dataManager->settingsRepo->current_group = gid;
             show_group(gid);
             ui->pages->setCurrentWidget(ui->pageHome);
             syncSidebar();
         };
+        row->onClick = openOnHome;
         if (isSub) {
             auto *refresh = row->addButton(QStringLiteral("refresh-cw"), tr("Update now"));
             connect(refresh, &QToolButton::clicked, this, [this, gid] {
@@ -266,7 +183,7 @@ void MainWindow::rebuildSubscriptionsPage() {
         auto *edit = row->addButton(QStringLiteral("pencil"), tr("Edit"));
         connect(edit, &QToolButton::clicked, this, [this, gid] { editGroupEmbedded(gid); });
         auto *more = row->addButton(QStringLiteral("ellipsis"), tr("More"));
-        connect(more, &QToolButton::clicked, this, [this, more, gid, isSub, canDelete] {
+        connect(more, &QToolButton::clicked, this, [this, more, gid, isSub, canDelete, openOnHome] {
             const auto g = Configs::dataManager->groupsRepo->GetGroup(gid);
             if (g == nullptr) return;
             QMenu menu(this);
@@ -282,10 +199,7 @@ void MainWindow::rebuildSubscriptionsPage() {
             if (chosen == copy) {
                 QApplication::clipboard()->setText(g->url);
             } else if (chosen == open) {
-                Configs::dataManager->settingsRepo->current_group = gid;
-                show_group(gid);
-                ui->pages->setCurrentWidget(ui->pageHome);
-                syncSidebar();
+                openOnHome();
             } else if (chosen == del) {
                 if (QMessageBox::question(this, tr("Confirmation"), tr("Remove %1?").arg(g->name) + HopReferenceWarning(g->Profiles(), gid)) ==
                     QMessageBox::StandardButton::Yes) {
@@ -303,7 +217,7 @@ void MainWindow::rebuildSubscriptionsPage() {
     settings->setObjectName(QStringLiteral("menu_update_subscription"));
     connect(settings, &QAction::triggered, this, [this] { openSubscriptionSettings(); });
     subscriptionsBody->addSpacing(8);
-    subscriptionsBody->addWidget(heading(tr("Subscription settings"), body));
+    subscriptionsBody->addWidget(SettingsPage::heading(tr("Subscription settings"), body));
     subscriptionsBody->addWidget(SettingsPage::cardOf({settings}, body));
     subscriptionsBody->addStretch(1);
 }

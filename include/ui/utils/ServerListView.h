@@ -19,8 +19,6 @@ class ServerListModel : public QAbstractItemModel {
 public:
     enum Role {
         ProfileIdRole = Qt::UserRole, // same value as ProfilesTableModel::ProfileIdRole
-        GroupIdRole = Qt::UserRole + 20,
-        IsGroupRole,
         SubtitleRole,
         LatencyTextRole,
         LatencyKindRole, // 0 none, 1 good, 2 slow, 3 failed, 4 info

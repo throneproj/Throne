@@ -73,12 +73,14 @@ QIcon SiteIcon::forHost(const QString &rawHost) {
     if (!isLookupable(host)) return d->fallback;
 
     if (const auto it = d->icons.constFind(host); it != d->icons.constEnd()) return it.value();
-    if (d->missing.contains(host)) return d->fallback;
+    if (d->missing.contains(host) || d->inFlight.contains(host)) return d->fallback;
 
     // Disk first: a site is asked about once, and again only a week after it had nothing.
     if (QFileInfo::exists(d->okPath(host))) {
         const QPixmap pixmap(d->okPath(host));
         if (!pixmap.isNull()) return d->icons.insert(host, QIcon(pixmap)).value();
+        d->missing.insert(host); // unreadable file: do not read it again on every paint
+        return d->fallback;
     }
     if (const QFileInfo none(d->nonePath(host)); none.exists()) {
         if (none.lastModified().secsTo(QDateTime::currentDateTime()) < kRetryAfterSecs) {
@@ -87,11 +89,9 @@ QIcon SiteIcon::forHost(const QString &rawHost) {
         }
     }
 
-    if (!d->inFlight.contains(host)) {
-        d->inFlight.insert(host);
-        d->waiting.enqueue(host);
-        QMetaObject::invokeMethod(this, &SiteIcon::pump, Qt::QueuedConnection);
-    }
+    d->inFlight.insert(host);
+    d->waiting.enqueue(host);
+    QMetaObject::invokeMethod(this, &SiteIcon::pump, Qt::QueuedConnection);
     return d->fallback;
 }
 
