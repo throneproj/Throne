@@ -118,6 +118,8 @@ namespace Configs {
         bool follow_status_in_taskbar = true;
         bool skip_delete_confirmation = false;
         bool show_config_security = false;
+        bool ui_animations = true;
+        int profile_table_style = 0; // 0 = Classic, 1 = Refined
         // -1 until a filter column has been used.
         int last_filter_column = -1;
         // ProfilesTableModel::Column values in display order; empty keeps the model order.

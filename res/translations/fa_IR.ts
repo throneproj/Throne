@@ -1530,6 +1530,30 @@ Included: %2</source>
         <source>TLS engine</source>
         <translation>موتور TLS</translation>
     </message>
+    <message>
+        <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
+        <translation>پویانمایی هنگام شروع، تست‌ها و مرتب‌سازی. وقتی کاهش حرکت در سیستم فعال باشد، خاموش است.</translation>
+    </message>
+    <message>
+        <source>Animations</source>
+        <translation>پویانمایی‌ها</translation>
+    </message>
+    <message>
+        <source>Table style</source>
+        <translation>سبک جدول</translation>
+    </message>
+    <message>
+        <source>Refined marks the running row with a band and aligns numbers right.</source>
+        <translation>«پیراسته» ردیف در حال اجرا را با یک نوار مشخص می‌کند و اعداد را در انتهای خانه‌ها تراز می‌کند.</translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation>کلاسیک</translation>
+    </message>
+    <message>
+        <source>Refined</source>
+        <translation>پیراسته</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>

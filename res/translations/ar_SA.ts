@@ -637,6 +637,22 @@ Outbound: %4</source>
         <translation>إظهار أمان ملف التعريف</translation>
     </message>
     <message>
+        <source>Table style</source>
+        <translation>نمط الجدول</translation>
+    </message>
+    <message>
+        <source>Refined marks the running row with a band and aligns numbers right.</source>
+        <translation>النمط المحسّن يميّز الصف قيد التشغيل بشريط ويحاذي الأرقام إلى نهاية الخلية.</translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation>كلاسيكي</translation>
+    </message>
+    <message>
+        <source>Refined</source>
+        <translation>محسّن</translation>
+    </message>
+    <message>
         <source>Hide main window at startup</source>
         <translation>إخفاء النافذة الرئيسية عند بدء التشغيل</translation>
     </message>
@@ -671,6 +687,14 @@ Outbound: %4</source>
     <message>
         <source>Follow status icon in taskbar</source>
         <translation>اتباع أيقونة الحالة في شريط المهام</translation>
+    </message>
+    <message>
+        <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
+        <translation>رسوم متحركة عند البدء والاختبارات والفرز. تتوقف عند تفعيل تقليل الحركة في النظام.</translation>
+    </message>
+    <message>
+        <source>Animations</source>
+        <translation>الرسوم المتحركة</translation>
     </message>
     <message>
         <source>Language</source>

@@ -632,6 +632,22 @@ Outbound: %4</source>
         <translation>显示配置档安全性</translation>
     </message>
     <message>
+        <source>Table style</source>
+        <translation>表格样式</translation>
+    </message>
+    <message>
+        <source>Refined marks the running row with a band and aligns numbers right.</source>
+        <translation>精致样式用色带标记正在运行的行，并将数字右对齐。</translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation>经典</translation>
+    </message>
+    <message>
+        <source>Refined</source>
+        <translation>精致</translation>
+    </message>
+    <message>
         <source>Hide main window at startup</source>
         <translation>启动时隐藏主窗口</translation>
     </message>
@@ -666,6 +682,14 @@ Outbound: %4</source>
     <message>
         <source>Follow status icon in taskbar</source>
         <translation>任务栏中跟随状态图标</translation>
+    </message>
+    <message>
+        <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
+        <translation>为启动、测试和排序显示动画。系统减弱动态效果时关闭。</translation>
+    </message>
+    <message>
+        <source>Animations</source>
+        <translation>动画</translation>
     </message>
     <message>
         <source>Language</source>

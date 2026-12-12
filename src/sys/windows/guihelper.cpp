@@ -57,3 +57,9 @@ QIcon Windows_DefaultProgramIcon() {
     }
     return icon;
 }
+
+bool Windows_ClientAreaAnimation() {
+    BOOL enabled = TRUE;
+    if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) return true;
+    return enabled != FALSE;
+}

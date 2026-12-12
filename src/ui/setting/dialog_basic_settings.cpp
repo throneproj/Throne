@@ -16,6 +16,7 @@
 #include "include/engine/services/BackupArchive.h"
 #include "include/engine/services/SettingsService.h"
 #include "include/ui/setting/ServiceCheckSelector.h"
+#include "include/ui/utils/MotionPrefs.h"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <QStyleFactory>
@@ -311,6 +312,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     S_LOAD_BOOL(start_minimal)
     ui->skip_delete_confirm->setChecked(snapshot_.skip_delete_confirmation);
     S_LOAD_BOOL(show_config_security)
+    ui->profile_table_style->setCurrentIndex(std::clamp(snapshot_.profile_table_style, 0, ui->profile_table_style->count() - 1));
     ui->language->setCurrentIndex(snapshot_.language);
     CACHE.theme = snapshot_.theme;
     CACHE.font = snapshot_.font;
@@ -353,6 +355,8 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     connect(ui->enable_custom_icon, &QCheckBox::toggled, this, [this](bool enabled) {
         ui->follow_status_in_taskbar->setEnabled(enabled);
     });
+    MotionPrefs::refreshSystem();
+    S_LOAD_BOOL(ui_animations)
     connect(ui->select_custom_icon, &QPushButton::clicked, this, [=, this] {
         auto n = QMessageBox::information(this, "Custom Icon Manual", tr(Configs::Information::CustomIconManual.toStdString().c_str()), QMessageBox::Open | QMessageBox::Cancel);
         if (n == QMessageBox::Open) {
@@ -641,9 +645,11 @@ void DialogBasicSettings::accept() {
     proposed.language = ui->language->currentIndex();
     proposed.use_custom_icons = ui->enable_custom_icon->isChecked();
     proposed.follow_status_in_taskbar = ui->follow_status_in_taskbar->isChecked();
+    S_SAVE_BOOL(ui_animations)
     S_SAVE_BOOL(start_minimal)
     proposed.skip_delete_confirmation = ui->skip_delete_confirm->isChecked();
     S_SAVE_BOOL(show_config_security)
+    proposed.profile_table_style = ui->profile_table_style->currentIndex();
     proposed.theme = CACHE.theme;
     proposed.font = CACHE.font;
     proposed.font_size = CACHE.font_size;

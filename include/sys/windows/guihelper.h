@@ -13,3 +13,6 @@ QString Windows_FinalPath(const QString& path);
 
 // What Task Manager shows for a program without an icon of its own; null on failure.
 QIcon Windows_DefaultProgramIcon();
+
+// The "Animation effects" accessibility setting; true when it cannot be read.
+bool Windows_ClientAreaAnimation();

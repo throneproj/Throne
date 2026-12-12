@@ -18,7 +18,8 @@ class ProfilesTableModel : public QAbstractTableModel {
     Q_OBJECT
 public:
     // ServiceItemsRole: the test column's QList<ServiceIcons::Item>.
-    enum { ProfileIdRole = Qt::UserRole, PinnedRole, ServiceItemsRole };
+    // Idle/RunningForegroundRole: ForegroundRole as the row would show it stopped or running, for the running-look fade.
+    enum { ProfileIdRole = Qt::UserRole, PinnedRole, ServiceItemsRole, IdleForegroundRole, RunningForegroundRole };
 
     // Persisted as bits in Group::visible_columns; append new columns without renumbering these.
     enum Column {
@@ -83,6 +84,10 @@ public:
 
     int indexOfProfile(int id);
 
+    int profileIdAt(int sourceRow) const { return sourceRow >= 0 && sourceRow < m_profileIds.size() ? m_profileIds[sourceRow] : -1; }
+
+    const QList<int> &profileIds() const { return m_profileIds; }
+
     bool isStartedRow(int sourceRow) const;
 
     int pinnedCount() const { return m_pinnedCount; }
@@ -107,6 +112,9 @@ public:
 
 signals:
     void pinnedCountChanged();
+    // Around a reset that only reorders the same profiles.
+    void aboutToReorder();
+    void reordered();
 
 private:
     void ensureCached(int profileId) const;

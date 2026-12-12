@@ -284,6 +284,10 @@ set(PROJECT_SOURCES
         src/ui/utils/ProfilesTableView.cpp
         include/ui/utils/ProfilesTableVerticalHeader.h
         src/ui/utils/ProfilesTableVerticalHeader.cpp
+        include/ui/utils/ProfilesTableMotion.h
+        src/ui/utils/ProfilesTableMotion.cpp
+        include/ui/utils/MotionPrefs.h
+        src/ui/utils/MotionPrefs.cpp
         include/ui/utils/ServiceCheckHtml.h
         src/ui/utils/ServiceCheckHtml.cpp
         include/ui/utils/ServiceIcons.h
@@ -922,6 +926,8 @@ if (WIN32 AND MSVC)
 endif ()
 set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+# Listed mid-way, they would regroup every MSVC unity batch after them.
+set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

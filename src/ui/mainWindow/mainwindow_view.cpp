@@ -23,6 +23,7 @@
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
+#include "include/engine/Lifecycle.h"
 #include "include/engine/connection/ConnectionManager.h"
 #include "include/engine/vpn/VpnAuthController.h"
 #include "include/engine/vpn/VpnEndpoints.h"
@@ -35,6 +36,7 @@
 #include "include/ui/stats/dialog_auto_selector.h"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/ui/utils/ProfilesTableModel.h"
+#include "include/ui/utils/ProfilesTableMotion.h"
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
 
@@ -126,6 +128,9 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
     runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
     if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
+        if (kind == Engine::TestKind::Latency || kind == Engine::TestKind::Ip) {
+            ui->profilesTableView->motion()->beginTests(column, profileIds);
+        }
         QSet<int> tested;
         bool currentChanged = false;
         for (int gid : Configs::dataManager->groupsRepo->GetAllGroupIds()) {
@@ -156,7 +161,10 @@ void MainWindow::testProgressed()
 void MainWindow::testPanelsCleared()
 {
     dataViewHtmlGenerator_.clearTestSections();
-    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(false); });
+    runOnUiThread([this] {
+        ui->menu_stop_testing->setEnabled(false);
+        ui->profilesTableView->motion()->endTests();
+    });
 }
 
 void MainWindow::testViewChanged(bool force)
@@ -171,6 +179,7 @@ void MainWindow::speedTestProgress(const QString &profileName, const libcore::Sp
 
 void MainWindow::testedProfilesChanged(const QList<int> &profileIds)
 {
+    ui->profilesTableView->motion()->testsApplied(profileIds);
     refresh_proxy_list(profileIds);
 }
 
@@ -355,6 +364,7 @@ void MainWindow::refresh_startstop_button() {
     btn->setMode(mode);
 
     const bool stopHeld = connecting && connection()->stopPending();
+    ui->profilesTableView->motion()->sync(Engine::Lifecycle::ResumeTargetId(), connecting && !stopHeld);
     StartStopButton::State state;
     if (connecting && !stopHeld) state = StartStopButton::State::Connecting;
     else if (connecting || disconnecting) state = StartStopButton::State::Disconnecting;

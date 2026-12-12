@@ -52,6 +52,7 @@
 
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/ui/utils/ProfilesTableModel.h"
+#include "include/ui/utils/ProfilesTableMotion.h"
 #include "include/ui/utils/PaneMask.h"
 #include "include/ui/utils/ThemedIcon.hpp"
 
@@ -421,6 +422,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     // A reset clears the selection without selectionChanged.
     connect(profilesFilterModel, &QAbstractItemModel::modelReset, this, &MainWindow::refresh_action_states);
+    // Direct only: the signal's types are unregistered.
+    connect(host->connection(), &Engine::ConnectionManager::startDispatching, this, [this](quint64, int profileId) {
+        ui->profilesTableView->motion()->startDispatched(profileId);
+    }, Qt::DirectConnection);
     ui->profilesTableView->rowDropped = [this](int from, int target, bool below)
     {
         // A drop position in a filtered list says nothing about the group's real order.

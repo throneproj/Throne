@@ -782,12 +782,36 @@ Outbound: %4</translation>
         <translation>Отображать безопасность профилей</translation>
     </message>
     <message>
+        <source>Table style</source>
+        <translation>Стиль таблицы</translation>
+    </message>
+    <message>
+        <source>Refined marks the running row with a band and aligns numbers right.</source>
+        <translation>«Улучшенный» выделяет работающую строку полосой и выравнивает числа по правому краю.</translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation>Классический</translation>
+    </message>
+    <message>
+        <source>Refined</source>
+        <translation>Улучшенный</translation>
+    </message>
+    <message>
         <source>Show the connection status icon in the dock or taskbar.</source>
         <translation>Показывать иконку статуса подключения в доке или на панели задач.</translation>
     </message>
     <message>
         <source>Follow status icon in taskbar</source>
         <translation>Показывать иконку статуса на панели задач</translation>
+    </message>
+    <message>
+        <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
+        <translation>Анимировать запуск, тесты и сортировку. Отключено, если в системе включено уменьшение движения.</translation>
+    </message>
+    <message>
+        <source>Animations</source>
+        <translation>Анимации</translation>
     </message>
     <message>
         <source>List the added, updated and deleted profiles after a manual update.</source>

@@ -126,6 +126,8 @@ namespace Configs::SettingsSchema {
                 {"follow_status_in_taskbar", &SettingsValues::follow_status_in_taskbar, Portable, UiTrayIcon},
                 {"skip_delete_confirmation", &SettingsValues::skip_delete_confirmation},
                 {"show_config_security", &SettingsValues::show_config_security, Portable, UiProfileList},
+                {"ui_animations", &SettingsValues::ui_animations, Host, UiProfileLook},
+                {"profile_table_style", &SettingsValues::profile_table_style, Portable, UiProfileLook, IntRange{0, 1}},
                 {"last_filter_column", &SettingsValues::last_filter_column},
                 {"profile_column_order", &SettingsValues::profile_column_order},
                 {"url_scheme_mirror", &SettingsValues::url_scheme_mirror, Host},
