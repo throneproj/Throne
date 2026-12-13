@@ -14,6 +14,7 @@ cp "$GITHUB_WORKSPACE/build/Throne" "$DEST"
 cp "$GITHUB_WORKSPACE/res/public/Throne.png" "$DEST"
 
 source "$(dirname "$0")/extract_core_artifact.sh"
+bash "$(dirname "$0")/fetch_rulesets.sh" "$DEST/rule-sets" "$GITHUB_WORKSPACE/build/srslist.h"
 
 #### copy plugins ####
 cp "$QT_PREFIX/plugins/platforms/libqxcb.so" "$QT_PREFIX/plugins/platforms/libqwayland.so" "$DEST/usr/plugins/platforms"

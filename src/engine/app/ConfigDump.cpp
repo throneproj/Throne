@@ -126,6 +126,17 @@ namespace Engine {
                 }
                 masked["inbounds"] = inbounds;
             }
+            // Bundled rule-sets live in the install folder, which differs per machine.
+            if (auto route = masked.value("route").toObject(); route.contains("rule_set")) {
+                auto ruleSets = route["rule_set"].toArray();
+                for (auto it = ruleSets.begin(); it != ruleSets.end(); ++it) {
+                    auto ruleSet = it->toObject();
+                    if (ruleSet.contains("initial_path")) ruleSet["initial_path"] = "<app>/rule-sets/" + QFileInfo(ruleSet["initial_path"].toString()).fileName();
+                    *it = ruleSet;
+                }
+                route["rule_set"] = ruleSets;
+                masked["route"] = route;
+            }
             return masked;
         }
 

@@ -14,6 +14,7 @@ cp $GITHUB_WORKSPACE/res/public/Throne.png $DEST
 source "$(dirname "$0")/extract_core_artifact.sh"
 cp deployment/${DEST_SUFFIX%-system-qt}/ThroneCore $DEST
 rm -rf deployment/${DEST_SUFFIX%-system-qt}
+bash "$(dirname "$0")/fetch_rulesets.sh" $DEST/rule-sets $GITHUB_WORKSPACE/build/srslist.h
 
 # handle debug info
 objcopy --only-keep-debug $DEST/Throne $DEST/Throne.debug

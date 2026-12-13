@@ -277,16 +277,29 @@ namespace Configs {
 
         // --------------------------------------------------------------- route
 
+        // Release packages ship the presets' built-in rule-sets (script/fetch_rulesets.sh); the core loads one only while it has no cached copy.
+        QString bundledRuleSet(const QString &tag) {
+            if (rule_set_list_url(tag).isEmpty()) return {};
+#ifdef Q_OS_MACOS
+            const QFileInfo file(QCoreApplication::applicationDirPath() + "/../Resources/rule-sets/" + tag + ".srs");
+#else
+            const QFileInfo file(QCoreApplication::applicationDirPath() + "/rule-sets/" + tag + ".srs");
+#endif
+            return file.isFile() ? file.absoluteFilePath() : QString();
+        }
+
         QJsonArray buildRuleSetArray(const BuildContext &ctx) {
             QJsonArray ruleSetArray;
             const auto remoteRuleSet = [](const QString &tag, const QString &url) {
                 const QString format = rule_set_url_format(url);
-                return QJsonObject{
+                QJsonObject ruleSet{
                     {"type", "remote"},
                     {"tag", tag},
                     {"format", format.isEmpty() ? QStringLiteral("binary") : format},
                     {"url", url},
                 };
+                if (const auto snapshot = bundledRuleSet(tag); !snapshot.isEmpty()) ruleSet["initial_path"] = snapshot;
+                return ruleSet;
             };
             const auto &sets = ctx.prerequisites.routing.ruleSets;
             for (const auto &[tag, url] : sets) ruleSetArray += remoteRuleSet(tag, url);
