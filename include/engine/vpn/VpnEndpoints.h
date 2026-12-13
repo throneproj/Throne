@@ -48,7 +48,7 @@ namespace Stats {
 
     int VpnEndpointProfileID(const QString &tag);
 
-    // The OpenVPN/OpenConnect endpoint a profile exits through, itself or the last hop of its chain; null when none.
+    // The VPN endpoint a profile exits through, itself or the last hop of its chain; null when none.
     std::shared_ptr<Configs::Profile> VpnExitEndpoint(const std::shared_ptr<Configs::Profile> &ent);
 
     QString VpnExitStateText(const QString &state, const QString &error);

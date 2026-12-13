@@ -302,7 +302,7 @@ type tunnelHandshake struct {
 	snapshot func() (state string, failure string)
 }
 
-// OpenVPN and OpenConnect refuse dials until their handshake completes; other tunnels hold them instead.
+// OpenVPN, OpenConnect and IKEv2 refuse dials until their handshake completes; other tunnels hold them instead.
 func handshakeOf(endpoint adapter.Endpoint) *tunnelHandshake {
 	switch typed := endpoint.(type) {
 	case adapter.OpenVPNEndpoint:
@@ -321,11 +321,23 @@ func handshakeOf(endpoint adapter.Endpoint) *tunnelHandshake {
 				return status.State, status.Error
 			},
 		}
+	case adapter.IKEv2Endpoint:
+		return &tunnelHandshake{
+			updated: typed.StatusUpdated,
+			snapshot: func() (string, string) {
+				status := typed.IKEv2Status()
+				// IKEv2 keeps retrying through failed attempts; the last one explains a timeout.
+				if status.Error == "" {
+					return status.State, status.LastError
+				}
+				return status.State, status.Error
+			},
+		}
 	}
 	return nil
 }
 
-// Both protocols spell their states the same way.
+// All three protocols spell their states the same way.
 func (h *tunnelHandshake) await(ctx context.Context) error {
 	for {
 		// Subscribed before the snapshot, so a change in between still wakes us.
@@ -342,6 +354,9 @@ func (h *tunnelHandshake) await(ctx context.Context) error {
 		select {
 		case <-updated:
 		case <-ctx.Done():
+			if failure != "" {
+				return fmt.Errorf("handshake: %w: %s", ctx.Err(), failure)
+			}
 			return fmt.Errorf("handshake: %w", ctx.Err())
 		}
 	}

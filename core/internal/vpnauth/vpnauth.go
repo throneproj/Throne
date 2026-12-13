@@ -1,5 +1,5 @@
-// Package vpnauth reads the openvpn/openconnect endpoints of a started box and answers the sign-in challenges they
-// park on, for the desktop's VPN status RPCs and the mobile instance alike. JSON keys follow libcore.proto.
+// Package vpnauth reads the openvpn/openconnect/ikev2 endpoints of a started box and answers the sign-in challenges
+// the first two park on, for the desktop's VPN status RPCs and the mobile instance alike. JSON keys follow libcore.proto.
 package vpnauth
 
 import (
@@ -15,11 +15,14 @@ import (
 	"github.com/sagernet/sing/service"
 )
 
-// Both protocols spell their terminal failure the same way.
+// All three protocols spell their terminal failure the same way.
 const StateError = adapter.OpenVPNStateError
 
 // sing-openvpn and sing-openconnect both export ErrAuthenticationFailed with this text.
 const authFailureText = "authentication failed"
+
+// sing-ikev2 ErrClientAuthenticationFailed.
+const ikev2AuthFailureText = "IKEv2 client authentication failed"
 
 // Openconnect has no kind of its own; these stand in for the two shapes it raises.
 const (
@@ -60,7 +63,7 @@ type Challenge struct {
 	Fields   []Field `json:"fields,omitempty"`
 }
 
-// Status is one openvpn/openconnect endpoint's tunnel state; the tunnel fields are present only while it has one.
+// Status is one openvpn/openconnect/ikev2 endpoint's tunnel state; the tunnel fields are present only while it has one.
 type Status struct {
 	Tag string `json:"tag"`
 	// connecting | auth-pending | connected | error
@@ -75,7 +78,7 @@ type Status struct {
 	MTU            int32    `json:"mtu,omitempty"`
 	ConnectedSince int64    `json:"connected_since,omitempty"`
 	Server         string   `json:"server,omitempty"`
-	// openvpn: tunnel network; openconnect: transport.
+	// openvpn: tunnel network; openconnect, ikev2: transport.
 	Network        string     `json:"network,omitempty"`
 	Routes         []string   `json:"routes,omitempty"`
 	ExcludedRoutes []string   `json:"excluded_routes,omitempty"`
@@ -118,9 +121,13 @@ func unixSecondsOrZero(t time.Time) int64 {
 
 // Whole-segment match: keeps "tls-crypt-v2 client key authentication failed" out.
 func errorIsAuthFailure(text string) bool {
+	return errorHasSegment(text, authFailureText)
+}
+
+func errorHasSegment(text string, want string) bool {
 	for _, joined := range strings.Split(text, " | ") {
 		for _, segment := range strings.Split(joined, ": ") {
-			if strings.TrimLeft(segment, "(") == authFailureText {
+			if strings.TrimLeft(segment, "(") == want {
 				return true
 			}
 		}
@@ -237,8 +244,33 @@ func openConnectStatus(tag string, status adapter.OpenConnectStatus) *Status {
 	return out
 }
 
+// While connecting, Error carries the last failed attempt: sing-ikev2 keeps retrying and has no other way to say why.
+func ikev2Status(tag string, status adapter.IKEv2Status) *Status {
+	out := &Status{
+		Tag:        tag,
+		State:      status.State,
+		Error:      firstNonEmpty(status.Error, status.LastError),
+		Connected:  status.State == adapter.IKEv2StateConnected && status.TunnelInfo != nil,
+		AuthFailed: status.State == StateError && errorHasSegment(status.Error, ikev2AuthFailureText),
+	}
+	if info := status.TunnelInfo; info != nil {
+		out.IPv4 = prefixStrings(info.IPv4)
+		out.IPv6 = prefixStrings(info.IPv6)
+		out.DNS = addrStrings(info.DNS)
+		out.MTU = int32(info.MTU)
+		out.ConnectedSince = unixSecondsOrZero(info.ConnectedSince)
+		out.Server = info.Server
+		out.Network = info.Transport
+	}
+	return out
+}
+
 func notVPNEndpoint(tag string) error {
-	return E.New("endpoint is not an openvpn/openconnect client: " + tag)
+	return E.New("endpoint is not an openvpn/openconnect/ikev2 client: " + tag)
+}
+
+func noChallenges(tag string) error {
+	return E.New("ikev2 endpoint raises no sign-in challenges: " + tag)
 }
 
 // Lookup finds endpoint tag of the box whose service context is boxCtx.
@@ -254,7 +286,7 @@ func Lookup(boxCtx context.Context, tag string) (adapter.Endpoint, error) {
 	return found, nil
 }
 
-// Endpoint is an openvpn/openconnect endpoint seen through its status.
+// Endpoint is an openvpn/openconnect/ikev2 endpoint seen through its status.
 type Endpoint struct {
 	updated  func() <-chan struct{}
 	snapshot func() *Status
@@ -284,6 +316,11 @@ func Resolve(boxCtx context.Context, tag string) (*Endpoint, error) {
 		return &Endpoint{
 			updated:  typed.StatusUpdated,
 			snapshot: func() *Status { return openConnectStatus(tag, typed.OpenConnectStatus()) },
+		}, nil
+	case adapter.IKEv2Endpoint:
+		return &Endpoint{
+			updated:  typed.StatusUpdated,
+			snapshot: func() *Status { return ikev2Status(tag, typed.IKEv2Status()) },
 		}, nil
 	}
 	return nil, notVPNEndpoint(tag)
@@ -318,7 +355,7 @@ func Await(ctx context.Context, endpoint *Endpoint, timeout time.Duration) *Stat
 	}
 }
 
-// Tags lists the box's openvpn/openconnect endpoints, sorted.
+// Tags lists the box's openvpn/openconnect/ikev2 endpoints, sorted.
 func Tags(boxCtx context.Context) []string {
 	endpoints := service.FromContext[adapter.EndpointManager](boxCtx)
 	if endpoints == nil {
@@ -327,7 +364,7 @@ func Tags(boxCtx context.Context) []string {
 	var tags []string
 	for _, found := range endpoints.Endpoints() {
 		switch found.(type) {
-		case adapter.OpenVPNEndpoint, adapter.OpenConnectEndpoint:
+		case adapter.OpenVPNEndpoint, adapter.OpenConnectEndpoint, adapter.IKEv2Endpoint:
 			tags = append(tags, found.Tag())
 		}
 	}
@@ -389,6 +426,8 @@ func Submit(boxCtx context.Context, tag string, id string, answer Answer) error 
 		err = typed.CompleteAuthChallenge(id, adapter.OpenConnectAuthResponse{
 			Form: &adapter.OpenConnectAuthFormResponse{Values: values},
 		})
+	case adapter.IKEv2Endpoint:
+		return noChallenges(tag)
 	default:
 		return notVPNEndpoint(tag)
 	}
@@ -406,6 +445,8 @@ func Cancel(boxCtx context.Context, tag string, id string) error {
 		err = typed.CancelChallenge(id)
 	case adapter.OpenConnectEndpoint:
 		err = typed.CancelAuthChallenge(id)
+	case adapter.IKEv2Endpoint:
+		return noChallenges(tag)
 	default:
 		return notVPNEndpoint(tag)
 	}

@@ -1984,6 +1984,10 @@ Throne will restart to complete the restore.</source>
         <translation>OpenConnect</translation>
     </message>
     <message>
+        <source>IKEv2</source>
+        <translation>IKEv2</translation>
+    </message>
+    <message>
         <source>OpenVPN</source>
         <translation>OpenVPN</translation>
     </message>
@@ -6284,6 +6288,280 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditIKEv2</name>
+    <message>
+        <source>Transport</source>
+        <translation>Транспорт</translation>
+    </message>
+    <message>
+        <source>How IKE and ESP packets reach the server.</source>
+        <translation>Как пакеты IKE и ESP доходят до сервера.</translation>
+    </message>
+    <message>
+        <source>Remote ID</source>
+        <translation>Удаленный ID</translation>
+    </message>
+    <message>
+        <source>Identity the server must present. Empty: its certificate must match the address.</source>
+        <translation>Идентификатор, который должен предъявить сервер. Пусто: его сертификат должен соответствовать адресу.</translation>
+    </message>
+    <message>
+        <source>Local ID</source>
+        <translation>Локальный ID</translation>
+    </message>
+    <message>
+        <source>Identity sent to the server. Empty: derived from the credentials.</source>
+        <translation>Идентификатор, отправляемый серверу. Пусто: выводится из учетных данных.</translation>
+    </message>
+    <message>
+        <source>CA Certificate</source>
+        <translation>Сертификат CA</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM that signs the server certificate. Empty: the system store.</source>
+        <translation>Сертификат CA в формате PEM, которым подписан сертификат сервера. Пусто: системное хранилище.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Не задано</translation>
+    </message>
+    <message>
+        <source>Block traffic outside the subnets the VPN server advertises.</source>
+        <translation>Блокировать трафик вне подсетей, объявленных VPN-сервером.</translation>
+    </message>
+    <message>
+        <source>Only route advertised network</source>
+        <translation>Только объявленные сервером сети</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the VPN server pushes.</source>
+        <translation>Как DNS использует резолверы, которые передает VPN-сервер.</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS туннеля</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>Аутентификация</translation>
+    </message>
+    <message>
+        <source>Method</source>
+        <translation>Метод</translation>
+    </message>
+    <message>
+        <source>Pre-shared Key</source>
+        <translation>Общий ключ (PSK)</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Имя пользователя</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>EAP identity. Empty: taken from the client certificate.</source>
+        <translation>Идентификатор EAP. Пусто: берется из сертификата клиента.</translation>
+    </message>
+    <message>
+        <source>EAP Identity</source>
+        <translation>Идентификатор EAP</translation>
+    </message>
+    <message>
+        <source>Name the inner TLS certificate must match. Empty: the remote ID or address.</source>
+        <translation>Имя, которому должен соответствовать сертификат внутреннего TLS. Пусто: удаленный ID или адрес.</translation>
+    </message>
+    <message>
+        <source>Server Name</source>
+        <translation>Имя сервера</translation>
+    </message>
+    <message>
+        <source>Client certificate chain in PEM.</source>
+        <translation>Цепочка сертификатов клиента в формате PEM.</translation>
+    </message>
+    <message>
+        <source>Client Certificate</source>
+        <translation>Сертификат клиента</translation>
+    </message>
+    <message>
+        <source>Unencrypted client private key in PEM.</source>
+        <translation>Незашифрованный закрытый ключ клиента в формате PEM.</translation>
+    </message>
+    <message>
+        <source>Client Key</source>
+        <translation>Ключ клиента</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM for the inner TLS. Empty: the CA certificate above.</source>
+        <translation>Сертификат CA в формате PEM для внутреннего TLS. Пусто: сертификат CA выше.</translation>
+    </message>
+    <message>
+        <source>EAP CA Certificate</source>
+        <translation>Сертификат CA для EAP</translation>
+    </message>
+    <message>
+        <source>UDP</source>
+        <translation>UDP</translation>
+    </message>
+    <message>
+        <source>UDP encapsulation</source>
+        <translation>Инкапсуляция UDP</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>Общий ключ (PSK)</translation>
+    </message>
+    <message>
+        <source>Username and password (EAP-MSCHAPv2)</source>
+        <translation>Имя пользователя и пароль (EAP-MSCHAPv2)</translation>
+    </message>
+    <message>
+        <source>Certificate</source>
+        <translation>Сертификат</translation>
+    </message>
+    <message>
+        <source>EAP-TLS</source>
+        <translation>EAP-TLS</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>Предпочитать</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>Строго</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>Уже задано</translation>
+    </message>
+    <message>
+        <source>Advanced: %1</source>
+        <translation>Дополнительно: %1</translation>
+    </message>
+</context>
+<context>
+    <name>EditIKEv2Advanced</name>
+    <message>
+        <source>IKEv2 Advanced</source>
+        <translation>Дополнительные параметры IKEv2</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Соединение</translation>
+    </message>
+    <message>
+        <source>UDP port used once NAT is detected. Empty: 4500.</source>
+        <translation>UDP-порт, используемый после обнаружения NAT. Пусто: 4500.</translation>
+    </message>
+    <message>
+        <source>NAT Traversal Port</source>
+        <translation>Порт обхода NAT</translation>
+    </message>
+    <message>
+        <source>Retry over TCP when the UDP handshake fails.</source>
+        <translation>Повторить по TCP, если рукопожатие по UDP не удалось.</translation>
+    </message>
+    <message>
+        <source>TCP fallback</source>
+        <translation>Резервный TCP</translation>
+    </message>
+    <message>
+        <source>TCP port for the fallback. Empty: 4500.</source>
+        <translation>TCP-порт для резервного подключения. Пусто: 4500.</translation>
+    </message>
+    <message>
+        <source>TCP Fallback Port</source>
+        <translation>Порт резервного TCP</translation>
+    </message>
+    <message>
+        <source>Tunnel MTU. Empty: the largest that fits a 1500-byte path.</source>
+        <translation>MTU туннеля. Пусто: наибольшее значение для пути с MTU 1500 байт.</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>Idle time before the server is probed. Empty: 2m.</source>
+        <translation>Время простоя до проверки сервера. Пусто: 2m.</translation>
+    </message>
+    <message>
+        <source>DPD Interval</source>
+        <translation>Интервал DPD</translation>
+    </message>
+    <message>
+        <source>Proposals</source>
+        <translation>Предложения</translation>
+    </message>
+    <message>
+        <source>IKE proposals in strongSwan format, one per line. Empty: secure defaults.</source>
+        <translation>Предложения IKE в формате strongSwan, по одному на строку. Пусто: безопасные значения по умолчанию.</translation>
+    </message>
+    <message>
+        <source>IKE Proposals</source>
+        <translation>Предложения IKE</translation>
+    </message>
+    <message>
+        <source>ESP proposals in strongSwan format, one per line. Empty: secure defaults.</source>
+        <translation>Предложения ESP в формате strongSwan, по одному на строку. Пусто: безопасные значения по умолчанию.</translation>
+    </message>
+    <message>
+        <source>ESP Proposals</source>
+        <translation>Предложения ESP</translation>
+    </message>
+    <message>
+        <source>Adds ML-KEM to the IKE key exchange; cannot be combined with IKE proposals.</source>
+        <translation>Добавляет ML-KEM к обмену ключами IKE; нельзя сочетать с предложениями IKE.</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>Постквантовый обмен</translation>
+    </message>
+    <message>
+        <source>Maximum lifetime of the IKE SA. Empty: 4h.</source>
+        <translation>Максимальное время жизни IKE SA. Пусто: 4h.</translation>
+    </message>
+    <message>
+        <source>IKE Lifetime</source>
+        <translation>Время жизни IKE SA</translation>
+    </message>
+    <message>
+        <source>Maximum lifetime of a Child SA. Empty: 2h.</source>
+        <translation>Максимальное время жизни Child SA. Пусто: 2h.</translation>
+    </message>
+    <message>
+        <source>Child Lifetime</source>
+        <translation>Время жизни Child SA</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выкл.</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>Предпочтительно</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Обязательно</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
@@ -10499,8 +10777,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>%1 указан как конечная точка профиля маршрутизации, но одно из его звеньев больше не существует</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN or OpenConnect profile</source>
-        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN или OpenConnect</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect или IKEv2</translation>
     </message>
     <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
@@ -10775,8 +11053,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>профиль Tailscale</translation>
     </message>
     <message>
-        <source>OpenVPN or OpenConnect profile</source>
-        <translation>профиль OpenVPN или OpenConnect</translation>
+        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>профиль OpenVPN, OpenConnect или IKEv2</translation>
     </message>
     <message>
         <source>filtered out by name</source>
@@ -11978,6 +12256,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
         <translation>`scramble` — обфускация из пропатченного OpenVPN, которую конечная точка OpenVPN не реализует, поэтому сервер отклонял бы каждое подключение.</translation>
     </message>
+    <message>
+        <source>IPsec</source>
+        <translation>IPsec</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -12359,8 +12641,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Разрешить маршрутизацию на внутренние звенья</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN/OpenConnect hop behind this exit.</source>
-        <translation>Добавить правило для каждого звена OpenVPN/OpenConnect перед этим выходом.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
+        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect или IKEv2 перед этим выходом.</translation>
     </message>
     <message>
         <source>%1 route prefer</source>
@@ -12487,8 +12769,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Каждое обновление заменяет правила, полученные по URL, поэтому правки в них сохранятся только до следующего. Добавленные здесь правила сохраняются.</translation>
     </message>
     <message>
-        <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Профили OpenVPN и OpenConnect, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
+        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Профили OpenVPN, OpenConnect и IKEv2, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
     </message>
     <message>
         <source>Choose a profile</source>
@@ -16316,6 +16598,102 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 inside %2 is not supported.</source>
         <translation>%1 внутри %2 не поддерживается.</translation>
+    </message>
+    <message>
+        <source>Unknown algorithm &quot;%1&quot;.</source>
+        <translation>Неизвестный алгоритм &quot;%1&quot;.</translation>
+    </message>
+    <message>
+        <source>Add an encryption algorithm, such as aes256gcm16.</source>
+        <translation>Добавьте алгоритм шифрования, например aes256gcm16.</translation>
+    </message>
+    <message>
+        <source>AEAD and non-AEAD encryption algorithms cannot be combined.</source>
+        <translation>Алгоритмы шифрования AEAD и не-AEAD нельзя сочетать.</translation>
+    </message>
+    <message>
+        <source>Non-AEAD encryption needs an integrity algorithm, such as sha256.</source>
+        <translation>Шифрованию не-AEAD нужен алгоритм целостности, например sha256.</translation>
+    </message>
+    <message>
+        <source>Add a PRF, such as prfsha256.</source>
+        <translation>Добавьте PRF, например prfsha256.</translation>
+    </message>
+    <message>
+        <source>noesn applies only to ESP proposals.</source>
+        <translation>noesn применяется только к предложениям ESP.</translation>
+    </message>
+    <message>
+        <source>Add a key exchange method, such as curve25519.</source>
+        <translation>Добавьте метод обмена ключами, например curve25519.</translation>
+    </message>
+    <message>
+        <source>ML-KEM can only be an additional key exchange here, as in ke1_mlkem768.</source>
+        <translation>ML-KEM здесь может быть только дополнительным обменом ключами, например ke1_mlkem768.</translation>
+    </message>
+    <message>
+        <source>%1 is a weak algorithm; use it only for a server that needs it.</source>
+        <translation>%1 — слабый алгоритм; используйте его, только если он нужен серверу.</translation>
+    </message>
+    <message>
+        <source>Write the distinguished name as attribute=value pairs, as in dn:CN=vpn.example.com, O=Example.</source>
+        <translation>Укажите отличительное имя парами атрибут=значение, например dn:CN=vpn.example.com, O=Example.</translation>
+    </message>
+    <message>
+        <source>After @# write the key ID as an even number of hexadecimal digits.</source>
+        <translation>После @# укажите ID ключа четным числом шестнадцатеричных цифр.</translation>
+    </message>
+    <message>
+        <source>Write the identity after @@.</source>
+        <translation>Укажите идентификатор после @@.</translation>
+    </message>
+    <message>
+        <source>Use a domain name of ASCII characters without spaces.</source>
+        <translation>Используйте доменное имя из символов ASCII без пробелов.</translation>
+    </message>
+    <message>
+        <source>Post-quantum key exchange brings its own IKE proposals; clear the IKE proposals or turn it off.</source>
+        <translation>Постквантовый обмен ключами задает собственные предложения IKE; очистите предложения IKE или отключите его.</translation>
+    </message>
+    <message>
+        <source>File paths are not imported; paste the certificate or key into the profile instead.</source>
+        <translation>Пути к файлам не импортируются; вставьте сертификат или ключ в профиль.</translation>
+    </message>
+    <message>
+        <source>Set only one way to sign in: a pre-shared key, a username and password, a certificate or EAP-TLS.</source>
+        <translation>Укажите только один способ входа: общий ключ, имя пользователя и пароль, сертификат или EAP-TLS.</translation>
+    </message>
+    <message>
+        <source>Enter the pre-shared key.</source>
+        <translation>Введите общий ключ (PSK).</translation>
+    </message>
+    <message>
+        <source>Enter the username.</source>
+        <translation>Введите имя пользователя.</translation>
+    </message>
+    <message>
+        <source>Enter the password.</source>
+        <translation>Введите пароль.</translation>
+    </message>
+    <message>
+        <source>Add the client certificate.</source>
+        <translation>Добавьте сертификат клиента.</translation>
+    </message>
+    <message>
+        <source>Add the client key.</source>
+        <translation>Добавьте ключ клиента.</translation>
+    </message>
+    <message>
+        <source>Only the UDP transport uses this port, so it is ignored.</source>
+        <translation>Этот порт использует только транспорт UDP, поэтому он игнорируется.</translation>
+    </message>
+    <message>
+        <source>The TCP transport has nothing to fall back from, so this is ignored.</source>
+        <translation>У транспорта TCP нет резервного варианта, поэтому это игнорируется.</translation>
+    </message>
+    <message>
+        <source>Only TCP fallback uses this port, so it is ignored.</source>
+        <translation>Этот порт использует только резервный TCP, поэтому он игнорируется.</translation>
     </message>
 </context>
 <context>

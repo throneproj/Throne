@@ -259,11 +259,14 @@ namespace Configs {
                     out.vpnEndpointProfiles.insert(tag, ent->id);
                     const auto *ovpn = ent->OpenVPN();
                     const auto *ocon = ent->OpenConnect();
+                    const auto *ike = ent->IKEv2();
                     const bool gated = !opts.auxiliary &&
                                        ((ovpn != nullptr && ovpn->only_advertised_routes) ||
-                                        (ocon != nullptr && ocon->only_advertised_routes));
+                                        (ocon != nullptr && ocon->only_advertised_routes) ||
+                                        (ike != nullptr && ike->only_advertised_routes));
                     const QString tunnelDns = ovpn != nullptr ? ovpn->tunnel_dns
-                                            : ocon != nullptr ? ocon->tunnel_dns : QString();
+                                            : ocon != nullptr ? ocon->tunnel_dns
+                                            : ike != nullptr ? ike->tunnel_dns : QString();
                     if (tunnelDns != kTunnelDnsNone) out.needs.vpnEndpointTags.insert(tag, ent->type);
                     // Only the main profile owns the remote queries; an auxiliary tunnel keeps to the names it claims.
                     if (tunnelDns == kTunnelDnsStrict && (tag == tags::proxy || tag == tags::warpBypass))

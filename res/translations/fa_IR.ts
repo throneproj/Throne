@@ -5498,8 +5498,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>هر به‌روزرسانی قوانینی را که از URL آمده‌اند جایگزین می‌کند، پس تغییرات شما در آن‌ها تا به‌روزرسانی بعدی می‌مانند. قوانینی که اینجا اضافه می‌کنید حفظ می‌شوند.</translation>
     </message>
     <message>
-        <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>نمایه‌های OpenVPN و OpenConnect که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
+        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>نمایه‌های OpenVPN، OpenConnect و IKEv2 که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
     </message>
     <message>
         <source>Choose a profile</source>
@@ -5562,8 +5562,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اجازهٔ مسیریابی به هاپ‌های داخلی</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN/OpenConnect hop behind this exit.</source>
-        <translation>برای هر هاپ OpenVPN/OpenConnect پشت این خروجی یک قانون اضافه می‌کند.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
+        <translation>برای هر هاپ OpenVPN، OpenConnect یا IKEv2 پشت این خروجی یک قانون اضافه می‌کند.</translation>
     </message>
     <message>
         <source>Remove</source>

@@ -345,6 +345,9 @@ namespace Configs {
             }
             if (auto *ocon = clone->OpenConnect(); ocon != nullptr && ocon->tls->server_name.isEmpty())
                 ocon->tls->server_name = original;
+            // Without a remote ID the core checks the server certificate against the address it dials; a PSK has no certificate.
+            if (auto *ike = clone->IKEv2(); ike != nullptr && ike->remote_id.isEmpty() && ike->auth != kIKEv2AuthPsk)
+                ike->remote_id = original;
         }
 
         if (port > 0) {

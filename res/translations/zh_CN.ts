@@ -1946,6 +1946,10 @@ Included: %2</source>
         <translation>OpenConnect</translation>
     </message>
     <message>
+        <source>IKEv2</source>
+        <translation>IKEv2</translation>
+    </message>
+    <message>
         <source>OpenVPN</source>
         <translation>OpenVPN</translation>
     </message>
@@ -6230,6 +6234,280 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditIKEv2</name>
+    <message>
+        <source>Transport</source>
+        <translation>传输</translation>
+    </message>
+    <message>
+        <source>How IKE and ESP packets reach the server.</source>
+        <translation>IKE 和 ESP 数据包到达服务器的方式。</translation>
+    </message>
+    <message>
+        <source>Remote ID</source>
+        <translation>远程 ID</translation>
+    </message>
+    <message>
+        <source>Identity the server must present. Empty: its certificate must match the address.</source>
+        <translation>服务器必须出示的身份标识。空：其证书必须与地址匹配。</translation>
+    </message>
+    <message>
+        <source>Local ID</source>
+        <translation>本地 ID</translation>
+    </message>
+    <message>
+        <source>Identity sent to the server. Empty: derived from the credentials.</source>
+        <translation>发送给服务器的身份标识。空：根据凭据推导。</translation>
+    </message>
+    <message>
+        <source>CA Certificate</source>
+        <translation>CA 证书</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM that signs the server certificate. Empty: the system store.</source>
+        <translation>签发服务器证书的 CA 证书，采用 PEM 格式。空：使用系统证书库。</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未设置</translation>
+    </message>
+    <message>
+        <source>Block traffic outside the subnets the VPN server advertises.</source>
+        <translation>阻止 VPN 服务器宣告的子网外的流量.</translation>
+    </message>
+    <message>
+        <source>Only route advertised network</source>
+        <translation>仅路由通告的网络</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the VPN server pushes.</source>
+        <translation>DNS 如何使用 VPN 服务器推送的解析器。</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>隧道 DNS</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>身份验证</translation>
+    </message>
+    <message>
+        <source>Method</source>
+        <translation>方法</translation>
+    </message>
+    <message>
+        <source>Pre-shared Key</source>
+        <translation>预共享密钥</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>用户名</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>密码</translation>
+    </message>
+    <message>
+        <source>EAP identity. Empty: taken from the client certificate.</source>
+        <translation>EAP 身份。空：取自客户端证书。</translation>
+    </message>
+    <message>
+        <source>EAP Identity</source>
+        <translation>EAP 身份</translation>
+    </message>
+    <message>
+        <source>Name the inner TLS certificate must match. Empty: the remote ID or address.</source>
+        <translation>内层 TLS 证书必须匹配的名称。空：使用远程 ID 或地址。</translation>
+    </message>
+    <message>
+        <source>Server Name</source>
+        <translation>服务器名称</translation>
+    </message>
+    <message>
+        <source>Client certificate chain in PEM.</source>
+        <translation>客户端证书链，采用 PEM 格式。</translation>
+    </message>
+    <message>
+        <source>Client Certificate</source>
+        <translation>客户端证书</translation>
+    </message>
+    <message>
+        <source>Unencrypted client private key in PEM.</source>
+        <translation>未加密的客户端私钥，采用 PEM 格式。</translation>
+    </message>
+    <message>
+        <source>Client Key</source>
+        <translation>客户端钥匙</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM for the inner TLS. Empty: the CA certificate above.</source>
+        <translation>内层 TLS 使用的 CA 证书，采用 PEM 格式。空：使用上方的 CA 证书。</translation>
+    </message>
+    <message>
+        <source>EAP CA Certificate</source>
+        <translation>EAP CA 证书</translation>
+    </message>
+    <message>
+        <source>UDP</source>
+        <translation>UDP</translation>
+    </message>
+    <message>
+        <source>UDP encapsulation</source>
+        <translation>UDP 封装</translation>
+    </message>
+    <message>
+        <source>TCP</source>
+        <translation>TCP</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>预共享密钥</translation>
+    </message>
+    <message>
+        <source>Username and password (EAP-MSCHAPv2)</source>
+        <translation>用户名和密码 (EAP-MSCHAPv2)</translation>
+    </message>
+    <message>
+        <source>Certificate</source>
+        <translation>证书</translation>
+    </message>
+    <message>
+        <source>EAP-TLS</source>
+        <translation>EAP-TLS</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>优先</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>严格</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>已设置</translation>
+    </message>
+    <message>
+        <source>Advanced: %1</source>
+        <translation>高级：%1</translation>
+    </message>
+</context>
+<context>
+    <name>EditIKEv2Advanced</name>
+    <message>
+        <source>IKEv2 Advanced</source>
+        <translation>IKEv2 高级设置</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>UDP port used once NAT is detected. Empty: 4500.</source>
+        <translation>检测到 NAT 后使用的 UDP 端口。空：4500。</translation>
+    </message>
+    <message>
+        <source>NAT Traversal Port</source>
+        <translation>NAT 穿越端口</translation>
+    </message>
+    <message>
+        <source>Retry over TCP when the UDP handshake fails.</source>
+        <translation>UDP 握手失败时改用 TCP 重试。</translation>
+    </message>
+    <message>
+        <source>TCP fallback</source>
+        <translation>TCP 回退</translation>
+    </message>
+    <message>
+        <source>TCP port for the fallback. Empty: 4500.</source>
+        <translation>回退使用的 TCP 端口。空：4500。</translation>
+    </message>
+    <message>
+        <source>TCP Fallback Port</source>
+        <translation>TCP 回退端口</translation>
+    </message>
+    <message>
+        <source>Tunnel MTU. Empty: the largest that fits a 1500-byte path.</source>
+        <translation>隧道 MTU。空：适合 1500 字节路径的最大值。</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>Idle time before the server is probed. Empty: 2m.</source>
+        <translation>探测服务器前的空闲时间。空：2m。</translation>
+    </message>
+    <message>
+        <source>DPD Interval</source>
+        <translation>DPD 间隔</translation>
+    </message>
+    <message>
+        <source>Proposals</source>
+        <translation>提议</translation>
+    </message>
+    <message>
+        <source>IKE proposals in strongSwan format, one per line. Empty: secure defaults.</source>
+        <translation>strongSwan 格式的 IKE 提议，每行一个。空：使用安全的默认值。</translation>
+    </message>
+    <message>
+        <source>IKE Proposals</source>
+        <translation>IKE 提议</translation>
+    </message>
+    <message>
+        <source>ESP proposals in strongSwan format, one per line. Empty: secure defaults.</source>
+        <translation>strongSwan 格式的 ESP 提议，每行一个。空：使用安全的默认值。</translation>
+    </message>
+    <message>
+        <source>ESP Proposals</source>
+        <translation>ESP 提议</translation>
+    </message>
+    <message>
+        <source>Adds ML-KEM to the IKE key exchange; cannot be combined with IKE proposals.</source>
+        <translation>在 IKE 密钥交换中加入 ML-KEM；不能与 IKE 提议同时使用。</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>后量子</translation>
+    </message>
+    <message>
+        <source>Maximum lifetime of the IKE SA. Empty: 4h.</source>
+        <translation>IKE SA 的最长生存期。空：4h。</translation>
+    </message>
+    <message>
+        <source>IKE Lifetime</source>
+        <translation>IKE 生存期</translation>
+    </message>
+    <message>
+        <source>Maximum lifetime of a Child SA. Empty: 2h.</source>
+        <translation>子 SA 的最长生存期。空：2h。</translation>
+    </message>
+    <message>
+        <source>Child Lifetime</source>
+        <translation>子 SA 生存期</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>优先</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>必需</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
@@ -10228,8 +10506,8 @@ Error: %2</source>
         <translation>Tailscale 配置档</translation>
     </message>
     <message>
-        <source>OpenVPN or OpenConnect profile</source>
-        <translation>OpenVPN 或 OpenConnect 配置档</translation>
+        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>OpenVPN、OpenConnect 或 IKEv2 配置档</translation>
     </message>
     <message>
         <source>filtered out by name</source>
@@ -10292,8 +10570,8 @@ Error: %2</source>
         <translation>%1 被列为路由配置档端点，但它的其中一跳转节点不再存在</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN or OpenConnect profile</source>
-        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN 或 OpenConnect 配置档</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect 或 IKEv2 配置档</translation>
     </message>
     <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
@@ -11941,6 +12219,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
         <translation>`scramble` 是一种打过补丁的 OpenVPN 才有的混淆，OpenVPN 端点并未实现它，因此服务器会拒绝每个连接。</translation>
     </message>
+    <message>
+        <source>IPsec</source>
+        <translation>IPsec</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -12349,8 +12631,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>允许路由到内部跳点</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN/OpenConnect hop behind this exit.</source>
-        <translation>为这个出口后的每个 OpenVPN/OpenConnect 跳点添加规则。</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
+        <translation>为这个出口后的每个 OpenVPN、OpenConnect 或 IKEv2 跳点添加规则。</translation>
     </message>
     <message>
         <source>%1 route prefer</source>
@@ -12425,8 +12707,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>每次更新都会替换来自该 URL 的规则，因此对这些规则的修改只会保留到下次更新。这里添加的规则则会保留。</translation>
     </message>
     <message>
-        <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>OpenVPN 和 OpenConnect 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
+        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>OpenVPN、OpenConnect 和 IKEv2 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
     </message>
     <message>
         <source>Choose a profile</source>
@@ -16192,6 +16474,102 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 inside %2 is not supported.</source>
         <translation>不支持在 %2 内运行 %1。</translation>
+    </message>
+    <message>
+        <source>Unknown algorithm &quot;%1&quot;.</source>
+        <translation>未知算法 &quot;%1&quot;。</translation>
+    </message>
+    <message>
+        <source>Add an encryption algorithm, such as aes256gcm16.</source>
+        <translation>添加一个加密算法，例如 aes256gcm16。</translation>
+    </message>
+    <message>
+        <source>AEAD and non-AEAD encryption algorithms cannot be combined.</source>
+        <translation>AEAD 与非 AEAD 加密算法不能组合使用。</translation>
+    </message>
+    <message>
+        <source>Non-AEAD encryption needs an integrity algorithm, such as sha256.</source>
+        <translation>非 AEAD 加密需要完整性算法，例如 sha256。</translation>
+    </message>
+    <message>
+        <source>Add a PRF, such as prfsha256.</source>
+        <translation>添加一个 PRF，例如 prfsha256。</translation>
+    </message>
+    <message>
+        <source>noesn applies only to ESP proposals.</source>
+        <translation>noesn 仅适用于 ESP 提议。</translation>
+    </message>
+    <message>
+        <source>Add a key exchange method, such as curve25519.</source>
+        <translation>添加一个密钥交换方法，例如 curve25519。</translation>
+    </message>
+    <message>
+        <source>ML-KEM can only be an additional key exchange here, as in ke1_mlkem768.</source>
+        <translation>ML-KEM 在此只能作为附加密钥交换，例如 ke1_mlkem768。</translation>
+    </message>
+    <message>
+        <source>%1 is a weak algorithm; use it only for a server that needs it.</source>
+        <translation>%1 是弱算法；仅在服务器需要时使用。</translation>
+    </message>
+    <message>
+        <source>Write the distinguished name as attribute=value pairs, as in dn:CN=vpn.example.com, O=Example.</source>
+        <translation>以 属性=值 对的形式写出可分辨名称，例如 dn:CN=vpn.example.com, O=Example。</translation>
+    </message>
+    <message>
+        <source>After @# write the key ID as an even number of hexadecimal digits.</source>
+        <translation>在 @# 之后以偶数个十六进制数字写出密钥 ID。</translation>
+    </message>
+    <message>
+        <source>Write the identity after @@.</source>
+        <translation>在 @@ 之后写出身份标识。</translation>
+    </message>
+    <message>
+        <source>Use a domain name of ASCII characters without spaces.</source>
+        <translation>使用不含空格的 ASCII 字符域名。</translation>
+    </message>
+    <message>
+        <source>Post-quantum key exchange brings its own IKE proposals; clear the IKE proposals or turn it off.</source>
+        <translation>后量子密钥交换自带 IKE 提议；请清空 IKE 提议或将其关闭。</translation>
+    </message>
+    <message>
+        <source>File paths are not imported; paste the certificate or key into the profile instead.</source>
+        <translation>不导入文件路径；请将证书或密钥粘贴到配置档中。</translation>
+    </message>
+    <message>
+        <source>Set only one way to sign in: a pre-shared key, a username and password, a certificate or EAP-TLS.</source>
+        <translation>只设置一种登录方式：预共享密钥、用户名和密码、证书或 EAP-TLS。</translation>
+    </message>
+    <message>
+        <source>Enter the pre-shared key.</source>
+        <translation>输入预共享密钥。</translation>
+    </message>
+    <message>
+        <source>Enter the username.</source>
+        <translation>输入用户名。</translation>
+    </message>
+    <message>
+        <source>Enter the password.</source>
+        <translation>输入密码。</translation>
+    </message>
+    <message>
+        <source>Add the client certificate.</source>
+        <translation>添加客户端证书。</translation>
+    </message>
+    <message>
+        <source>Add the client key.</source>
+        <translation>添加客户端钥匙。</translation>
+    </message>
+    <message>
+        <source>Only the UDP transport uses this port, so it is ignored.</source>
+        <translation>只有 UDP 传输使用此端口，因此它被忽略。</translation>
+    </message>
+    <message>
+        <source>The TCP transport has nothing to fall back from, so this is ignored.</source>
+        <translation>TCP 传输无需回退，因此此项被忽略。</translation>
+    </message>
+    <message>
+        <source>Only TCP fallback uses this port, so it is ignored.</source>
+        <translation>只有 TCP 回退使用此端口，因此它被忽略。</translation>
     </message>
 </context>
 <context>

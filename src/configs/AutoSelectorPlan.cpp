@@ -432,7 +432,7 @@ namespace Configs
             case AutoSelectorSkip::FullConfig: return QObject::tr("full config profile");
             case AutoSelectorSkip::Malformed: return QObject::tr("config does not parse");
             case AutoSelectorSkip::Tailscale: return QObject::tr("Tailscale profile");
-            case AutoSelectorSkip::ManagementEndpoint: return QObject::tr("OpenVPN or OpenConnect profile");
+            case AutoSelectorSkip::ManagementEndpoint: return QObject::tr("OpenVPN, OpenConnect or IKEv2 profile");
             case AutoSelectorSkip::NameFilter: return QObject::tr("filtered out by name");
             case AutoSelectorSkip::CountryFilter: return QObject::tr("filtered out by country");
             case AutoSelectorSkip::XrayFullChained:

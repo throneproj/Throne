@@ -198,7 +198,7 @@
        <item>
         <widget class="QLabel" name="endpointsIntro">
          <property name="text">
-          <string>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</string>
+          <string>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</string>
          </property>
          <property name="wordWrap">
           <bool>true</bool>

@@ -25,6 +25,7 @@
 #include "include/configs/outbounds/masque.h"
 #include "include/configs/outbounds/openvpn.h"
 #include "include/configs/outbounds/openconnect.h"
+#include "include/configs/outbounds/ikev2.h"
 #include "include/configs/outbounds/tailscale.h"
 #include "include/configs/outbounds/ssh.h"
 #include "include/configs/outbounds/custom.h"
@@ -102,6 +103,9 @@ namespace Configs::Protocols {
             {.id = "openconnect", .create = protocolsCreate<openconnect>, .flags = VpnEndpoint,
              .importSingBox = {"openconnect"},
              .filterRank = 21, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "OpenConnect")},
+            {.id = "ikev2", .alias = "ikev2-client", .create = protocolsCreate<ikev2>, .flags = VpnEndpoint,
+             .importSingBox = {"ikev2-client"},
+             .filterRank = 22, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "IKEv2")},
             {.id = "tailscale", .create = protocolsCreate<tailscale>, .flags = Serverless | NoScan,
              .importSingBox = {"tailscale"}, .importClash = {"tailscale"}},
             {.id = "ssh", .create = protocolsCreate<ssh>,
@@ -116,7 +120,7 @@ namespace Configs::Protocols {
              .filterRank = 19, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "MasterDNS")},
             {.id = "direct", .create = protocolsCreate<direct>, .flags = Serverless | NoScan},
             {.id = "custom", .create = protocolsCreate<Custom>, .flags = Serverless | NoScan,
-             .filterRank = 22, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Custom (JSON)")},
+             .filterRank = 23, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Custom (JSON)")},
             {.id = "extracore", .create = protocolsCreate<extracore>, .flags = Serverless | NoScan | RunsProgram,
              .foreignRefusal = QT_TRANSLATE_NOOP("Validation", "Refused to import an Extra Core profile: it would run a program on this computer.")},
             {.id = "chain", .create = protocolsCreate<chain>, .flags = Serverless | Composite,

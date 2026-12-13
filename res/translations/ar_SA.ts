@@ -10355,8 +10355,8 @@ Error: %2</source>
         <translation>ملف تعريف Tailscale</translation>
     </message>
     <message>
-        <source>OpenVPN or OpenConnect profile</source>
-        <translation>ملف تعريف OpenVPN أو OpenConnect</translation>
+        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2</translation>
     </message>
     <message>
         <source>filtered out by name</source>
@@ -10419,8 +10419,8 @@ Error: %2</source>
         <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لكن إحدى قفزاته لم تعد موجودة.</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN or OpenConnect profile</source>
-        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect.</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
+        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2.</translation>
     </message>
     <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
@@ -12485,8 +12485,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>السماح بالتوجيه إلى القفزات الداخلية</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN/OpenConnect hop behind this exit.</source>
-        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect خلف هذا الخروج.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
+        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 خلف هذا الخروج.</translation>
     </message>
     <message>
         <source>%1 route prefer</source>
@@ -12561,8 +12561,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>كل تحديث يستبدل القواعد المستمدة من الرابط، لذلك لا تبقى التعديلات عليها إلا حتى التحديث التالي. القواعد المضافة هنا تبقى محفوظة.</translation>
     </message>
     <message>
-        <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>ملفات تعريف OpenVPN و OpenConnect التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
+        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
     </message>
     <message>
         <source>Choose a profile</source>

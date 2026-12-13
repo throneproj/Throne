@@ -13,6 +13,7 @@
 #include "include/ui/profile/edit_extra_core.h"
 #include "include/ui/profile/edit_http.h"
 #include "include/ui/profile/edit_hysteria.h"
+#include "include/ui/profile/edit_ikev2.h"
 #include "include/ui/profile/edit_masque.h"
 #include "include/ui/profile/edit_masterdns.h"
 #include "include/ui/profile/edit_mieru.h"
@@ -78,6 +79,7 @@ EditorFactory editorFactory(const QString &type) {
         {"masque", makeEditor<EditMasque>},
         {"openvpn", makeEditor<EditOpenVPN>},
         {"openconnect", makeEditor<EditOpenConnect>},
+        {"ikev2", makeEditor<EditIKEv2>},
         {"tailscale", makeEditor<EditTailScale>},
         {"ssh", makeEditor<EditSSH>},
         {"dnstt", makeEditor<EditDnstt>},

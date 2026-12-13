@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditIKEv2Advanced</class>
+ <widget class="QDialog" name="EditIKEv2Advanced">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>560</width>
+    <height>480</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>IKEv2 Advanced</string>
+  </property>
+  <layout class="QVBoxLayout" name="dialog_layout">
+   <item>
+    <widget class="QGroupBox" name="connection_box">
+     <property name="title">
+      <string>Connection</string>
+     </property>
+     <layout class="QFormLayout" name="connection_form">
+      <item row="0" column="0">
+       <widget class="QLabel" name="nat_traversal_port_l">
+        <property name="toolTip">
+         <string>UDP port used once NAT is detected. Empty: 4500.</string>
+        </property>
+        <property name="text">
+         <string>NAT Traversal Port</string>
+        </property>
+        <property name="buddy">
+         <cstring>nat_traversal_port</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="nat_traversal_port"/>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="tcp_fallback">
+        <property name="toolTip">
+         <string>Retry over TCP when the UDP handshake fails.</string>
+        </property>
+        <property name="text">
+         <string>TCP fallback</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="tcp_fallback_port_l">
+        <property name="toolTip">
+         <string>TCP port for the fallback. Empty: 4500.</string>
+        </property>
+        <property name="text">
+         <string>TCP Fallback Port</string>
+        </property>
+        <property name="buddy">
+         <cstring>tcp_fallback_port</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLineEdit" name="tcp_fallback_port"/>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="mtu_l">
+        <property name="toolTip">
+         <string>Tunnel MTU. Empty: the largest that fits a 1500-byte path.</string>
+        </property>
+        <property name="text">
+         <string>MTU</string>
+        </property>
+        <property name="buddy">
+         <cstring>mtu</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QLineEdit" name="mtu"/>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="dpd_interval_l">
+        <property name="toolTip">
+         <string>Idle time before the server is probed. Empty: 2m.</string>
+        </property>
+        <property name="text">
+         <string>DPD Interval</string>
+        </property>
+        <property name="buddy">
+         <cstring>dpd_interval</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QLineEdit" name="dpd_interval">
+        <property name="placeholderText">
+         <string notr="true">2m</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="crypto_box">
+     <property name="title">
+      <string>Proposals</string>
+     </property>
+     <layout class="QFormLayout" name="crypto_form">
+      <item row="0" column="0">
+       <widget class="QLabel" name="ike_proposals_l">
+        <property name="toolTip">
+         <string>IKE proposals in strongSwan format, one per line. Empty: secure defaults.</string>
+        </property>
+        <property name="text">
+         <string>IKE Proposals</string>
+        </property>
+        <property name="buddy">
+         <cstring>ike_proposals</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="MyPlainTextEdit" name="ike_proposals">
+        <property name="tabChangesFocus">
+         <bool>true</bool>
+        </property>
+        <property name="lineWrapMode">
+         <enum>QPlainTextEdit::NoWrap</enum>
+        </property>
+        <property name="placeholderText">
+         <string notr="true">aes256gcm16-prfsha256-ecp256</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="esp_proposals_l">
+        <property name="toolTip">
+         <string>ESP proposals in strongSwan format, one per line. Empty: secure defaults.</string>
+        </property>
+        <property name="text">
+         <string>ESP Proposals</string>
+        </property>
+        <property name="buddy">
+         <cstring>esp_proposals</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="MyPlainTextEdit" name="esp_proposals">
+        <property name="tabChangesFocus">
+         <bool>true</bool>
+        </property>
+        <property name="lineWrapMode">
+         <enum>QPlainTextEdit::NoWrap</enum>
+        </property>
+        <property name="placeholderText">
+         <string notr="true">aes256gcm16</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="post_quantum_l">
+        <property name="toolTip">
+         <string>Adds ML-KEM to the IKE key exchange; cannot be combined with IKE proposals.</string>
+        </property>
+        <property name="text">
+         <string>Post-quantum</string>
+        </property>
+        <property name="buddy">
+         <cstring>post_quantum</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="post_quantum"/>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="ike_lifetime_l">
+        <property name="toolTip">
+         <string>Maximum lifetime of the IKE SA. Empty: 4h.</string>
+        </property>
+        <property name="text">
+         <string>IKE Lifetime</string>
+        </property>
+        <property name="buddy">
+         <cstring>ike_lifetime</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QLineEdit" name="ike_lifetime">
+        <property name="placeholderText">
+         <string notr="true">4h</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="child_lifetime_l">
+        <property name="toolTip">
+         <string>Maximum lifetime of a Child SA. Empty: 2h.</string>
+        </property>
+        <property name="text">
+         <string>Child Lifetime</string>
+        </property>
+        <property name="buddy">
+         <cstring>child_lifetime</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QLineEdit" name="child_lifetime">
+        <property name="placeholderText">
+         <string notr="true">2h</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>MyPlainTextEdit</class>
+   <extends>QPlainTextEdit</extends>
+   <header>include/ui/utils/MyPlainTextEdit.h</header>
+  </customwidget>
+ </customwidgets>
+ <tabstops>
+  <tabstop>nat_traversal_port</tabstop>
+  <tabstop>tcp_fallback</tabstop>
+  <tabstop>tcp_fallback_port</tabstop>
+  <tabstop>mtu</tabstop>
+  <tabstop>dpd_interval</tabstop>
+  <tabstop>ike_proposals</tabstop>
+  <tabstop>esp_proposals</tabstop>
+  <tabstop>post_quantum</tabstop>
+  <tabstop>ike_lifetime</tabstop>
+  <tabstop>child_lifetime</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

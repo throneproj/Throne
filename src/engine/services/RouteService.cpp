@@ -380,7 +380,7 @@ namespace Engine::RouteService {
                     continue;
                 }
                 if (endpoints && !Configs::CanBeAuxEndpoint(ent)) {
-                    problems->append(QStringLiteral("endpoints: Profile %1 cannot be an endpoint; only OpenVPN and OpenConnect profiles, "
+                    problems->append(QStringLiteral("endpoints: Profile %1 cannot be an endpoint; only OpenVPN, OpenConnect and IKEv2 profiles, "
                                                     "and chains that exit through one, can").arg(id));
                     continue;
                 }
@@ -395,7 +395,7 @@ namespace Engine::RouteService {
                     if (innerHops) problems->append(QStringLiteral("inner_hop_endpoints: Profile %1 is not one of the endpoints").arg(id));
                     continue;
                 }
-                // Only a chain with OpenVPN or OpenConnect hops behind its exit has inner hops to open up.
+                // Only a chain with VPN endpoint hops behind its exit has inner hops to open up.
                 if (Configs::AuxEndpointInnerHops(id).isEmpty()) continue;
                 hops << id;
             }
