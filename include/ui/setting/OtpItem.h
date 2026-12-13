@@ -29,6 +29,8 @@ public:
 
     void Refresh() const;
 
+    void setActionsVisible(bool visible) const;
+
     [[nodiscard]] const std::shared_ptr<Configs::OtpProfile> &Profile() const { return profile; }
 
 signals:
@@ -55,8 +57,6 @@ private:
     QListWidgetItem *item;
 
     Mode mode;
-
-    void setActionsVisible(bool visible) const;
 
     void updateNameLabel() const;
 

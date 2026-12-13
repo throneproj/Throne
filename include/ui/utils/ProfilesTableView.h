@@ -26,6 +26,7 @@ public:
     void applyLook();
 
 protected:
+    bool event(QEvent *event) override;
     void updateGeometries() override;
     void paintEvent(QPaintEvent *event) override;
     void startDrag(Qt::DropActions supportedActions) override;
@@ -35,6 +36,8 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    void ensureCurrentRowSelected();
+    QPoint contextMenuViewportPos();
     ProfilesTableMotion *m_motion = nullptr;
     class ProfilesTableVerticalHeader *m_verticalHeader = nullptr;
     class ProfilesTableFilterHeader *m_filterHeader = nullptr;

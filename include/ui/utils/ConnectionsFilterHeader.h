@@ -31,9 +31,13 @@ public:
         setDefaultAlignment(Qt::AlignHCenter | Qt::AlignTop);
 
         target_filter = makeEdit();
+        target_filter->setAccessibleName(tr("Filter by process or destination"));
         source_filter = makeEdit();
+        source_filter->setAccessibleName(tr("Filter by source"));
         protocol_filter = makeEdit();
+        protocol_filter->setAccessibleName(tr("Filter by protocol"));
         outbound_filter = makeEdit();
+        outbound_filter->setAccessibleName(tr("Filter by outbound"));
 
         connect(this, &QHeaderView::sectionResized, this, &ConnectionsFilterHeader::adjustPositions);
 

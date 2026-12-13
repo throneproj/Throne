@@ -31,6 +31,7 @@
 #include "include/scanner/ScanManager.h"
 #include "include/ui/scanner/IpListItem.h"
 #include "include/ui/scanner/dialog_edit_ip_list.h"
+#include "include/ui/utils/Accessibility.hpp"
 #include "include/ui/utils/ReorderListWidget.h"
 #include "include/ui/utils/NativeFileDialog.h"
 
@@ -98,6 +99,7 @@ DialogIpLists::DialogIpLists(QWidget *parent) : QDialog(parent), ui(new Ui::Dial
         Scanner::IpListUpdater::instance()->NotifyListsChanged();
     });
     ui->import_list->setMenu(importMenu);
+    Accessibility::MakeMenuButtonAccessible(ui->import_list, ui->import_list->text());
 
     auto *pasteShortcut = new QShortcut(QKeySequence::Paste, this);
     pasteShortcut->setContext(Qt::WidgetWithChildrenShortcut);

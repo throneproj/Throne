@@ -235,9 +235,11 @@ void MainWindow::setupLogView() {
     // Both sit in the stats tab corner, which setupConnectionFilter() builds.
     logJumpLatestButton = new QToolButton(this);
     logJumpLatestButton->setToolTip(tr("Scroll to the newest logs and keep following them."));
+    logJumpLatestButton->setAccessibleName(tr("Jump to latest logs"));
     connect(logJumpLatestButton, &QToolButton::clicked, this, [this] { releaseHeldLogs(); });
     logFilterButton = new QToolButton(this);
     logFilterButton->setIcon(ThemedIcon(QStringLiteral("funnel")));
+    logFilterButton->setAccessibleName(tr("Filter logs"));
     logFilterButton->setCheckable(true);
     connect(logFilterButton, &QToolButton::toggled, this, &MainWindow::setLogFilterVisible);
 

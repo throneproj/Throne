@@ -9,6 +9,7 @@
 #include "include/ui/utils/ItemViewFit.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QDragMoveEvent>
 #include <QElapsedTimer>
 #include <QHeaderView>
@@ -336,7 +337,57 @@ int ProfilesTableView::firstVisibleRow() {
 }
 
 
+void ProfilesTableView::ensureCurrentRowSelected() {
+    if (!model() || !selectionModel()) return;
+    QModelIndex idx = currentIndex();
+    if (!idx.isValid() && model()->rowCount() > 0) {
+        idx = model()->index(0, 0);
+        setCurrentIndex(idx);
+    }
+    if (idx.isValid() && !selectionModel()->isRowSelected(idx.row(), idx.parent())) {
+        selectRow(idx.row());
+    }
+}
+
+QPoint ProfilesTableView::contextMenuViewportPos() {
+    ensureCurrentRowSelected();
+    const QModelIndex idx = currentIndex();
+    if (idx.isValid()) {
+        scrollTo(idx);
+        const QRect rect = visualRect(idx);
+        if (rect.isValid()) {
+            return rect.center();
+        }
+    }
+    return viewport()->rect().center();
+}
+
+bool ProfilesTableView::event(QEvent *event) {
+    if (event->type() == QEvent::ShortcutOverride) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Menu
+            || (key->key() == Qt::Key_F10 && key->modifiers() == Qt::ShiftModifier)) {
+            event->accept();
+            return true;
+        }
+    } else if (event->type() == QEvent::ContextMenu) {
+        auto *contextEvent = static_cast<QContextMenuEvent *>(event);
+        if (contextEvent->reason() == QContextMenuEvent::Keyboard) {
+            emit customContextMenuRequested(contextMenuViewportPos());
+            contextEvent->accept();
+            return true;
+        }
+    }
+    return QTableView::event(event);
+}
+
 void ProfilesTableView::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Menu
+        || (event->key() == Qt::Key_F10 && event->modifiers() == Qt::ShiftModifier)) {
+        emit customContextMenuRequested(contextMenuViewportPos());
+        event->accept();
+        return;
+    }
     if (event->key() == Qt::Key_Escape && selectionModel() && selectionModel()->hasSelection()) {
         clearSelection();
         selectionModel()->clearCurrentIndex();

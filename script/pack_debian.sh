@@ -8,7 +8,7 @@ SUFFIX=""
 DIST="$(cd "$(dirname "$0")/../dist/linux" && pwd)"
 
 if [[ $3 == "systemqt" ]]; then
-    DEPENDS="desktop-file-utils, libqt6core6, libqt6gui6, libqt6network6, libqt6widgets6, qt6-qpa-plugins, qt6-wayland, qt6-gtk-platformtheme, qt6-xdgdesktopportal-platformtheme, libxcb-cursor0, fonts-noto-color-emoji"
+    DEPENDS="desktop-file-utils, libqt6core6, libqt6gui6, libqt6network6, libqt6widgets6, libqt6dbus6, qt6-qpa-plugins, qt6-wayland, qt6-gtk-platformtheme, qt6-xdgdesktopportal-platformtheme, libxcb-cursor0, fonts-noto-color-emoji"
 else
     # usr/lib bundles only Qt and xcb-cursor/xcb-util, and the TLS plugin links OpenSSL statically. Throne links libxcb
     # itself, and the bundled Qt loads the rest from the system even headless, so slim images and Pi OS Lite fail in the
@@ -60,11 +60,13 @@ cat >/usr/share/applications/Throne.desktop<<-END
 [Desktop Entry]
 Name=Throne
 Comment=Qt based cross-platform GUI proxy configuration manager (backend: sing-box)
-Exec=sh -c "PATH=/opt/Throne:$PATH /opt/Throne/Throne -appdata"
+Exec=sh -c "PATH=/opt/Throne:$PATH exec /opt/Throne/Throne -appdata"
 Icon=/opt/Throne/Throne.png
 Terminal=false
 Type=Application
 Categories=Network;Application;
+StartupNotify=true
+StartupWMClass=Throne
 END
 
 update-desktop-database >/dev/null 2>&1 || true

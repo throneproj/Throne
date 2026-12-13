@@ -50,6 +50,7 @@
 #include "include/database/SettingsSchema.h"
 #include "include/global/Common.h"
 
+#include "include/ui/utils/Accessibility.hpp"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ProfilesTableMotion.h"
@@ -275,7 +276,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     parallelCoreCallPool->setMaxThreadCount(10);
+    // Scope Return/Enter to the profiles table so focused buttons, menus, tabs, and checkboxes can still activate normally.
     ui->menu_start->setShortcuts({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter)});
+    ui->menu_start->setShortcutContext(Qt::WidgetShortcut);
+    ui->profilesTableView->addAction(ui->menu_start);
     connect(ui->menu_start, &QAction::triggered, this, [=,this]() { profile_start(); });
     connect(ui->menu_stop, &QAction::triggered, this, [=,this]() { profile_stop(false, false, true); });
     connect(ui->toolButton_startstop, &QAbstractButton::clicked, this, [=,this]() {
@@ -307,6 +311,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto btnFilter = new QToolButton(this);
     btnFilter->setIcon(ThemedIcon(QStringLiteral("funnel")));
     btnFilter->setToolTip(QString("%1 (%2)").arg(tr("Enable Filter"), QKeySequence(QKeySequence::Find).toString(QKeySequence::NativeText)));
+    Accessibility::SetWidgetInfo(btnFilter, tr("Filter profiles"));
     btnFilter->setShortcut(QKeySequence::Find);
     btnFilter->setCheckable(true);
     // Sits inside the tab strip: an ignored right-click here would propagate to the group menu.
@@ -329,18 +334,59 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         QDir().mkdir("icons") ? qDebug("created icons dir") : qDebug("Failed to create icons dir");
     }
 
-    ui->toolButton_program->setMenu(ui->menu_program);
-    ui->toolButton_preferences->setMenu(ui->menu_preferences);
-    ui->toolButton_routing->setMenu(ui->menuRouting_Menu);
+    // Give each toolbar button its own mirrored QMenu so ui->menubar menus keep exclusive parent ownership for AT-SPI2/keyboard focus.
+    ui->toolButton_program->setMenu(Accessibility::CreateMirroredMenu(ui->menu_program, ui->toolButton_program));
+    ui->toolButton_preferences->setMenu(Accessibility::CreateMirroredMenu(ui->menu_preferences, ui->toolButton_preferences));
+    ui->menuRouting_Menu->setProperty("_throneRoutingMenu", true);
     ui->menuRouting_Menu->installEventFilter(this);
-    ui->toolButton_testing->setMenu(ui->menuTesting);
-    ui->toolButton_tools->setMenu(ui->menuTools);
+    QMenu *mirroredRoutingMenu = Accessibility::CreateMirroredMenu(ui->menuRouting_Menu, ui->toolButton_routing);
+    mirroredRoutingMenu->setProperty("_throneRoutingMenu", true);
+    mirroredRoutingMenu->setProperty("_throneEventFilterTarget", QVariant::fromValue(static_cast<QObject *>(this)));
+    mirroredRoutingMenu->installEventFilter(this);
+    ui->toolButton_routing->setMenu(mirroredRoutingMenu);
+    ui->toolButton_testing->setMenu(Accessibility::CreateMirroredMenu(ui->menuTesting, ui->toolButton_testing));
+    ui->toolButton_tools->setMenu(Accessibility::CreateMirroredMenu(ui->menuTools, ui->toolButton_tools));
     ui->toolButton_program->installEventFilter(this);
+
+    const QString menuButtonDesc = tr("Opens menu");
+    Accessibility::MakeMenuButtonAccessible(ui->toolButton_program, ui->toolButton_program->text(), menuButtonDesc);
+    Accessibility::MakeMenuButtonAccessible(ui->toolButton_preferences, ui->toolButton_preferences->text(), menuButtonDesc);
+    Accessibility::MakeMenuButtonAccessible(ui->toolButton_testing, ui->toolButton_testing->text(), menuButtonDesc);
+    Accessibility::MakeMenuButtonAccessible(ui->toolButton_routing, ui->toolButton_routing->text(), menuButtonDesc);
+    Accessibility::MakeMenuButtonAccessible(ui->toolButton_tools, ui->toolButton_tools->text(), menuButtonDesc);
+
+#ifdef Q_OS_LINUX
+    // Expose the standard menu bar on Linux for screen readers (Orca/AT-SPI) and Alt/F10 navigation while keeping internal shortcut-holder menus hidden.
+    ui->menubar->setVisible(true);
+    Accessibility::SetWidgetInfo(ui->menubar, tr("Main Menu"));
+    ui->menuHidden_menu->menuAction()->setVisible(false);
+    ui->menuHidden_menu->removeAction(ui->menu_spmode->menuAction());
+    ui->menu_program->insertMenu(ui->actionRestart_Proxy, ui->menu_spmode);
+    ui->menu_program->insertSeparator(ui->actionRestart_Proxy);
+    ui->menuTesting->addAction(ui->actionRefresh_Column_Widths);
+    Accessibility::MakeMenuBarAccessible(ui->menubar);
+#else
+    ui->menubar->setVisible(false);
+#endif
+
+    // Re-evaluate hidden-menu shortcuts now that menubar visibility and menu layout are finalized.
+    RegisterHiddenMenuShortcuts();
 
     designMinimumSize = minimumSize();
     applyTopBarMetrics();
 
-    ui->menubar->setVisible(false);
+    Accessibility::SetWidgetInfo(ui->data_view, tr("Status"));
+    Accessibility::SetWidgetInfo(ui->profilesTableView, tr("Profiles"));
+    Accessibility::SetWidgetInfo(ui->tabWidget, tr("Profile Groups"));
+    Accessibility::SetWidgetInfo(ui->stats_widget, tr("Status and Logs"));
+    Accessibility::SetWidgetInfo(ui->connections, tr("Connections"));
+    Accessibility::SetWidgetInfo(ui->masterLogBrowser, tr("Logs"));
+    Accessibility::SetWidgetInfo(ui->logSearchEdit, tr("Filter logs"));
+    Accessibility::SetWidgetInfo(ui->logSearchCase, tr("Match case"));
+    Accessibility::SetWidgetInfo(ui->logSearchRegex, tr("Regular expression"));
+    Accessibility::SetWidgetInfo(ui->label_running, tr("Running profile"));
+    Accessibility::SetWidgetInfo(ui->label_inbound, tr("Inbound address"));
+    Accessibility::SetWidgetInfo(ui->label_speed, tr("Traffic speed"));
     ui->actionTraffic_Stats->setVisible(!Configs::dataManager->settingsRepo->disable_traffic_aggregation);
     ui->menu_open_dashboard->setVisible(Configs::dataManager->settingsRepo->core_box_api_port > 0);
     connect(ui->actionTraffic_Stats, &QAction::triggered, this, [=, this]() {
@@ -1049,8 +1095,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         refreshScannerDataView(true);
     }, Qt::QueuedConnection);
 
-    if (!Configs::dataManager->settingsRepo->flag_tray) show();
-    else if (tray->isVisible()) HideWindow(this);
+    if (!Configs::dataManager->settingsRepo->flag_tray) {
+        ActivateWindow(this);
+    } else if (tray->isVisible()) {
+        HideWindow(this);
+    }
 
     ui->data_view->setStyleSheet("background: transparent; border: none;");
 

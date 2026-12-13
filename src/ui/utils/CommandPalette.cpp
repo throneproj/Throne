@@ -1,4 +1,5 @@
 #include "include/ui/utils/CommandPalette.h"
+#include "include/ui/utils/Accessibility.hpp"
 
 #include <algorithm>
 
@@ -223,6 +224,7 @@ CommandPalette::CommandPalette(QWidget *parent, QList<QPair<QString, QMenu *>> m
     list->setModel(&model);
     list->setItemDelegate(new PaletteDelegate(list));
     list->setFocusPolicy(Qt::NoFocus);
+    Accessibility::SetWidgetInfo(list, tr("Commands and settings"));
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -554,6 +556,11 @@ void CommandPalette::fillEntry(QStandardItem *item, const Row &row) {
     item->setData(row.matchStart, MatchStartRole);
     item->setData(row.matchLength, MatchLengthRole);
     item->setToolTip(tip);
+    QString a11y = tip;
+    a11y.replace(QLatin1Char('\n'), QStringLiteral(", "));
+    const QString shortcutText = item->data(ShortcutRole).toString();
+    if (!shortcutText.isEmpty()) a11y += QStringLiteral(", ") + shortcutText;
+    item->setData(a11y, Qt::AccessibleTextRole);
 }
 
 CommandPalette::Selection CommandPalette::currentSelection() const {
@@ -606,6 +613,7 @@ void CommandPalette::moveSelection(int delta) {
     // Keep a section header in view when stepping up to its first entry.
     if (step < 0 && target > 0 && !model.item(target - 1)->isSelectable()) list->scrollTo(model.index(target - 1, 0));
     list->scrollTo(model.index(target, 0));
+    if (isVisible()) Accessibility::AnnounceCurrentRow(list, target);
 }
 
 void CommandPalette::activate(const QModelIndex &index) {

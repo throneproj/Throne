@@ -20,7 +20,7 @@
    <item>
     <widget class="QListWidget" name="listWidget">
      <property name="focusPolicy">
-      <enum>Qt::NoFocus</enum>
+      <enum>Qt::StrongFocus</enum>
      </property>
     </widget>
    </item>
@@ -29,7 +29,7 @@
      <item>
       <widget class="QPushButton" name="add">
        <property name="focusPolicy">
-        <enum>Qt::NoFocus</enum>
+        <enum>Qt::StrongFocus</enum>
        </property>
        <property name="text">
         <string>New group</string>
@@ -39,7 +39,7 @@
      <item>
       <widget class="QPushButton" name="update_all">
        <property name="focusPolicy">
-        <enum>Qt::NoFocus</enum>
+        <enum>Qt::StrongFocus</enum>
        </property>
        <property name="text">
         <string>Update all subscriptions</string>

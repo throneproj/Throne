@@ -22,12 +22,14 @@ namespace {
 
 TrayOtpCodes::TrayOtpCodes(QWidget *parent) : TrayPopupFrame(parent) {
     setMinimumWidth(POPUP_MIN_WIDTH);
+    setAccessibleName(tr("OTP Codes"));
 
     auto *list = new QListWidget(m_card);
     list->setUniformItemSizes(true);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     list->setMinimumHeight(LIST_MIN_HEIGHT);
+    list->setAccessibleName(tr("OTP accounts"));
     m_cardLayout->addWidget(list, 1);
     setListWidget(list);
 
@@ -75,7 +77,17 @@ void TrayOtpCodes::rebuild() {
 
 void TrayOtpCodes::refreshCodes() const {
     for (int row = 0; row < m_list->count(); ++row) {
-        if (auto *widget = qobject_cast<OtpItem *>(m_list->itemWidget(m_list->item(row)))) widget->Refresh();
+        auto *item = m_list->item(row);
+        if (auto *widget = qobject_cast<OtpItem *>(m_list->itemWidget(item))) {
+            widget->Refresh();
+            if (row < shown.size()) {
+                const auto &profile = profiles[shown[row]];
+                const auto code = profile->CurrentCode();
+                item->setData(Qt::AccessibleTextRole,
+                              code.isEmpty() ? profile->DisplayName()
+                                             : QStringLiteral("%1: %2").arg(profile->DisplayName(), code));
+            }
+        }
     }
 }
 

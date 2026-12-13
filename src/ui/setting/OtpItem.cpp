@@ -42,6 +42,9 @@ OtpItem::OtpItem(QWidget *parent, std::shared_ptr<Configs::OtpProfile> profile_,
     connect(ui->edit, &QToolButton::clicked, this, [this] { emit editRequested(); });
     connect(ui->share, &QToolButton::clicked, this, [this] { emit exportRequested(); });
     connect(ui->remove, &QToolButton::clicked, this, [this] { emit deleteRequested(); });
+    ui->edit->setAccessibleName(tr("Edit"));
+    ui->share->setAccessibleName(tr("Export"));
+    ui->remove->setAccessibleName(tr("Delete"));
 
     applyIconColors();
     setActionsVisible(false);
@@ -81,7 +84,9 @@ void OtpItem::enterEvent(QEnterEvent *event) {
 
 void OtpItem::leaveEvent(QEvent *event) {
     // Moving onto a child button sends Leave here, so re-check the cursor before hiding.
-    if (!rect().contains(mapFromGlobal(QCursor::pos()))) setActionsVisible(false);
+    if (!rect().contains(mapFromGlobal(QCursor::pos())) && !(item != nullptr && item->isSelected())) {
+        setActionsVisible(false);
+    }
     QWidget::leaveEvent(event);
 }
 
@@ -101,6 +106,11 @@ void OtpItem::Refresh() const {
     updateNameLabel();
 
     const auto code = profile->CurrentCode();
+    if (item != nullptr) {
+        item->setData(Qt::AccessibleTextRole,
+                      code.isEmpty() ? profile->DisplayName()
+                                     : QStringLiteral("%1: %2").arg(profile->DisplayName(), code));
+    }
     if (code.isEmpty()) {
         ui->code->setText(tr("invalid"));
         ui->timer_text->clear();

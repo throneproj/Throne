@@ -17,8 +17,8 @@ namespace {
 }
 
 OtpListWidget::OtpListWidget(QWidget *parent) : QListWidget(parent) {
-    setSelectionMode(NoSelection);
-    setFocusPolicy(Qt::NoFocus);
+    setSelectionMode(SingleSelection);
+    setFocusPolicy(Qt::StrongFocus);
     setDragEnabled(false);
     setAcceptDrops(true);
     viewport()->setAcceptDrops(true);
