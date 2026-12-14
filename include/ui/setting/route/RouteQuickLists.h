@@ -20,7 +20,7 @@ namespace QuickLists {
         Configs::RuleIssue issue;
     };
 
-    // The entries of profile.Rules[first, first + count), in display order.
+    // The entries of profile.Rules[first, first + count), sorted by type and then by value.
     QList<Entry> Entries(const Configs::RouteProfile& profile, int first, int count);
 
     // The lines Canonical takes from typed or pasted text: one per value, with Clash rule and hosts file lines read.

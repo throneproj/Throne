@@ -81,6 +81,38 @@ namespace {
         return rule != nullptr && RouteEditor::IsQuickListType(rule->type) && RouteEditor::ListOfType(rule->type) == list;
     }
 
+    bool asciiDigit(QChar c) {
+        return c >= QLatin1Char('0') && c <= QLatin1Char('9');
+    }
+
+    // Case-insensitive, digit runs compared by value: 8.8.8.8 sorts before 10.0.0.0/8.
+    bool naturalLess(const QString& a, const QString& b) {
+        qsizetype i = 0;
+        qsizetype j = 0;
+        while (i < a.size() && j < b.size()) {
+            if (asciiDigit(a.at(i)) && asciiDigit(b.at(j))) {
+                qsizetype endA = i;
+                qsizetype endB = j;
+                while (endA < a.size() && asciiDigit(a.at(endA))) ++endA;
+                while (endB < b.size() && asciiDigit(b.at(endB))) ++endB;
+                while (i + 1 < endA && a.at(i) == QLatin1Char('0')) ++i;
+                while (j + 1 < endB && b.at(j) == QLatin1Char('0')) ++j;
+                if (endA - i != endB - j) return endA - i < endB - j;
+                for (; i < endA; ++i, ++j) {
+                    if (a.at(i) != b.at(j)) return a.at(i) < b.at(j);
+                }
+                continue;
+            }
+            const QChar foldedA = a.at(i).toCaseFolded();
+            const QChar foldedB = b.at(j).toCaseFolded();
+            if (foldedA != foldedB) return foldedA < foldedB;
+            ++i;
+            ++j;
+        }
+        if (i < a.size() || j < b.size()) return j < b.size() && i == a.size();
+        return a < b;
+    }
+
     void appendEntries(QList<QuickLists::Entry>& entries, const std::shared_ptr<Configs::RouteRule>& rule) {
         if (rule == nullptr || !RouteEditor::IsQuickListType(rule->type)) return;
         for (const auto& attr : quickAttrs()) {
@@ -194,6 +226,14 @@ namespace QuickLists {
         QList<Entry> entries;
         const int end = qMin(first + count, static_cast<int>(profile.Rules.size()));
         for (int i = qMax(0, first); i < end; ++i) appendEntries(entries, profile.Rules.at(i));
+        const auto rank = [](const QString& prefix) {
+            const auto& attrs = quickAttrs();
+            return std::find_if(attrs.cbegin(), attrs.cend(), [&prefix](const QuickAttr& attr) { return prefix == QLatin1String(attr.prefix); }) - attrs.cbegin();
+        };
+        std::stable_sort(entries.begin(), entries.end(), [&rank](const Entry& a, const Entry& b) {
+            if (a.prefix != b.prefix) return rank(a.prefix) < rank(b.prefix);
+            return naturalLess(a.value, b.value);
+        });
         return entries;
     }
 
