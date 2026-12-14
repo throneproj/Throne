@@ -352,8 +352,11 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->enable_custom_icon->setChecked(snapshot_.use_custom_icons);
     ui->follow_status_in_taskbar->setChecked(snapshot_.follow_status_in_taskbar);
     ui->follow_status_in_taskbar->setEnabled(ui->enable_custom_icon->isChecked());
+    ui->monochrome_tray_icon->setChecked(snapshot_.monochrome_tray_icon);
+    ui->monochrome_tray_icon->setEnabled(!ui->enable_custom_icon->isChecked());
     connect(ui->enable_custom_icon, &QCheckBox::toggled, this, [this](bool enabled) {
         ui->follow_status_in_taskbar->setEnabled(enabled);
+        ui->monochrome_tray_icon->setEnabled(!enabled);
     });
     MotionPrefs::refreshSystem();
     S_LOAD_BOOL(ui_animations)
@@ -575,6 +578,8 @@ QList<QWidget *> DialogBasicSettings::UnavailableWidgets(const Ui::DialogBasicSe
 #ifdef Q_OS_MACOS
     // LaunchServices registers the scheme from the bundle's Info.plist, so there is nothing of ours to add or take back.
     widgets << ui->url_scheme_install << ui->url_scheme_uninstall;
+#else
+    widgets << ui->monochrome_tray_icon;
 #endif
     if (!UrlScheme_IsSupported(Association::ConfigFiles)) {
         widgets << ui->file_assoc_auto_register << ui->file_assoc_status << ui->file_assoc_install << ui->file_assoc_uninstall;
@@ -645,6 +650,7 @@ void DialogBasicSettings::accept() {
     proposed.language = ui->language->currentIndex();
     proposed.use_custom_icons = ui->enable_custom_icon->isChecked();
     proposed.follow_status_in_taskbar = ui->follow_status_in_taskbar->isChecked();
+    proposed.monochrome_tray_icon = ui->monochrome_tray_icon->isChecked();
     S_SAVE_BOOL(ui_animations)
     S_SAVE_BOOL(start_minimal)
     proposed.skip_delete_confirmation = ui->skip_delete_confirm->isChecked();

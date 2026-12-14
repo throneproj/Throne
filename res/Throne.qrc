@@ -52,6 +52,16 @@
         <file alias="Connecting.png">public/Connecting.png</file>
         <file alias="Proxy.png">public/Proxy.png</file>
         <file alias="Tun.png">public/Tun.png</file>
+        <file alias="monochrome/Throne.png">public/monochrome/Throne.png</file>
+        <file alias="monochrome/Throne@2x.png">public/monochrome/Throne@2x.png</file>
+        <file alias="monochrome/Off.png">public/monochrome/Off.png</file>
+        <file alias="monochrome/Off@2x.png">public/monochrome/Off@2x.png</file>
+        <file alias="monochrome/Connecting.png">public/monochrome/Connecting.png</file>
+        <file alias="monochrome/Connecting@2x.png">public/monochrome/Connecting@2x.png</file>
+        <file alias="monochrome/Proxy.png">public/monochrome/Proxy.png</file>
+        <file alias="monochrome/Proxy@2x.png">public/monochrome/Proxy@2x.png</file>
+        <file alias="monochrome/Tun.png">public/monochrome/Tun.png</file>
+        <file alias="monochrome/Tun@2x.png">public/monochrome/Tun@2x.png</file>
         <file>dashboard-notice.html</file>
         <file>dashboard-bootstrap.html</file>
     </qresource>

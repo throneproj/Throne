@@ -10,6 +10,9 @@
 namespace {
     QHash<Icon::TrayIconStatus, QIcon> g_trayIcons;
     std::optional<bool> g_trayIconsCustom;
+#ifdef Q_OS_MACOS
+    std::optional<bool> g_trayIconsMonochrome;
+#endif
 
     QString statusName(Icon::TrayIconStatus status) {
         switch (status) {
@@ -33,6 +36,17 @@ namespace {
         }
         return QIcon(QStringLiteral(":/Throne/") + name + QStringLiteral(".png"));
     }
+
+#ifdef Q_OS_MACOS
+    QIcon loadMonochromeIcon(const QString &name) {
+        const QString base = QStringLiteral(":/Throne/monochrome/") + name;
+        QIcon icon;
+        icon.addFile(base + QStringLiteral(".png"));
+        icon.addFile(base + QStringLiteral("@2x.png"));
+        icon.setIsMask(true);
+        return icon;
+    }
+#endif
 } // namespace
 
 void Icon::InvalidateTrayIconCache() {
@@ -40,12 +54,30 @@ void Icon::InvalidateTrayIconCache() {
 }
 
 QIcon Icon::GetTrayIcon(TrayIconStatus status) {
-    const bool useCustom = Configs::dataManager->settingsRepo->use_custom_icons;
+    const auto &settings = Configs::dataManager->settingsRepo;
+    const bool useCustom = settings->use_custom_icons;
+#ifdef Q_OS_MACOS
+    const bool useMonochrome = !useCustom && settings->monochrome_tray_icon;
+    if (g_trayIconsCustom != useCustom || g_trayIconsMonochrome != useMonochrome) {
+        g_trayIcons.clear();
+        g_trayIconsCustom = useCustom;
+        g_trayIconsMonochrome = useMonochrome;
+    }
+#else
     if (g_trayIconsCustom != useCustom) {
         g_trayIcons.clear();
         g_trayIconsCustom = useCustom;
     }
+#endif
     if (const auto it = g_trayIcons.constFind(status); it != g_trayIcons.cend()) return it.value();
+
+#ifdef Q_OS_MACOS
+    if (useMonochrome) {
+        const QIcon icon = loadMonochromeIcon(statusName(status));
+        g_trayIcons.insert(status, icon);
+        return icon;
+    }
+#endif
 
     // A custom set without Connecting.png keeps its own Off icon rather than mixing in the bundled one.
     const QString customFallback = status == TrayIconStatus::Connecting ? statusName(TrayIconStatus::None) : QString();
@@ -60,5 +92,11 @@ QIcon Icon::GetTaskbarIcon(TrayIconStatus status) {
     if (settings->use_custom_icons && !settings->follow_status_in_taskbar) {
         return QIcon(QStringLiteral(":/Throne/Throne.png"));
     }
+#ifdef Q_OS_MACOS
+    // Keep the Dock icon full-color: a monochrome template mask is meant for the menu bar only.
+    if (!settings->use_custom_icons && settings->monochrome_tray_icon) {
+        return loadNamedIcon(statusName(status), false);
+    }
+#endif
     return GetTrayIcon(status);
 }
