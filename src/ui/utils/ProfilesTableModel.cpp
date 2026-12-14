@@ -3,6 +3,7 @@
 #include "include/database/entities/Profile.h"
 #include "include/configs/common/Outbound.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/LatencyGrade.h"
 #include "include/ui/utils/MotionPrefs.h"
 #include "include/ui/utils/ServiceCheckHtml.h"
 #include <QApplication>
@@ -26,12 +27,15 @@ namespace {
     }
 
     QColor latencyColor(int latency, const RowTextColors &text) {
-        if (latency == Configs::kLatencyConnectOnly) return text.info;
-        if (latency < 0) return text.muted; // failed or inconclusive
-        if (latency == 0) return {};
-        if (latency <= 100) return text.success;
-        if (latency <= 300) return text.warning;
-        return text.danger;
+        switch (latencyGradeOf(latency)) {
+            case LatencyGrade::ConnectOnly: return text.info;
+            case LatencyGrade::Failed:      return text.muted;
+            case LatencyGrade::None:        return {};
+            case LatencyGrade::Good:        return text.success;
+            case LatencyGrade::Fair:        return text.warning;
+            case LatencyGrade::Slow:        return text.danger;
+        }
+        return {};
     }
 }
 

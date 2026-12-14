@@ -259,6 +259,10 @@ set(PROJECT_SOURCES
         src/ui/widget/ResolverSourceWidget.cpp
         include/ui/widget/ElidingLabel.hpp
         src/ui/widget/ElidingLabel.cpp
+        include/ui/widget/DataView.hpp
+        src/ui/widget/DataView.cpp
+        include/ui/widget/BusySpinner.hpp
+        src/ui/widget/BusySpinner.cpp
         include/ui/widget/DnsServerListEdit.h
         src/ui/widget/DnsServerListEdit.cpp
         include/ui/widget/json/JsonTree.h
@@ -274,8 +278,10 @@ set(PROJECT_SOURCES
         src/ui/widget/json/JsonIssueList.cpp
         include/ui/widget/json/JsonEditorDialog.h
         src/ui/widget/json/JsonEditorDialog.cpp
-        include/ui/utils/DataViewHtmlGenerator.h
-        src/ui/utils/DataViewHtmlGenerator.cpp
+        include/ui/utils/DataViewContent.h
+        include/ui/utils/DataViewGenerator.h
+        src/ui/utils/DataViewGenerator.cpp
+        include/ui/utils/LatencyGrade.h
         include/ui/utils/ProfilesTableModel.h
         src/ui/utils/ProfilesTableModel.cpp
         include/ui/utils/ProfilesFilterProxyModel.h
@@ -937,7 +943,8 @@ endif ()
 set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 # Listed mid-way, they would regroup every MSVC unity batch after them.
-set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
+             PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

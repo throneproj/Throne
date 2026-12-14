@@ -10063,6 +10063,10 @@ Please try again.</source>
         <translation>正在运行出口 IP 测试</translation>
     </message>
     <message>
+        <source>Running speed test</source>
+        <translation>正在运行速度测试</translation>
+    </message>
+    <message>
         <source>Running speed test: %1</source>
         <translation>运行速度测试: %1</translation>
     </message>
@@ -10081,6 +10085,66 @@ Please try again.</source>
     <message>
         <source>Server: %1%2, %3</source>
         <translation>服务器: %1%2, %3</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>正在下载 %1</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>正在停止</translation>
+    </message>
+    <message>
+        <source>%1 ok</source>
+        <translation>%1 成功</translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 失败</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
+        <translation>%1 个低于 100 毫秒 · %2 个低于 300 毫秒 · %3 个更慢 · %4 个失败</translation>
+    </message>
+    <message>
+        <source>URL test done</source>
+        <translation>URL 测试完成</translation>
+    </message>
+    <message>
+        <source>URL test stopped</source>
+        <translation>URL 测试已停止</translation>
+    </message>
+    <message>
+        <source>Exit IP test done</source>
+        <translation>出口 IP 测试完成</translation>
+    </message>
+    <message>
+        <source>Exit IP test stopped</source>
+        <translation>出口 IP 测试已停止</translation>
+    </message>
+    <message>
+        <source>Service check done</source>
+        <translation>服务检查已完成</translation>
+    </message>
+    <message>
+        <source>Service check stopped</source>
+        <translation>服务检查已停止</translation>
+    </message>
+    <message>
+        <source>Speed test done</source>
+        <translation>速度测试完成</translation>
+    </message>
+    <message>
+        <source>Speed test stopped</source>
+        <translation>速度测试已停止</translation>
+    </message>
+    <message>
+        <source>%1 tested</source>
+        <translation>已测试 %1 个</translation>
+    </message>
+    <message>
+        <source>fastest</source>
+        <translation>最快</translation>
     </message>
     <message>
         <source>Speed test failed: %1</source>
@@ -11866,6 +11930,18 @@ How to update?</source>
     <message>
         <source>+%1 more</source>
         <translation>还有 %1 项以上</translation>
+    </message>
+    <message>
+        <source>Scanning %1</source>
+        <translation>正在扫描 %1</translation>
+    </message>
+    <message>
+        <source>%1 found</source>
+        <translation>找到 %1 项</translation>
+    </message>
+    <message>
+        <source>%1 scans in progress</source>
+        <translation>%1 个扫描正在进行</translation>
     </message>
     <message>
         <source>Settings changed, restart to apply</source>

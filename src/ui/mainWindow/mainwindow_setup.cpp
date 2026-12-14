@@ -40,6 +40,8 @@
 #include "include/ui/setting/dialog_compound_test.h"
 #include "include/ui/stats/dialog_traffic_stats.h"
 #include "include/ui/stats/RuntimeStatsWidget.h"
+#include "include/ui/widget/BusySpinner.hpp"
+#include "include/ui/widget/DataView.hpp"
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
 
@@ -306,6 +308,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         menu.exec(ui->label_running->mapToGlobal(pos));
     });
     connect(ui->actionGo_to_Running_Profile, &QAction::triggered, this, [this] { show_running_profile(); });
+    m_statusSpinner = new BusySpinner(ui->label_running);
+    m_statusSpinner->hide();
     ui->label_inbound->installEventFilter(this);
     ui->splitter->installEventFilter(this);
     // Never from a mouse-press filter: off Windows Qt synthesizes the context-menu event after the press (#1642).
@@ -1000,7 +1004,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     addAction(ui->menu_stop_testing);
     connect(ui->menu_stop_testing, &QAction::triggered, this, [this]() {
         ui->menu_stop_testing->setEnabled(false);
-        dataViewHtmlGenerator_.markTestsStopping();
+        dataViewGenerator_.markTestsStopping();
         UpdateDataView(true);
         // StopTests is a blocking RPC.
         runOnNewThread([runner = tests()] { runner->stop(); });
@@ -1093,19 +1097,25 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     if (!Configs::dataManager->settingsRepo->flag_tray) show();
     else if (tray->isVisible()) HideWindow(this);
 
-    ui->data_view->setStyleSheet("background: transparent; border: none;");
-
-    ui->data_view->setOpenLinks(false);
-    ui->data_view->setOpenExternalLinks(false);
-    connect(ui->data_view, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
-        const auto action = url.toString();
-        if (action == QLatin1String(DataViewHtmlGenerator::RestartActionUrl)) {
+    connect(ui->data_view, &DataView::actionTriggered, this, [this](const QString& action) {
+        if (action == QLatin1String(DataViewGenerator::RestartActionUrl)) {
             connection()->applyPendingRestart();
-        } else if (action == QLatin1String(DataViewHtmlGenerator::DismissRestartActionUrl)) {
+        } else if (action == QLatin1String(DataViewGenerator::DismissRestartActionUrl)) {
             connection()->clearRestartNeeded();
-        } else if (action == QLatin1String(DataViewHtmlGenerator::StopTestsActionUrl)) {
+        } else if (action == QLatin1String(DataViewGenerator::StopTestsActionUrl)) {
             ui->menu_stop_testing->trigger();
+        } else if (action.startsWith(QLatin1String(DataViewGenerator::ShowProfileActionPrefix))) {
+            bool ok = false;
+            const int id = action.mid(qsizetype(qstrlen(DataViewGenerator::ShowProfileActionPrefix))).toInt(&ok);
+            if (ok) show_profile(id);
         }
+    });
+    m_testSummaryTimer = new QTimer(this);
+    m_testSummaryTimer->setSingleShot(true);
+    m_testSummaryTimer->setInterval(3000);
+    connect(m_testSummaryTimer, &QTimer::timeout, this, [this] {
+        dataViewGenerator_.clearTestSummary();
+        UpdateDataView(true);
     });
 
     refresh_action_states();

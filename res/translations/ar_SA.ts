@@ -9907,6 +9907,10 @@ Please try again.</source>
         <translation>جارٍ اختبار عنوان IP الخارجي</translation>
     </message>
     <message>
+        <source>Running speed test</source>
+        <translation>جارٍ اختبار السرعة</translation>
+    </message>
+    <message>
         <source>Running speed test: %1</source>
         <translation>جارٍ اختبار السرعة: %1</translation>
     </message>
@@ -9925,6 +9929,66 @@ Please try again.</source>
     <message>
         <source>Server: %1%2, %3</source>
         <translation>الخادم: %1%2، %3</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>جارٍ تنزيل %1</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>جارٍ الإيقاف</translation>
+    </message>
+    <message>
+        <source>%1 ok</source>
+        <translation>%1 تم بنجاح</translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 فشل</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
+        <translation>%1 أقل من 100 ms · %2 أقل من 300 ms · %3 أبطأ · %4 فشل</translation>
+    </message>
+    <message>
+        <source>URL test done</source>
+        <translation>انتهى اختبار URL</translation>
+    </message>
+    <message>
+        <source>URL test stopped</source>
+        <translation>تم إيقاف اختبار URL</translation>
+    </message>
+    <message>
+        <source>Exit IP test done</source>
+        <translation>انتهى اختبار عنوان IP الخارجي</translation>
+    </message>
+    <message>
+        <source>Exit IP test stopped</source>
+        <translation>تم إيقاف اختبار عنوان IP الخارجي</translation>
+    </message>
+    <message>
+        <source>Service check done</source>
+        <translation>انتهى فحص الخدمات</translation>
+    </message>
+    <message>
+        <source>Service check stopped</source>
+        <translation>تم إيقاف فحص الخدمات</translation>
+    </message>
+    <message>
+        <source>Speed test done</source>
+        <translation>انتهى اختبار السرعة</translation>
+    </message>
+    <message>
+        <source>Speed test stopped</source>
+        <translation>تم إيقاف اختبار السرعة</translation>
+    </message>
+    <message>
+        <source>%1 tested</source>
+        <translation>تم اختبار %1</translation>
+    </message>
+    <message>
+        <source>fastest</source>
+        <translation>الأسرع</translation>
     </message>
     <message>
         <source>Speed test failed: %1</source>
@@ -11649,6 +11713,18 @@ How to update?</source>
     <message>
         <source>+%1 more</source>
         <translation>+%1 أخرى</translation>
+    </message>
+    <message>
+        <source>Scanning %1</source>
+        <translation>جارٍ فحص %1</translation>
+    </message>
+    <message>
+        <source>%1 found</source>
+        <translation>تم العثور على %1</translation>
+    </message>
+    <message>
+        <source>%1 scans in progress</source>
+        <translation>عمليات فحص جارية: %1</translation>
     </message>
     <message>
         <source>Settings changed, restart to apply</source>

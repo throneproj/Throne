@@ -10185,6 +10185,10 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Выполняется тест выходного IP</translation>
     </message>
     <message>
+        <source>Running speed test</source>
+        <translation>Выполняется тест скорости</translation>
+    </message>
+    <message>
         <source>Running speed test: %1</source>
         <translation>Выполняется тест скорости: %1</translation>
     </message>
@@ -10203,6 +10207,66 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
     <message>
         <source>Server: %1%2, %3</source>
         <translation>Сервер: %1%2, %3</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>Загрузка %1</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>Остановка</translation>
+    </message>
+    <message>
+        <source>%1 ok</source>
+        <translation>%1 ок</translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 с ошибкой</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
+        <translation>%1 до 100 мс · %2 до 300 мс · %3 медленнее · %4 с ошибкой</translation>
+    </message>
+    <message>
+        <source>URL test done</source>
+        <translation>Тест задержки завершён</translation>
+    </message>
+    <message>
+        <source>URL test stopped</source>
+        <translation>Тест задержки остановлен</translation>
+    </message>
+    <message>
+        <source>Exit IP test done</source>
+        <translation>Тест выходного IP завершён</translation>
+    </message>
+    <message>
+        <source>Exit IP test stopped</source>
+        <translation>Тест выходного IP остановлен</translation>
+    </message>
+    <message>
+        <source>Service check done</source>
+        <translation>Проверка сервисов завершена</translation>
+    </message>
+    <message>
+        <source>Service check stopped</source>
+        <translation>Проверка сервисов остановлена</translation>
+    </message>
+    <message>
+        <source>Speed test done</source>
+        <translation>Тест скорости завершён</translation>
+    </message>
+    <message>
+        <source>Speed test stopped</source>
+        <translation>Тест скорости остановлен</translation>
+    </message>
+    <message>
+        <source>%1 tested</source>
+        <translation>протестировано: %1</translation>
+    </message>
+    <message>
+        <source>fastest</source>
+        <translation>самый быстрый</translation>
     </message>
     <message>
         <source>Speed test failed: %1</source>
@@ -11791,6 +11855,18 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>+%1 more</source>
         <translation>и еще %1</translation>
+    </message>
+    <message>
+        <source>Scanning %1</source>
+        <translation>Сканирование %1</translation>
+    </message>
+    <message>
+        <source>%1 found</source>
+        <translation>найдено: %1</translation>
+    </message>
+    <message>
+        <source>%1 scans in progress</source>
+        <translation>Активных сканирований: %1</translation>
     </message>
     <message>
         <source>Settings changed, restart to apply</source>

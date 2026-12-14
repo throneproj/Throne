@@ -702,12 +702,17 @@ void MainWindow::focusProfilesTable(bool selectFirst) {
 void MainWindow::show_running_profile() {
     const auto running = runningSnapshot();
     if (running == nullptr) return;
-    const auto stored = Configs::dataManager->profilesRepo->GetProfile(running->id);
-    const int gid = stored != nullptr ? stored->gid : running->gid;
+    show_profile(running->id);
+}
+
+void MainWindow::show_profile(int profileId) {
+    const auto stored = Configs::dataManager->profilesRepo->GetProfile(profileId);
+    if (stored == nullptr) return;
+    const int gid = stored->gid;
     if (!Configs::dataManager->groupsRepo->GetGroupsTabOrder().contains(gid)) return;
     if (gid != Configs::dataManager->settingsRepo->current_group) ui->tabWidget->setCurrentIndex(groupId2TabIndex(gid));
     // show_group() queues its scroll restore; this has to land after it.
-    QTimer::singleShot(0, this, [this, id = running->id] {
+    QTimer::singleShot(0, this, [this, id = profileId] {
         if (!profilesTableModel || !profilesFilterModel) return;
         const int source = profilesTableModel->indexOfProfile(id);
         if (source < 0) return;

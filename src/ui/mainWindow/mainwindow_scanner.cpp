@@ -32,7 +32,7 @@ void MainWindow::showIpListsDialog(int selectListId) {
 
 void MainWindow::refreshScannerDataView(bool force) {
     const auto *manager = Scanner::ScanManager::instance();
-    QList<DataViewHtmlGenerator::ScannerPanelItem> items;
+    QList<DataViewGenerator::ScannerPanelItem> items;
     for (const int id : manager->RunningScans()) {
         if (manager->IsWatched(id)) continue;
         auto name = m_scannerNames.constFind(id);
@@ -46,7 +46,7 @@ void MainWindow::refreshScannerDataView(bool force) {
     const bool wasShown = m_scannerPanelShown;
     m_scannerPanelShown = !items.isEmpty();
     if (!wasShown && !m_scannerPanelShown && !force) return;
-    dataViewHtmlGenerator_.setScannerPanel(items);
+    dataViewGenerator_.setScannerPanel(items);
     // The throttle drops updates without a trailing flush, so the one removing the panel is forced.
     UpdateDataView(force || (wasShown && !m_scannerPanelShown));
 }

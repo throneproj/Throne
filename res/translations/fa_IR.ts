@@ -1061,6 +1061,18 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
         <translation>`scramble` یک مبهم‌سازی از OpenVPN وصله‌شده است که نقطهٔ پایانی OpenVPN آن را پیاده‌سازی نمی‌کند، بنابراین سرور همهٔ اتصال‌ها را رد می‌کرد.</translation>
     </message>
+    <message>
+        <source>Scanning %1</source>
+        <translation>در حال اسکن %1</translation>
+    </message>
+    <message>
+        <source>%1 found</source>
+        <translation>%1 مورد پیدا شد</translation>
+    </message>
+    <message>
+        <source>%1 scans in progress</source>
+        <translation>%1 اسکن در حال انجام</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -4749,6 +4761,10 @@ Please try again.</source>
         <translation>در حال اجرای تست IP خروجی</translation>
     </message>
     <message>
+        <source>Running speed test</source>
+        <translation>در حال اجرای تست سرعت</translation>
+    </message>
+    <message>
         <source>Running speed test: %1</source>
         <translation>در حال اجرای تست سرعت: %1</translation>
     </message>
@@ -4767,6 +4783,66 @@ Please try again.</source>
     <message>
         <source>Server: %1%2, %3</source>
         <translation>سرور: %1%2، %3</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>در حال دانلود %1</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>در حال توقف</translation>
+    </message>
+    <message>
+        <source>%1 ok</source>
+        <translation>%1 موفق</translation>
+    </message>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 ناموفق</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
+        <translation>%1 زیر 100 میلی‌ثانیه · %2 زیر 300 میلی‌ثانیه · %3 کندتر · %4 ناموفق</translation>
+    </message>
+    <message>
+        <source>URL test done</source>
+        <translation>تست نشانی به پایان رسید</translation>
+    </message>
+    <message>
+        <source>URL test stopped</source>
+        <translation>تست نشانی متوقف شد</translation>
+    </message>
+    <message>
+        <source>Exit IP test done</source>
+        <translation>تست IP خروجی به پایان رسید</translation>
+    </message>
+    <message>
+        <source>Exit IP test stopped</source>
+        <translation>تست IP خروجی متوقف شد</translation>
+    </message>
+    <message>
+        <source>Service check done</source>
+        <translation>بررسی سرویس‌ها به پایان رسید</translation>
+    </message>
+    <message>
+        <source>Service check stopped</source>
+        <translation>بررسی سرویس‌ها متوقف شد</translation>
+    </message>
+    <message>
+        <source>Speed test done</source>
+        <translation>تست سرعت به پایان رسید</translation>
+    </message>
+    <message>
+        <source>Speed test stopped</source>
+        <translation>تست سرعت متوقف شد</translation>
+    </message>
+    <message>
+        <source>%1 tested</source>
+        <translation>%1 نمایه تست شد</translation>
+    </message>
+    <message>
+        <source>fastest</source>
+        <translation>سریع‌ترین</translation>
     </message>
     <message>
         <source>Speed test failed: %1</source>

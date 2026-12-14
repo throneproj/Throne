@@ -163,12 +163,12 @@ namespace Engine {
             if (auto *target = m_target.load()) target->testPanelSeeded(kind, totalProfiles, profileIds);
         }
 
-        void testProgressed() override {
-            if (auto *target = m_target.load()) target->testProgressed();
+        void testProgressed(const TestOutcome &outcome) override {
+            if (auto *target = m_target.load()) target->testProgressed(outcome);
         }
 
-        void testPanelsCleared() override {
-            if (auto *target = m_target.load()) target->testPanelsCleared();
+        void testPanelsCleared(bool interactive) override {
+            if (auto *target = m_target.load()) target->testPanelsCleared(interactive);
         }
 
         void testViewChanged(bool force) override {

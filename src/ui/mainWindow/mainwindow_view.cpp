@@ -34,9 +34,11 @@
 #include "include/ui/app/GuiStartup.h"
 #include "include/ui/setting/Icon.hpp"
 #include "include/ui/stats/dialog_auto_selector.h"
+#include "include/ui/utils/LatencyGrade.h"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ProfilesTableMotion.h"
+#include "include/ui/widget/BusySpinner.hpp"
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
 
@@ -92,40 +94,56 @@ void MainWindow::applyTopBarMetrics() {
 void MainWindow::UpdateDataView(bool force)
 {
     const auto now = QDateTime::currentMSecsSinceEpoch();
-    if (!force && now - lastUpdatedMs.load() < 100)
+    const qint64 sinceLast = now - lastUpdatedMs.load();
+    if (!force && sinceLast < 100)
     {
+        // One trailing update per burst, so the last state of a burst still lands.
+        if (!m_dataViewFlushQueued.exchange(true)) {
+            runOnUiThread([this, wait = int(std::clamp<qint64>(100 - sinceLast, 0, 100))] {
+                QTimer::singleShot(wait, this, [this] {
+                    m_dataViewFlushQueued.store(false);
+                    UpdateDataView(true);
+                });
+            });
+        }
         return;
     }
-    auto content = dataViewHtmlGenerator_.build();
-    runOnUiThread([=, this] {
-        ui->data_view->setHtml(content.html);
-        ui->data_view->setToolTip(content.toolTip);
+    auto content = dataViewGenerator_.build();
+    runOnUiThread([content = std::move(content), this] {
+        ui->data_view->setContent(content);
     }, true);
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
 
 void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const QList<int> &profileIds)
 {
+    {
+        QMutexLocker lock(&m_testPanelMu);
+        m_testPanel = {kind, profileIds, totalProfiles, QDateTime::currentSecsSinceEpoch()};
+    }
     int column = -1;
     switch (kind) {
         case Engine::TestKind::Latency:
-            dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Url, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
             column = ProfilesTableModel::ColLatency;
             break;
         case Engine::TestKind::Ip:
-            dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Ip, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Service:
-            dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Service, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Speed:
-            dataViewHtmlGenerator_.seedSpeedTest(totalProfiles);
+            dataViewGenerator_.seedSpeedTest(totalProfiles);
             column = ProfilesTableModel::ColSpeed;
             break;
     }
-    runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
+    runOnUiThread([this] {
+        ui->menu_stop_testing->setEnabled(true);
+        if (m_testSummaryTimer != nullptr) m_testSummaryTimer->stop();
+    });
     if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
         if (kind == Engine::TestKind::Latency || kind == Engine::TestKind::Ip) {
@@ -153,18 +171,62 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
     });
 }
 
-void MainWindow::testProgressed()
+void MainWindow::testProgressed(const Engine::TestOutcome &outcome)
 {
-    dataViewHtmlGenerator_.addTestProgress();
+    dataViewGenerator_.addTestProgress(outcome);
 }
 
-void MainWindow::testPanelsCleared()
+void MainWindow::testPanelsCleared(bool interactive)
 {
-    dataViewHtmlGenerator_.clearTestSections();
-    runOnUiThread([this] {
+    // Built here, on the test thread, so the summary is in place for the testViewChanged that follows.
+    const auto summary = interactive ? testSummary() : std::nullopt;
+    dataViewGenerator_.clearTestSections(summary);
+    runOnUiThread([this, summarized = summary.has_value()] {
         ui->menu_stop_testing->setEnabled(false);
         ui->profilesTableView->motion()->endTests();
+        if (summarized && m_testSummaryTimer != nullptr) m_testSummaryTimer->start();
     });
+}
+
+std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
+{
+    TestPanelSeed seed;
+    {
+        QMutexLocker lock(&m_testPanelMu);
+        seed = m_testPanel;
+    }
+    DataViewGenerator::TestSummary summary;
+    summary.kind = seed.kind;
+    summary.stopped = dataViewGenerator_.testsStopping();
+    summary.total = seed.total;
+    summary.counts = dataViewGenerator_.testCounts();
+    // One profile's result already shows in its row.
+    if (seed.total <= 1 || summary.counts.tested == 0) return std::nullopt;
+    if (seed.kind != Engine::TestKind::Latency) return summary;
+
+    // The final reply settles what the polls could only guess, such as VPN profiles that connect without a latency.
+    DataViewGenerator::TestCounts counts;
+    for (const int id : seed.profileIds) {
+        const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+        if (profile == nullptr || profile->latency_at < seed.sinceSecs) continue;
+        ++counts.tested;
+        switch (latencyGradeOf(profile->latency)) {
+            case LatencyGrade::Good:        ++counts.good; ++counts.passed; break;
+            case LatencyGrade::Fair:        ++counts.fair; ++counts.passed; break;
+            case LatencyGrade::Slow:        ++counts.slow; ++counts.passed; break;
+            case LatencyGrade::ConnectOnly: ++counts.passed; break;
+            case LatencyGrade::Failed:      ++counts.failed; break;
+            case LatencyGrade::None:        ++counts.skipped; break;
+        }
+        if (profile->latency > 0 && (summary.fastestId < 0 || profile->latency < summary.fastestMs)) {
+            summary.fastestId = id;
+            summary.fastestMs = profile->latency;
+            summary.fastestName = profile->outbound != nullptr ? profile->outbound->DisplayName() : profile->name;
+        }
+    }
+    if (counts.tested == 0) return std::nullopt;
+    summary.counts = counts;
+    return summary;
 }
 
 void MainWindow::testViewChanged(bool force)
@@ -174,7 +236,7 @@ void MainWindow::testViewChanged(bool force)
 
 void MainWindow::speedTestProgress(const QString &profileName, const libcore::SpeedTestResult &result)
 {
-    dataViewHtmlGenerator_.setSpeedtestProgress(profileName, result);
+    dataViewGenerator_.setSpeedtestProgress(profileName, result);
 }
 
 void MainWindow::testedProfilesChanged(const QList<int> &profileIds)
@@ -198,25 +260,25 @@ void MainWindow::showRestartReasons()
 {
     QStringList reasons;
     for (const auto reason : connection()->restartReasons()) reasons << restartReasonText(reason);
-    dataViewHtmlGenerator_.setPendingRestartReasons(reasons);
+    dataViewGenerator_.setPendingRestartReasons(reasons);
     UpdateDataView(true);
 }
 
 void MainWindow::showVpnEndpointStatus(const QString &summary, const QString &detail, bool problem)
 {
-    dataViewHtmlGenerator_.setVpnEndpointStatus(summary, detail, problem);
+    dataViewGenerator_.setVpnEndpointStatus(summary, detail, problem);
     UpdateDataView(true);
 }
 
 void MainWindow::setDownloadReport(const DownloadProgressReport& report, bool show)
 {
-    dataViewHtmlGenerator_.setDownloadReport(report, show);
+    dataViewGenerator_.setDownloadReport(report, show);
 }
 
 void MainWindow::refresh_auto_selector_view()
 {
     const auto view = Stats::autoSelectorMonitor->Snapshot();
-    dataViewHtmlGenerator_.setAutoSelectorStatus(view.valid ? view.summary() : QString(),
+    dataViewGenerator_.setAutoSelectorStatus(view.valid ? view.summary() : QString(),
                                                  view.valid ? view.detail() : QString());
     ui->actionAuto_Selector->setVisible(view.valid);
     UpdateDataView();
@@ -275,6 +337,7 @@ void MainWindow::refresh_status(const QString &traffic_update) {
         } else {
             runningLabelText = tr("Not Running");
         }
+        stopStatusSpinner();
         ui->label_running->setText(runningLabelText);
     }
     const auto inbound_disabled = settings->disable_mixed_inbound;
@@ -292,6 +355,7 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     ui->checkBox_VPN->setChecked(settings->spmode_vpn);
     ui->checkBox_SystemProxy->setChecked(settings->spmode_system_proxy);
     if (select_mode) {
+        stopStatusSpinner();
         ui->label_running->setText(tr("Select") + " *");
         ui->label_running->setToolTip(tr("Double-click or press Enter to pick a profile; Esc to cancel."));
     } else {
@@ -706,6 +770,17 @@ void MainWindow::refresh_proxy_list_impl_refresh_data(const QList<int>& ids, boo
 void MainWindow::url_test_current() {
     last_test_time = QDateTime::currentSecsSinceEpoch();
     ui->label_running->setText(tr("Testing"));
+    {
+        // Just after the text; QLabel aligns plain text by the text's own direction, not the layout's.
+        auto *label = ui->label_running;
+        const QRect text = label->contentsRect().adjusted(label->margin(), label->margin(), -label->margin(), -label->margin());
+        const QFontMetrics metrics(label->font());
+        const QSize size = m_statusSpinner->sizeHint();
+        const int lead = metrics.horizontalAdvance(label->text()) + metrics.horizontalAdvance(QLatin1Char(' '));
+        const int x = label->text().isRightToLeft() ? text.right() + 1 - lead - size.width() : text.left() + lead;
+        m_statusSpinner->setGeometry(QRect(QPoint(x, text.top() + (text.height() - size.height()) / 2), size));
+        m_statusSpinner->start();
+    }
 
     runOnNewThread([=,this] {
         libcore::TestReq req;
@@ -714,7 +789,10 @@ void MainWindow::url_test_current() {
 
         bool rpcOK;
         auto result = API::defaultClient->Test(&rpcOK, req);
-        if (!rpcOK || result.results.empty()) return;
+        if (!rpcOK || result.results.empty()) {
+            runOnUiThread([this] { stopStatusSpinner(); });
+            return;
+        }
 
         auto latency = result.results[0].latency_ms.value();
         const bool inconclusive = result.results[0].inconclusive.value();
@@ -723,6 +801,7 @@ void MainWindow::url_test_current() {
         const auto vpnText = latency <= 0 ? Stats::LiveVpnStateText() : QString();
 
         runOnUiThread([=,this] {
+            stopStatusSpinner();
             if (!result.results[0].error.value().empty()) {
                 MW_show_log(QString("URL test error: %1").arg(QString::fromStdString(result.results[0].error.value())));
             }
@@ -734,4 +813,8 @@ void MainWindow::url_test_current() {
             }
         });
     });
+}
+
+void MainWindow::stopStatusSpinner() {
+    if (m_statusSpinner != nullptr) m_statusSpinner->stop();
 }

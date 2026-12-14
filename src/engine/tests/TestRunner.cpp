@@ -50,6 +50,13 @@ namespace Engine {
             return error.contains("test aborted") || error.contains("context canceled");
         }
 
+        // An aborted probe says nothing about the profile.
+        TestOutcome testRunnerOutcome(const QString& error, int latencyMs = 0) {
+            if (testRunnerIsTestAborted(error)) return {TestOutcome::Verdict::Skipped};
+            if (!error.isEmpty()) return {TestOutcome::Verdict::Failed};
+            return {TestOutcome::Verdict::Passed, latencyMs};
+        }
+
         bool testRunnerIsVpnProfile(const std::shared_ptr<Configs::Profile>& ent) {
             return ent != nullptr && Configs::Protocols::Is(ent->type, Configs::Protocols::VpnEndpoint);
         }
@@ -306,8 +313,8 @@ namespace Engine {
         class TestRunnerNullObserver final : public TestObserver {
         public:
             void testPanelSeeded(TestKind, int, const QList<int>&) override {}
-            void testProgressed() override {}
-            void testPanelsCleared() override {}
+            void testProgressed(const TestOutcome&) override {}
+            void testPanelsCleared(bool) override {}
             void testViewChanged(bool) override {}
             void speedTestProgress(const QString&, const libcore::SpeedTestResult&) override {}
             void testedProfilesChanged(const QList<int>&) override {}
@@ -401,10 +408,11 @@ namespace Engine {
 
                 TestRunnerUpdates updates;
                 for (const auto& res : resp.results) {
-                    observer_->testProgressed();
+                    const auto error = QString::fromStdString(res.error.value());
+                    observer_->testProgressed(testRunnerOutcome(error, res.latency_ms.value()));
                     observer_->testViewChanged(false);
                     // Only the final reply tells a failed profile from a failed local network.
-                    if (!res.error.value().empty()) continue;
+                    if (!error.isEmpty()) continue;
                     const int entid = testRunnerResolveEntID(tag2entID, res.outbound_tag.value(), -1);
                     if (entid == -1) continue;
                     auto ent = Configs::dataManager->profilesRepo->GetProfile(entid);
@@ -493,9 +501,10 @@ namespace Engine {
 
                 TestRunnerUpdates updates;
                 for (const auto& res : resp.results) {
-                    observer_->testProgressed();
+                    const auto error = QString::fromStdString(res.error.value());
+                    observer_->testProgressed(testRunnerOutcome(error));
                     observer_->testViewChanged(false);
-                    if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
+                    if (testRunnerIsTestAborted(error)) continue;
                     const int entid = testRunnerResolveEntID(tag2entID, res.outbound_tag.value(), -1);
                     if (entid == -1) continue;
                     auto ent = Configs::dataManager->profilesRepo->GetProfile(entid);
@@ -571,10 +580,11 @@ namespace Engine {
                     if (entid == -1) continue;
                     auto ent = Configs::dataManager->profilesRepo->GetProfile(entid);
                     if (ent == nullptr || !claimed->claim(QString::fromStdString(res.outbound_tag.value()))) continue;
-                    observer_->testProgressed();
+                    const auto error = QString::fromStdString(res.error.value());
+                    observer_->testProgressed(testRunnerOutcome(error));
                     observer_->testViewChanged(false);
                     // An aborted check says nothing about the profile, so its previous one stays.
-                    if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
+                    if (testRunnerIsTestAborted(error)) continue;
                     updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load(), *claimed);
                 }
                 if (updates.isEmpty()) return;
@@ -605,8 +615,9 @@ namespace Engine {
                 continue;
             }
             if (!claimed->claim(QString::fromStdString(res.outbound_tag.value()))) continue;
-            observer_->testProgressed();
-            if (testRunnerIsTestAborted(QString::fromStdString(res.error.value()))) continue;
+            const auto error = QString::fromStdString(res.error.value());
+            observer_->testProgressed(testRunnerOutcome(error));
+            if (testRunnerIsTestAborted(error)) continue;
             updates << testRunnerServiceUpdate(ent, res, definitions->categories, policy_, interactive_.load(), *claimed);
         }
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::ServiceChecks);
@@ -737,7 +748,7 @@ namespace Engine {
             // Read before unlocking: the next session resets stopRequested_. A hook means ranking, which never deletes members.
             const auto clearable = isUrl && !onResult && !stopRequested_.load() ? testRunnerAutoClearable(tested) : QList<int>{};
 
-            observer_->testPanelsCleared();
+            observer_->testPanelsCleared(interactive_.load());
             observer_->testViewChanged(true);
             session_.unlock();
             finish();
@@ -873,7 +884,7 @@ namespace Engine {
 
             // Results are set on the main thread, and onFinished may read them.
             testRunnerAwaitResults();
-            observer_->testPanelsCleared();
+            observer_->testPanelsCleared(interactive_.load());
             observer_->testViewChanged(true);
             session_.unlock();
             finish();
@@ -968,7 +979,7 @@ namespace Engine {
             // A speed test also credits the traffic it moved.
             Configs::RepositionLater(tested, Configs::SortInput::TestResult);
             Configs::RepositionLater(tested, Configs::SortInput::Traffic);
-            observer_->testPanelsCleared();
+            observer_->testPanelsCleared(interactive_.load());
             observer_->testViewChanged(true);
             session_.unlock();
             finish();
@@ -1125,7 +1136,7 @@ namespace Engine {
             Configs::RepositionLater(speedTested, Configs::SortInput::Traffic);
             const int inconclusive = inconclusive_.exchange(0);
 
-            observer_->testPanelsCleared();
+            observer_->testPanelsCleared(interactive_.load());
             observer_->testViewChanged(true);
             session_.unlock();
             finish();
@@ -1215,7 +1226,7 @@ namespace Engine {
         req.test_current = target.testCurrent;
         req.timeout_ms = Configs::dataManager->settingsRepo->speed_test_timeout_ms;
 
-        observer_->testProgressed();
+        observer_->testProgressed({TestOutcome::Verdict::Passed});
         observer_->testViewChanged(false);
 
         const int contextID = target.testCurrent ? runningProfileId() : target.entID;
