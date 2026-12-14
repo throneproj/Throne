@@ -8895,6 +8895,18 @@ Close without saving?</source>
         <translation>Изменить группу</translation>
     </message>
     <message>
+        <source>Go to group</source>
+        <translation>Перейти к группе</translation>
+    </message>
+    <message>
+        <source>All groups</source>
+        <translation>Все группы</translation>
+    </message>
+    <message>
+        <source>Filter groups</source>
+        <translation>Фильтр групп</translation>
+    </message>
+    <message>
         <source>Delete group</source>
         <translation>Удалить группу</translation>
     </message>

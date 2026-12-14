@@ -224,6 +224,7 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
             ui->toolButton_startstop->setFixedSize(h, h);
         }
     }
+    if (type == QEvent::Resize && obj == ui->tabWidget->tabBar()) refresh_group_list_button();
     // The viewport, not the window: splitter moves and scrollbar toggles change its width too.
     if (type == QEvent::Resize && obj == ui->profilesTableView->viewport()) {
         const auto *resize = static_cast<QResizeEvent *>(event);

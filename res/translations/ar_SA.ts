@@ -8691,6 +8691,18 @@ Close without saving?</source>
         <translation>تعديل المجموعة</translation>
     </message>
     <message>
+        <source>Go to group</source>
+        <translation>الانتقال إلى مجموعة</translation>
+    </message>
+    <message>
+        <source>All groups</source>
+        <translation>كل المجموعات</translation>
+    </message>
+    <message>
+        <source>Filter groups</source>
+        <translation>تصفية المجموعات</translation>
+    </message>
+    <message>
         <source>Delete group</source>
         <translation>حذف المجموعة</translation>
     </message>

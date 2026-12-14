@@ -884,6 +884,7 @@ QToolButton::menu-indicator {
     <addaction name="menu_update_subscription"/>
     <addaction name="actionUpdate_All_Subscriptions"/>
     <addaction name="separator"/>
+    <addaction name="actionGo_to_Group"/>
     <addaction name="menu_manage_groups"/>
     <addaction name="separator"/>
    </widget>
@@ -1268,6 +1269,14 @@ QToolButton::menu-indicator {
   <action name="actionDelete_Group">
    <property name="text">
     <string>Delete group</string>
+   </property>
+  </action>
+  <action name="actionGo_to_Group">
+   <property name="text">
+    <string>Go to group</string>
+   </property>
+   <property name="shortcut">
+    <string notr="true">Ctrl+G</string>
    </property>
   </action>
   <action name="actionUpdate_All_Subscriptions">

@@ -8857,6 +8857,18 @@ Close without saving?</source>
         <translation>编辑分组</translation>
     </message>
     <message>
+        <source>Go to group</source>
+        <translation>转到分组</translation>
+    </message>
+    <message>
+        <source>All groups</source>
+        <translation>所有分组</translation>
+    </message>
+    <message>
+        <source>Filter groups</source>
+        <translation>筛选分组</translation>
+    </message>
+    <message>
         <source>Delete group</source>
         <translation>删除分组</translation>
     </message>

@@ -4313,6 +4313,18 @@ Error: %1</source>
         <translation>ویرایش گروه</translation>
     </message>
     <message>
+        <source>Go to group</source>
+        <translation>رفتن به گروه</translation>
+    </message>
+    <message>
+        <source>All groups</source>
+        <translation>همه گروه‌ها</translation>
+    </message>
+    <message>
+        <source>Filter groups</source>
+        <translation>فیلتر گروه‌ها</translation>
+    </message>
+    <message>
         <source>Remove %1?</source>
         <translation>حذف %1?</translation>
     </message>

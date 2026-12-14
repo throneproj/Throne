@@ -1,11 +1,28 @@
 #include "include/ui/mainwindow.h"
 
 #include <QAbstractItemView>
+#include <QCoreApplication>
+#include <QFrame>
+#include <QGuiApplication>
+#include <QInputMethod>
+#include <QInputMethodQueryEvent>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QListView>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QPointer>
+#include <QScreen>
+#include <QScrollBar>
+#include <QSortFilterProxyModel>
+#include <QStandardItemModel>
+#include <QTabBar>
 #include <QTextDocument>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <functional>
+#include <utility>
 
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/database/GroupsRepo.h"
@@ -16,6 +33,230 @@
 #include "include/ui/stats/dialog_endpoint_details.h"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/global/Utils.hpp"
+
+namespace {
+    constexpr int groupJumpGidRole = Qt::UserRole + 1;
+    constexpr int groupJumpMaxRows = 16;
+    constexpr int groupJumpMinWidth = 220;
+    constexpr int groupJumpMaxWidth = 420;
+
+    class GroupJumpPopup : public QFrame {
+    public:
+        GroupJumpPopup(QWidget *parent, int currentGroup, std::function<void(int)> onPick)
+            : QFrame(parent, Qt::Popup), currentGid(currentGroup), pick(std::move(onPick)) {
+            setAttribute(Qt::WA_DeleteOnClose);
+            setFrameShape(QFrame::StyledPanel);
+
+            auto *layout = new QVBoxLayout(this);
+            layout->setContentsMargins(6, 6, 6, 6);
+            layout->setSpacing(4);
+            search = new QLineEdit(this);
+            search->setPlaceholderText(MainWindow::tr("Filter groups"));
+            search->setClearButtonEnabled(true);
+            search->installEventFilter(this);
+            layout->addWidget(search);
+
+            model = new QStandardItemModel(this);
+            for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
+                const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
+                if (group == nullptr) continue;
+                auto *item = new QStandardItem(group->name);
+                item->setData(gid, groupJumpGidRole);
+                item->setEditable(false);
+                model->appendRow(item);
+            }
+            proxy = new QSortFilterProxyModel(this);
+            proxy->setSourceModel(model);
+            proxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
+
+            list = new QListView(this);
+            list->setModel(proxy);
+            list->setFrameShape(QFrame::NoFrame);
+            list->setFocusPolicy(Qt::NoFocus);
+            list->setUniformItemSizes(true);
+            list->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            list->setSelectionMode(QAbstractItemView::SingleSelection);
+            list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            layout->addWidget(list, 1);
+
+            connect(search, &QLineEdit::textChanged, this, [this](const QString &text) {
+                const QModelIndex selected = list->currentIndex();
+                const int keep = selected.isValid() ? selected.data(groupJumpGidRole).toInt() : currentGid;
+                proxy->setFilterFixedString(text.trimmed());
+                fit();
+                selectGroup(keep, QAbstractItemView::EnsureVisible);
+                syncInputMethod(Qt::ImQueryInput);
+            });
+            connect(search, &QLineEdit::cursorPositionChanged, this, [this] { syncInputMethod(Qt::ImQueryInput); });
+            connect(list, &QListView::clicked, this, [this](const QModelIndex &index) { activate(index); });
+        }
+
+        void popUp(QWidget *anchorWidget, bool belowTabBar) {
+            anchor = anchorWidget;
+            onTabBar = belowTabBar;
+            imeHost = anchorWidget->window()->focusWidget();
+            if (imeHost == nullptr) {
+                imeHost = anchorWidget;
+                anchorWidget->setFocus(Qt::OtherFocusReason);
+            }
+
+            ensurePolished();
+            rowHeight = model->rowCount() > 0 ? list->sizeHintForRow(0) : fontMetrics().height() + 6;
+            list->setMinimumHeight(rowHeight + 2 * list->frameWidth());
+            const QMargins margins = layout()->contentsMargins();
+            const int scrollBar = model->rowCount() > groupJumpMaxRows ? list->verticalScrollBar()->sizeHint().width() : 0;
+            const int chrome = scrollBar + 2 * list->frameWidth() + margins.left() + margins.right() + 2 * frameWidth();
+            popupWidth = qBound(groupJumpMinWidth, list->sizeHintForColumn(0) + chrome, groupJumpMaxWidth);
+
+            fit();
+            show();
+            selectGroup(currentGid, QAbstractItemView::PositionAtCenter);
+            search->setFocus(Qt::PopupFocusReason);
+            bridgeInputMethod(true);
+        }
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override {
+            if (bridged && watched == imeHost.data()) {
+                if (event->type() == QEvent::InputMethod) {
+                    QCoreApplication::sendEvent(search, event);
+                    syncInputMethod(Qt::ImQueryInput);
+                    return true;
+                }
+                if (event->type() == QEvent::InputMethodQuery) {
+                    auto *query = static_cast<QInputMethodQueryEvent *>(event);
+                    QCoreApplication::sendEvent(search, query);
+                    for (const auto rectQuery : {Qt::ImCursorRectangle, Qt::ImAnchorRectangle, Qt::ImInputItemClipRectangle}) {
+                        if (query->queries().testFlag(rectQuery)) query->setValue(rectQuery, toInputItem(query->value(rectQuery).toRectF()));
+                    }
+                    return true;
+                }
+            }
+            if (watched == search && event->type() == QEvent::KeyPress) {
+                switch (static_cast<QKeyEvent *>(event)->key()) {
+                    case Qt::Key_Up:
+                    case Qt::Key_Down:
+                    case Qt::Key_PageUp:
+                    case Qt::Key_PageDown:
+                        QCoreApplication::sendEvent(list, event);
+                        return true;
+                    case Qt::Key_Return:
+                    case Qt::Key_Enter:
+                        activate(list->currentIndex());
+                        return true;
+                    case Qt::Key_Escape:
+                        close();
+                        return true;
+                    default:
+                        break;
+                }
+            }
+            return QFrame::eventFilter(watched, event);
+        }
+
+        void mousePressEvent(QMouseEvent *event) override {
+            // Qt replays an outside press after closing the popup; on the corner button that would reopen it.
+            if (!onTabBar && anchor != nullptr && !rect().contains(event->position().toPoint())
+                && anchor->rect().contains(anchor->mapFromGlobal(event->globalPosition().toPoint()))) {
+                setAttribute(Qt::WA_NoMouseReplay);
+            }
+            QFrame::mousePressEvent(event);
+        }
+
+        void hideEvent(QHideEvent *event) override {
+            bridgeInputMethod(false);
+            QFrame::hideEvent(event);
+        }
+
+    private:
+        // A popup never becomes the focus window, so input methods compose into the main window's focus widget; relay that to the filter.
+        void bridgeInputMethod(bool on) {
+            if (imeHost == nullptr || bridged == on) return;
+            bridged = on;
+            if (on) {
+                hostTookInput = imeHost->testAttribute(Qt::WA_InputMethodEnabled);
+                imeHost->installEventFilter(this);
+                imeHost->setAttribute(Qt::WA_InputMethodEnabled);
+                syncInputMethod(Qt::ImQueryAll);
+            } else {
+                imeHost->removeEventFilter(this);
+                imeHost->setAttribute(Qt::WA_InputMethodEnabled, hostTookInput);
+            }
+        }
+
+        void syncInputMethod(Qt::InputMethodQueries queries) const {
+            if (bridged && imeHost != nullptr && QGuiApplication::focusObject() == imeHost.data()) QGuiApplication::inputMethod()->update(queries);
+        }
+
+        // Input methods apply the item transform in the host's window coordinates, but the filter's focus-in set it from the popup.
+        [[nodiscard]] QRectF toInputItem(const QRectF &rect) const {
+            if (!rect.isValid() || imeHost == nullptr) return rect;
+            const QPointF inWindow = imeHost->window()->mapFromGlobal(search->mapToGlobal(rect.topLeft()));
+            return QGuiApplication::inputMethod()->inputItemTransform().inverted().mapRect(QRectF(inWindow, rect.size()));
+        }
+
+        void selectGroup(int gid, QAbstractItemView::ScrollHint hint) {
+            QModelIndex target = proxy->index(0, 0);
+            for (int row = 0; row < proxy->rowCount(); ++row) {
+                if (const QModelIndex index = proxy->index(row, 0); index.data(groupJumpGidRole).toInt() == gid) {
+                    target = index;
+                    break;
+                }
+            }
+            list->setCurrentIndex(target);
+            if (target.isValid()) list->scrollTo(target, hint);
+        }
+
+        void activate(const QModelIndex &index) {
+            if (!index.isValid()) return;
+            const int gid = index.data(groupJumpGidRole).toInt();
+            const auto callback = pick;
+            close();
+            if (callback) callback(gid);
+        }
+
+        void fit() {
+            if (anchor == nullptr) return;
+            const QRect avail = anchor->screen()->availableGeometry();
+            const QMargins margins = layout()->contentsMargins();
+            const int rows = qBound(1, proxy->rowCount(), groupJumpMaxRows);
+            int height = margins.top() + margins.bottom() + layout()->spacing() + search->sizeHint().height() + 2 * frameWidth()
+                         + rows * rowHeight + 2 * list->frameWidth();
+            const QPoint topLeft = anchor->mapToGlobal(QPoint(0, 0));
+            const int spaceBelow = avail.bottom() + 1 - (topLeft.y() + anchor->height());
+            const int spaceAbove = topLeft.y() - avail.top();
+            if (!placed) {
+                above = height > spaceBelow && spaceAbove > spaceBelow;
+                placed = true;
+            }
+            height = qMin(height, above ? spaceAbove : spaceBelow);
+            const int width = qMin(popupWidth, avail.width());
+            const int anchorRight = topLeft.x() + anchor->width();
+            const bool rtl = anchor->isRightToLeft();
+            int x = rtl ? topLeft.x() : anchorRight - width;
+            if (onTabBar) x = rtl ? qMin(x, anchorRight - width) : qMax(x, topLeft.x());
+            x = qMax(avail.left(), qMin(x, avail.right() + 1 - width));
+            const int y = above ? topLeft.y() - height : topLeft.y() + anchor->height();
+            setGeometry(x, y, width, height);
+        }
+
+        QPointer<QWidget> anchor;
+        QPointer<QWidget> imeHost;
+        int currentGid = -1;
+        std::function<void(int)> pick;
+        QLineEdit *search = nullptr;
+        QStandardItemModel *model = nullptr;
+        QSortFilterProxyModel *proxy = nullptr;
+        QListView *list = nullptr;
+        int rowHeight = 0;
+        int popupWidth = groupJumpMinWidth;
+        bool onTabBar = false;
+        bool placed = false;
+        bool above = false;
+        bool bridged = false;
+        bool hostTookInput = false;
+    };
+}
 
 void MainWindow::on_tabWidget_currentChanged(int index) {
     if (Configs::dataManager->settingsRepo->refreshing_group_list) return;
@@ -169,6 +410,22 @@ void MainWindow::refresh_groups() {
     }
 
     Configs::dataManager->settingsRepo->refreshing_group_list = false;
+    QTimer::singleShot(0, this, [this] { refresh_group_list_button(); });
+}
+
+void MainWindow::refresh_group_list_button() {
+    if (groupListButton == nullptr) return;
+    const QTabBar *bar = ui->tabWidget->tabBar();
+    groupListButton->setVisible(bar->sizeHint().width() > bar->width());
+}
+
+void MainWindow::show_group_list() {
+    const bool onButton = groupListButton != nullptr && groupListButton->isVisible();
+    auto *popup = new GroupJumpPopup(this, Configs::dataManager->settingsRepo->current_group, [this](int gid) {
+        if (!Configs::dataManager->groupsRepo->GetGroupsTabOrder().contains(gid)) return;
+        ui->tabWidget->setCurrentIndex(groupId2TabIndex(gid));
+    });
+    popup->popUp(onButton ? static_cast<QWidget *>(groupListButton) : ui->tabWidget->tabBar(), !onButton);
 }
 
 // The strip right of the last tab belongs to the tabWidget, not the tab bar.
