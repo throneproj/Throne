@@ -320,6 +320,7 @@ void MainWindow::setupConnectionFilter()
     auto* btnFilter = new QToolButton(this);
     btnFilter->setIcon(ThemedIcon(QStringLiteral("funnel")));
     btnFilter->setToolTip(tr("Enable Filter"));
+    btnFilter->setAccessibleName(tr("Filter connections"));
     btnFilter->setCheckable(true);
     connect(btnFilter, &QToolButton::toggled, connectionFilterHeader, &ConnectionsFilterHeader::setFiltersVisible);
     connect(connectionFilterHeader, &ConnectionsFilterHeader::closeRequested, btnFilter, [btnFilter] { btnFilter->setChecked(false); });
@@ -330,6 +331,7 @@ void MainWindow::setupConnectionFilter()
     connectionCloseAllButton = new QToolButton(this);
     connectionCloseAllButton->setIcon(connectionCloseIcon);
     connectionCloseAllButton->setToolTip(tr("Close every connection listed below"));
+    connectionCloseAllButton->setAccessibleName(connectionCloseAllButton->toolTip());
     connect(connectionCloseAllButton, &QToolButton::clicked, this, [this] { closeConnections(listedConnectionIds()); });
 
     auto buttonGroup = [this](std::initializer_list<QWidget*> buttons) {
@@ -343,6 +345,7 @@ void MainWindow::setupConnectionFilter()
     auto* graphOptionsButton = new QToolButton(this);
     graphOptionsButton->setIcon(ThemedIcon(QStringLiteral("settings")));
     graphOptionsButton->setToolTip(tr("Graph options"));
+    graphOptionsButton->setAccessibleName(graphOptionsButton->toolTip());
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
     auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
@@ -535,7 +538,9 @@ void MainWindow::syncConnectionExpandButton()
     if (connectionExpandButton == nullptr) return;
     const bool expanded = connectionGroupsExpanded();
     connectionExpandButton->setIcon(expanded ? connectionCollapseIcon : connectionExpandIcon);
-    connectionExpandButton->setToolTip(expanded ? tr("Collapse all") : tr("Expand all"));
+    const QString label = expanded ? tr("Collapse all") : tr("Expand all");
+    connectionExpandButton->setToolTip(label);
+    connectionExpandButton->setAccessibleName(label);
 }
 
 QString MainWindow::routeRuleAppendBlocker() const

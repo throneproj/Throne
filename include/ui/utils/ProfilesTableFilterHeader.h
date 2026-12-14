@@ -40,6 +40,7 @@ public:
 
         type_filter = new QLineEdit(this->viewport()); 
         type_filter->setPlaceholderText(tr("Filter..."));
+        type_filter->setAccessibleName(tr("Filter by type"));
         type_filter->setClearButtonEnabled(true);
         connect(type_filter, &QLineEdit::textChanged, [this](const QString &text) {
             emit typeFilterChanged(text);
@@ -47,6 +48,7 @@ public:
 
         address_filter = new QLineEdit(this->viewport());
         address_filter->setPlaceholderText(tr("Filter..."));
+        address_filter->setAccessibleName(tr("Filter by address"));
         address_filter->setClearButtonEnabled(true);
         connect(address_filter, &QLineEdit::textChanged, [this](const QString &text) {
             emit addressFilterChanged(text);
@@ -54,6 +56,7 @@ public:
 
         name_filter = new QLineEdit(this->viewport()); 
         name_filter->setPlaceholderText(tr("Filter..."));
+        name_filter->setAccessibleName(tr("Filter by name"));
         name_filter->setClearButtonEnabled(true);
         connect(name_filter, &QLineEdit::textChanged, [this](const QString &text) {
             emit nameFilterChanged(text);
@@ -61,6 +64,7 @@ public:
 
         test_filter = new QLineEdit(this->viewport()); 
         test_filter->setPlaceholderText(tr("Filter by country or service..."));
+        test_filter->setAccessibleName(tr("Filter by test result"));
         test_filter->setToolTip(tr("Countries or working services, e.g. \"!RU gemini+US\" (Gemini sees US); \"!netflix\" finds refusals."));
         test_filter->setClearButtonEnabled(true);
         connect(test_filter, &QLineEdit::textChanged, [this](const QString &text) {

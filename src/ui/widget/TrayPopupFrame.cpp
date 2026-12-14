@@ -39,6 +39,7 @@ TrayPopupFrame::TrayPopupFrame(QWidget *parent) : QFrame(parent) {
     m_search = new QLineEdit(m_card);
     m_search->setObjectName(QStringLiteral("traySearch"));
     m_search->setPlaceholderText(tr("Search…"));
+    m_search->setAccessibleName(tr("Search"));
     m_search->setClearButtonEnabled(true);
     m_search->installEventFilter(this);
     m_search->setStyleSheet(QStringLiteral(
@@ -47,6 +48,7 @@ TrayPopupFrame::TrayPopupFrame(QWidget *parent) : QFrame(parent) {
     auto *closeBtn = new QPushButton(QStringLiteral("✕"), m_card);
     closeBtn->setFixedWidth(28);
     closeBtn->setToolTip(tr("Close"));
+    closeBtn->setAccessibleName(closeBtn->toolTip());
     searchRow->addWidget(m_search, 1);
     searchRow->addWidget(closeBtn);
     m_cardLayout->addLayout(searchRow);

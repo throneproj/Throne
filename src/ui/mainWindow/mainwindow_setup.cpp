@@ -307,6 +307,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto btnFilter = new QToolButton(this);
     btnFilter->setIcon(ThemedIcon(QStringLiteral("funnel")));
     btnFilter->setToolTip(QString("%1 (%2)").arg(tr("Enable Filter"), QKeySequence(QKeySequence::Find).toString(QKeySequence::NativeText)));
+    btnFilter->setAccessibleName(tr("Filter profiles"));
     btnFilter->setShortcut(QKeySequence::Find);
     btnFilter->setCheckable(true);
     // Sits inside the tab strip: an ignored right-click here would propagate to the group menu.
@@ -341,6 +342,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     applyTopBarMetrics();
 
     ui->menubar->setVisible(false);
+    ui->data_view->setAccessibleName(tr("Status"));
+    ui->profilesTableView->setAccessibleName(tr("Profiles"));
+    ui->tabWidget->setAccessibleName(tr("Profile Groups"));
+    ui->stats_widget->setAccessibleName(tr("Status and Logs"));
+    ui->connections->setAccessibleName(tr("Connections"));
+    ui->masterLogBrowser->setAccessibleName(tr("Logs"));
+    ui->logSearchEdit->setAccessibleName(tr("Search logs"));
+    ui->logSearchCase->setAccessibleName(tr("Match case"));
+    ui->logSearchRegex->setAccessibleName(tr("Regular expression"));
     ui->actionTraffic_Stats->setVisible(!Configs::dataManager->settingsRepo->disable_traffic_aggregation);
     ui->menu_open_dashboard->setVisible(Configs::dataManager->settingsRepo->core_box_api_port > 0);
     connect(ui->actionTraffic_Stats, &QAction::triggered, this, [=, this]() {

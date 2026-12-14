@@ -295,7 +295,7 @@ void SubscriptionInfoCard::setupUi() {
         btn->setObjectName(QStringLiteral("subLink"));
         btn->setAccessibleName(accessibleName);
         btn->setCursor(Qt::PointingHandCursor);
-        btn->setFocusPolicy(Qt::NoFocus);
+        btn->setFocusPolicy(Qt::TabFocus);
         btn->setFlat(true);
         btn->hide();
         return btn;
@@ -314,6 +314,7 @@ void SubscriptionInfoCard::setupUi() {
 
     m_progressBar = new QProgressBar(this);
     m_progressBar->setObjectName(QStringLiteral("subQuotaBar"));
+    m_progressBar->setAccessibleName(tr("Subscription traffic usage"));
     m_progressBar->setTextVisible(false);
     m_progressBar->setRange(0, 100);
     row->addWidget(m_progressBar);

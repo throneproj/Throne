@@ -22,12 +22,14 @@ namespace {
 
 TrayOtpCodes::TrayOtpCodes(QWidget *parent) : TrayPopupFrame(parent) {
     setMinimumWidth(POPUP_MIN_WIDTH);
+    setAccessibleName(tr("OTP Codes"));
 
     auto *list = new QListWidget(m_card);
     list->setUniformItemSizes(true);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     list->setMinimumHeight(LIST_MIN_HEIGHT);
+    list->setAccessibleName(tr("OTP accounts"));
     m_cardLayout->addWidget(list, 1);
     setListWidget(list);
 

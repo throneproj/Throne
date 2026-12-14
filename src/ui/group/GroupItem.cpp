@@ -84,6 +84,9 @@ void GroupItem::refresh_data() {
             ui->subinfo->setText(info.join(" | "));
         }
     }
+    const QString a11yText = QStringLiteral("%1, %2").arg(ent->name, type);
+    setAccessibleName(a11yText);
+    if (item != nullptr) item->setData(Qt::AccessibleTextRole, a11yText);
     runOnThread(
         [=,this] {
             adjustSize();

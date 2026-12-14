@@ -9,6 +9,7 @@
 #include <QListWidgetItem>
 #include <QMessageBox>
 #include <QSet>
+#include <QShortcut>
 
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
@@ -18,14 +19,25 @@
 
 DialogManageGroups::DialogManageGroups(QWidget *parent) : QDialog(parent), ui(new Ui::DialogManageGroups) {
     ui->setupUi(this);
+    ui->listWidget->setAccessibleName(tr("Groups"));
 
     for (auto id: Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
         addGroupItem(id);
     }
 
+    auto editCurrent = [this] {
+        if (auto *wI = ui->listWidget->currentItem()) {
+            if (auto *w = dynamic_cast<GroupItem *>(ui->listWidget->itemWidget(wI))) emit w->edit_clicked();
+        }
+    };
+    for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
+        auto *sc = new QShortcut(QKeySequence(key), ui->listWidget, nullptr, nullptr, Qt::WidgetShortcut);
+        connect(sc, &QShortcut::activated, this, editCurrent);
+    }
+
     connect(ui->listWidget, &QListWidget::itemDoubleClicked, this, [=,this](QListWidgetItem *wI) {
         auto w = dynamic_cast<GroupItem *>(ui->listWidget->itemWidget(wI));
-        emit w->edit_clicked();
+        if (w) emit w->edit_clicked();
     });
     // Queued: never remove a row inside the GroupItem handler whose delete emitted it.
     connect(Engine::EngineEvents::instance(), &Engine::EngineEvents::groupsChanged, this, &DialogManageGroups::refreshGroups, Qt::QueuedConnection);

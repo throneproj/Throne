@@ -147,6 +147,15 @@ void DialogOtpManager::setupOtpList() {
     pasteShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(pasteShortcut, &QShortcut::activated, this, [this] { importOtpFromClipboard(); });
 
+    ui->otp_list->setAccessibleName(tr("OTP accounts"));
+    for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
+        auto *sc = new QShortcut(QKeySequence(key), ui->otp_list, nullptr, nullptr, Qt::WidgetShortcut);
+        connect(sc, &QShortcut::activated, this, [this] {
+            const int row = ui->otp_list->currentRow();
+            if (row >= 0 && row < otpProfiles.size()) copyOtpCode(otpProfiles[row]);
+        });
+    }
+
     connect(ui->otp_list, &QListWidget::itemClicked, this, [this](const QListWidgetItem *item) {
         const int row = ui->otp_list->row(item);
         if (row >= 0 && row < otpProfiles.size()) copyOtpCode(otpProfiles[row]);

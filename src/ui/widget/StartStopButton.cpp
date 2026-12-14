@@ -16,7 +16,7 @@
 #include "include/ui/utils/MotionPrefs.h"
 
 StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
-    setFocusPolicy(Qt::NoFocus);
+    setFocusPolicy(Qt::TabFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_ringColor = idleRingColor();
 
@@ -67,13 +67,14 @@ void StartStopButton::setLock(Lock l) {
 }
 
 void StartStopButton::updateToolTip() {
+    QString accessible;
     QString tip;
     switch (m_state) {
-        case State::Disabled: tip = tr("Select a profile to start"); break;
-        case State::Idle: tip = tr("Start"); break;
-        case State::Connecting: tip = tr("Connecting… click to stop"); break;
-        case State::Running: tip = tr("Stop"); break;
-        case State::Disconnecting: tip = tr("Stopping…"); break;
+        case State::Disabled: accessible = tr("Start"); tip = tr("Select a profile to start"); break;
+        case State::Idle: accessible = tip = tr("Start"); break;
+        case State::Connecting: accessible = tr("Connecting"); tip = tr("Connecting… click to stop"); break;
+        case State::Running: accessible = tip = tr("Stop"); break;
+        case State::Disconnecting: accessible = tr("Stopping"); tip = tr("Stopping…"); break;
     }
     switch (m_lock) {
         case Lock::Hidden: break;
@@ -85,6 +86,8 @@ void StartStopButton::updateToolTip() {
             break;
     }
     setToolTip(tip);
+    setAccessibleName(accessible);
+    setAccessibleDescription(tip);
 }
 
 void StartStopButton::applyState(bool animated) {

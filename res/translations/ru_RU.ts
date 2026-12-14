@@ -35,6 +35,10 @@
         <source>Search settings</source>
         <translation>Поиск настроек</translation>
     </message>
+    <message>
+        <source>Commands and settings</source>
+        <translation>Команды и настройки</translation>
+    </message>
 </context>
 <context>
     <name>ConnectionsFilterHeader</name>
@@ -49,6 +53,22 @@
     <message>
         <source>Filter...</source>
         <translation>Фильтр...</translation>
+    </message>
+    <message>
+        <source>Filter by process or destination</source>
+        <translation>Фильтр по процессу или назначению</translation>
+    </message>
+    <message>
+        <source>Filter by source</source>
+        <translation>Фильтр по источнику</translation>
+    </message>
+    <message>
+        <source>Filter by protocol</source>
+        <translation>Фильтр по протоколу</translation>
+    </message>
+    <message>
+        <source>Filter by outbound</source>
+        <translation>Фильтр по outbound</translation>
     </message>
 </context>
 <context>
@@ -3422,6 +3442,10 @@ Throne will restart to complete the restore.</source>
         <source>Update all subscriptions?</source>
         <translation>Обновить все подписки?</translation>
     </message>
+    <message>
+        <source>Groups</source>
+        <translation>Группы</translation>
+    </message>
 </context>
 <context>
     <name>DialogManageRoutes</name>
@@ -4301,6 +4325,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
 %2</source>
         <translation>Экспортировано записей OTP: %1
 %2</translation>
+    </message>
+    <message>
+        <source>OTP accounts</source>
+        <translation>Учётные записи OTP</translation>
     </message>
 </context>
 <context>
@@ -10380,6 +10408,34 @@ Error: %2</source>
         <source>Traffic resets on %1</source>
         <translation>Сброс трафика: %1</translation>
     </message>
+    <message>
+        <source>Filter connections</source>
+        <translation>Фильтр подключений</translation>
+    </message>
+    <message>
+        <source>Jump to latest logs</source>
+        <translation>Перейти к последним логам</translation>
+    </message>
+    <message>
+        <source>Filter profiles</source>
+        <translation>Фильтр профилей</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Profile Groups</source>
+        <translation>Группы профилей</translation>
+    </message>
+    <message>
+        <source>Status and Logs</source>
+        <translation>Статус и логи</translation>
+    </message>
+    <message>
+        <source>Search logs</source>
+        <translation>Поиск по логам</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -10425,6 +10481,22 @@ Error: %2</source>
     <message>
         <source>Enable Filter</source>
         <translation>Включить фильтр</translation>
+    </message>
+    <message>
+        <source>Filter by type</source>
+        <translation>Фильтр по типу</translation>
+    </message>
+    <message>
+        <source>Filter by address</source>
+        <translation>Фильтр по адресу</translation>
+    </message>
+    <message>
+        <source>Filter by name</source>
+        <translation>Фильтр по имени</translation>
+    </message>
+    <message>
+        <source>Filter by test result</source>
+        <translation>Фильтр по результату теста</translation>
     </message>
 </context>
 <context>
@@ -13519,6 +13591,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Kill switch is not active</source>
         <translation>Kill switch не активен</translation>
     </message>
+    <message>
+        <source>Connecting</source>
+        <translation>Подключение</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>Отключение</translation>
+    </message>
 </context>
 <context>
     <name>SubscriptionInfoCard</name>
@@ -13645,6 +13725,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Traffic resets on %1</source>
         <translation>Сброс трафика: %1</translation>
+    </message>
+    <message>
+        <source>Subscription traffic usage</source>
+        <translation>Использование трафика подписки</translation>
     </message>
 </context>
 <context>
@@ -13818,6 +13902,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Copied</source>
         <translation>Скопировано</translation>
     </message>
+    <message>
+        <source>OTP Codes</source>
+        <translation>Коды OTP</translation>
+    </message>
+    <message>
+        <source>OTP accounts</source>
+        <translation>Учётные записи OTP</translation>
+    </message>
 </context>
 <context>
     <name>TrayPopupFrame</name>
@@ -13828,6 +13920,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Close</source>
         <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Поиск</translation>
     </message>
 </context>
 <context>
@@ -13863,6 +13959,30 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Page %1/%2</source>
         <translation>Страница %1/%2</translation>
+    </message>
+    <message>
+        <source>Routing profiles</source>
+        <translation>Профили маршрутизации</translation>
+    </message>
+    <message>
+        <source>Servers and groups</source>
+        <translation>Серверы и группы</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Предыдущая страница</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Следующая страница</translation>
+    </message>
+    <message>
+        <source>%1 (group)</source>
+        <translation>%1 (группа)</translation>
+    </message>
+    <message>
+        <source>Active: %1</source>
+        <translation>Активный: %1</translation>
     </message>
 </context>
 <context>

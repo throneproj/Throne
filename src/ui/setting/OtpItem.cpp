@@ -42,6 +42,7 @@ OtpItem::OtpItem(QWidget *parent, std::shared_ptr<Configs::OtpProfile> profile_,
     connect(ui->edit, &QToolButton::clicked, this, [this] { emit editRequested(); });
     connect(ui->share, &QToolButton::clicked, this, [this] { emit exportRequested(); });
     connect(ui->remove, &QToolButton::clicked, this, [this] { emit deleteRequested(); });
+    for (auto *button : {ui->edit, ui->share, ui->remove}) button->setAccessibleName(button->toolTip());
 
     applyIconColors();
     setActionsVisible(false);
@@ -101,6 +102,11 @@ void OtpItem::Refresh() const {
     updateNameLabel();
 
     const auto code = profile->CurrentCode();
+    if (item != nullptr) {
+        item->setData(Qt::AccessibleTextRole,
+                      code.isEmpty() ? profile->DisplayName()
+                                     : QStringLiteral("%1: %2").arg(profile->DisplayName(), code));
+    }
     if (code.isEmpty()) {
         ui->code->setText(tr("invalid"));
         ui->timer_text->clear();

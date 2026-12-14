@@ -63,6 +63,7 @@ namespace {
     QToolButton *makeIpListItemButton(QWidget *parent, const QString &toolTip) {
         auto *button = new QToolButton(parent);
         button->setToolTip(toolTip);
+        button->setAccessibleName(toolTip);
         button->setAutoRaise(true);
         auto policy = button->sizePolicy();
         policy.setRetainSizeWhenHidden(true);
@@ -141,7 +142,9 @@ void IpListItem::SetList(std::shared_ptr<Configs::IpList> list_, const QString &
 }
 
 void IpListItem::applyListTexts(const QString &ownerScanName) {
-    editButton->setToolTip(list->role == Configs::IpList::Role::User ? tr("Edit") : tr("View"));
+    const QString editLabel = list->role == Configs::IpList::Role::User ? tr("Edit") : tr("View");
+    editButton->setToolTip(editLabel);
+    editButton->setAccessibleName(editLabel);
 
     QStringList parts;
     parts << tr("%Ln entries", nullptr, list->entryCount);
@@ -160,6 +163,11 @@ void IpListItem::applyListTexts(const QString &ownerScanName) {
     if (list->IsRemote()) toolTip += "\n" + list->source;
     if (!errorText.isEmpty()) toolTip += "\n" + errorText;
     setToolTip(Qt::convertFromPlainText(toolTip));
+    if (item != nullptr) {
+        QString a11y = QStringLiteral("%1, %2").arg(list->name, subtitleText);
+        if (!errorText.isEmpty()) a11y += QStringLiteral(", %1").arg(errorText);
+        item->setData(Qt::AccessibleTextRole, a11y);
+    }
 }
 
 void IpListItem::SetRefreshing(const bool refreshing_) {
