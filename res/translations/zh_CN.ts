@@ -704,6 +704,14 @@ Outbound: %4</source>
         <translation>任务栏中跟随状态图标</translation>
     </message>
     <message>
+        <source>Use a menu bar icon that follows light and dark mode.</source>
+        <translation>使用随浅色和深色模式变化的菜单栏图标。</translation>
+    </message>
+    <message>
+        <source>Monochrome tray icon</source>
+        <translation>单色托盘图标</translation>
+    </message>
+    <message>
         <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
         <translation>为启动、测试和排序显示动画。系统减弱动态效果时关闭。</translation>
     </message>

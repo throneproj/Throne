@@ -124,6 +124,7 @@ namespace Configs::SettingsSchema {
                 {"allow_beta_update", &SettingsValues::allow_beta_update},
                 {"use_custom_icons", &SettingsValues::use_custom_icons, Portable, UiTrayIcon},
                 {"follow_status_in_taskbar", &SettingsValues::follow_status_in_taskbar, Portable, UiTrayIcon},
+                {"monochrome_tray_icon", &SettingsValues::monochrome_tray_icon, Host, UiTrayIcon},
                 {"skip_delete_confirmation", &SettingsValues::skip_delete_confirmation},
                 {"show_config_security", &SettingsValues::show_config_security, Portable, UiProfileList},
                 {"ui_animations", &SettingsValues::ui_animations, Host, UiProfileLook},

@@ -826,6 +826,14 @@ Outbound: %4</translation>
         <translation>Показывать иконку статуса на панели задач</translation>
     </message>
     <message>
+        <source>Use a menu bar icon that follows light and dark mode.</source>
+        <translation>Использовать иконку в строке меню, подстраивающуюся под светлый и тёмный режим.</translation>
+    </message>
+    <message>
+        <source>Monochrome tray icon</source>
+        <translation>Монохромная иконка в трее</translation>
+    </message>
+    <message>
         <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
         <translation>Анимировать запуск, тесты и сортировку. Отключено, если в системе включено уменьшение движения.</translation>
     </message>

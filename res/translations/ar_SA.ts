@@ -689,6 +689,14 @@ Outbound: %4</source>
         <translation>اتباع أيقونة الحالة في شريط المهام</translation>
     </message>
     <message>
+        <source>Use a menu bar icon that follows light and dark mode.</source>
+        <translation>استخدام أيقونة لشريط القائمة تتبع الوضعين الفاتح والداكن.</translation>
+    </message>
+    <message>
+        <source>Monochrome tray icon</source>
+        <translation>أيقونة أحادية اللون في علبة النظام</translation>
+    </message>
+    <message>
         <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
         <translation>رسوم متحركة عند البدء والاختبارات والفرز. تتوقف عند تفعيل تقليل الحركة في النظام.</translation>
     </message>

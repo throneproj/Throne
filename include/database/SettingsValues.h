@@ -116,6 +116,11 @@ namespace Configs {
         bool allow_beta_update = false;
         bool use_custom_icons = false;
         bool follow_status_in_taskbar = true;
+#ifdef Q_OS_MACOS
+        bool monochrome_tray_icon = true;
+#else
+        bool monochrome_tray_icon = false;
+#endif
         bool skip_delete_confirmation = false;
         bool show_config_security = false;
         bool ui_animations = true;
