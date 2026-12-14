@@ -20,6 +20,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 namespace {
@@ -39,6 +40,10 @@ namespace {
     constexpr int kHoverOutMs = 130;
     constexpr int kSpinnerTurnMs = 900;
     constexpr int kFlashMs = 700;
+    constexpr int kLocateRiseMs = 120;
+    constexpr int kLocateHoldMs = 280;
+    constexpr int kLocateFallMs = 700;
+    constexpr int kLocateMs = kLocateRiseMs + kLocateHoldMs + kLocateFallMs;
     constexpr int kProgressInMs = 160;
     constexpr int kProgressMoveMs = 240;
     constexpr int kProgressOutMs = 250;
@@ -201,6 +206,7 @@ void ProfilesTableMotion::snap() {
     cancelGlide();
     m_looks.clear();
     m_flashes.clear();
+    m_locateId = -1;
     m_bandGliding = false;
     m_selGliding = false;
     m_hover.clear();
@@ -259,7 +265,7 @@ void ProfilesTableMotion::ensureClock() {
     if (canRun()) {
         const qint64 t = now();
         const auto running = [t](const Anim &a) { return a.runningAt(t); };
-        const bool fast = m_bandGliding || m_selGliding || m_glideState == GlideState::Running
+        const bool fast = m_bandGliding || m_selGliding || m_glideState == GlideState::Running || m_locateId >= 0
                           || (m_bandId >= 0 && m_bandOpacity.runningAt(t))
                           || std::any_of(m_looks.cbegin(), m_looks.cend(), running)
                           || std::any_of(m_hover.cbegin(), m_hover.cend(), running);
@@ -373,6 +379,17 @@ void ProfilesTableMotion::tick() {
         if (m_connectingShown) addProfile(m_connectingId, false, true);
     }
 
+    if (m_locateId >= 0) {
+        // The row may have scrolled or moved since the last frame: clear where it was drawn, draw where it is.
+        cells += m_locatePainted;
+        m_locatePainted = rowSpanRect(proxyRowOf(m_locateId));
+        cells += m_locatePainted;
+        if (t - m_locateStart >= kLocateMs) {
+            m_locateId = -1;
+            m_locatePainted = {};
+        }
+    }
+
     if (m_progressLine && m_progressLine->isVisible()) {
         const bool fading = m_progressOpacity.changedBetween(since, t);
         if (fading || m_progress.changedBetween(since, t)) repaintProgress(t, fading);
@@ -437,6 +454,20 @@ QRect ProfilesTableMotion::spanRect(qreal from, qreal to) const {
 
 QRect ProfilesTableMotion::cellRect(int row, int column) const {
     return {m_view->columnViewportPosition(column), m_view->rowViewportPosition(row), m_view->columnWidth(column), m_view->rowHeight(row)};
+}
+
+QRect ProfilesTableMotion::rowSpanRect(int row) const {
+    if (row < 0) return {};
+    const QHeaderView *header = m_view->horizontalHeader();
+    int left = INT_MAX, right = INT_MIN;
+    for (int column = 0; column < header->count(); ++column) {
+        if (header->isSectionHidden(column)) continue;
+        const int x = m_view->columnViewportPosition(column);
+        left = std::min(left, x);
+        right = std::max(right, x + m_view->columnWidth(column));
+    }
+    if (left >= right) return {};
+    return QRect(left, m_view->rowViewportPosition(row), right - left, m_view->rowHeight(row)) & m_view->viewport()->rect();
 }
 
 QRect ProfilesTableMotion::spinnerRect(int row) const {
@@ -887,6 +918,34 @@ void ProfilesTableMotion::repaintProgress(qint64 t, bool whole) {
     m_progressPaintedWidth = width;
 }
 
+// ---- locate
+
+void ProfilesTableMotion::locate(int profileId) {
+    if (m_locateId >= 0) m_view->viewport()->update(m_locatePainted);
+    m_locateId = -1;
+    m_locatePainted = {};
+    const int row = proxyRowOf(profileId);
+    if (row < 0 || !canAnimate()) return;
+    m_locateId = profileId;
+    m_locateStart = now();
+    m_locatePainted = rowSpanRect(row);
+    m_view->viewport()->update(m_locatePainted);
+    ensureClock();
+}
+
+qreal ProfilesTableMotion::locateLevel(qint64 t) const {
+    const qint64 elapsed = t - m_locateStart;
+    if (m_locateId < 0 || elapsed < 0 || elapsed >= kLocateMs) return 0;
+    if (elapsed < kLocateRiseMs) {
+        const qreal u = 1 - qreal(elapsed) / kLocateRiseMs;
+        return 1 - u * u * u;
+    }
+    const qint64 falling = elapsed - kLocateRiseMs - kLocateHoldMs;
+    if (falling <= 0) return 1;
+    const qreal u = qreal(falling) / kLocateFallMs;
+    return 1 - u * u * (3 - 2 * u);
+}
+
 // ---- painting
 
 void ProfilesTableMotion::paintBands(QPainter *painter, const QStyleOptionViewItem &option, int row) const {
@@ -937,6 +996,22 @@ void ProfilesTableMotion::paintRail(QPainter *painter, const QRect &section) con
     painter->setPen(Qt::NoPen);
     painter->setBrush(withAlpha(themeManager()->tokens.accent, opacity));
     painter->drawRoundedRect(rail, 1.5, 1.5);
+    painter->restore();
+}
+
+void ProfilesTableMotion::paintLocate(QPainter *painter) const {
+    const qreal level = locateLevel(frameTime());
+    if (level <= 0) return;
+    const QRect row = rowSpanRect(proxyRowOf(m_locateId));
+    if (row.isEmpty()) return;
+    const ThemeTokens &tokens = themeManager()->tokens;
+    // A stylesheet theme's accent can be the grey of its own selection fill.
+    const QColor tint = tokens.runningMark.isValid() ? tokens.runningMark : tokens.accent;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(QPen(withAlpha(tint, 0.85 * level), 1));
+    painter->setBrush(withAlpha(tint, (isDark(m_view->palette()) ? 0.22 : 0.16) * level));
+    painter->drawRoundedRect(QRectF(row).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
     painter->restore();
 }
 

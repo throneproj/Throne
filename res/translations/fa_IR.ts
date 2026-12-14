@@ -4317,6 +4317,10 @@ Error: %1</source>
         <translation>رفتن به گروه</translation>
     </message>
     <message>
+        <source>Go to running profile</source>
+        <translation>رفتن به نمایهٔ در حال اجرا</translation>
+    </message>
+    <message>
         <source>All groups</source>
         <translation>همه گروه‌ها</translation>
     </message>
@@ -7299,6 +7303,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Unknown</source>
         <translation>نامشخص</translation>
+    </message>
+    <message>
+        <source>Show in the profile list</source>
+        <translation>نمایش در فهرست نمایه‌ها</translation>
     </message>
 </context>
 <context>

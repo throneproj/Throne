@@ -8861,6 +8861,10 @@ Close without saving?</source>
         <translation>转到分组</translation>
     </message>
     <message>
+        <source>Go to running profile</source>
+        <translation>转到正在运行的配置档</translation>
+    </message>
+    <message>
         <source>All groups</source>
         <translation>所有分组</translation>
     </message>
@@ -12952,6 +12956,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Checked %1 ago</source>
         <translation>%1 前被检查过</translation>
+    </message>
+    <message>
+        <source>Show in the profile list</source>
+        <translation>在配置档列表中显示</translation>
     </message>
 </context>
 <context>

@@ -8899,6 +8899,10 @@ Close without saving?</source>
         <translation>Перейти к группе</translation>
     </message>
     <message>
+        <source>Go to running profile</source>
+        <translation>Перейти к запущенному профилю</translation>
+    </message>
+    <message>
         <source>All groups</source>
         <translation>Все группы</translation>
     </message>
@@ -13014,6 +13018,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Checked %1 ago</source>
         <translation>Проверено %1 назад</translation>
+    </message>
+    <message>
+        <source>Show in the profile list</source>
+        <translation>Показать в списке профилей</translation>
     </message>
 </context>
 <context>

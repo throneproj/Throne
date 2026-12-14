@@ -299,6 +299,7 @@ private:
     QToolButton *connectionExpandButton = nullptr;
     QToolButton *connectionCloseAllButton = nullptr;
     QToolButton *groupListButton = nullptr;
+    QToolButton *profileFilterButton = nullptr;
     QIcon connectionCloseIcon;
     QIcon connectionExpandIcon;
     QIcon connectionCollapseIcon;
@@ -427,6 +428,8 @@ private:
     void selectProfileRows(const QList<int> &rows);
 
     void focusProfilesTable(bool selectFirst);
+
+    void show_running_profile();
 
     void clearUnavailableProfiles(bool confirm = true, QList<int> profileIDs = {});
 

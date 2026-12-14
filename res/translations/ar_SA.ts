@@ -8695,6 +8695,10 @@ Close without saving?</source>
         <translation>الانتقال إلى مجموعة</translation>
     </message>
     <message>
+        <source>Go to running profile</source>
+        <translation>الانتقال إلى ملف التعريف قيد التشغيل</translation>
+    </message>
+    <message>
         <source>All groups</source>
         <translation>كل المجموعات</translation>
     </message>
@@ -12734,6 +12738,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Checked %1 ago</source>
         <translation>تم الفحص منذ %1</translation>
+    </message>
+    <message>
+        <source>Show in the profile list</source>
+        <translation>عرض في قائمة ملفات التعريف</translation>
     </message>
 </context>
 <context>

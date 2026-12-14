@@ -47,6 +47,11 @@ public:
     void testsApplied(const QList<int> &profileIds);
     void endTests();
 
+    // A short accent pulse over the row, painted over its content so it shows through any selection.
+    void locate(int profileId);
+    bool locating() const { return m_locateId >= 0; }
+    void paintLocate(QPainter *painter) const;
+
     void setModels(ProfilesTableModel *model, ProfilesFilterProxyModel *proxy);
     void setRefined(bool refined);
     // Lands every transition and rereads the Animations setting.
@@ -140,6 +145,8 @@ private:
     QRect spanRect(qreal from, qreal to) const;
     QRect cellRect(int row, int column) const;
     QRect spinnerRect(int row) const;
+    QRect rowSpanRect(int row) const;
+    qreal locateLevel(qint64 t) const;
     void dirtySpan(qreal from, qreal to, bool header);
     void dirtyProfile(int profileId, bool cells, bool header);
     void repaintAll();
@@ -231,6 +238,10 @@ private:
     Anim m_progressOpacity;
     qreal m_progressPaintedWidth = 0;
     QPointer<QWidget> m_progressLine;
+
+    int m_locateId = -1;
+    qint64 m_locateStart = 0;
+    QRect m_locatePainted;
 
     GlideState m_glideState = GlideState::Idle;
     bool m_inReorder = false;

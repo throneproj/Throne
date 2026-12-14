@@ -21,6 +21,7 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -44,6 +45,7 @@
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/ui/profile/dialog_edit_profile.h"
 #include "include/ui/utils/ProfilesTableModel.h"
+#include "include/ui/utils/ProfilesTableMotion.h"
 #include "include/ui/widget/json/JsonCodeEdit.h"
 
 namespace {
@@ -695,6 +697,36 @@ void MainWindow::focusProfilesTable(bool selectFirst) {
     if (!selectFirst || !profilesFilterModel || profilesFilterModel->rowCount() == 0) return;
     selectProfileRows({0});
     view->scrollToTop();
+}
+
+void MainWindow::show_running_profile() {
+    const auto running = runningSnapshot();
+    if (running == nullptr) return;
+    const auto stored = Configs::dataManager->profilesRepo->GetProfile(running->id);
+    const int gid = stored != nullptr ? stored->gid : running->gid;
+    if (!Configs::dataManager->groupsRepo->GetGroupsTabOrder().contains(gid)) return;
+    if (gid != Configs::dataManager->settingsRepo->current_group) ui->tabWidget->setCurrentIndex(groupId2TabIndex(gid));
+    // show_group() queues its scroll restore; this has to land after it.
+    QTimer::singleShot(0, this, [this, id = running->id] {
+        if (!profilesTableModel || !profilesFilterModel) return;
+        const int source = profilesTableModel->indexOfProfile(id);
+        if (source < 0) return;
+        if (profilesFilterModel->toProxyRow(source) < 0 && profileFilterButton != nullptr && profileFilterButton->isChecked()) {
+            profileFilterButton->setChecked(false);
+            m_filterRefreshDebounce->stop();
+            applyProfileFilters();
+        }
+        const int row = profilesFilterModel->toProxyRow(source);
+        if (row < 0) return;
+        auto *view = ui->profilesTableView;
+        selectProfileRows({row});
+        const int top = view->rowViewportPosition(row);
+        if (top < 0 || top + view->rowHeight(row) > view->viewport()->height()) {
+            view->scrollTo(profilesFilterModel->index(row, 0), QAbstractItemView::PositionAtCenter);
+        }
+        view->setFocus();
+        view->motion()->locate(id);
+    });
 }
 
 void MainWindow::clearUnavailableProfiles(bool confirm, QList<int> profileIDs) {

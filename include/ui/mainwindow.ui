@@ -885,6 +885,7 @@ QToolButton::menu-indicator {
     <addaction name="actionUpdate_All_Subscriptions"/>
     <addaction name="separator"/>
     <addaction name="actionGo_to_Group"/>
+    <addaction name="actionGo_to_Running_Profile"/>
     <addaction name="menu_manage_groups"/>
     <addaction name="separator"/>
    </widget>
@@ -1277,6 +1278,11 @@ QToolButton::menu-indicator {
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+G</string>
+   </property>
+  </action>
+  <action name="actionGo_to_Running_Profile">
+   <property name="text">
+    <string>Go to running profile</string>
    </property>
   </action>
   <action name="actionUpdate_All_Subscriptions">

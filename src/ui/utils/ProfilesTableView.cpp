@@ -326,6 +326,10 @@ void ProfilesTableView::paintEvent(QPaintEvent *event) {
     timer.start();
     QTableView::paintEvent(event);
     if (m_motion) m_motion->notePaint(event->region(), timer.nsecsElapsed());
+    if (m_motion && m_motion->locating()) {
+        QPainter painter(viewport());
+        m_motion->paintLocate(&painter);
+    }
 }
 
 int ProfilesTableView::firstVisibleRow() {

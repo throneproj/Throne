@@ -433,6 +433,7 @@ void MainWindow::refresh_action_states() {
     const bool running = runningSnapshot() != nullptr;
     ui->actionSpeedtest_Current->setEnabled(running);
     ui->actionUpdate_Rule_Sets->setEnabled(running);
+    ui->actionGo_to_Running_Profile->setEnabled(running);
 }
 
 void MainWindow::set_traffic_lines(const QList<Stats::TrafficLine> &lines) {

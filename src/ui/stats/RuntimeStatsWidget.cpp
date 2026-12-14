@@ -28,6 +28,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QMouseEvent>
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QPointer>
@@ -134,6 +135,8 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     ui->vOutIp->setTextFormat(Qt::PlainText);
     ui->vCountry->setTextFormat(Qt::PlainText);
     ui->vRoute->setTextFormat(Qt::PlainText);
+    ui->vCfgName->setTextFormat(Qt::PlainText);
+    ui->vCfgName->installEventFilter(this);
     // Rich text built by ServiceCheckHtml::ipKind, which escapes everything it did not write itself.
     ui->vServices->setTextFormat(Qt::RichText);
     ui->vServices->setWordWrap(true);
@@ -192,6 +195,25 @@ void RuntimeStatsWidget::hideEvent(QHideEvent *event) {
     timer_->stop();
     // Nothing refreshes it while the panel is away, and it would sit there showing a frozen endpoint.
     if (details_) details_->close();
+}
+
+bool RuntimeStatsWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == ui->vCfgName) {
+        const auto type = event->type();
+        if (type == QEvent::Enter || type == QEvent::Leave) {
+            QFont font = ui->vCfgName->font();
+            font.setUnderline(type == QEvent::Enter && !runningConfigName().isEmpty());
+            ui->vCfgName->setFont(font);
+        } else if (type == QEvent::MouseButtonRelease) {
+            const auto *mouse = static_cast<QMouseEvent *>(event);
+            if (mouse->button() == Qt::LeftButton && ui->vCfgName->rect().contains(mouse->position().toPoint())
+                && !runningConfigName().isEmpty()) {
+                emit runningProfileRequested();
+                return true;
+            }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void RuntimeStatsWidget::refreshServices() {
@@ -304,6 +326,17 @@ void RuntimeStatsWidget::refreshLive() {
 
     const QString cfgName = runningConfigName();
     const qint64 nowSecs = QDateTime::currentSecsSinceEpoch();
+    if (const bool linked = !cfgName.isEmpty(); linked != (ui->vCfgName->cursor().shape() == Qt::PointingHandCursor)) {
+        if (linked) {
+            ui->vCfgName->setCursor(Qt::PointingHandCursor);
+        } else {
+            ui->vCfgName->unsetCursor();
+            QFont font = ui->vCfgName->font();
+            font.setUnderline(false);
+            ui->vCfgName->setFont(font);
+        }
+        ui->vCfgName->setToolTip(linked ? tr("Show in the profile list") : QString());
+    }
     if (cfgName.isEmpty()) {
         ui->vCfgName->setText(tr("No active config"));
         ui->vRoute->setText(QStringLiteral("—"));

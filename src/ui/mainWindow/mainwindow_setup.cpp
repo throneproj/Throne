@@ -298,6 +298,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     // Carries profile names and the exit lookup service's answer; as AutoText a tag on the first line renders it all as HTML.
     ui->label_running->setTextFormat(Qt::PlainText);
     ui->label_running->installEventFilter(this);
+    ui->label_running->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->label_running, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        if (runningSnapshot() == nullptr) return;
+        QMenu menu(this);
+        menu.addAction(ui->actionGo_to_Running_Profile);
+        menu.exec(ui->label_running->mapToGlobal(pos));
+    });
+    connect(ui->actionGo_to_Running_Profile, &QAction::triggered, this, [this] { show_running_profile(); });
     ui->label_inbound->installEventFilter(this);
     ui->splitter->installEventFilter(this);
     // Never from a mouse-press filter: off Windows Qt synthesizes the context-menu event after the press (#1642).
@@ -316,6 +324,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(btnFilter, &QToolButton::toggled, static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::setFiltersVisible);
     connect(static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::closeRequested,
             btnFilter, [btnFilter] { btnFilter->setChecked(false); });
+    profileFilterButton = btnFilter;
     groupListButton = new QToolButton(this);
     groupListButton->setIcon(ThemedIcon(QStringLiteral("folders")));
     groupListButton->setContextMenuPolicy(Qt::PreventContextMenu);
@@ -429,6 +438,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     setupTrafficGraph();
 
     runtimeStatsWidget = new RuntimeStatsWidget(this);
+    connect(runtimeStatsWidget, &RuntimeStatsWidget::runningProfileRequested, this, [this] { show_running_profile(); });
     auto* runtimeScroll = new QScrollArea(this);
     runtimeScroll->setFrameShape(QFrame::NoFrame);
     runtimeScroll->setWidgetResizable(true);
