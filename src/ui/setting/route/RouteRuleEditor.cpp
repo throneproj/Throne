@@ -6,7 +6,6 @@
 #include "include/ui/setting/route/RouteEditorCommon.h"
 #include "include/ui/setting/route/RouteEditorWidgets.h"
 #include "include/ui/setting/route/RouteThenPicker.h"
-#include "include/ui/utils/Accessibility.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
 
 #include <srslist.h>
@@ -408,7 +407,6 @@ RouteRuleEditor::RouteRuleEditor(QWidget* parent) : QWidget(parent) {
         }
     }
     addConditionButton->setMenu(conditionMenu);
-    Accessibility::MakeMenuButtonAccessible(addConditionButton, tr("Add condition"));
     tree->setTail(addConditionButton);
     tree->setLinesShown(false);
     layout->addWidget(tree);

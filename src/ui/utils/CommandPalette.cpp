@@ -1,8 +1,8 @@
 #include "include/ui/utils/CommandPalette.h"
-#include "include/ui/utils/Accessibility.hpp"
 
 #include <algorithm>
 
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
@@ -19,6 +19,17 @@
 #include <QVBoxLayout>
 
 namespace {
+    // The list never takes focus, so screen readers only hear the moving selection through a synthetic focus event.
+    void announceRow(QAbstractItemView *view, int row) {
+        if (row < 0 || !QAccessible::isActive()) return;
+        QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(view);
+        if (!iface || row >= iface->childCount()) return;
+        if (QAccessibleInterface *child = iface->child(row)) {
+            QAccessibleEvent event(child, QAccessible::Focus);
+            QAccessible::updateAccessibility(&event);
+        }
+    }
+
     enum Role {
         PathRole = Qt::UserRole + 1,
         ShortcutRole,
@@ -224,7 +235,7 @@ CommandPalette::CommandPalette(QWidget *parent, QList<QPair<QString, QMenu *>> m
     list->setModel(&model);
     list->setItemDelegate(new PaletteDelegate(list));
     list->setFocusPolicy(Qt::NoFocus);
-    Accessibility::SetWidgetInfo(list, tr("Commands and settings"));
+    list->setAccessibleName(tr("Commands and settings"));
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -613,7 +624,7 @@ void CommandPalette::moveSelection(int delta) {
     // Keep a section header in view when stepping up to its first entry.
     if (step < 0 && target > 0 && !model.item(target - 1)->isSelectable()) list->scrollTo(model.index(target - 1, 0));
     list->scrollTo(model.index(target, 0));
-    if (isVisible()) Accessibility::AnnounceCurrentRow(list, target);
+    if (isVisible()) announceRow(list, target);
 }
 
 void CommandPalette::activate(const QModelIndex &index) {

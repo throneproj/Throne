@@ -3,7 +3,6 @@
 #include <QConicalGradient>
 #include <QContextMenuEvent>
 #include <QEvent>
-#include <QKeyEvent>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
@@ -17,7 +16,7 @@
 #include "include/ui/utils/MotionPrefs.h"
 
 StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
-    setFocusPolicy(Qt::StrongFocus);
+    setFocusPolicy(Qt::TabFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_ringColor = idleRingColor();
 
@@ -71,26 +70,11 @@ void StartStopButton::updateToolTip() {
     QString accessible;
     QString tip;
     switch (m_state) {
-        case State::Disabled:
-            accessible = tr("Start (select a profile to start)");
-            tip = tr("Select a profile to start");
-            break;
-        case State::Idle:
-            accessible = tr("Start");
-            tip = tr("Start");
-            break;
-        case State::Connecting:
-            accessible = tr("Connecting");
-            tip = tr("Connecting… click to stop");
-            break;
-        case State::Running:
-            accessible = tr("Stop");
-            tip = tr("Stop");
-            break;
-        case State::Disconnecting:
-            accessible = tr("Stopping");
-            tip = tr("Stopping…");
-            break;
+        case State::Disabled: accessible = tr("Start"); tip = tr("Select a profile to start"); break;
+        case State::Idle: accessible = tip = tr("Start"); break;
+        case State::Connecting: accessible = tr("Connecting"); tip = tr("Connecting… click to stop"); break;
+        case State::Running: accessible = tip = tr("Stop"); break;
+        case State::Disconnecting: accessible = tr("Stopping"); tip = tr("Stopping…"); break;
     }
     switch (m_lock) {
         case Lock::Hidden: break;
@@ -173,15 +157,6 @@ void StartStopButton::hideEvent(QHideEvent *e) {
     m_shown = false;
     setLoopRunning(m_spinAnim, false);
     QToolButton::hideEvent(e);
-}
-
-void StartStopButton::keyPressEvent(QKeyEvent *e) {
-    if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && isEnabled()) {
-        click();
-        e->accept();
-        return;
-    }
-    QToolButton::keyPressEvent(e);
 }
 
 bool StartStopButton::event(QEvent *e) {

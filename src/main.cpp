@@ -7,15 +7,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QGuiApplication>
 #include <QUrl>
 #include <QTranslator>
 #include <QMessageBox>
 #include <QLocalSocket>
 #include <QLocalServer>
-#include <QPointer>
 #include <QThread>
-#include <QTimer>
 #include <QDateTime>
 #include <3rdparty/WinCommander.hpp>
 
@@ -23,7 +20,6 @@
 #include "include/global/Configs.hpp"
 #include "include/global/Logger.hpp"
 #include "include/global/Notice.hpp"
-#include "include/global/Utils.hpp"
 
 #include "include/engine/EngineHost.h"
 #include "include/engine/app/Bootstrap.h"
@@ -107,10 +103,6 @@ int main(int argc, char* argv[]) {
 #endif
 #ifdef Q_OS_LINUX
     enable_core_dumps();
-    // Prefer XCB (X11/XWayland) so popup keyboard grabs and AT-SPI2 menu navigation work reliably with Orca.
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("DISPLAY")) {
-        qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("xcb"));
-    }
 #endif
 
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
@@ -119,9 +111,6 @@ int main(int argc, char* argv[]) {
 
     SetNoticeSink([](const Notice &n) { ShowPassiveWarning(n.title, n.text); });
     Engine::Bootstrap::SetSoftwareNames();
-#ifdef Q_OS_LINUX
-    QGuiApplication::setDesktopFileName(QStringLiteral("Throne"));
-#endif
 
     GuiStartup::InstallMacOpenEventFilter(a);
     GuiStartup::LoadEmojiFont();
@@ -231,17 +220,5 @@ int main(int argc, char* argv[]) {
     // Only right before exec(): a nested loop ahead of it would consume the signal while quit() is still a no-op.
     Engine::Bootstrap::ArmTerminationHandlers([] { signal_handler(0); });
 #endif
-    if (!Configs::dataManager->settingsRepo->flag_tray) {
-        QPointer<MainWindow> windowGuard(window);
-        QTimer::singleShot(0, window, [windowGuard] {
-            if (!windowGuard || Configs::dataManager->settingsRepo->flag_tray) return;
-            ActivateWindow(windowGuard);
-            if (QWidget *profilesView = windowGuard->findChild<QWidget *>(QStringLiteral("profilesTableView"))) {
-                if (!windowGuard->focusWidget() || windowGuard->focusWidget() == windowGuard) {
-                    profilesView->setFocus(Qt::ActiveWindowFocusReason);
-                }
-            }
-        });
-    }
     return QApplication::exec();
 }

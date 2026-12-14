@@ -331,7 +331,7 @@ void MainWindow::setupConnectionFilter()
     connectionCloseAllButton = new QToolButton(this);
     connectionCloseAllButton->setIcon(connectionCloseIcon);
     connectionCloseAllButton->setToolTip(tr("Close every connection listed below"));
-    connectionCloseAllButton->setAccessibleName(tr("Close every connection listed below"));
+    connectionCloseAllButton->setAccessibleName(connectionCloseAllButton->toolTip());
     connect(connectionCloseAllButton, &QToolButton::clicked, this, [this] { closeConnections(listedConnectionIds()); });
 
     auto buttonGroup = [this](std::initializer_list<QWidget*> buttons) {
@@ -345,7 +345,7 @@ void MainWindow::setupConnectionFilter()
     auto* graphOptionsButton = new QToolButton(this);
     graphOptionsButton->setIcon(ThemedIcon(QStringLiteral("settings")));
     graphOptionsButton->setToolTip(tr("Graph options"));
-    graphOptionsButton->setAccessibleName(tr("Graph options"));
+    graphOptionsButton->setAccessibleName(graphOptionsButton->toolTip());
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
     auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});

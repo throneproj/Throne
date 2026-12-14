@@ -65,7 +65,6 @@ Icon=/opt/Throne/Throne.png
 Terminal=false
 Type=Application
 Categories=Network;Application;
-StartupNotify=true
 StartupWMClass=Throne
 END
 

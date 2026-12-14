@@ -48,7 +48,7 @@ TrayPopupFrame::TrayPopupFrame(QWidget *parent) : QFrame(parent) {
     auto *closeBtn = new QPushButton(QStringLiteral("✕"), m_card);
     closeBtn->setFixedWidth(28);
     closeBtn->setToolTip(tr("Close"));
-    closeBtn->setAccessibleName(tr("Close"));
+    closeBtn->setAccessibleName(closeBtn->toolTip());
     searchRow->addWidget(m_search, 1);
     searchRow->addWidget(closeBtn);
     m_cardLayout->addLayout(searchRow);

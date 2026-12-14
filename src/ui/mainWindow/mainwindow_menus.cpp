@@ -21,7 +21,6 @@
 #include "include/global/Utils.hpp"
 #include "include/ui/group/dialog_edit_group.h"
 #include "include/ui/setting/dialog_rule_tester.h"
-#include "include/ui/utils/Accessibility.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
 
 namespace {
@@ -71,11 +70,7 @@ void MainWindow::showProfilesContextMenu(const QPoint &pos) {
     const QPoint globalPos = view->viewport()->mapToGlobal(pos);
     const QModelIndex index = view->indexAt(pos);
     if (!index.isValid()) {
-        if (!profilesSpaceContextMenu) {
-            profilesSpaceContextMenu = Accessibility::CreateMirroredMenu(ui->menu_profiles_space, view);
-            Accessibility::SetWidgetInfo(profilesSpaceContextMenu, tr("Profiles Menu"));
-        }
-        Accessibility::ExecAccessibleMenu(profilesSpaceContextMenu, globalPos);
+        ui->menu_profiles_space->popup(globalPos);
         return;
     }
 
@@ -118,11 +113,7 @@ void MainWindow::showProfilesContextMenu(const QPoint &pos) {
         }
     });
 
-    if (!profilesContextMenu) {
-        profilesContextMenu = Accessibility::CreateMirroredMenu(ui->menu_server, view);
-        Accessibility::SetWidgetInfo(profilesContextMenu, tr("Profile Actions"));
-    }
-    Accessibility::ExecAccessibleMenu(profilesContextMenu, globalPos);
+    ui->menu_server->popup(globalPos);
 }
 
 void MainWindow::on_menu_server_aboutToHide() {
@@ -262,7 +253,6 @@ void MainWindow::setupRoutingMenu() {
     routesHeading->setEnabled(false);
     routesHeading->setProperty("menuHeading", true);
     auto *moreRoutesMenu = new QMenu(tr("More"), menu);
-    moreRoutesMenu->setProperty("_throneRoutingMenu", true);
     moreRoutesMenu->installEventFilter(this);
 
     menu->addAction(ui->menu_routing_settings);

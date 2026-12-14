@@ -35,6 +35,10 @@
         <source> (off)</source>
         <translation> (关)</translation>
     </message>
+    <message>
+        <source>Commands and settings</source>
+        <translation>命令和设置</translation>
+    </message>
 </context>
 <context>
     <name>ConnectionsFilterHeader</name>
@@ -49,6 +53,22 @@
     <message>
         <source>Filter...</source>
         <translation>筛选...</translation>
+    </message>
+    <message>
+        <source>Filter by process or destination</source>
+        <translation>按进程或目标筛选</translation>
+    </message>
+    <message>
+        <source>Filter by source</source>
+        <translation>按来源筛选</translation>
+    </message>
+    <message>
+        <source>Filter by protocol</source>
+        <translation>按协议筛选</translation>
+    </message>
+    <message>
+        <source>Filter by outbound</source>
+        <translation>按出站筛选</translation>
     </message>
 </context>
 <context>
@@ -3358,6 +3378,10 @@ Included: %2</source>
         <source>Update all subscriptions?</source>
         <translation>更新所有订阅吗？</translation>
     </message>
+    <message>
+        <source>Groups</source>
+        <translation>分组</translation>
+    </message>
 </context>
 <context>
     <name>DialogManageRoutes</name>
@@ -4231,6 +4255,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
 %2</source>
         <translation>已导出 OTP 条目: %1
 %2</translation>
+    </message>
+    <message>
+        <source>OTP accounts</source>
+        <translation>OTP 账户</translation>
     </message>
 </context>
 <context>
@@ -10292,6 +10320,34 @@ Error: %2</source>
         <source>Traffic resets on %1</source>
         <translation>流量将于 %1 重置</translation>
     </message>
+    <message>
+        <source>Filter connections</source>
+        <translation>筛选连接</translation>
+    </message>
+    <message>
+        <source>Jump to latest logs</source>
+        <translation>跳转到最新日志</translation>
+    </message>
+    <message>
+        <source>Filter profiles</source>
+        <translation>筛选配置档</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <source>Profile Groups</source>
+        <translation>配置档分组</translation>
+    </message>
+    <message>
+        <source>Status and Logs</source>
+        <translation>状态和日志</translation>
+    </message>
+    <message>
+        <source>Search logs</source>
+        <translation>搜索日志</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -10396,6 +10452,22 @@ Error: %2</source>
     <message>
         <source>Enable Filter</source>
         <translation>启用筛选</translation>
+    </message>
+    <message>
+        <source>Filter by type</source>
+        <translation>按类型筛选</translation>
+    </message>
+    <message>
+        <source>Filter by address</source>
+        <translation>按地址筛选</translation>
+    </message>
+    <message>
+        <source>Filter by name</source>
+        <translation>按名称筛选</translation>
+    </message>
+    <message>
+        <source>Filter by test result</source>
+        <translation>按测试结果筛选</translation>
     </message>
 </context>
 <context>
@@ -13421,6 +13493,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Kill switch is not active</source>
         <translation>急停开关未激活</translation>
     </message>
+    <message>
+        <source>Connecting</source>
+        <translation>正在连接</translation>
+    </message>
+    <message>
+        <source>Stopping</source>
+        <translation>正在停止</translation>
+    </message>
 </context>
 <context>
     <name>SubscriptionInfoCard</name>
@@ -13545,6 +13625,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Traffic resets on %1</source>
         <translation>流量将于 %1 重置</translation>
+    </message>
+    <message>
+        <source>Subscription traffic usage</source>
+        <translation>订阅流量使用情况</translation>
     </message>
 </context>
 <context>
@@ -13718,6 +13802,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Copied</source>
         <translation>已复制</translation>
     </message>
+    <message>
+        <source>OTP Codes</source>
+        <translation>OTP 验证码</translation>
+    </message>
+    <message>
+        <source>OTP accounts</source>
+        <translation>OTP 账户</translation>
+    </message>
 </context>
 <context>
     <name>TrayPopupFrame</name>
@@ -13728,6 +13820,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Close</source>
         <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
     </message>
 </context>
 <context>
@@ -13763,6 +13859,30 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Page %1/%2</source>
         <translation>页面 %1/%2</translation>
+    </message>
+    <message>
+        <source>Routing profiles</source>
+        <translation>路由配置档</translation>
+    </message>
+    <message>
+        <source>Servers and groups</source>
+        <translation>服务器和分组</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <source>%1 (group)</source>
+        <translation>%1（分组）</translation>
+    </message>
+    <message>
+        <source>Active: %1</source>
+        <translation>当前：%1</translation>
     </message>
 </context>
 <context>

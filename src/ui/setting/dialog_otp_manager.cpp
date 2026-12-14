@@ -148,14 +148,6 @@ void DialogOtpManager::setupOtpList() {
     connect(pasteShortcut, &QShortcut::activated, this, [this] { importOtpFromClipboard(); });
 
     ui->otp_list->setAccessibleName(tr("OTP accounts"));
-    connect(ui->otp_list, &QListWidget::itemSelectionChanged, this, [this] {
-        for (int row = 0; row < ui->otp_list->count(); ++row) {
-            auto *item = ui->otp_list->item(row);
-            if (auto *widget = qobject_cast<OtpItem *>(ui->otp_list->itemWidget(item))) {
-                widget->setActionsVisible(item->isSelected());
-            }
-        }
-    });
     for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
         auto *sc = new QShortcut(QKeySequence(key), ui->otp_list, nullptr, nullptr, Qt::WidgetShortcut);
         connect(sc, &QShortcut::activated, this, [this] {

@@ -199,9 +199,7 @@ void MainWindow::openTrayOtpCodes() {
 
 void MainWindow::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-        QWidget *focus = QApplication::focusWidget();
-        if (focus == ui->profilesTableView || focus == ui->profilesTableView->viewport()
-            || focus == this || focus == ui->centralwidget) {
+        if (!qobject_cast<QLineEdit *>(QApplication::focusWidget())) {
             profile_start();
             return;
         }
@@ -236,16 +234,13 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
     }
     // QMenu triggers an action on a right-button release too, which would switch to the profile instead of editing it.
     auto *routeMenu = qobject_cast<QMenu *>(obj);
-    const bool isRoutingMenu = routeMenu != nullptr
-        && (routeMenu == ui->menuRouting_Menu || routeMenu->parent() == ui->menuRouting_Menu
-            || routeMenu->property("_throneRoutingMenu").toBool());
+    const bool isRoutingMenu = routeMenu != nullptr && (routeMenu == ui->menuRouting_Menu || routeMenu->parent() == ui->menuRouting_Menu);
     if ((type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease) && isRoutingMenu
         && static_cast<QMouseEvent *>(event)->button() == Qt::RightButton) {
         const QAction *action = routeMenu->actionAt(static_cast<QMouseEvent *>(event)->position().toPoint());
         if (const QVariant routeId = action != nullptr ? action->property("routeProfileId") : QVariant(); routeId.isValid()) {
             if (type == QEvent::MouseButtonRelease) {
                 routeMenu->close();
-                if (auto *parentMenu = qobject_cast<QMenu *>(routeMenu->parentWidget())) parentMenu->close();
                 ui->menuRouting_Menu->close();
                 QTimer::singleShot(0, this, [this, id = routeId.toInt()] { openRouteProfileEditor(id); });
             }
@@ -261,7 +256,6 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
             if (const QAction *action = routeMenu->activeAction()) {
                 if (const QVariant routeId = action->property("routeProfileId"); routeId.isValid()) {
                     routeMenu->close();
-                    if (auto *parentMenu = qobject_cast<QMenu *>(routeMenu->parentWidget())) parentMenu->close();
                     ui->menuRouting_Menu->close();
                     QTimer::singleShot(0, this, [this, id = routeId.toInt()] { openRouteProfileEditor(id); });
                     return true;

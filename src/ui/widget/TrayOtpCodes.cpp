@@ -77,17 +77,7 @@ void TrayOtpCodes::rebuild() {
 
 void TrayOtpCodes::refreshCodes() const {
     for (int row = 0; row < m_list->count(); ++row) {
-        auto *item = m_list->item(row);
-        if (auto *widget = qobject_cast<OtpItem *>(m_list->itemWidget(item))) {
-            widget->Refresh();
-            if (row < shown.size()) {
-                const auto &profile = profiles[shown[row]];
-                const auto code = profile->CurrentCode();
-                item->setData(Qt::AccessibleTextRole,
-                              code.isEmpty() ? profile->DisplayName()
-                                             : QStringLiteral("%1: %2").arg(profile->DisplayName(), code));
-            }
-        }
+        if (auto *widget = qobject_cast<OtpItem *>(m_list->itemWidget(m_list->item(row)))) widget->Refresh();
     }
 }
 

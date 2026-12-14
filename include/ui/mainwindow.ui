@@ -251,7 +251,7 @@ QToolButton::menu-indicator {
       <item>
        <widget class="StartStopButton" name="toolButton_startstop">
         <property name="focusPolicy">
-         <enum>Qt::FocusPolicy::StrongFocus</enum>
+         <enum>Qt::FocusPolicy::TabFocus</enum>
         </property>
         <property name="text">
          <string/>

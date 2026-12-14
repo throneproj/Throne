@@ -29,13 +29,13 @@ namespace {
 TrayProfileSelector::TrayProfileSelector(Mode mode, Callbacks cb, QWidget *parent)
     : TrayPopupFrame(parent), m_mode(mode), m_cb(std::move(cb)) {
     setMinimumWidth(300);
-    setAccessibleName(mode == Routing ? tr("Select Routing") : tr("Select Profile"));
+    setAccessibleName(mode == Routing ? tr("Select routing") : tr("Select profile"));
 
     auto *header = new QHBoxLayout();
     m_backBtn = new QPushButton(QStringLiteral("◀"), m_card);
     m_backBtn->setFixedWidth(28);
     m_backBtn->setToolTip(tr("Back to groups"));
-    m_backBtn->setAccessibleName(tr("Back to groups"));
+    m_backBtn->setAccessibleName(m_backBtn->toolTip());
     m_title = new QLabel(m_card);
     m_title->setStyleSheet(QStringLiteral("font-weight:600; border:none;"));
     header->addWidget(m_backBtn);
@@ -57,14 +57,14 @@ TrayProfileSelector::TrayProfileSelector(Mode mode, Callbacks cb, QWidget *paren
     m_prevBtn = new QPushButton(QStringLiteral("◀"), m_card);
     m_prevBtn->setFixedWidth(36);
     m_prevBtn->setToolTip(tr("Previous page"));
-    m_prevBtn->setAccessibleName(tr("Previous page"));
+    m_prevBtn->setAccessibleName(m_prevBtn->toolTip());
     m_pageLabel = new QLabel(m_card);
     m_pageLabel->setAlignment(Qt::AlignCenter);
     m_pageLabel->setStyleSheet(QStringLiteral("border:none;"));
     m_nextBtn = new QPushButton(QStringLiteral("▶"), m_card);
     m_nextBtn->setFixedWidth(36);
     m_nextBtn->setToolTip(tr("Next page"));
-    m_nextBtn->setAccessibleName(tr("Next page"));
+    m_nextBtn->setAccessibleName(m_nextBtn->toolTip());
     footer->addWidget(m_prevBtn);
     footer->addWidget(m_pageLabel, 1);
     footer->addWidget(m_nextBtn);
@@ -205,8 +205,7 @@ void TrayProfileSelector::rebuild() {
         auto *it = new QListWidgetItem(label, m_list);
         it->setData(RoleKind, e.kind);
         it->setData(RoleId, e.id);
-        QString a11y = e.text;
-        if (e.kind == KindGroup) a11y += tr(" (group)");
+        QString a11y = e.kind == KindGroup ? tr("%1 (group)").arg(e.text) : e.text;
         if (e.current) a11y = tr("Active: %1").arg(a11y);
         it->setData(Qt::AccessibleTextRole, a11y);
         if (!e.enabled) it->setFlags(it->flags() & ~Qt::ItemIsEnabled);

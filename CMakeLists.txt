@@ -316,8 +316,6 @@ set(PROJECT_SOURCES
         src/ui/utils/ValidationForm.cpp
         include/ui/utils/CommandPalette.h
         src/ui/utils/CommandPalette.cpp
-        include/ui/utils/Accessibility.hpp
-        src/ui/utils/Accessibility.cpp
         include/ui/utils/SettingsIndex.h
         src/ui/utils/SettingsIndex.cpp
         include/ui/utils/ThemedIcon.hpp

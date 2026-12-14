@@ -257,8 +257,6 @@ private:
     ProfilesFilterProxyModel *profilesFilterModel = nullptr;
     TrayIcon *tray = nullptr;
     QMenu *trayMenu = nullptr;
-    QMenu *profilesContextMenu = nullptr;
-    QMenu *profilesSpaceContextMenu = nullptr;
     QAction *trayStatusAction = nullptr;
     QAction *trayConnectAction = nullptr;
     QAction *trayProfileAction = nullptr;

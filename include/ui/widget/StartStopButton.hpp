@@ -56,7 +56,6 @@ protected:
     void showEvent(QShowEvent *) override;
     void hideEvent(QHideEvent *) override;
     void changeEvent(QEvent *) override;
-    void keyPressEvent(QKeyEvent *e) override;
     bool event(QEvent *e) override;
 
 private:

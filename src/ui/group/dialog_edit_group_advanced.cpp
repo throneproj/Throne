@@ -6,7 +6,6 @@
 #include "include/database/SettingsRepo.h"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/CountryHelper.hpp"
-#include "include/ui/utils/Accessibility.hpp"
 #include "include/ui/utils/MenuStayOpen.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -140,7 +139,6 @@ void DialogEditGroupAdvanced::loadTypeExclude() {
     auto *menu = new QMenu(ui->type_exclude);
     menu->installEventFilter(new MenuStayOpenFilter(menu));
     ui->type_exclude->setMenu(menu);
-    Accessibility::MakeMenuButtonAccessible(ui->type_exclude, ui->type_exclude_l->text());
     QSet<QString> known;
     for (const auto &protocol : Subscription::FilterProtocols()) {
         known.insert(protocol.id);
