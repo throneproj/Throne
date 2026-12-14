@@ -9,6 +9,8 @@
 
 #include <array>
 
+class QStyleOptionViewItem;
+
 // Semantic text colours for one kind of profile row, each 4.5:1 against that row's background.
 struct RowTextColors {
     QColor success;
@@ -54,6 +56,8 @@ public:
 
     void ApplyTheme(const QString &theme, bool force = false);
     int paneCornerRadius() const { return m_paneCornerRadius; }
+    // Selected table cells wear SoftSelectionFill under the usual Text colour, not Highlight under HighlightedText.
+    bool softTableSelection() const { return m_softTableSelection; }
 
     // QStyle::standardIcon loads from the system on every call: about 9 ms for a message box icon on Windows.
     QIcon standardIcon(QStyle::StandardPixmap pixmap);
@@ -62,6 +66,7 @@ signals:
 
 private:
     int m_paneCornerRadius = 0;
+    bool m_softTableSelection = false;
     QHash<int, QIcon> standardIcons; // the current style's; ApplyTheme() reloads the message box icons
     bool applying = false;
 };
@@ -73,3 +78,6 @@ QColor ContrastSeparated(const QColor &color, const QColor &surface, double rati
 
 // The calm colour the toolbar icons wear: hue at low saturation, kept 3:1 off surface.
 QColor MutedTint(int hue, const QColor &surface);
+
+// A selected table row's band: translucent Highlight, so the row's own fill shows through.
+QColor SoftSelectionFill(const QStyleOptionViewItem &option);

@@ -5,15 +5,13 @@
 #include <QPalette>
 #include <QColor>
 #include <QMap>
+#include <QPainter>
 #include <QProxyStyle>
 #include <QScopedValueRollback>
 #include <QStyleFactory>
 #include <QStyleOptionViewItem>
-#include <QTableView>
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 #include <QStyleHints>
-#endif
+#include <QTableView>
 
 #ifdef Q_OS_MACOS
 #include <QEvent>
@@ -36,13 +34,36 @@ ThemeManager *themeManager() {
 
 extern QString ReadFileText(const QString &path);
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
 namespace {
-    // Qt 6.12.1's windows11 style marks every cell of a selected table row and insets all table text to clear the mark;
+    // windows11 fills each selected cell of a striped table as an accent button, under black text on a dark palette;
+    // a selected row gets one soft band in the view's own text colour instead.
+    // Qt 6.12.1 also marks every cell of a selected row and insets all table text to clear the mark;
     // tables keep the 6.12.0 look, without either (#2184).
     class Windows11TableStyle : public QProxyStyle {
     public:
         using QProxyStyle::QProxyStyle;
 
+        void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const override {
+            const auto *cell = element == CE_ItemViewItem ? qstyleoption_cast<const QStyleOptionViewItem *>(option) : nullptr;
+            if (cell && cell->state & State_Selected && qobject_cast<const QTableView *>(widget) && themeManager()->softTableSelection()) {
+                QStyleOptionViewItem plain(*cell);
+                plain.state &= ~(State_Selected | State_MouseOver);
+                // The row's own fill goes under the band, and the style must not repaint it over the band.
+                QProxyStyle::drawPrimitive(PE_PanelItemViewItem, &plain, painter, widget);
+                painter->fillRect(cell->rect, SoftSelectionFill(*cell));
+                plain.backgroundBrush = Qt::NoBrush;
+                const QPalette::ColorGroup group = !(cell->state & State_Enabled) ? QPalette::Disabled
+                                                   : cell->state & State_Active   ? QPalette::Active
+                                                                                  : QPalette::Inactive;
+                plain.palette.setColor(QPalette::Text, widget->palette().color(group, QPalette::Text));
+                QProxyStyle::drawControl(element, &plain, painter, widget);
+                return;
+            }
+            QProxyStyle::drawControl(element, option, painter, widget);
+        }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 1)
         QRect subElementRect(SubElement element, const QStyleOption *option, const QWidget *widget) const override {
             const bool cellPart = element == SE_ItemViewItemText || element == SE_ItemViewItemDecoration || element == SE_ItemViewItemCheckIndicator;
             // The inset keys on the widget argument, while the cell layout itself reads the option's widget.
@@ -61,8 +82,10 @@ namespace {
             }
             QProxyStyle::drawPrimitive(element, option, painter, widget);
         }
+#endif
     };
 }
+#endif
 
 struct ThemeColors {
     QColor window, windowText;
@@ -235,6 +258,15 @@ QColor ContrastSeparated(const QColor &color, const QColor &surface, double rati
 QColor MutedTint(int hue, const QColor &surface) {
     const QColor muted = QColor::fromHslF(static_cast<float>(qMax(0, hue) % 360) / 360.0f, 0.38f, surface.lightnessF() < 0.5f ? 0.68f : 0.42f);
     return separate(muted, surface, 3.0);
+}
+
+QColor SoftSelectionFill(const QStyleOptionViewItem &option) {
+    const QPalette::ColorGroup group = !(option.state & QStyle::State_Enabled) ? QPalette::Disabled
+                                       : option.state & QStyle::State_Active   ? QPalette::Active
+                                                                               : QPalette::Inactive;
+    QColor fill = option.palette.color(group, QPalette::Highlight);
+    fill.setAlphaF(option.palette.color(QPalette::Base).lightnessF() < 0.5f ? 0.30f : 0.22f);
+    return fill;
 }
 
 static QColor paletteAccent(const QPalette &pal) {
@@ -438,6 +470,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     QString themeSheet;
     bool windows11Tabs = false;
     bool macosPane = false;
+    bool softSelection = false;
 
     if (enteringCustom) {
         // The whole palette goes on first, or a colour role leaks from Qt or the previous theme.
@@ -462,13 +495,19 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         const QString styleName = lowerTheme == "system" ? system_style_name : theme;
         windows11Tabs = styleName.compare(QStringLiteral("windows11"), Qt::CaseInsensitive) == 0;
         if (QStyle *style = QStyleFactory::create(styleName)) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 1)
-            if (windows11Tabs) style = new Windows11TableStyle(style);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+            if (windows11Tabs) {
+                style = new Windows11TableStyle(style);
+                // A high-contrast theme reports no scheme; windows11 keeps its own selection there.
+                softSelection = qApp->styleHints()->colorScheme() != Qt::ColorScheme::Unknown;
+            }
 #endif
             qApp->setStyle(style);
         }
         macosPane = styleName.compare(QStringLiteral("macos"), Qt::CaseInsensitive) == 0;
     }
+
+    m_softTableSelection = softSelection;
 
     // Inner radius of the pane's one-pixel border; square themes must also clear old masks.
     m_paneCornerRadius = macosPane ? 5 : (windows11Tabs || lowerTheme == "qdarkstyle" ? 3 : 0);

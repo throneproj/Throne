@@ -39,6 +39,10 @@ namespace {
         return profilesTableCellStyle(cell)->subElementRect(QStyle::SE_ItemViewItemDecoration, &cell, cell.widget);
     }
 
+    QPalette::ColorRole profilesTableInkRole(const QStyleOptionViewItem &cell) {
+        return cell.state & QStyle::State_Selected && !themeManager()->softTableSelection() ? QPalette::HighlightedText : QPalette::Text;
+    }
+
     // QStyleSheetStyle drops Qt::BackgroundRole once a sheet's ::item rule draws, as the feiyang themes' does.
     class RowBackgroundDelegate : public QStyledItemDelegate {
     public:
@@ -155,7 +159,7 @@ namespace {
                 cell.text.clear();
                 profilesTableCellStyle(view)->drawControl(QStyle::CE_ItemViewItem, &cell, painter, view.widget);
                 // The view's own text colour: initStyleOption put the latency colour into the cell's.
-                const QColor ink = view.palette.color(view.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
+                const QColor ink = view.palette.color(profilesTableInkRole(view));
                 ProfilesTableMotion::paintSpinner(painter, ProfilesTableMotion::spinnerCenter(option.rect, m_motion->refined()),
                                                   m_motion->spinnerAngle(), ProfilesTableMotion::withAlpha(ink, ink.alphaF() * 0.6));
             } else if (const auto items = profilesTableServiceItems(index); !items.isEmpty()) {
@@ -202,11 +206,10 @@ namespace {
             const auto group = !(option.state & QStyle::State_Enabled) ? QPalette::Disabled
                                : option.state & QStyle::State_Active   ? QPalette::Active
                                                                        : QPalette::Inactive;
-            const auto role = option.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text;
             painter->save();
             painter->setClipRect(option.rect, Qt::IntersectClip);
             ServiceIcons::PaintStrip(painter, profilesTableServiceArea(cell), items, kProfilesTableServiceIconSize,
-                                     option.palette.color(group, role));
+                                     option.palette.color(group, profilesTableInkRole(option)));
             painter->restore();
         }
 

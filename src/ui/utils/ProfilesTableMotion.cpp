@@ -910,7 +910,7 @@ void ProfilesTableMotion::paintBands(QPainter *painter, const QStyleOptionViewIt
     const QPalette::ColorGroup group = !(option.state & QStyle::State_Enabled) ? QPalette::Disabled
                                        : option.state & QStyle::State_Active   ? QPalette::Active
                                                                                : QPalette::Inactive;
-    const QColor selection = withAlpha(option.palette.color(group, QPalette::Highlight), dark ? 0.30 : 0.22);
+    const QColor selection = SoftSelectionFill(option);
     if (gliding) {
         fillLine(m_frame.selTop, selection);
     } else if (option.state & QStyle::State_Selected) {
