@@ -1543,6 +1543,14 @@ Included: %2</source>
         <translation>موتور TLS</translation>
     </message>
     <message>
+        <source>Use a menu bar icon that follows light and dark mode.</source>
+        <translation>استفاده از آیکون نوار منو که با حالت روشن و تیره هماهنگ می‌شود.</translation>
+    </message>
+    <message>
+        <source>Monochrome tray icon</source>
+        <translation>آیکون تک‌رنگ در سینی</translation>
+    </message>
+    <message>
         <source>Animate starts, tests and sorting. Off when the system reduces motion.</source>
         <translation>پویانمایی هنگام شروع، تست‌ها و مرتب‌سازی. وقتی کاهش حرکت در سیستم فعال باشد، خاموش است.</translation>
     </message>
