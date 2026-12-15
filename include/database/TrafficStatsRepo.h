@@ -19,9 +19,14 @@ namespace Configs {
     struct AppTrafficRow {
         long long bucket_start = 0;
         QString process_name;
-        long long up = 0;
-        long long down = 0;
+        long long proxy_up = 0;
+        long long proxy_down = 0;
+        long long direct_up = 0;
+        long long direct_down = 0;
     };
+
+    // Rows written before the split carry only their totals, so they count under All alone.
+    enum class AppRoute { All, Proxy, Direct };
 
     struct ConfigUsage {
         int profile_id = 0;
@@ -78,13 +83,14 @@ namespace Configs {
 
         // Reads sum across both tiers over [fromSecs, toSecs).
         QList<ConfigUsage> QueryConfigUsage(long long fromSecs, long long toSecs);
-        QList<AppUsage> QueryAppUsage(long long fromSecs, long long toSecs);
+        QList<AppUsage> QueryAppUsage(long long fromSecs, long long toSecs, AppRoute route = AppRoute::All);
         QList<ConfigMetaRow> GetAllConfigMeta();
         QList<AppMetaRow> GetAllAppMeta();
 
         // Empty buckets are omitted; utcOffsetSecs (east of UTC) shifts the UTC-aligned grouping so bucket_start is the local boundary epoch.
         QList<TrafficSeriesPoint> QueryConfigSeries(long long fromSecs, long long toSecs, long long bucketSecs, long long utcOffsetSecs);
-        QList<TrafficSeriesPoint> QueryAppSeries(long long fromSecs, long long toSecs, long long bucketSecs, long long utcOffsetSecs);
+        QList<TrafficSeriesPoint> QueryAppSeries(long long fromSecs, long long toSecs, long long bucketSecs, long long utcOffsetSecs,
+                                                 AppRoute route = AppRoute::All);
 
         [[nodiscard]] bool Disabled() const { return disabled.load(); }
 
@@ -99,6 +105,7 @@ namespace Configs {
         void createTables();
         // A member, not a file-local helper: the unity build would collide the symbol with another TU's.
         static std::string bucketExpr(long long bucketSecs, long long utcOffsetSecs);
+        static std::string appBytesExpr(AppRoute route);
 
         // Failure handling runs after mu is released, so a notice can never nest an event loop under the lock.
         template<typename F>

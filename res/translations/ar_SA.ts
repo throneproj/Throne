@@ -4794,6 +4794,18 @@ Close without saving?</source>
         <source>%1 exit</source>
         <translation>خروج %1</translation>
     </message>
+    <message>
+        <source>App traffic route</source>
+        <translation>مسار حركة مرور التطبيقات</translation>
+    </message>
+    <message>
+        <source>All traffic</source>
+        <translation>كل حركة المرور</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>وكيل</translation>
+    </message>
 </context>
 <context>
     <name>DialogUpdate</name>

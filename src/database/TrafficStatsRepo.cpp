@@ -5,6 +5,8 @@
 #include <QFile>
 #include <QObject>
 
+#include <set>
+
 namespace Configs {
 
     TrafficStatsRepo::TrafficStatsRepo(Database& database) : db(database) {
@@ -16,6 +18,15 @@ namespace Configs {
         const std::string off = std::to_string(utcOffsetSecs);
         // floor((bucket_start + off) / b) * b - off; the parens around off keep a negative (west-of-UTC) offset valid.
         return "((bucket_start + (" + off + ")) / " + b + ") * " + b + " - (" + off + ")";
+    }
+
+    std::string TrafficStatsRepo::appBytesExpr(AppRoute route) {
+        switch (route) {
+            case AppRoute::Proxy: return "proxy_up AS u, proxy_down AS d";
+            case AppRoute::Direct: return "direct_up AS u, direct_down AS d";
+            case AppRoute::All:
+            default: return "up AS u, down AS d";
+        }
     }
 
     void TrafficStatsRepo::createTables() {
@@ -44,6 +55,10 @@ namespace Configs {
                     process_name TEXT NOT NULL,
                     up           INTEGER NOT NULL DEFAULT 0,
                     down         INTEGER NOT NULL DEFAULT 0,
+                    proxy_up     INTEGER NOT NULL DEFAULT 0,
+                    proxy_down   INTEGER NOT NULL DEFAULT 0,
+                    direct_up    INTEGER NOT NULL DEFAULT 0,
+                    direct_down  INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (bucket_start, process_name)
                 )
             )");
@@ -53,9 +68,25 @@ namespace Configs {
                     process_name TEXT NOT NULL,
                     up           INTEGER NOT NULL DEFAULT 0,
                     down         INTEGER NOT NULL DEFAULT 0,
+                    proxy_up     INTEGER NOT NULL DEFAULT 0,
+                    proxy_down   INTEGER NOT NULL DEFAULT 0,
+                    direct_up    INTEGER NOT NULL DEFAULT 0,
+                    direct_down  INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (bucket_start, process_name)
                 )
             )");
+            for (const std::string table : {"app_traffic_minute", "app_traffic_hour"}) {
+                std::set<std::string> columns;
+                {
+                    auto q = db.queryThrow("PRAGMA table_info(" + table + ")");
+                    while (q->executeStep()) columns.insert(q->getColumn(1).getString());
+                }
+                for (const std::string column : {"proxy_up", "proxy_down", "direct_up", "direct_down"}) {
+                    if (!columns.contains(column)) {
+                        db.execThrow("ALTER TABLE " + table + " ADD COLUMN " + column + " INTEGER NOT NULL DEFAULT 0");
+                    }
+                }
+            }
             db.execThrow(R"(
                 CREATE TABLE IF NOT EXISTS config_meta (
                     profile_id     INTEGER PRIMARY KEY,
@@ -97,11 +128,15 @@ namespace Configs {
         write("UpsertAppMinuteBatch", [&] {
             for (const auto& r : rows) {
                 db.execThrow(
-                    "INSERT INTO app_traffic_minute (bucket_start, process_name, up, down) "
-                    "VALUES (?, ?, ?, ?) "
+                    "INSERT INTO app_traffic_minute "
+                    "(bucket_start, process_name, up, down, proxy_up, proxy_down, direct_up, direct_down) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(bucket_start, process_name) DO UPDATE SET "
-                    "up = up + excluded.up, down = down + excluded.down",
-                    r.bucket_start, r.process_name.toStdString(), r.up, r.down);
+                    "up = up + excluded.up, down = down + excluded.down, "
+                    "proxy_up = proxy_up + excluded.proxy_up, proxy_down = proxy_down + excluded.proxy_down, "
+                    "direct_up = direct_up + excluded.direct_up, direct_down = direct_down + excluded.direct_down",
+                    r.bucket_start, r.process_name.toStdString(), r.proxy_up + r.direct_up, r.proxy_down + r.direct_down,
+                    r.proxy_up, r.proxy_down, r.direct_up, r.direct_down);
             }
         });
     }
@@ -144,12 +179,16 @@ namespace Configs {
                 olderThanSecs);
             db.execThrow("DELETE FROM config_traffic_minute WHERE bucket_start < ?", olderThanSecs);
             db.execThrow(
-                "INSERT INTO app_traffic_hour (bucket_start, process_name, up, down) "
-                "SELECT (bucket_start / 3600) * 3600, process_name, SUM(up), SUM(down) "
+                "INSERT INTO app_traffic_hour "
+                "(bucket_start, process_name, up, down, proxy_up, proxy_down, direct_up, direct_down) "
+                "SELECT (bucket_start / 3600) * 3600, process_name, SUM(up), SUM(down), "
+                "SUM(proxy_up), SUM(proxy_down), SUM(direct_up), SUM(direct_down) "
                 "FROM app_traffic_minute WHERE bucket_start < ? "
                 "GROUP BY (bucket_start / 3600) * 3600, process_name "
                 "ON CONFLICT(bucket_start, process_name) DO UPDATE SET "
-                "up = up + excluded.up, down = down + excluded.down",
+                "up = up + excluded.up, down = down + excluded.down, "
+                "proxy_up = proxy_up + excluded.proxy_up, proxy_down = proxy_down + excluded.proxy_down, "
+                "direct_up = direct_up + excluded.direct_up, direct_down = direct_down + excluded.direct_down",
                 olderThanSecs);
             db.execThrow("DELETE FROM app_traffic_minute WHERE bucket_start < ?", olderThanSecs);
         });
@@ -185,17 +224,18 @@ namespace Configs {
         return out;
     }
 
-    QList<AppUsage> TrafficStatsRepo::QueryAppUsage(long long fromSecs, long long toSecs) {
+    QList<AppUsage> TrafficStatsRepo::QueryAppUsage(long long fromSecs, long long toSecs, AppRoute route) {
         QList<AppUsage> out;
+        const std::string bytes = appBytesExpr(route);
         read("QueryAppUsage", [&] {
             auto q = db.queryThrow(
                 "SELECT process_name, SUM(u), SUM(d) FROM ("
-                "  SELECT process_name, up AS u, down AS d FROM app_traffic_minute "
+                "  SELECT process_name, " + bytes + " FROM app_traffic_minute "
                 "    WHERE bucket_start >= ? AND bucket_start < ? "
                 "  UNION ALL "
-                "  SELECT process_name, up AS u, down AS d FROM app_traffic_hour "
+                "  SELECT process_name, " + bytes + " FROM app_traffic_hour "
                 "    WHERE bucket_start >= ? AND bucket_start < ? "
-                ") GROUP BY process_name",
+                ") GROUP BY process_name HAVING SUM(u) + SUM(d) > 0",
                 fromSecs, toSecs, fromSecs, toSecs);
             while (q->executeStep()) {
                 AppUsage u;
@@ -234,17 +274,19 @@ namespace Configs {
         return out;
     }
 
-    QList<TrafficSeriesPoint> TrafficStatsRepo::QueryAppSeries(long long fromSecs, long long toSecs, long long bucketSecs, long long utcOffsetSecs) {
+    QList<TrafficSeriesPoint> TrafficStatsRepo::QueryAppSeries(long long fromSecs, long long toSecs, long long bucketSecs, long long utcOffsetSecs,
+                                                               AppRoute route) {
         QList<TrafficSeriesPoint> out;
         if (bucketSecs <= 0) return out;
         const std::string bkt = bucketExpr(bucketSecs, utcOffsetSecs);
+        const std::string bytes = appBytesExpr(route);
         read("QueryAppSeries", [&] {
             auto q = db.queryThrow(
                 "SELECT " + bkt + " AS bkt, SUM(u), SUM(d) FROM ("
-                "  SELECT bucket_start, up AS u, down AS d FROM app_traffic_minute "
+                "  SELECT bucket_start, " + bytes + " FROM app_traffic_minute "
                 "    WHERE bucket_start >= ? AND bucket_start < ? "
                 "  UNION ALL "
-                "  SELECT bucket_start, up AS u, down AS d FROM app_traffic_hour "
+                "  SELECT bucket_start, " + bytes + " FROM app_traffic_hour "
                 "    WHERE bucket_start >= ? AND bucket_start < ? "
                 ") GROUP BY bkt ORDER BY bkt",
                 fromSecs, toSecs, fromSecs, toSecs);

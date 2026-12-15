@@ -43,8 +43,9 @@ namespace Stats {
             cfg.append(Configs::ConfigTrafficRow{bucket, it.key(), it.value().up, it.value().down});
         }
         for (auto it = appAccum.constBegin(); it != appAccum.constEnd(); ++it) {
-            if (it.value().up == 0 && it.value().down == 0) continue;
-            app.append(Configs::AppTrafficRow{bucket, it.key(), it.value().up, it.value().down});
+            const auto& [proxy, direct] = it.value();
+            if (proxy.up == 0 && proxy.down == 0 && direct.up == 0 && direct.down == 0) continue;
+            app.append(Configs::AppTrafficRow{bucket, it.key(), proxy.up, proxy.down, direct.up, direct.down});
         }
         configAccum.clear();
         appAccum.clear();
@@ -77,7 +78,7 @@ namespace Stats {
     }
 
     void TrafficStatsManager::AddAppDelta(const QString& processName, const QString& path,
-                                          long long up, long long down) {
+                                          long long up, long long down, bool direct) {
         if (aggregationDisabled()) return;
         if (processName.isEmpty() || (up == 0 && down == 0)) return;
         const long long nowBucket = alignMinute(QDateTime::currentSecsSinceEpoch());
@@ -90,7 +91,8 @@ namespace Stats {
                 drainLocked(currentBucket, cfg, app);
             }
             currentBucket = nowBucket;
-            auto& d = appAccum[processName];
+            auto& accum = appAccum[processName];
+            auto& d = direct ? accum.direct : accum.proxy;
             d.up += up;
             d.down += down;
             if (!path.isEmpty()) {

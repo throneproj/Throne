@@ -4711,6 +4711,18 @@ Close without saving?</source>
         <source>%1 exit</source>
         <translation>%1 出口</translation>
     </message>
+    <message>
+        <source>App traffic route</source>
+        <translation>应用流量路由</translation>
+    </message>
+    <message>
+        <source>All traffic</source>
+        <translation>全部流量</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>代理</translation>
+    </message>
 </context>
 <context>
     <name>DialogUpdate</name>

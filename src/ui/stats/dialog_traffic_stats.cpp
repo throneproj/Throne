@@ -57,9 +57,21 @@ DialogTrafficStats::DialogTrafficStats(QWidget* parent) : QDialog(parent), ui(ne
     for (int c = 1; c <= 3; ++c)
         ui->appTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 
+    appRouteCombo = new QComboBox(ui->tabs);
+    appRouteCombo->setAccessibleName(tr("App traffic route"));
+    appRouteCombo->addItem(tr("All traffic"), static_cast<int>(Configs::AppRoute::All));
+    appRouteCombo->addItem(tr("Proxy"), static_cast<int>(Configs::AppRoute::Proxy));
+    appRouteCombo->addItem(tr("Direct"), static_cast<int>(Configs::AppRoute::Direct));
+    ui->tabs->setCornerWidget(appRouteCombo, Qt::TopRightCorner);
+    appRouteCombo->setVisible(ui->tabs->currentWidget() == ui->appTable);
+
     connect(ui->refreshBtn, &QPushButton::clicked, this, [this] { refresh(); });
     connect(ui->periodCombo, &QComboBox::currentIndexChanged, this, [this](int) { refresh(); });
-    connect(ui->tabs, &QTabWidget::currentChanged, this, [this](int) { refresh(); });
+    connect(appRouteCombo, &QComboBox::currentIndexChanged, this, [this](int) { refresh(); });
+    connect(ui->tabs, &QTabWidget::currentChanged, this, [this](int) {
+        appRouteCombo->setVisible(ui->tabs->currentWidget() == ui->appTable);
+        refresh();
+    });
 
     refresh();
 }
@@ -82,6 +94,10 @@ long long DialogTrafficStats::selectedBucketSecs() const {
     return ui->periodCombo->currentIndex() == 0 ? 3600LL : 86400LL;
 }
 
+Configs::AppRoute DialogTrafficStats::selectedAppRoute() const {
+    return static_cast<Configs::AppRoute>(appRouteCombo->currentData().toInt());
+}
+
 void DialogTrafficStats::refresh() {
     auto* repo = Configs::dataManager ? Configs::dataManager->trafficStatsRepo.get() : nullptr;
     if (!repo) return;
@@ -99,8 +115,8 @@ void DialogTrafficStats::refresh() {
     populateProfileTable(from, now);
     populateAppTable(from, now);
 
-    const bool byApp = ui->tabs->currentIndex() == 1;
-    const auto series = byApp ? repo->QueryAppSeries(from, now, bucket, tzOffset)
+    const bool byApp = ui->tabs->currentWidget() == ui->appTable;
+    const auto series = byApp ? repo->QueryAppSeries(from, now, bucket, tzOffset, selectedAppRoute())
                               : repo->QueryConfigSeries(from, now, bucket, tzOffset);
 
     QHash<long long, Configs::TrafficSeriesPoint> byBucket;
@@ -192,7 +208,7 @@ void DialogTrafficStats::populateProfileTable(long long fromSecs, long long toSe
 
 void DialogTrafficStats::populateAppTable(long long fromSecs, long long toSecs) {
     auto* repo = Configs::dataManager->trafficStatsRepo.get();
-    auto usage = repo->QueryAppUsage(fromSecs, toSecs);
+    auto usage = repo->QueryAppUsage(fromSecs, toSecs, selectedAppRoute());
 
     std::sort(usage.begin(), usage.end(), [](const Configs::AppUsage& a, const Configs::AppUsage& b) {
         return (a.down + a.up) > (b.down + b.up);

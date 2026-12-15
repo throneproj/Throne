@@ -2928,6 +2928,18 @@ Close without saving?</source>
         <source>%1 exit</source>
         <translation>خروجی %1</translation>
     </message>
+    <message>
+        <source>App traffic route</source>
+        <translation>مسیر ترافیک برنامه‌ها</translation>
+    </message>
+    <message>
+        <source>All traffic</source>
+        <translation>همهٔ ترافیک</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>پروکسی</translation>
+    </message>
 </context>
 <context>
     <name>DialogVPNSettings</name>

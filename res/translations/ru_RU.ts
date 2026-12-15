@@ -4789,6 +4789,18 @@ Close without saving?</source>
         <source>%1 exit</source>
         <translation>Выход %1</translation>
     </message>
+    <message>
+        <source>App traffic route</source>
+        <translation>Маршрут трафика приложений</translation>
+    </message>
+    <message>
+        <source>All traffic</source>
+        <translation>Весь трафик</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>Прокси</translation>
+    </message>
 </context>
 <context>
     <name>DialogVPNSettings</name>

@@ -300,7 +300,9 @@ namespace Stats
             if (dUp == 0 && dDown == 0) return;
             QString name = QString::fromStdString(cm.process.value());
             if (name.isEmpty()) name = "Unknown";
-            trafficStatsManager->AddAppDelta(name, QString::fromStdString(cm.process_path.value()), dUp, dDown);
+            const auto& outbound = cm.outbound.value();
+            trafficStatsManager->AddAppDelta(name, QString::fromStdString(cm.process_path.value()), dUp, dDown,
+                                             outbound == "direct" || outbound == "l3-direct");
         };
 
         for (const auto& cm : resp.active)
