@@ -9309,6 +9309,14 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>برای DPI که نشست‌های تازه را قطع می‌کند، مانند شبکه‌های موبایل روسیه.</translation>
     </message>
     <message>
+        <source>Fragment First Packet</source>
+        <translation>تکه‌تکه کردن بستهٔ نخست</translation>
+    </message>
+    <message>
+        <source>Splits each connection&apos;s first packet, for DPI that inspects it.</source>
+        <translation>نخستین بستهٔ هر اتصال را تکه‌تکه می‌کند، برای DPI که آن را بررسی می‌کند.</translation>
+    </message>
+    <message>
         <source>Handshake</source>
         <translation>دست‌دهی</translation>
     </message>

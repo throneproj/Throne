@@ -11,6 +11,12 @@ namespace Configs
     inline const QString mieruHttpNoncePattern =
         QStringLiteral("IlAIAyoYNDc0NTU0MjAyZjIwNDg1NDU0NTAyZjMxKhg1MDRmNTM1NDIwMmYyMDQ4NTQ1NDUwMmYqGDQ4NDU0MTQ0MjAyZjIwNDg1NDU0NTAyZg==");
 
+    // mieru #337 (3.41): splits only each connection's first write, into an 8-16 byte fragment and the rest, 1-10 ms apart.
+    inline const QString mieruFirstPacketFragmentPattern = QStringLiteral("GgwIARAKGAEgCCgQMAI=");
+
+    // The preset's top-level fields replace the pattern's; an empty or unreadable pattern becomes the preset.
+    QString MieruMergeTrafficPattern(const QString &pattern, const QString &preset);
+
     namespace Checks {
         // The core reads each range with Sscanf("%d-%d"), so a single port must be written n-n.
         QString MieruServerPorts(const QString &ports);

@@ -22,9 +22,16 @@ EditMieru::EditMieru(QWidget *parent) : QWidget(parent), ui(new Ui::EditMieru) {
 
     auto *presets = new QMenu(this);
     presets->setToolTipsVisible(true);
-    auto *fixedNonce = presets->addAction(tr("Fixed Nonce (Mobile DPI)"));
-    fixedNonce->setToolTip(tr("For DPI that drops new sessions, as on Russian mobile networks."));
-    connect(fixedNonce, &QAction::triggered, this, [this] { ui->traffic_pattern->setText(Configs::mieruHttpNoncePattern); });
+    // Presets set only their own fields, so they combine with each other and with a pasted pattern.
+    const auto addPreset = [this, presets](const QString &text, const QString &tip, const QString &pattern) {
+        auto *action = presets->addAction(text);
+        action->setToolTip(tip);
+        connect(action, &QAction::triggered, this, [this, pattern] {
+            ui->traffic_pattern->setText(Configs::MieruMergeTrafficPattern(ui->traffic_pattern->text(), pattern));
+        });
+    };
+    addPreset(tr("Fixed Nonce (Mobile DPI)"), tr("For DPI that drops new sessions, as on Russian mobile networks."), Configs::mieruHttpNoncePattern);
+    addPreset(tr("Fragment First Packet"), tr("Splits each connection's first packet, for DPI that inspects it."), Configs::mieruFirstPacketFragmentPattern);
     ui->traffic_pattern_preset->setMenu(presets);
     ui->traffic_pattern_preset->setPopupMode(QToolButton::InstantPopup);
 }

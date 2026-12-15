@@ -6597,6 +6597,14 @@ Close without saving?</source>
         <translation>لأنظمة DPI التي تُسقط الجلسات الجديدة، كما في شبكات الجوال الروسية.</translation>
     </message>
     <message>
+        <source>Fragment First Packet</source>
+        <translation>تجزئة الحزمة الأولى</translation>
+    </message>
+    <message>
+        <source>Splits each connection&apos;s first packet, for DPI that inspects it.</source>
+        <translation>يجزّئ الحزمة الأولى من كل اتصال، لأنظمة DPI التي تفحصها.</translation>
+    </message>
+    <message>
         <source>Handshake</source>
         <translation>المصافحة</translation>
     </message>

@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QJsonArray>
+#include <QSet>
 #include <QUrlQuery>
 #include <include/global/Utils.hpp>
 
@@ -138,6 +139,9 @@ namespace Configs {
             int wire = 0;
             quint64 varint = 0;
             QByteArray bytes;
+            // The field's encoded span, key included, within the message.
+            qsizetype begin = 0;
+            qsizetype end = 0;
         };
 
         bool readProtoVarint(const QByteArray& data, qsizetype& pos, quint64& value) {
@@ -157,6 +161,7 @@ namespace Configs {
             qsizetype pos = 0;
             while (pos < data.size()) {
                 ProtoField field;
+                field.begin = pos;
                 quint64 key = 0;
                 if (!readProtoVarint(data, pos, key)) return false;
                 field.number = key >> 3;
@@ -181,6 +186,7 @@ namespace Configs {
                     }
                     default: return false;
                 }
+                field.end = pos;
                 if (!visit(field)) return false;
             }
             return true;
@@ -289,6 +295,28 @@ namespace Configs {
             mieruImportTuning(bean.multiplexing, bean.handshake_mode, bean.traffic_pattern);
             return true;
         }
+    }
+
+    QString MieruMergeTrafficPattern(const QString &pattern, const QString &preset) {
+        const auto add = QByteArray::fromBase64Encoding(preset.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (!add) return pattern;
+        QSet<quint64> replaced;
+        forEachProtoField(*add, [&replaced](const ProtoField& f) {
+            replaced.insert(f.number);
+            return true;
+        });
+        // Copying the kept fields' encoded spans yields a valid message, and appending the preset sets its fields.
+        QByteArray merged;
+        if (const auto current = QByteArray::fromBase64Encoding(pattern.trimmed().toLatin1(), QByteArray::AbortOnBase64DecodingErrors)) {
+            const QByteArray& data = *current;
+            const bool ok = forEachProtoField(data, [&](const ProtoField& f) {
+                if (!replaced.contains(f.number)) merged += data.mid(f.begin, f.end - f.begin);
+                return true;
+            });
+            if (!ok) merged.clear();
+        }
+        merged += *add;
+        return QString::fromLatin1(merged.toBase64());
     }
 
     QPair<QString, QString> MieruSplitBinding(const QString &item) {

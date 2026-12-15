@@ -6822,6 +6822,14 @@ Close without saving?</source>
         <translation>Для DPI, который обрывает новые сеансы, как в российских мобильных сетях.</translation>
     </message>
     <message>
+        <source>Fragment First Packet</source>
+        <translation>Фрагментировать первый пакет</translation>
+    </message>
+    <message>
+        <source>Splits each connection&apos;s first packet, for DPI that inspects it.</source>
+        <translation>Разбивает первый пакет каждого соединения, для DPI, который его анализирует.</translation>
+    </message>
+    <message>
         <source>Handshake</source>
         <translation>Рукопожатие</translation>
     </message>

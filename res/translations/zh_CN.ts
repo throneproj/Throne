@@ -6768,6 +6768,14 @@ Close without saving?</source>
         <translation>用于会丢弃新会话的 DPI，例如俄罗斯的移动网络。</translation>
     </message>
     <message>
+        <source>Fragment First Packet</source>
+        <translation>分片首个数据包</translation>
+    </message>
+    <message>
+        <source>Splits each connection&apos;s first packet, for DPI that inspects it.</source>
+        <translation>拆分每个连接的首个数据包，用于检查该数据包的 DPI。</translation>
+    </message>
+    <message>
         <source>Handshake</source>
         <translation>握手</translation>
     </message>
