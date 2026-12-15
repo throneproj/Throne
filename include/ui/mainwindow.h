@@ -113,7 +113,7 @@ public:
 
     void refresh_groups();
 
-    void updateTabToolTip(int gid);
+    QString groupTabToolTip(int gid) const;
 
     void refresh_status(const QString &traffic_update = "");
 

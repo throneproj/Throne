@@ -9119,6 +9119,10 @@ Close without saving?</source>
         <translation>النوع: اشتراك</translation>
     </message>
     <message>
+        <source>Profiles: %1</source>
+        <translation>ملفات التعريف: %1</translation>
+    </message>
+    <message>
         <source>Last updated</source>
         <translation>آخر تحديث</translation>
     </message>

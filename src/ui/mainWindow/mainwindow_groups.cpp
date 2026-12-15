@@ -265,61 +265,54 @@ void MainWindow::on_tabWidget_currentChanged(int index) {
     show_group(gid);
 }
 
-void MainWindow::updateTabToolTip(int gid) {
-    int tabIdx = -1;
-    for (int i = 0; i < ui->tabWidget->count(); i++) {
-        if (ui->tabWidget->tabBar()->tabData(i).toInt() == gid) {
-            tabIdx = i;
-            break;
-        }
-    }
-    if (tabIdx < 0) return;
-    auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
-    if (!group) return;
+QString MainWindow::groupTabToolTip(int gid) const {
+    const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
+    if (!group) return {};
 
     const auto &subInfo = group->sub_info;
+    const bool subscription = !group->url.isEmpty();
 
-    if (group->url.isEmpty()) {
-        ui->tabWidget->setTabToolTip(tabIdx, Qt::convertFromPlainText(group->name));
-    } else {
-        QString html = QStringLiteral("<div style='max-width:320px;line-height:1.3;'>");
-        html += QStringLiteral("<b>%1</b><br>").arg(group->name.toHtmlEscaped());
+    QStringList lines{QStringLiteral("<b>%1</b>").arg(group->name.toHtmlEscaped())};
+    if (subscription) {
         if (!subInfo.title.isEmpty() && subInfo.title != group->name) {
-            html += tr("Provider: %1").arg(subInfo.title.toHtmlEscaped()) + QStringLiteral("<br>");
+            lines << tr("Provider: %1").arg(subInfo.title.toHtmlEscaped());
         }
-        html += QStringLiteral("<span style='opacity:0.8;'>%1</span><br>").arg(tr("Type: Subscription"));
+        lines << QStringLiteral("<span style='opacity:0.8;'>%1</span>").arg(tr("Type: Subscription"));
+    }
+    lines << tr("Profiles: %1").arg(group->Profiles().size());
 
+    QString announcement;
+    if (subscription) {
         if (group->sub_last_update > 0) {
-            html += QStringLiteral("%1: %2<br>").arg(tr("Last updated"), DisplayTime(group->sub_last_update, QLocale::ShortFormat));
+            lines << QStringLiteral("%1: %2").arg(tr("Last updated"), DisplayTime(group->sub_last_update, QLocale::ShortFormat));
         }
         if (const auto plan = Subscription::ResolveAutoUpdate(*group); plan.interval > 0) {
-            html += tr("Auto-update: every %1").arg(Stats::HumanizeDuration(plan.interval)) + QStringLiteral("<br>");
+            lines << tr("Auto-update: every %1").arg(Stats::HumanizeDuration(plan.interval));
         }
         if (subInfo.has_quota) {
-            html += QStringLiteral("%1: %2<br>").arg(tr("Used"), QuotaSize(subInfo.used()));
+            lines << QStringLiteral("%1: %2").arg(tr("Used"), QuotaSize(subInfo.used()));
             if (subInfo.total > 0) {
-                html += QStringLiteral("%1: %2 (%3: %4)<br>").arg(
+                lines << QStringLiteral("%1: %2 (%3: %4)").arg(
                     tr("Total"), QuotaSize(subInfo.total), tr("Remaining"), QuotaSize(subInfo.remaining()));
             }
         }
         if (subInfo.expire > 0) {
-            html += QStringLiteral("%1: %2<br>").arg(tr("Expires"), DisplayTime(subInfo.expire, QLocale::ShortFormat));
+            lines << QStringLiteral("%1: %2").arg(tr("Expires"), DisplayTime(subInfo.expire, QLocale::ShortFormat));
         }
         if (subInfo.refill > 0) {
-            html += tr("Traffic resets on %1").arg(DisplayTime(subInfo.refill, QLocale::ShortFormat)) + QStringLiteral("<br>");
+            lines << tr("Traffic resets on %1").arg(DisplayTime(subInfo.refill, QLocale::ShortFormat));
         }
         if (!subInfo.support_url.isEmpty()) {
-            html += QStringLiteral("%1: %2<br>").arg(tr("Support"), subInfo.support_url.toHtmlEscaped());
+            lines << QStringLiteral("%1: %2").arg(tr("Support"), subInfo.support_url.toHtmlEscaped());
         }
         if (!subInfo.web_url.isEmpty()) {
-            html += QStringLiteral("%1: %2<br>").arg(tr("Portal"), subInfo.web_url.toHtmlEscaped());
+            lines << QStringLiteral("%1: %2").arg(tr("Portal"), subInfo.web_url.toHtmlEscaped());
         }
         if (const QString announce = subInfo.announce.trimmed(); !announce.isEmpty()) {
-            html += QStringLiteral("<hr><b>%1:</b>%2").arg(tr("Announcement"), Qt::convertFromPlainText(announce, Qt::WhiteSpaceNormal));
+            announcement = QStringLiteral("<hr><b>%1:</b>%2").arg(tr("Announcement"), Qt::convertFromPlainText(announce, Qt::WhiteSpaceNormal));
         }
-        html += QStringLiteral("</div>");
-        ui->tabWidget->setTabToolTip(tabIdx, html);
     }
+    return QStringLiteral("<div style='max-width:320px;line-height:1.3;'>%1%2</div>").arg(lines.join(QStringLiteral("<br>")), announcement);
 }
 
 void MainWindow::show_group(int gid) {
@@ -349,8 +342,6 @@ void MainWindow::show_group(int gid) {
     if (filterHeader != nullptr) {
         filterHeader->setGroup(group);
     }
-
-    updateTabToolTip(gid);
 
     refresh_proxy_list({}, true);
 
@@ -395,7 +386,6 @@ void MainWindow::refresh_groups() {
             ui->tabWidget->addTab(widget2, group->name);
         }
         ui->tabWidget->tabBar()->setTabData(index, gid);
-        updateTabToolTip(gid);
         index++;
     }
 

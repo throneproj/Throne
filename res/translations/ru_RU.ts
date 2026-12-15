@@ -8983,6 +8983,10 @@ Close without saving?</source>
         <translation>Тип: Подписка</translation>
     </message>
     <message>
+        <source>Profiles: %1</source>
+        <translation>Профили: %1</translation>
+    </message>
+    <message>
         <source>Last updated</source>
         <translation>Последнее обновление</translation>
     </message>

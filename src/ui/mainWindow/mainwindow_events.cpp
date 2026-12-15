@@ -2,11 +2,14 @@
 
 #include <QApplication>
 #include <QCursor>
+#include <QHelpEvent>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMimeData>
 #include <QResizeEvent>
+#include <QTabBar>
 #include <QTimer>
+#include <QToolTip>
 
 #include "include/engine/connection/ConnectionManager.h"
 #include "include/ui/utils/ProcessIcon.h"
@@ -225,6 +228,16 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
         }
     }
     if (type == QEvent::Resize && obj == ui->tabWidget->tabBar()) refresh_group_list_button();
+    if (type == QEvent::ToolTip && obj == ui->tabWidget->tabBar()) {
+        auto *bar = ui->tabWidget->tabBar();
+        const auto *help = static_cast<QHelpEvent *>(event);
+        if (const int index = bar->tabAt(help->pos()); index >= 0) {
+            QToolTip::showText(help->globalPos(), groupTabToolTip(bar->tabData(index).toInt()), bar, bar->tabRect(index));
+        } else {
+            QToolTip::hideText();
+        }
+        return true;
+    }
     // The viewport, not the window: splitter moves and scrollbar toggles change its width too.
     if (type == QEvent::Resize && obj == ui->profilesTableView->viewport()) {
         const auto *resize = static_cast<QResizeEvent *>(event);

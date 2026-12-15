@@ -5162,6 +5162,10 @@ Error: %2</source>
         <source>Traffic resets on %1</source>
         <translation>بازنشانی ترافیک در %1</translation>
     </message>
+    <message>
+        <source>Profiles: %1</source>
+        <translation>نمایه‌ها: %1</translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
