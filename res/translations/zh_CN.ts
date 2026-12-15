@@ -10538,8 +10538,8 @@ Error: %2</source>
         <translation>按国家/地区或服务筛选...</translation>
     </message>
     <message>
-        <source>Countries or working services, e.g. &quot;!RU gemini+US&quot; (Gemini sees US); &quot;!netflix&quot; finds refusals.</source>
-        <translation>国家/地区或正常工作的服务，如 &quot;!RU gemini+US&quot; (Gemini 显示为 US);&quot;!netflix&quot; 查找拒绝访问的情况。</translation>
+        <source>Countries or working services, e.g. &quot;!RU gemini+US&quot; (Gemini sees US); &quot;=netflix&quot; skips partial; &quot;!netflix&quot; finds refusals.</source>
+        <translation>国家/地区或正常工作的服务，如 &quot;!RU gemini+US&quot; (Gemini 显示为 US);&quot;=netflix&quot; 排除部分可用;&quot;!netflix&quot; 查找拒绝访问的情况。</translation>
     </message>
     <message>
         <source>Disable Filter</source>

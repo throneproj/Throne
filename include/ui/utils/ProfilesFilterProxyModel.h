@@ -12,7 +12,7 @@ public:
     explicit ProfilesFilterProxyModel(QObject *parent = nullptr);
 
     // `address` also takes "port=N", "port=MIN:MAX", "port=MIN:", "port=:MAX".
-    // `test` words must all match: a country or a working service; "!word" = refused or another country; "service+XX"/"+!XX" = its region.
+    // `test` words must all match: a country or a working service; "=word" = fully available; "!word" = refused or another country; "service+XX"/"+!XX" = its region.
     void setFilters(const QString &type, const QString &address, const QString &name, const QString &test);
     bool hasActiveFilter() const;
 
@@ -25,6 +25,7 @@ public:
         QString text;
         QString region;
         bool refused = false;
+        bool strict = false;
         bool regionNegated = false;
     };
 

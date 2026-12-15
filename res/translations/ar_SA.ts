@@ -10331,8 +10331,8 @@ Error: %2</source>
         <translation>تصفية حسب الدولة أو الخدمة...</translation>
     </message>
     <message>
-        <source>Countries or working services, e.g. &quot;!RU gemini+US&quot; (Gemini sees US); &quot;!netflix&quot; finds refusals.</source>
-        <translation>الدول أو الخدمات العاملة، مثلًا &quot;!RU gemini+US&quot; (يرى Gemini الولايات المتحدة)؛ و &quot;!netflix&quot; يعثر على حالات الرفض.</translation>
+        <source>Countries or working services, e.g. &quot;!RU gemini+US&quot; (Gemini sees US); &quot;=netflix&quot; skips partial; &quot;!netflix&quot; finds refusals.</source>
+        <translation>الدول أو الخدمات العاملة، مثلًا &quot;!RU gemini+US&quot; (يرى Gemini الولايات المتحدة)؛ و &quot;=netflix&quot; يستبعد الجزئي؛ و &quot;!netflix&quot; يعثر على حالات الرفض.</translation>
     </message>
     <message>
         <source>Disable Filter</source>

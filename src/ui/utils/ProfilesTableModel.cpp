@@ -263,7 +263,7 @@ namespace {
             const auto category = check["cat"].toString();
             const auto status = check["status"].toString();
             ProfilesTableModel::ServiceFilterKey service;
-            service.state = status == "available" || status == "partial" ? 1 : status == "restricted" || status == "blocked" ? -1 : 0;
+            service.state = status == "available" ? 2 : status == "partial" ? 1 : status == "restricted" || status == "blocked" ? -1 : 0;
             service.region = check["region"].toString().toLower();
             for (const auto &name : {check["id"].toString(), check["name"].toString(), category, categoryNames.value(category)}) {
                 if (name.isEmpty()) continue;

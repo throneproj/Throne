@@ -38,7 +38,7 @@ public:
         QStringList names;  // check id and name, category id and name
         QStringList words;
         QString region;     // country code the service reported, empty when unknown
-        int state = 0;      // 1 available or partial, -1 restricted or blocked, 0 inconclusive
+        int state = 0;      // 2 available, 1 partial, -1 restricted or blocked, 0 inconclusive
     };
 
     // Two letters could be a country code, so they only pick a service by its exact id or category ("ai").

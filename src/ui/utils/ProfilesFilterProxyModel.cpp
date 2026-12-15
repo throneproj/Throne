@@ -21,7 +21,7 @@ namespace {
             if (!ProfilesTableModel::termPicksService(service.names, service.words, term.text)) continue;
             ++picked;
             if (!regionMatches(service, term)) continue;
-            if (service.state > 0) ++working;
+            if (service.state > (term.strict ? 1 : 0)) ++working;
             else if (service.state < 0) ++refusing;
         }
         const bool countryTerm = term.region.isEmpty();
@@ -62,6 +62,8 @@ void ProfilesFilterProxyModel::setFilters(const QString &type, const QString &ad
         TestTerm term;
         term.refused = word.startsWith(u'!');
         if (term.refused) word.remove(0, 1);
+        term.strict = word.startsWith(u'=');
+        if (term.strict) word.remove(0, 1);
         if (const auto plus = word.indexOf(u'+'); plus >= 0) {
             term.region = word.mid(plus + 1);
             word.truncate(plus);
