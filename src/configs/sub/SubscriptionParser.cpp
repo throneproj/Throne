@@ -6,6 +6,7 @@
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/utils.h"
 #include "include/configs/common/xrayStreamSetting.h"
+#include "include/configs/outbounds/masqueClient.h"
 #include "include/configs/outbounds/trusttunnel.h"
 #include "include/configs/sub/SubscriptionScan.hpp"
 #include "include/configs/sub/clash.hpp"
@@ -1418,6 +1419,8 @@ namespace Subscription {
                 ent = Configs::ProfilesRepo::NewProfile("xrayvless");
             } else if (line.starts_with("dnst://") && Configs::DnstLinkTransport(str) == QLatin1String("masterdns")) {
                 ent = Configs::ProfilesRepo::NewProfile("masterdns");
+            } else if (line.starts_with("masque://") && Configs::MasqueLinkIsGeneric(str)) {
+                ent = Configs::ProfilesRepo::NewProfile("masque-client");
             } else {
                 ent = Configs::ProfilesRepo::NewProfile(protocol->Id());
             }

@@ -8,6 +8,8 @@ namespace Configs
     namespace Checks {
         // The core sends Proxy-Authorization only when a user name is set.
         QString HttpAuth(const QString &username, const QString &password);
+        QString HttpVersion(int version, bool disableFallback, bool tls, bool pathOrHost);
+        QString Http3Utls(bool utls);
     }
 
     class http : public outbound
@@ -17,6 +19,9 @@ namespace Configs
         QString password;
         QString path;
         QStringList headers;
+        // 0 is HTTP/2 over TLS with HTTP/1.1 fallback, or HTTP/1.1 with a path, a Host header or no TLS.
+        int version = 0;
+        bool disable_version_fallback = false;
         std::shared_ptr<TLS> tls = std::make_shared<TLS>();
 
         bool HasTLS() override {
@@ -26,6 +31,10 @@ namespace Configs
         std::shared_ptr<TLS> GetTLS() override {
             return tls;
         }
+
+        bool HasHostHeader() const;
+
+        bool DialsTcp() const { return version != 3 || !disable_version_fallback; }
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;

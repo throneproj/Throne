@@ -7082,8 +7082,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>این پیوند فقط نشانی اشتراک را دارد؛ آن نشانی را به‌عنوان اشتراک اضافه کنید یا پیوند کامل را از ارائه‌دهنده‌تان بخواهید.</translation>
     </message>
     <message>
-        <source>This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP.</source>
-        <translation>این پیوند برای سروری از نوع MASQUE است که با کلمه عبور وارد می‌شود، مانند پنل 3x-ui. این کار به یک کلاینت عمومی MASQUE نیاز دارد که Throne هنوز ندارد؛ Throne فقط به Cloudflare WARP وصل می‌شود.</translation>
+        <source>This link is for a MASQUE server that signs in with an Authorization header. Add it as a MASQUE IP profile with the header under Extra Headers.</source>
+        <translation>این پیوند برای سرور MASQUE است که با سرآیند Authorization وارد می‌شود. آن را به‌صورت نمایه MASQUE IP اضافه کنید و سرآیند را در «سرآیندهای اضافی» بگذارید.</translation>
     </message>
     <message>
         <source>This noise mode is not available, so it was ignored.</source>

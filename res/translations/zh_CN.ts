@@ -1958,6 +1958,10 @@ Included: %2</source>
         <translation>MASQUE</translation>
     </message>
     <message>
+        <source>MASQUE IP</source>
+        <translation>MASQUE IP</translation>
+    </message>
+    <message>
         <source>MasterDNS</source>
         <translation>MasterDNS</translation>
     </message>
@@ -6126,6 +6130,30 @@ Close without saving?</source>
         <source>Password</source>
         <translation>密码</translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>Auto uses HTTP/2 over TLS and HTTP/1.1 otherwise.</source>
+        <translation>自动：使用 TLS 时为 HTTP/2，否则为 HTTP/1.1。</translation>
+    </message>
+    <message>
+        <source>Disable version fallback</source>
+        <translation>禁用版本回退</translation>
+    </message>
+    <message>
+        <source>Fail instead of falling back to a lower HTTP version.</source>
+        <translation>直接失败，而不是回退到较低的 HTTP 版本。</translation>
+    </message>
+    <message>
+        <source>HTTP Version</source>
+        <translation>HTTP 版本</translation>
+    </message>
 </context>
 <context>
     <name>EditHysteria</name>
@@ -6628,6 +6656,101 @@ Close without saving?</source>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
         <translation>搜索在这个网络上可用的 WARP 端点。</translation>
+    </message>
+</context>
+<context>
+    <name>EditMasqueClient</name>
+    <message>
+        <source>Username</source>
+        <translation>用户名</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>密码</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <source>URI template of the server&apos;s IP proxying resource.</source>
+        <translation>服务器 IP 代理资源的 URI 模板。</translation>
+    </message>
+    <message>
+        <source>HTTP Version</source>
+        <translation>HTTP 版本</translation>
+    </message>
+    <message>
+        <source>Auto is HTTP/3 with fallback to HTTP/2.</source>
+        <translation>自动：HTTP/3，失败时回退到 HTTP/2。</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Fail instead of falling back to a lower HTTP version.</source>
+        <translation>直接失败，而不是回退到较低的 HTTP 版本。</translation>
+    </message>
+    <message>
+        <source>Disable version fallback</source>
+        <translation>禁用版本回退</translation>
+    </message>
+    <message>
+        <source>HTTP/2 CONNECT Mode</source>
+        <translation>HTTP/2 CONNECT 模式</translation>
+    </message>
+    <message>
+        <source>Plain sends a classic CONNECT for servers without Extended CONNECT.</source>
+        <translation>普通：为不支持扩展 CONNECT 的服务器发送经典 CONNECT。</translation>
+    </message>
+    <message>
+        <source>Extended</source>
+        <translation>扩展</translation>
+    </message>
+    <message>
+        <source>Plain</source>
+        <translation>普通</translation>
+    </message>
+    <message>
+        <source>Turn off for servers that send raw IP packets in capsules.</source>
+        <translation>对在胶囊中发送原始 IP 数据包的服务器请关闭。</translation>
+    </message>
+    <message>
+        <source>Include context ID in capsules</source>
+        <translation>在胶囊中包含上下文 ID</translation>
+    </message>
+    <message>
+        <source>Protocol</source>
+        <translation>协议</translation>
+    </message>
+    <message>
+        <source>Upgrade token sent to the server.</source>
+        <translation>发送给服务器的升级令牌。</translation>
+    </message>
+    <message>
+        <source>Local Address</source>
+        <translation>本地地址</translation>
+    </message>
+    <message>
+        <source>Static tunnel addresses, comma-separated.</source>
+        <translation>静态隧道地址，以逗号分隔。</translation>
+    </message>
+    <message>
+        <source>assigned by the server</source>
+        <translation>由服务器分配</translation>
+    </message>
+    <message>
+        <source>Extra Headers</source>
+        <translation>额外标头</translation>
+    </message>
+    <message>
+        <source>Extra request headers as Name=&quot;value&quot; pairs.</source>
+        <translation>额外请求头，格式为 Name=&quot;value&quot; 对。</translation>
     </message>
 </context>
 <context>
@@ -16536,8 +16659,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>这个链接只包含订阅地址；请将该地址添加为订阅，或向你的提供商索取完整链接。</translation>
     </message>
     <message>
-        <source>This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP.</source>
-        <translation>这个链接用于以密码登录的 MASQUE 服务器，例如 3x-ui 面板。这需要通用的 MASQUE 客户端，而 Throne 目前还没有；Throne 只能连接 Cloudflare WARP。</translation>
+        <source>This link is for a MASQUE server that signs in with an Authorization header. Add it as a MASQUE IP profile with the header under Extra Headers.</source>
+        <translation>这个链接用于通过 Authorization 头登录的 MASQUE 服务器。请将其添加为 MASQUE IP 配置，并把该头填入“额外标头”。</translation>
     </message>
     <message>
         <source>This noise mode is not available, so it was ignored.</source>
@@ -16818,6 +16941,54 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Only TCP fallback uses this port, so it is ignored.</source>
         <translation>只有 TCP 回退使用此端口，因此它被忽略。</translation>
+    </message>
+    <message>
+        <source>A path or Host header works only with HTTP/1.1.</source>
+        <translation>路径或 Host 头仅适用于 HTTP/1.1。</translation>
+    </message>
+    <message>
+        <source>HTTP/2 without fallback needs TLS.</source>
+        <translation>不回退的 HTTP/2 需要 TLS。</translation>
+    </message>
+    <message>
+        <source>HTTP/3 needs TLS.</source>
+        <translation>HTTP/3 需要 TLS。</translation>
+    </message>
+    <message>
+        <source>MASQUE does not run over REALITY, so its settings were ignored.</source>
+        <translation>MASQUE 不能在 REALITY 上运行，因此已忽略 REALITY 设置。</translation>
+    </message>
+    <message>
+        <source>Must be from 1280 (the minimum for IPv6) to 65535.</source>
+        <translation>必须在 1280（IPv6 的最小值）到 65535 之间。</translation>
+    </message>
+    <message>
+        <source>Must start with /, as in /.well-known/masque/ip/{target}/{ipproto}/.</source>
+        <translation>必须以 / 开头，例如 /.well-known/masque/ip/{target}/{ipproto}/。</translation>
+    </message>
+    <message>
+        <source>The headers value must be a JSON object, so it was ignored.</source>
+        <translation>headers 值必须是 JSON 对象，因此已被忽略。</translation>
+    </message>
+    <message>
+        <source>Throne connects to MASQUE servers only over TLS, so TLS was turned on.</source>
+        <translation>Throne 仅通过 TLS 连接 MASQUE 服务器，因此已开启 TLS。</translation>
+    </message>
+    <message>
+        <source>Unknown ALPN, so HTTP/3 with fallback to HTTP/2 is used.</source>
+        <translation>未知的 ALPN，因此使用 HTTP/3 并回退到 HTTP/2。</translation>
+    </message>
+    <message>
+        <source>Unsupported template expression %1; use simple ones such as {target}.</source>
+        <translation>不支持的模板表达式 %1；请使用简单表达式，例如 {target}。</translation>
+    </message>
+    <message>
+        <source>Use printable ASCII characters without spaces.</source>
+        <translation>请使用不含空格的可打印 ASCII 字符。</translation>
+    </message>
+    <message>
+        <source>uTLS is not used with HTTP/3.</source>
+        <translation>uTLS 不用于 HTTP/3。</translation>
     </message>
 </context>
 <context>

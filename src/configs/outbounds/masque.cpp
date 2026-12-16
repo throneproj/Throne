@@ -126,7 +126,7 @@ namespace Configs {
         if (key.isEmpty() && at > 0) key = PercentDecodeLenient(authority.left(at)).trimmed();
         if (key.isEmpty()) {
             if (masqueSignIn(query)) {
-                ParseDiag::Error("headers", QCoreApplication::translate("Validation", "This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP."));
+                ParseDiag::Error("headers", QCoreApplication::translate("Validation", "This link is for a MASQUE server that signs in with an Authorization header. Add it as a MASQUE IP profile with the header under Extra Headers."));
             } else {
                 ParseDiag::Error("private_key", QCoreApplication::translate("Validation", "The link has no WARP device key. Create a MASQUE profile and use Generate WARP identity instead."));
             }

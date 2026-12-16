@@ -16397,8 +16397,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>لا يحتوي هذا الرابط إلا على عنوان اشتراك؛ أضف ذلك العنوان كاشتراك، أو اطلب من مزوّدك رابطًا كاملًا.</translation>
     </message>
     <message>
-        <source>This link is for a MASQUE server that signs in with a password, such as a 3x-ui panel. That needs a generic MASQUE client, which Throne does not have yet; Throne connects only to Cloudflare WARP.</source>
-        <translation>هذا الرابط لخادم MASQUE يسجّل الدخول بكلمة مرور، مثل لوحة 3x-ui. ويتطلب ذلك عميل MASQUE عامًّا لا يملكه Throne بعد؛ إذ لا يتصل Throne إلا بـ Cloudflare WARP.</translation>
+        <source>This link is for a MASQUE server that signs in with an Authorization header. Add it as a MASQUE IP profile with the header under Extra Headers.</source>
+        <translation>هذا الرابط لخادم MASQUE يسجّل الدخول عبر رأس Authorization. أضفه كملف تعريف MASQUE IP وضع الرأس في «الرؤوس الإضافية».</translation>
     </message>
     <message>
         <source>This noise mode is not available, so it was ignored.</source>

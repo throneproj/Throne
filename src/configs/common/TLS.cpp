@@ -1045,6 +1045,7 @@ namespace Configs {
         if (type == "vless" && !outbound.value("flow").toString().isEmpty()) return;
         if (type == "shadowtls" && (engine != "windows" || outbound.value("version").toInt() > 2)) return;
         if (outbound.value("transport").toObject().value("type").toString() == "quic") return;
+        if (type == "http" && outbound.value("version").toInt() == 3) return;
         // Options the system engines lack; TLS::Build writes each only while it is in use.
         static const QStringList goOnly = {"reality", "utls", "ech", "disable_sni", "cipher_suites", "curve_preferences",
                                            "client_certificate", "client_certificate_path", "client_key", "client_key_path",

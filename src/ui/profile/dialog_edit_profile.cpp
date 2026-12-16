@@ -15,6 +15,7 @@
 #include "include/ui/profile/edit_hysteria.h"
 #include "include/ui/profile/edit_ikev2.h"
 #include "include/ui/profile/edit_masque.h"
+#include "include/ui/profile/edit_masque_client.h"
 #include "include/ui/profile/edit_masterdns.h"
 #include "include/ui/profile/edit_mieru.h"
 #include "include/ui/profile/edit_naive.h"
@@ -77,6 +78,7 @@ EditorFactory editorFactory(const QString &type) {
         {"shadowtls", makeEditor<EditShadowTLS>},
         {"wireguard", makeEditor<EditWireguard>},
         {"masque", makeEditor<EditMasque>},
+        {"masque-client", makeEditor<EditMasqueClient>},
         {"openvpn", makeEditor<EditOpenVPN>},
         {"openconnect", makeEditor<EditOpenConnect>},
         {"ikev2", makeEditor<EditIKEv2>},

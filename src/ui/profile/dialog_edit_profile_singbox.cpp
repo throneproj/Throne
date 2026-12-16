@@ -260,7 +260,8 @@ void DialogEditProfile::updateTlsControlsEnabled() {
     // QUIC dials through qtls, which cannot use a uTLS or Reality config.
     const bool quic = innerEditor->usesQuic();
     const bool utls = !limited && !quic && outbound->GetTLS()->utls->supported;
-    const bool reality = !limited && !quic && ent->type != "masque";
+    const bool masque = ent->type == "masque" || ent->type == "masque-client";
+    const bool reality = !limited && !quic && !masque;
     // Limited-TLS outbounds only get the dialer-level ("custom") fragment, which splits the handshake only.
     const bool fragment = !limited || Configs::dataManager->settingsRepo->fragment_implementation == "custom";
 
@@ -269,7 +270,7 @@ void DialogEditProfile::updateTlsControlsEnabled() {
     }
     // QUIC handshakes ignore it, except MASQUE's; the v2ray QUIC transport's too.
     const bool quicTransport = outbound->HasTransport() && ui->network->currentText() == "quic";
-    const bool handshakeTimeout = !limited && !quic && !quicTransport && (ent->type == "masque" || !outbound->HasQUIC());
+    const bool handshakeTimeout = !limited && !quicTransport && (masque || (!quic && !outbound->HasQUIC()));
     ui->handshake_timeout_l->setEnabled(handshakeTimeout);
     ui->handshake_timeout->setEnabled(handshakeTimeout);
     for (QWidget *w: std::initializer_list<QWidget *>{ui->reality_pbk_l, ui->reality_pbk, ui->reality_sid_l, ui->reality_sid}) {

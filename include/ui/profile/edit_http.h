@@ -22,7 +22,13 @@ public:
 
     void bindValidation(Validation::Form &form) override;
 
+    bool usesQuic() override;
+
 private:
+    int version() const;
+
+    QString versionIssue() const;
+
     Ui::EditHttp *ui;
     std::shared_ptr<Configs::Profile> ent;
 };

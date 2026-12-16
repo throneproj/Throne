@@ -348,6 +348,14 @@ namespace Configs {
             // Without a remote ID the core checks the server certificate against the address it dials; a PSK has no certificate.
             if (auto *ike = clone->IKEv2(); ike != nullptr && ike->remote_id.isEmpty() && ike->auth != kIKEv2AuthPsk)
                 ike->remote_id = original;
+            // The core sends the dialed address as :authority unless a Host header names another.
+            if (auto *mc = clone->MasqueClient(); mc != nullptr) {
+                bool host = false;
+                for (qsizetype i = 0; i + 1 < mc->headers.size(); i += 2)
+                    host = host || mc->headers[i].compare(QLatin1String("host"), Qt::CaseInsensitive) == 0;
+                const int originalPort = base->outbound->server_port;
+                if (!host) mc->headers << QStringLiteral("Host") << (originalPort > 0 && originalPort != 443 ? QStringLiteral("%1:%2").arg(original).arg(originalPort) : original);
+            }
         }
 
         if (port > 0) {

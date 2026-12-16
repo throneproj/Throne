@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditMasqueClient</class>
+ <widget class="QWidget" name="EditMasqueClient">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>420</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string notr="true">Form</string>
+  </property>
+  <layout class="QGridLayout" name="gridLayout">
+   <item row="0" column="0">
+    <widget class="QLabel" name="username_l">
+     <property name="text">
+      <string>Username</string>
+     </property>
+     <property name="buddy">
+      <cstring>username</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QLineEdit" name="username"/>
+   </item>
+   <item row="1" column="0">
+    <widget class="QLabel" name="password_l">
+     <property name="text">
+      <string>Password</string>
+     </property>
+     <property name="buddy">
+      <cstring>password</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QLineEdit" name="password"/>
+   </item>
+   <item row="2" column="0">
+    <widget class="QLabel" name="path_l">
+     <property name="text">
+      <string>Path</string>
+     </property>
+     <property name="buddy">
+      <cstring>path</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QLineEdit" name="path">
+     <property name="toolTip">
+      <string>URI template of the server's IP proxying resource.</string>
+     </property>
+     <property name="placeholderText">
+      <string notr="true">/.well-known/masque/ip/{target}/{ipproto}/</string>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QLabel" name="http_version_l">
+     <property name="text">
+      <string>HTTP Version</string>
+     </property>
+     <property name="buddy">
+      <cstring>http_version</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QComboBox" name="http_version">
+     <property name="toolTip">
+      <string>Auto is HTTP/3 with fallback to HTTP/2.</string>
+     </property>
+     <item>
+      <property name="text">
+       <string>Auto</string>
+      </property>
+     </item>
+     <item>
+      <property name="text">
+       <string notr="true">HTTP/3</string>
+      </property>
+     </item>
+     <item>
+      <property name="text">
+       <string notr="true">HTTP/2</string>
+      </property>
+     </item>
+     <item>
+      <property name="text">
+       <string notr="true">HTTP/1.1</string>
+      </property>
+     </item>
+    </widget>
+   </item>
+   <item row="4" column="0" colspan="2" alignment="Qt::AlignLeft">
+    <widget class="QToolButton" name="advanced_toggle">
+     <property name="text">
+      <string>Advanced</string>
+     </property>
+    </widget>
+   </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="QWidget" name="advanced_box" native="true">
+     <layout class="QGridLayout" name="advanced_layout" columnstretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item row="0" column="0" colspan="2">
+       <widget class="QCheckBox" name="disable_version_fallback">
+        <property name="toolTip">
+         <string>Fail instead of falling back to a lower HTTP version.</string>
+        </property>
+        <property name="text">
+         <string>Disable version fallback</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="http2_connect_mode_l">
+        <property name="text">
+         <string>HTTP/2 CONNECT Mode</string>
+        </property>
+        <property name="buddy">
+         <cstring>http2_connect_mode</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="http2_connect_mode">
+        <property name="toolTip">
+         <string>Plain sends a classic CONNECT for servers without Extended CONNECT.</string>
+        </property>
+        <item>
+         <property name="text">
+          <string>Extended</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Plain</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QCheckBox" name="capsule_include_context_id">
+        <property name="toolTip">
+         <string>Turn off for servers that send raw IP packets in capsules.</string>
+        </property>
+        <property name="text">
+         <string>Include context ID in capsules</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="protocol_l">
+        <property name="text">
+         <string>Protocol</string>
+        </property>
+        <property name="buddy">
+         <cstring>protocol</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QLineEdit" name="protocol">
+        <property name="toolTip">
+         <string>Upgrade token sent to the server.</string>
+        </property>
+        <property name="placeholderText">
+         <string notr="true">connect-ip</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="address_l">
+        <property name="text">
+         <string>Local Address</string>
+        </property>
+        <property name="buddy">
+         <cstring>address</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QLineEdit" name="address">
+        <property name="toolTip">
+         <string>Static tunnel addresses, comma-separated.</string>
+        </property>
+        <property name="placeholderText">
+         <string>assigned by the server</string>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="mtu_l">
+        <property name="text">
+         <string notr="true">MTU</string>
+        </property>
+        <property name="buddy">
+         <cstring>mtu</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QLineEdit" name="mtu">
+        <property name="placeholderText">
+         <string notr="true">1280</string>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QLabel" name="headers_l">
+        <property name="text">
+         <string>Extra Headers</string>
+        </property>
+        <property name="buddy">
+         <cstring>headers</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QLineEdit" name="headers">
+        <property name="toolTip">
+         <string>Extra request headers as Name="value" pairs.</string>
+        </property>
+        <property name="placeholderText">
+         <string notr="true">X-Token="abc"</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>username</tabstop>
+  <tabstop>password</tabstop>
+  <tabstop>path</tabstop>
+  <tabstop>http_version</tabstop>
+  <tabstop>advanced_toggle</tabstop>
+  <tabstop>disable_version_fallback</tabstop>
+  <tabstop>http2_connect_mode</tabstop>
+  <tabstop>capsule_include_context_id</tabstop>
+  <tabstop>protocol</tabstop>
+  <tabstop>address</tabstop>
+  <tabstop>mtu</tabstop>
+  <tabstop>headers</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

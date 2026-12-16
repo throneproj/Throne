@@ -40,8 +40,87 @@
    <item row="1" column="1">
     <widget class="QLineEdit" name="password"/>
    </item>
+   <item row="2" column="0" colspan="2" alignment="Qt::AlignLeft">
+    <widget class="QToolButton" name="advanced_toggle">
+     <property name="text">
+      <string>Advanced</string>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="0" colspan="2">
+    <widget class="QWidget" name="advanced_box" native="true">
+     <layout class="QGridLayout" name="advanced_layout" columnstretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="http_version_l">
+        <property name="text">
+         <string>HTTP Version</string>
+        </property>
+        <property name="buddy">
+         <cstring>http_version</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="http_version">
+        <property name="toolTip">
+         <string>Auto uses HTTP/2 over TLS and HTTP/1.1 otherwise.</string>
+        </property>
+        <item>
+         <property name="text">
+          <string>Auto</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string notr="true">HTTP/1.1</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string notr="true">HTTP/2</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string notr="true">HTTP/3</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="disable_version_fallback">
+        <property name="toolTip">
+         <string>Fail instead of falling back to a lower HTTP version.</string>
+        </property>
+        <property name="text">
+         <string>Disable version fallback</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
   </layout>
  </widget>
+ <tabstops>
+  <tabstop>username</tabstop>
+  <tabstop>password</tabstop>
+  <tabstop>advanced_toggle</tabstop>
+  <tabstop>http_version</tabstop>
+  <tabstop>disable_version_fallback</tabstop>
+ </tabstops>
  <resources/>
  <connections/>
 </ui>
