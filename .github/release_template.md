@@ -59,4 +59,4 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
     </tbody>
 </table>
 
-> **Setup** picks the right build for your Windows version and CPU; **legacy** builds are for Windows 7 / 8. **system Qt** packages use the Qt libraries installed on your system and are much smaller. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.
+> **Setup** picks the right build for your Windows version and CPU; **legacy** builds are for Windows 7 SP1 / 8 and macOS 11 to 14.3. **system Qt** packages use the Qt libraries installed on your system and are much smaller. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.

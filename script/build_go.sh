@@ -71,7 +71,7 @@ case "$GOOS" in
     export CGO_ENABLED=1 CGO_LDFLAGS="-weak_framework UniformTypeIdentifiers"
     # cgo otherwise builds for the runner's SDK and hard-links every API newer than the app's floor
     if $IS_LEGACY; then
-      export MACOSX_DEPLOYMENT_TARGET=10.15
+      export MACOSX_DEPLOYMENT_TARGET=11.0
     else
       export MACOSX_DEPLOYMENT_TARGET=14.4
     fi

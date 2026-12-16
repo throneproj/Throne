@@ -19,7 +19,7 @@ APP=$GITHUB_WORKSPACE/build/Throne.app
 # Resources, not MacOS: codesign expects only code in MacOS and seals Resources as data.
 bash "$(dirname "$0")/fetch_rulesets.sh" "$APP/Contents/Resources/rule-sets" "$GITHUB_WORKSPACE/build/srslist.h"
 
-# install-qt-action's Qt is universal; keep only the architecture this build targets.
+# The Qt frameworks are universal; keep only the architecture this build targets.
 find "$APP/Contents/Frameworks" "$APP/Contents/PlugIns" -type f | while read -r f; do
     [ "$(lipo -archs "$f" 2>/dev/null | wc -w)" -gt 1 ] || continue
     lipo "$f" -thin "$ARCH" -output "$f.thin"

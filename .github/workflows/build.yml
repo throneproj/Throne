@@ -110,7 +110,7 @@ jobs:
       - name: Install Golang For Legacy OS
         if: steps.cache-common.outputs.cache-hit != 'true' && contains( matrix.cross_os, 'legacy' )
         run: |
-          # MetaCubeX/go restores Win7 / macOS 10.15 support; stay on 1.26 since Go 1.27 drops macOS < 13
+          # MetaCubeX/go restores Win7 / macOS 11 support; stay on 1.26 since Go 1.27 drops macOS < 13
           mkdir -p golang.org
           curl -fL "https://github.com/MetaCubeX/go/releases/download/build/go1.26.$(go env GOHOSTOS)-$(go env GOHOSTARCH).tar.gz" | tar -xz -C golang.org
       - name: Install Protoc
@@ -293,21 +293,22 @@ jobs:
             dest_suffix: darwin-arm64
             common: darwin-arm64
             launcher: ccache
+          # The legacy builds take throneproj/buildqt's Qt_6.12.1_legacy, a 6.12.1 fork for Windows 7 SP1 and macOS 11.
           - platform: macos-15
-            qt_version: "6.4.3"
-            osx_target: "10.15"
+            qt_version: "6.12.1_legacy"
+            osx_target: "11.0"
             target: x86_64
             dest_suffix: darwinlegacy-amd64
             common: darwinlegacy-amd64
             launcher: ccache
           - platform: windows-2022
-            qt_version: "6.2.13"
+            qt_version: "6.12.1_legacy"
             target: x64
             dest_suffix: windowslegacy-amd64
             common: windowslegacy-amd64
             launcher: sccache
           - platform: windows-2022
-            qt_version: "6.2.13"
+            qt_version: "6.12.1_legacy"
             target: x86
             dest_suffix: windowslegacy-386
             common: windowslegacy-386
@@ -365,12 +366,28 @@ jobs:
       # ========================================================================================================= Qt Install
       - name: Install Qt
         uses: jurplel/install-qt-action@v4.5.0
-        if: contains( matrix.platform, 'macos' )
+        if: contains( matrix.platform, 'macos' ) && !contains( matrix.qt_version, 'legacy' )
         with:
           version: ${{ matrix.qt_version }}
           setup-python: true
           cache: true
           cache-key-prefix: QtCache-${{ matrix.dest_suffix }}
+      - name: macOS - Cache legacy Qt
+        id: cache-macqt
+        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' )
+        uses: actions/cache@v6.1.0
+        with:
+          path: qt.tar.xz
+          key: MacQt-${{ matrix.qt_version }}-${{ env.QT_BUILD_REV }}
+      - name: macOS - Download legacy Qt
+        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' ) && steps.cache-macqt.outputs.cache-hit != 'true'
+        run: curl -fLo qt.tar.xz https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_macos.tar.xz
+      # Later steps use only install-qt-action's PATH: cmake finds Qt through it and deploy_macos.sh runs macdeployqt.
+      - name: macOS - Extract legacy Qt
+        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' )
+        run: |
+          tar xJf qt.tar.xz
+          echo "$PWD/Qt/bin" >> "$GITHUB_PATH"
       # ========================================================================================================= Generate MakeFile and Build
       - name: Windows - Cache Qt and OpenSSL
         id: cache-winqt
@@ -385,8 +402,8 @@ jobs:
         shell: bash
         if: contains( matrix.platform, 'windows' ) && steps.cache-winqt.outputs.cache-hit != 'true'
         run: |
-          curl -L -o qt.7z https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_${{ matrix.target }}.7z
-          curl -L -o openssl.7z https://github.com/throneproj/env_windows_legacy/releases/download/latest/openssl_${{ matrix.target }}.7z
+          curl -fL -o qt.7z https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_${{ matrix.target }}.7z
+          curl -fL -o openssl.7z https://github.com/throneproj/env_windows_legacy/releases/download/latest/openssl_${{ matrix.target }}.7z
       - name: Windows - Generate MakeFile and Build
         shell: bash
         if: contains( matrix.platform, 'windows' )
