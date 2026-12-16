@@ -2,12 +2,14 @@ name: Throne build matrix
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release Tag and version"
-        required: true
       publish:
-        description: "r for normal release, p for prerelease, leave empty to not publish anything"
-        required: false
+        description: "Publish (the version is the newest CHANGELOG.md section)"
+        type: choice
+        options:
+          - none
+          - prerelease
+          - release
+        default: none
 env:
   # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds use MetaCubeX's Go 1.26.
   GO_VERSION: "1.27.5"
@@ -25,14 +27,33 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
+      - name: Reading the version
+        id: version
+        run: |
+          version=$(awk '{ sub(/\r$/, "") } /^#### / { print substr($0, 6); exit }' CHANGELOG.md | xargs)
+          if [[ ! "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
+            echo "::error::CHANGELOG.md's first '#### ' heading is '$version', not a version"
+            exit 1
+          fi
+          echo "Version $version"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
       - name: Checking the changelog
-        if: github.event.inputs.publish == 'r' || github.event.inputs.publish == 'p'
+        if: inputs.publish != 'none'
         env:
-          TAG: ${{ github.event.inputs.tag }}
-        run: bash ./script/release_notes.sh "$TAG" > /dev/null
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          bash ./script/release_notes.sh "$VERSION" > /dev/null
+          # ghr -delete would move an existing release, e.g. the last one when the new section was forgotten.
+          sha=$(git ls-remote --tags origin "refs/tags/$VERSION" "refs/tags/$VERSION^{}" | tail -n1 | cut -f1)
+          if [ -n "$sha" ] && [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $VERSION already exists at $sha. Add a new section to CHANGELOG.md, or delete the $VERSION release and tag to publish it again."
+            exit 1
+          fi
   build-go:
     permissions:
       contents: read
@@ -294,7 +315,7 @@ jobs:
       fail-fast: false
     runs-on: ${{ matrix.platform }}
     env:
-      INPUT_VERSION: ${{ github.event.inputs.tag }}
+      INPUT_VERSION: ${{ needs.changelog.outputs.version }}
       DEST: ${{ github.workspace }}/deployment/${{ matrix.dest_suffix }}
       DEST_SUFFIX: ${{ matrix.dest_suffix }}
       ARCH: ${{ matrix.target }}
@@ -447,7 +468,7 @@ jobs:
       run:
         shell: bash
     env:
-      INPUT_VERSION: ${{ github.event.inputs.tag }}
+      INPUT_VERSION: ${{ needs.changelog.outputs.version }}
       DEST_SUFFIX: ${{ matrix.dest_suffix }}
     steps:
       - name: Checking out sources
@@ -496,6 +517,7 @@ jobs:
     name: Pack ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     needs:
+      - changelog
       - build-cpp
       - build-cpp-manylinux
     permissions:
@@ -568,7 +590,7 @@ jobs:
         run: CGO_ENABLED=0 GOOS=linux GOARCH="${TARGET#linux-}" go build -trimpath -ldflags "-s -w" -o "$THRONECTL" ./cmd/thronectl
       - name: Pack
         shell: bash
-        run: bash ./script/pack_release.sh ${{ matrix.target }} "${{ github.event.inputs.tag }}"
+        run: bash ./script/pack_release.sh ${{ matrix.target }} "${{ needs.changelog.outputs.version }}"
       # Pins each build's floor over every ELF file it ships, Qt and its plugins included: a build image or dependency
       # bump that raises it fails here, not in an older system's loader.
       - name: Checking glibc and libstdc++ symbol versions
@@ -625,20 +647,21 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   # Builds the headless image for linux/amd64 and linux/arm64 from the packed linux zips and runs both; pushes it to
-  # ghcr.io: the tag for p and r, plus latest for r. Runs only when publishing.
+  # ghcr.io: the version tag, plus latest for a release. Runs only when publishing.
   docker-image:
     name: Docker image
     runs-on: ubuntu-latest
     needs:
+      - changelog
       - pack
-    if: github.event.inputs.publish == 'p' || github.event.inputs.publish == 'r'
+    if: inputs.publish != 'none'
     permissions:
       contents: read
       packages: write
     timeout-minutes: 45
     env:
-      TAG: ${{ github.event.inputs.tag }}
-      PUBLISH: ${{ github.event.inputs.publish }}
+      TAG: ${{ needs.changelog.outputs.version }}
+      PUBLISH: ${{ inputs.publish }}
       CONTEXT: ${{ github.workspace }}/docker-context
     steps:
       - name: Checking out sources
@@ -679,14 +702,14 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/throne"
           push=false
           tags=
-          if [ "$PUBLISH" = p ] || [ "$PUBLISH" = r ]; then
+          if [ "$PUBLISH" != none ]; then
             if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
               echo "::error::'$TAG' cannot be a Docker image tag"
               exit 1
             fi
             push=true
             tags="$image:$TAG"
-            if [ "$PUBLISH" = r ]; then
+            if [ "$PUBLISH" = release ]; then
               tags="$tags,$image:latest"
             fi
           fi
@@ -807,10 +830,13 @@ jobs:
     name: Publish Release
     runs-on: ubuntu-latest
     needs:
+      - changelog
       - pack
     permissions:
       contents: write
       actions: read
+    env:
+      TAG: ${{ needs.changelog.outputs.version }}
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
@@ -831,9 +857,8 @@ jobs:
           curl -fLo - https://github.com/tcnksm/ghr/releases/download/v0.18.5/ghr_v0.18.5_linux_amd64.tar.gz | tar xzv
           mv ghr*linux_amd64/ghr .
       - name: Generating release notes
-        if: github.event.inputs.publish == 'r' || github.event.inputs.publish == 'p'
+        if: inputs.publish != 'none'
         env:
-          TAG: ${{ github.event.inputs.tag }}
           REPO: ${{ github.repository }}
         run: |
           {
@@ -842,20 +867,21 @@ jobs:
             sed "s|{{TAG}}|$TAG|g; s|{{REPO}}|$REPO|g" .github/release_template.md
           } > "$RUNNER_TEMP/release.md"
       - name: PreRelease
-        if: github.event.inputs.publish == 'p'
+        if: inputs.publish == 'prerelease'
         run: |
-          ./ghr -prerelease -delete -c ${{ github.sha }} -t "${{ github.token }}" -n "${{ github.event.inputs.tag }}" -b "$(cat "$RUNNER_TEMP/release.md")" "${{ github.event.inputs.tag }}" deployment
+          ./ghr -prerelease -delete -c ${{ github.sha }} -t "${{ github.token }}" -n "$TAG" -b "$(cat "$RUNNER_TEMP/release.md")" "$TAG" deployment
       - name: Release
-        if: github.event.inputs.publish == 'r'
+        if: inputs.publish == 'release'
         run: |
-          ./ghr -delete -c ${{ github.sha }} -t "${{ github.token }}" -n "${{ github.event.inputs.tag }}" -b "$(cat "$RUNNER_TEMP/release.md")" "${{ github.event.inputs.tag }}" deployment
+          ./ghr -delete -c ${{ github.sha }} -t "${{ github.token }}" -n "$TAG" -b "$(cat "$RUNNER_TEMP/release.md")" "$TAG" deployment
   # Updates the AUR package after a stable release.
   publish-aur:
     name: Publish AUR Package
     runs-on: ubuntu-latest
     needs:
+      - changelog
       - publish
-    if: github.event.inputs.publish == 'r'
+    if: inputs.publish == 'release'
     permissions:
       contents: read
     steps:
@@ -863,9 +889,9 @@ jobs:
         uses: actions/checkout@v7.0.1
       - name: Validate version and update PKGBUILD
         run: |
-          VERSION="${{ github.event.inputs.tag }}"
+          VERSION="${{ needs.changelog.outputs.version }}"
           if ! [[ "$VERSION" =~ ^[0-9A-Za-z._+]+$ ]]; then
-            echo "::error::Cannot publish '$VERSION' to AUR: not a valid pkgver. AUR is only updated for stable releases (publish=r)."
+            echo "::error::Cannot publish '$VERSION' to AUR: not a valid pkgver. AUR is only updated for stable releases."
             exit 1
           fi
           sed -i "s/^pkgver=.*/pkgver=${VERSION}/;s/^pkgrel=.*/pkgrel=1/" dist/aur/PKGBUILD
@@ -877,15 +903,16 @@ jobs:
           updpkgsums: true
           commit_username: throneproj-bot
           commit_email: throneproj-bot@users.noreply.github.com
-          commit_message: Update to ${{ github.event.inputs.tag }}
+          commit_message: Update to ${{ needs.changelog.outputs.version }}
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
   # Updates the cask in throneproj/homebrew-tap after a stable release.
   publish-homebrew:
     name: Publish Homebrew Cask
     runs-on: ubuntu-latest
     needs:
+      - changelog
       - publish
-    if: github.event.inputs.publish == 'r'
+    if: inputs.publish == 'release'
     permissions:
       contents: read
     steps:
@@ -904,7 +931,7 @@ jobs:
           path: tap
       - name: Update cask
         env:
-          VERSION: ${{ github.event.inputs.tag }}
+          VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
           if ! [[ "$VERSION" =~ ^[0-9A-Za-z._+]+$ ]]; then
@@ -922,7 +949,7 @@ jobs:
       - name: Push cask
         working-directory: tap
         env:
-          VERSION: ${{ github.event.inputs.tag }}
+          VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
           git config user.name throneproj-bot
@@ -941,8 +968,9 @@ jobs:
     name: Publish RPM and APT Repositories
     runs-on: ubuntu-latest
     needs:
+      - changelog
       - publish
-    if: github.event.inputs.publish == 'r'
+    if: inputs.publish == 'release'
     permissions:
       contents: read
       pages: write
@@ -973,7 +1001,7 @@ jobs:
           gpg --batch --armor --export "$SIGNING_FPR" > repo/throne.asc
       - name: Build RPM repository
         env:
-          VERSION: ${{ github.event.inputs.tag }}
+          VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
           AMD64="deployment/Throne-${VERSION}-fedora-amd64-system-qt.rpm"
@@ -991,7 +1019,7 @@ jobs:
             'gpgkey=https://throneproj.github.io/Throne/throne.asc' > repo/rpm/throne.repo
       - name: Build APT repository
         env:
-          VERSION: ${{ github.event.inputs.tag }}
+          VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
           AMD64="deployment/Throne-${VERSION}-debian-amd64-system-qt.deb"
