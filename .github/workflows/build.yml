@@ -15,7 +15,7 @@ env:
   GO_VERSION: "1.27.5"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
-  CRONET_GO_REF: "a95ae18edac8608c1b9ba8584344c04b2933e513"
+  CRONET_GO_REF: "e06f659afd6fa1dcafde3a1e15a6e88b7f4b2ede"
   # thronectl's source for the Linux zips and packages and the Docker image; the commit must be pushed to
   # throneproj/Throne-api.
   # A THRONE_API_REF repository variable overrides it.

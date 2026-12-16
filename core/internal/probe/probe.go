@@ -11,6 +11,7 @@ import (
 
 	"github.com/Mahdi-zarei/speedtest-go/speedtest"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/protocol/masque"
 	"github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/service"
 )
@@ -300,11 +301,14 @@ func tunnelEndpoints(i Box, tag string) []adapter.Endpoint {
 type tunnelHandshake struct {
 	updated  func() <-chan struct{}
 	snapshot func() (state string, failure string)
+	wait     func(ctx context.Context) error
 }
 
-// OpenVPN, OpenConnect and IKEv2 refuse dials until their handshake completes; other tunnels hold them instead.
+// OpenVPN, OpenConnect, IKEv2 and MASQUE IP refuse dials until their handshake completes; other tunnels hold them instead.
 func handshakeOf(endpoint adapter.Endpoint) *tunnelHandshake {
 	switch typed := endpoint.(type) {
+	case *masque.ClientEndpoint:
+		return &tunnelHandshake{wait: typed.WaitReady}
 	case adapter.OpenVPNEndpoint:
 		return &tunnelHandshake{
 			updated: typed.StatusUpdated,
@@ -339,6 +343,12 @@ func handshakeOf(endpoint adapter.Endpoint) *tunnelHandshake {
 
 // All three protocols spell their states the same way.
 func (h *tunnelHandshake) await(ctx context.Context) error {
+	if h.wait != nil {
+		if err := h.wait(ctx); err != nil {
+			return fmt.Errorf("handshake: %w", err)
+		}
+		return nil
+	}
 	for {
 		// Subscribed before the snapshot, so a change in between still wakes us.
 		updated := h.updated()
