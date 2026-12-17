@@ -11,8 +11,11 @@ on:
           - release
         default: none
 env:
-  # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds use MetaCubeX's Go 1.26.
+  # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds take the same release
+  # from throneproj/go (branch legacy/go<version>), which adds Windows 7 SP1 and macOS 11 support behind run-time checks.
   GO_VERSION: "1.27.5"
+  # Part of the core cache keys: bump it whenever throneproj/go republishes a go<version>_legacy release.
+  GO_LEGACY_REV: "1"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
   CRONET_GO_REF: "e06f659afd6fa1dcafde3a1e15a6e88b7f4b2ede"
@@ -99,7 +102,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: artifacts.tgz
-          key: CommonCache-${{ matrix.cross_os }}-${{ matrix.cross_arch }}-${{ hashFiles('script/build_go.sh', 'script/legacy_go_windows_ip_san.patch', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.CRONET_GO_REF }}
+          key: CommonCache-${{ matrix.cross_os }}-${{ matrix.cross_arch }}-${{ hashFiles('script/build_go.sh', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.GO_LEGACY_REV }}-${{ env.CRONET_GO_REF }}
       - name: Install Golang
         if: steps.cache-common.outputs.cache-hit != 'true'
         uses: actions/setup-go@v7.0.0
@@ -110,9 +113,8 @@ jobs:
       - name: Install Golang For Legacy OS
         if: steps.cache-common.outputs.cache-hit != 'true' && contains( matrix.cross_os, 'legacy' )
         run: |
-          # MetaCubeX/go restores Win7 / macOS 11 support; stay on 1.26 since Go 1.27 drops macOS < 13
           mkdir -p golang.org
-          curl -fL "https://github.com/MetaCubeX/go/releases/download/build/go1.26.$(go env GOHOSTOS)-$(go env GOHOSTARCH).tar.gz" | tar -xz -C golang.org
+          curl -fL "https://github.com/throneproj/go/releases/download/go${GO_VERSION}_legacy/go${GO_VERSION}.$(go env GOHOSTOS)-$(go env GOHOSTARCH).tar.gz" | tar -xz -C golang.org
       - name: Install Protoc
         if: steps.cache-common.outputs.cache-hit != 'true'
         run: |
