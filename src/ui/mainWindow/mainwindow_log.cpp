@@ -126,15 +126,18 @@ namespace {
         return pixmap;
     }
 
-    QIcon levelDotIcon(const QColor &color) {
-        QColor faded = color;
-        faded.setAlphaF(0.35f);
+    QIcon levelDotIcon(const QColor &color, const QColor &off) {
         QIcon icon;
         for (const qreal dpr : {1.0, 2.0}) {
             icon.addPixmap(levelDotPixmap(color, 10, dpr), QIcon::Normal, QIcon::On);
-            icon.addPixmap(levelDotPixmap(faded, 10, dpr), QIcon::Normal, QIcon::Off);
+            icon.addPixmap(levelDotPixmap(off, 10, dpr), QIcon::Normal, QIcon::Off);
         }
         return icon;
+    }
+
+    QString withAlpha(QColor color, float alpha) {
+        color.setAlphaF(alpha);
+        return color.name(QColor::HexArgb);
     }
 }
 
@@ -188,9 +191,20 @@ void MainWindow::setLogHighlighter(bool darkMode) {
 }
 
 void MainWindow::refreshLogLevelChips() {
-    const auto dots = logLevelColors(themeManager()->tokens);
+    const auto &tokens = themeManager()->tokens;
+    const auto dots = logLevelColors(tokens);
+    QColor offDot = tokens.muted;
+    offDot.setAlphaF(0.45f);
+    // The widget's own sheet beats every theme's QToolButton:checked fill, so an enabled level stays plain.
+    const QString sheet = QStringLiteral("QToolButton { background-color: transparent; border: none; border-radius: 4px; padding: 2px 6px; color: %1; }"
+                                         "QToolButton:hover { background-color: %2; }"
+                                         "QToolButton:pressed { background-color: %3; }"
+                                         "QToolButton:!checked { color: %4; }")
+                              .arg(tokens.onSurface.name(), withAlpha(tokens.onSurface, 0.08f), withAlpha(tokens.onSurface, 0.14f), tokens.muted.name());
     for (int i = 0; i < 4; ++i) {
-        if (logLevelChips[i] != nullptr) logLevelChips[i]->setIcon(levelDotIcon(dots[i]));
+        if (logLevelChips[i] == nullptr) continue;
+        logLevelChips[i]->setIcon(levelDotIcon(dots[i], offDot));
+        logLevelChips[i]->setStyleSheet(sheet);
     }
 }
 
