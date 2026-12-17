@@ -18,7 +18,7 @@ bash "$(dirname "$0")/fetch_rulesets.sh" "$DEST/rule-sets" "$GITHUB_WORKSPACE/bu
 
 #### copy plugins ####
 cp "$QT_PREFIX/plugins/platforms/libqxcb.so" "$QT_PREFIX/plugins/platforms/libqwayland.so" "$DEST/usr/plugins/platforms"
-for dir in platformthemes imageformats iconengines wayland-shell-integration wayland-decoration-client tls; do
+for dir in platformthemes platforminputcontexts imageformats iconengines wayland-shell-integration wayland-decoration-client tls; do
     cp -r "$QT_PREFIX/plugins/$dir" "$DEST/usr/plugins"
 done
 
