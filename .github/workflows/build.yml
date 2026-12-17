@@ -268,19 +268,7 @@ jobs:
             dest_suffix: windows-arm64
             common: windows-arm64
             launcher: sccache
-          # The bundled-Qt linux-amd64 and linux-arm64 builds are build-cpp-manylinux's.
-          - platform: ubuntu-22.04
-            qt_version: "6.2.0"
-            target: x86_64
-            dest_suffix: linux-amd64-system-qt
-            common: linux-amd64
-            launcher: ccache
-          - platform: ubuntu-22.04-arm
-            qt_version: "6.2.0"
-            target: aarch64
-            dest_suffix: linux-arm64-system-qt
-            common: linux-arm64
-            launcher: ccache
+          # The Linux builds are build-cpp-manylinux's.
           - platform: macos-latest
             qt_version: "6.12.1"
             osx_target: "14.4"
@@ -421,19 +409,6 @@ jobs:
           ninja
           cd ..
           ./script/deploy_windows.sh
-      - name: Linux Using System Qt - Generate MakeFile and Build
-        shell: bash
-        if: contains( matrix.platform, 'ubuntu' ) && matrix.qt_version == '6.2.0'
-        run: |
-          sudo apt update
-          sudo apt install -y qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools libqt6svg6-dev qt6-translations-l10n libglx-dev libgl1-mesa-dev
-          mkdir build
-          cd build
-          curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
-          cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc" $LAUNCHER_ARGS ..
-          ninja
-          cd ..
-          ./script/deploy_linux64_system_qt.sh
       - name: macOS - Generate MakeFile and Build
         shell: bash
         if: contains( matrix.platform, 'macos' )
@@ -457,7 +432,7 @@ jobs:
           name: Throne-${{ github.sha }}-${{ matrix.dest_suffix }}
           path: artifacts.tgz
           compression-level: 0
-  # The bundled-Qt Linux builds, in the manylinux_2_28 image (AlmaLinux 8, glibc 2.28) that throneproj/buildqt builds
+  # The Linux builds, in the manylinux_2_28 image (AlmaLinux 8, glibc 2.28) that throneproj/buildqt builds
   # their Qt in. gcc-toolset's libstdc++_nonshared links the C++ symbols newer than GCC 8 statically, so the zip and its
   # packages need no more than Debian 10, Ubuntu 20.04 and RHEL 8 ship.
   build-cpp-manylinux:
@@ -548,17 +523,17 @@ jobs:
             runner: windows-latest
             artifacts: "windows*"
           # symbol_limits: <deployment dir>=<GLIBC>[,<GLIBCXX>,<CXXABI>], the newest versions its ELF files may need: the
-          # glibc of the image it was built in and, for the bundled builds, GCC 8's libstdc++ (Debian 10, RHEL 8).
+          # glibc of the image it was built in and GCC 8's libstdc++ (Debian 10, RHEL 8).
           - target: linux-amd64
             runner: ubuntu-latest
             artifacts: "linux-amd64*"
             tools: rpm
-            symbol_limits: "linux-amd64=2.28,3.4.25,1.3.11 linux-amd64-system-qt=2.35"
+            symbol_limits: "linux-amd64=2.28,3.4.25,1.3.11"
           - target: linux-arm64
             runner: ubuntu-latest
             artifacts: "linux-arm64*"
             tools: rpm
-            symbol_limits: "linux-arm64=2.28,3.4.25,1.3.11 linux-arm64-system-qt=2.35"
+            symbol_limits: "linux-arm64=2.28,3.4.25,1.3.11"
           - target: macos
             runner: ubuntu-latest
             artifacts: "darwin*"
@@ -1023,8 +998,8 @@ jobs:
           VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
-          AMD64="deployment/Throne-${VERSION}-fedora-amd64-system-qt.rpm"
-          ARM64="deployment/Throne-${VERSION}-fedora-arm64-system-qt.rpm"
+          AMD64="deployment/Throne-${VERSION}-fedora-amd64.rpm"
+          ARM64="deployment/Throne-${VERSION}-fedora-arm64.rpm"
           test -f "$AMD64" && test -f "$ARM64"
           mkdir -p repo/rpm
           cp "$AMD64" "$ARM64" repo/rpm/
@@ -1041,8 +1016,8 @@ jobs:
           VERSION: ${{ needs.changelog.outputs.version }}
         run: |
           set -euo pipefail
-          AMD64="deployment/Throne-${VERSION}-debian-amd64-system-qt.deb"
-          ARM64="deployment/Throne-${VERSION}-debian-arm64-system-qt.deb"
+          AMD64="deployment/Throne-${VERSION}-debian-amd64.deb"
+          ARM64="deployment/Throne-${VERSION}-debian-arm64.deb"
           test -f "$AMD64" && test -f "$ARM64"
           mkdir -p repo/apt/pool/main \
             repo/apt/dists/stable/main/binary-amd64 \

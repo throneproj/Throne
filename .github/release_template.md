@@ -34,19 +34,15 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
         <tr>
             <td>Debian / Ubuntu</td>
             <td>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-debian-amd64.deb"><img src="https://img.shields.io/badge/DEB-x64-A81D33.svg?logo=debian"></a>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-debian-amd64-system-qt.deb"><img src="https://img.shields.io/badge/DEB-x64%20system%20Qt-C94F65.svg?logo=debian"></a><br>
+                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-debian-amd64.deb"><img src="https://img.shields.io/badge/DEB-x64-A81D33.svg?logo=debian"></a><br>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-debian-arm64.deb"><img src="https://img.shields.io/badge/DEB-ARM64-A81D33.svg?logo=debian"></a>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-debian-arm64-system-qt.deb"><img src="https://img.shields.io/badge/DEB-ARM64%20system%20Qt-C94F65.svg?logo=debian"></a>
             </td>
         </tr>
         <tr>
             <td>Fedora / openSUSE</td>
             <td>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-fedora-amd64.rpm"><img src="https://img.shields.io/badge/RPM-x64-294172.svg?logo=fedora"></a>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-fedora-amd64-system-qt.rpm"><img src="https://img.shields.io/badge/RPM-x64%20system%20Qt-51A2DA.svg?logo=fedora"></a><br>
+                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-fedora-amd64.rpm"><img src="https://img.shields.io/badge/RPM-x64-294172.svg?logo=fedora"></a><br>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-fedora-arm64.rpm"><img src="https://img.shields.io/badge/RPM-ARM64-294172.svg?logo=fedora"></a>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-fedora-arm64-system-qt.rpm"><img src="https://img.shields.io/badge/RPM-ARM64%20system%20Qt-51A2DA.svg?logo=fedora"></a>
             </td>
         </tr>
         <tr>
@@ -59,4 +55,4 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
     </tbody>
 </table>
 
-> **Setup** picks the right build for your Windows version and CPU; **legacy** builds are for Windows 7 SP1 / 8 and macOS 11 to 14.3. **system Qt** packages use the Qt libraries installed on your system and are much smaller. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.
+> **Setup** picks the right build for your Windows version and CPU; **legacy** builds are for Windows 7 SP1 / 8 and macOS 11 to 14.3. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.

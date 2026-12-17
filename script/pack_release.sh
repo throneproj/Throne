@@ -98,16 +98,12 @@ windows)
     ;;
 linux-amd64 | linux-arm64)
     arch="${TARGET#linux-}"
-    untar "linux-$arch*" --exclude=Throne.debug
-    # The zip and both package variants carry thronectl next to Throne; the packages link it into /usr/bin.
-    for dir in "linux-$arch" "linux-$arch-system-qt"; do
-        install -m 0755 "${THRONECTL:?set THRONECTL to a linux/$arch thronectl}" "$DEPLOY/$dir/thronectl"
-    done
+    untar "linux-$arch" --exclude=Throne.debug
+    # The zip and the packages carry thronectl next to Throne; the packages link it into /usr/bin.
+    install -m 0755 "${THRONECTL:?set THRONECTL to a linux/$arch thronectl}" "$DEPLOY/linux-$arch/thronectl"
     TASKS=(
         "deb-$arch pack_deb $arch"
         "rpm-$arch pack_rpm $arch"
-        "deb-$arch-system-qt pack_deb $arch systemqt"
-        "rpm-$arch-system-qt pack_rpm $arch systemqt"
         "zip-linux-$arch zip_dir linux-$arch linux-$arch"
     )
     ;;
