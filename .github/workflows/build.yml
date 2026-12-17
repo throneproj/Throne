@@ -11,10 +11,11 @@ on:
           - release
         default: none
 env:
-  # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds take the same release
-  # from throneproj/go (branch legacy/go<version>), which adds Windows 7 SP1 and macOS 11 support behind run-time checks.
+  # Every job's Go, and the golang image the Dockerfile builds thronectl with. The x64/x86 Windows and the macOS cores
+  # take the same release from throneproj/go (branch legacy/go<version>), which adds Windows 7 SP1 and macOS 11 support
+  # behind run-time checks.
   GO_VERSION: "1.27.5"
-  # Part of the core cache keys: bump it whenever throneproj/go republishes a go<version>_legacy release.
+  # Part of the fork-built cores' cache keys: bump it whenever throneproj/go republishes a go<version>_legacy release.
   GO_LEGACY_REV: "1"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
@@ -65,7 +66,12 @@ jobs:
         include:
           - cross_os: windows
             cross_arch: amd64
-            runner: ubuntu-22.04
+            runner: macos-latest
+            go_fork: true
+          - cross_os: windows
+            cross_arch: 386
+            runner: macos-latest
+            go_fork: true
           - cross_os: windows
             cross_arch: arm64
             runner: ubuntu-22.04
@@ -78,18 +84,11 @@ jobs:
           - cross_os: darwin
             cross_arch: amd64
             runner: macos-latest
+            go_fork: true
           - cross_os: darwin
             cross_arch: arm64
             runner: macos-latest
-          - cross_os: darwinlegacy
-            cross_arch: amd64
-            runner: macos-latest
-          - cross_os: windowslegacy
-            cross_arch: amd64
-            runner: macos-latest
-          - cross_os: windowslegacy
-            cross_arch: 386
-            runner: macos-latest
+            go_fork: true
       fail-fast: false
     runs-on: ${{ matrix.runner }}
     env:
@@ -102,7 +101,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: artifacts.tgz
-          key: CommonCache-${{ matrix.cross_os }}-${{ matrix.cross_arch }}-${{ hashFiles('script/build_go.sh', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.GO_LEGACY_REV }}-${{ env.CRONET_GO_REF }}
+          key: CommonCache-${{ matrix.cross_os }}-${{ matrix.cross_arch }}-${{ hashFiles('script/build_go.sh', 'core/**') }}-${{ env.GO_VERSION }}${{ matrix.go_fork && format('-fork{0}', env.GO_LEGACY_REV) || '' }}-${{ env.CRONET_GO_REF }}
       - name: Install Golang
         if: steps.cache-common.outputs.cache-hit != 'true'
         uses: actions/setup-go@v7.0.0
@@ -110,11 +109,17 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: |
             core/go.sum
-      - name: Install Golang For Legacy OS
-        if: steps.cache-common.outputs.cache-hit != 'true' && contains( matrix.cross_os, 'legacy' )
+      # Ahead of setup-go's Go in PATH, so a failed install has to stop the job rather than build with upstream Go.
+      - name: Install the Go fork
+        if: steps.cache-common.outputs.cache-hit != 'true' && matrix.go_fork
         run: |
+          set -euo pipefail
           mkdir -p golang.org
           curl -fL "https://github.com/throneproj/go/releases/download/go${GO_VERSION}_legacy/go${GO_VERSION}.$(go env GOHOSTOS)-$(go env GOHOSTARCH).tar.gz" | tar -xz -C golang.org
+          golang.org/go/bin/go version
+          echo "$PWD/golang.org/go/bin" >> "$GITHUB_PATH"
+          # never let a newer go line swap the patched toolchain for an unpatched official one
+          echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
       - name: Install Protoc
         if: steps.cache-common.outputs.cache-hit != 'true'
         run: |
@@ -254,13 +259,21 @@ jobs:
     strategy:
       matrix:
         include:
+          # Qt_6.12.1_legacy is throneproj/buildqt's fork of 6.12.1, which adds Windows 7 SP1 and macOS 11 support behind
+          # run-time checks. Windows on ARM needs Windows 10 anyway and keeps buildqt's upstream 6.12.1.
           # x64/x86 stay on VS 2022 (MSVC 14.44), the toolset buildqt builds Qt with: MSVC 14.52 on windows-latest put AVX
           # instructions into SSE2 code, and the build crashed at startup on CPUs without AVX (#2175).
           - platform: windows-2022
-            qt_version: "6.12.1"
+            qt_version: "6.12.1_legacy"
             target: x64
             dest_suffix: windows-amd64
             common: windows-amd64
+            launcher: sccache
+          - platform: windows-2022
+            qt_version: "6.12.1_legacy"
+            target: x86
+            dest_suffix: windows-386
+            common: windows-386
             launcher: sccache
           - platform: windows-11-arm
             qt_version: "6.12.1"
@@ -269,40 +282,20 @@ jobs:
             common: windows-arm64
             launcher: sccache
           # The Linux builds are build-cpp-manylinux's.
-          - platform: macos-latest
-            qt_version: "6.12.1"
-            osx_target: "14.4"
-            target: x86_64
-            dest_suffix: darwin-amd64
-            common: darwin-amd64
-            launcher: ccache
-          - platform: macos-latest
-            qt_version: "6.12.1"
-            osx_target: "14.4"
-            target: arm64
-            dest_suffix: darwin-arm64
-            common: darwin-arm64
-            launcher: ccache
-          # The legacy builds take throneproj/buildqt's Qt_6.12.1_legacy, a 6.12.1 fork for Windows 7 SP1 and macOS 11.
           - platform: macos-15
             qt_version: "6.12.1_legacy"
             osx_target: "11.0"
             target: x86_64
-            dest_suffix: darwinlegacy-amd64
-            common: darwinlegacy-amd64
+            dest_suffix: darwin-amd64
+            common: darwin-amd64
             launcher: ccache
-          - platform: windows-2022
+          - platform: macos-15
             qt_version: "6.12.1_legacy"
-            target: x64
-            dest_suffix: windowslegacy-amd64
-            common: windowslegacy-amd64
-            launcher: sccache
-          - platform: windows-2022
-            qt_version: "6.12.1_legacy"
-            target: x86
-            dest_suffix: windowslegacy-386
-            common: windowslegacy-386
-            launcher: sccache
+            osx_target: "11.0"
+            target: arm64
+            dest_suffix: darwin-arm64
+            common: darwin-arm64
+            launcher: ccache
       fail-fast: false
     runs-on: ${{ matrix.platform }}
     env:
@@ -354,27 +347,19 @@ jobs:
           name: Throne-${{ github.sha }}-Common-${{ matrix.common }}
           path: download-artifact
       # ========================================================================================================= Qt Install
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4.5.0
-        if: contains( matrix.platform, 'macos' ) && !contains( matrix.qt_version, 'legacy' )
-        with:
-          version: ${{ matrix.qt_version }}
-          setup-python: true
-          cache: true
-          cache-key-prefix: QtCache-${{ matrix.dest_suffix }}
-      - name: macOS - Cache legacy Qt
+      - name: macOS - Cache Qt
         id: cache-macqt
-        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' )
+        if: contains( matrix.platform, 'macos' )
         uses: actions/cache@v6.1.0
         with:
           path: qt.tar.xz
           key: MacQt-${{ matrix.qt_version }}-${{ env.QT_BUILD_REV }}
-      - name: macOS - Download legacy Qt
-        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' ) && steps.cache-macqt.outputs.cache-hit != 'true'
+      - name: macOS - Download Qt
+        if: contains( matrix.platform, 'macos' ) && steps.cache-macqt.outputs.cache-hit != 'true'
         run: curl -fLo qt.tar.xz https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_macos.tar.xz
-      # Later steps use only install-qt-action's PATH: cmake finds Qt through it and deploy_macos.sh runs macdeployqt.
-      - name: macOS - Extract legacy Qt
-        if: contains( matrix.platform, 'macos' ) && contains( matrix.qt_version, 'legacy' )
+      # Later steps use only this PATH entry: cmake finds Qt through it and deploy_macos.sh runs macdeployqt from it.
+      - name: macOS - Extract Qt
+        if: contains( matrix.platform, 'macos' )
         run: |
           tar xJf qt.tar.xz
           echo "$PWD/Qt/bin" >> "$GITHUB_PATH"

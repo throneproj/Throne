@@ -10,8 +10,7 @@ cask "throne" do
   desc "Cross-platform GUI proxy utility powered by sing-box"
   homepage "https://github.com/throneproj/Throne"
 
-  # The app needs macOS 14.4 (Qt 6.12); Homebrew has no minor-version floor, and LSMinimumSystemVersion refuses 14.0-14.3.
-  depends_on macos: :sonoma
+  depends_on macos: :big_sur
 
   app "Throne/Throne.app"
 

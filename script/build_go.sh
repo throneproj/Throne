@@ -6,12 +6,6 @@ TAGS="with_clash_api,with_quic,with_wireguard,with_utls,with_dhcp,with_tailscale
 rm -rf "$DEST"
 mkdir -p "$DEST"
 
-[[ "$GOOS" =~ legacy$ ]] && IS_LEGACY=true && GOCMD="$PWD/golang.org/go/bin/go" && GOOS="${GOOS%legacy}" || { IS_LEGACY=false; GOCMD="go"; }
-# never let a newer go line swap the patched toolchain for an unpatched official one
-if $IS_LEGACY; then
-  export GOTOOLCHAIN=local
-fi
-
 # NO_UPDATER: source builds (the Makefile) update by rebuilding.
 if [[ ( "$GOOS" == "windows" || "$GOOS" == "linux" ) && -z "$NO_UPDATER" ]]; then
     FILE=$([[ "$GOOS" == "windows" ]] && echo "updater-windows-x${GOARCH: -2}.exe" || echo "updater-linux-$GOARCH")
@@ -22,7 +16,8 @@ fi
 case "$GOOS" in
   windows)
     export CGO_ENABLED=0
-    if ! $IS_LEGACY; then
+    # cronet-go has no windows/386 library
+    if [[ "$GOARCH" != "386" ]]; then
       TAGS+=",with_purego,with_naive_outbound"
     fi
     ;;
@@ -30,11 +25,7 @@ case "$GOOS" in
     TAGS+=",with_naive_outbound"
     export CGO_ENABLED=1 CGO_LDFLAGS="-weak_framework UniformTypeIdentifiers"
     # cgo otherwise builds for the runner's SDK and hard-links every API newer than the app's floor
-    if $IS_LEGACY; then
-      export MACOSX_DEPLOYMENT_TARGET=11.0
-    else
-      export MACOSX_DEPLOYMENT_TARGET=14.4
-    fi
+    export MACOSX_DEPLOYMENT_TARGET=11.0
     ;;
   linux)
     TAGS+=",with_naive_outbound"
@@ -51,7 +42,7 @@ pushd core
 pushd gen
 protoc -I . --go_out=. --go-grpc_out=. libcore.proto
 popd
-if [[ "$GOOS" == "windows" ]] && ! $IS_LEGACY; then
+if [[ "$GOOS" == "windows" && "$TAGS" == *with_naive_outbound* ]]; then
   # The lib module ships the DLL, so it is always the binding's generation.
   CRONET_LIB=github.com/sagernet/cronet-go/lib/windows_$GOARCH
   go mod download $CRONET_LIB
@@ -73,5 +64,5 @@ if [[ "$GOOS" == "darwin" ]]; then
 fi
 VERSION_SINGBOX=$(go list -m -f '{{.Version}}' github.com/sagernet/sing-box)
 # tlsdemote256ecc=0: Go 1.27.5 moved the default TLS key share from X25519 to P-384; keep the ClientHello unchanged
-$GOCMD build -v -o "$DEST" -trimpath -ldflags "-w -s -X 'github.com/sagernet/sing-box/constant.Version=${VERSION_SINGBOX}' -X 'runtime.godebugDefault=multipathtcp=0,tlsdemote256ecc=0' -checklinkname=0" -tags "$TAGS"
+go build -v -o "$DEST" -trimpath -ldflags "-w -s -X 'github.com/sagernet/sing-box/constant.Version=${VERSION_SINGBOX}' -X 'runtime.godebugDefault=multipathtcp=0,tlsdemote256ecc=0' -checklinkname=0" -tags "$TAGS"
 popd

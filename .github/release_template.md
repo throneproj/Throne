@@ -19,7 +19,6 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-windows-universal-installer.exe"><img src="https://img.shields.io/badge/Setup-Universal-0078D4.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHptMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHptMTIuNiAwSDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B"></a><br>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-windows64.zip"><img src="https://img.shields.io/badge/Portable-x64-2B88D8.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHptMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHptMTIuNiAwSDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B"></a><br>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-windows-arm64.zip"><img src="https://img.shields.io/badge/Portable-ARM64-5AA9E6.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHptMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHptMTIuNiAwSDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B"></a><br>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-windowslegacy64.zip"><img src="https://img.shields.io/badge/Portable-x64%20legacy-6B7F95.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHptMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHptMTIuNiAwSDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B"></a><br>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-windows32.zip"><img src="https://img.shields.io/badge/Portable-x86-94A3B8.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHptMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHptMTIuNiAwSDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B"></a>
             </td>
         </tr>
@@ -27,8 +26,7 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
             <td>macOS</td>
             <td>
                 <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-macos-arm64.zip"><img src="https://img.shields.io/badge/ZIP-Apple%20Silicon-000000.svg?logo=apple"></a><br>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-macos-amd64.zip"><img src="https://img.shields.io/badge/ZIP-Intel%20x64-00A9E0.svg?logo=apple"></a><br>
-                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-macoslegacy-amd64.zip"><img src="https://img.shields.io/badge/ZIP-Intel%20x64%20(legacy)-7FCDEB.svg?logo=apple"></a>
+                <a href="https://github.com/{{REPO}}/releases/download/{{TAG}}/Throne-{{TAG}}-macos-amd64.zip"><img src="https://img.shields.io/badge/ZIP-Intel%20x64-00A9E0.svg?logo=apple"></a>
             </td>
         </tr>
         <tr>
@@ -55,4 +53,4 @@ Join [Throne's Telegram channel](https://t.me/ThroneProj) for announcements and 
     </tbody>
 </table>
 
-> **Setup** picks the right build for your Windows version and CPU; **legacy** builds are for Windows 7 SP1 / 8 and macOS 11 to 14.3. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.
+> **Setup** picks the right build for your CPU. The x64 and x86 Windows builds run on Windows 7 SP1 and newer, the macOS builds on macOS 11 and newer. **macOS:** the app is not signed, see the [README](https://github.com/{{REPO}}#note-on-macos-releases) for how to open it.

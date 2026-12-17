@@ -94,8 +94,9 @@ windows)
         "installer build_installer"
         "zip-windows64 zip_dir windows-amd64 windows64"
         "zip-windows-arm64 zip_dir windows-arm64 windows-arm64"
-        "zip-windows32 zip_dir windowslegacy-386 windows32"
-        "zip-windowslegacy64 zip_dir windowslegacy-amd64 windowslegacy64"
+        "zip-windows32 zip_dir windows-386 windows32"
+        # The updater of 1.4.7 and older on Windows 7 SP1 to 10 1803 looks for windowslegacy64.
+        "zip-windowslegacy64 zip_dir windows-amd64 windowslegacy64"
     )
     ;;
 linux-amd64 | linux-arm64)
@@ -114,7 +115,6 @@ macos)
     TASKS=(
         "zip-macos-arm64 zip_app darwin-arm64 macos-arm64"
         "zip-macos-amd64 zip_app darwin-amd64 macos-amd64"
-        "zip-macoslegacy-amd64 zip_app darwinlegacy-amd64 macoslegacy-amd64"
     )
     ;;
 debug)
@@ -126,12 +126,11 @@ debug)
     mkdir -p debug
     mv linux-amd64/Throne.debug "debug/Throne-$TAG-linux-amd64.debug"
     mv linux-arm64/Throne.debug "debug/Throne-$TAG-linux-arm64.debug"
-    for dir in windows-amd64 windows-arm64 windowslegacy-386 windowslegacy-amd64; do
+    for dir in windows-amd64 windows-arm64 windows-386; do
         mv "$dir/Throne.pdb" "debug/Throne-$TAG-$dir.pdb"
     done
     mv darwin-arm64/Throne.dSYM "debug/Throne-$TAG-macos-arm64.dSYM"
     mv darwin-amd64/Throne.dSYM "debug/Throne-$TAG-macos-amd64.dSYM"
-    mv darwinlegacy-amd64/Throne.dSYM "debug/Throne-$TAG-macoslegacy-amd64.dSYM"
     TASKS=("debug-symbols zip_debug")
     ;;
 *)

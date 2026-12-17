@@ -55,7 +55,6 @@
 #include "3rdparty/WinCommander.hpp"
 #include "include/sys/CoreElevation.hpp"
 #include "include/sys/windows/guihelper.h"
-#include "include/sys/windows/WinVersion.h"
 #endif
 
 void MainWindow::on_menu_basic_settings_triggered() {
@@ -417,15 +416,10 @@ void MainWindow::CheckUpdate() {
 #ifdef Q_OS_WIN
 #  ifdef Q_PROCESSOR_ARM_64
     search = "windows-arm64";
+#  elif defined(Q_OS_WIN64)
+    search = "windows64";
 #  else
-#    ifdef Q_OS_WIN64
-        if (WinVersion::IsBuildNumGreaterOrEqual(BuildNumber::Windows_10_1809))
-            search = "windows64";
-        else
-	        search = "windowslegacy64";
-#    else
-	    search = "windows32";
-#    endif
+    search = "windows32";
 #  endif
 #endif
 #ifdef Q_OS_LINUX
