@@ -12,11 +12,13 @@ JOBS="${PACK_JOBS:-$(nproc)}"
 rm -rf "$WORK"
 mkdir -p "$WORK/logs" "$DEPLOY"
 
-# Common tarballs are skipped: every build tarball already carries its core.
+# Common tarballs are skipped: every build tarball already carries its core. download-artifact extracts a pattern that
+# matches one artifact straight into download-artifact/, and several into a folder each.
 untar() {
     local glob="$1"
     shift
-    find download-artifact -path "*/Throne-*-$glob/artifacts.tgz" -not -path '*-Common-*' -print0 |
+    find download-artifact \( -path "*/Throne-*-$glob/artifacts.tgz" -o -path download-artifact/artifacts.tgz \) \
+        -not -path '*-Common-*' -print0 |
         xargs -0 -r -I{} -P "$JOBS" tar xzf {} "$@"
 }
 
