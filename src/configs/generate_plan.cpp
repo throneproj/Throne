@@ -218,7 +218,7 @@ namespace Configs {
 
             auto routeChain = dataManager->routesRepo->GetRouteProfile(ctx.routeId);
             if (routeChain == nullptr) {
-                ctx.error = "Routing profile does not exist, try resetting the routing profile in Routing Settings";
+                ctx.error = "Routing profile does not exist, try resetting the routing profile in Network Settings";
                 return;
             }
             // A verbatim raw profile takes no twins, and an unreachable bridge still starts a tun.

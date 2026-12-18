@@ -236,7 +236,7 @@ namespace Configs {
                     break;
                 case ExitThrough::Warp:
                     if (WarpConfigured(settings.warp_mode)) profile = warpExitProfile(settings);
-                    else refusal = "WARP is enabled but its config has not been generated. Please generate the WARP config first in Routing Settings.";
+                    else refusal = "WARP is enabled but its config has not been generated. Please generate the WARP config first in Network Settings.";
                     break;
             }
             if (error != nullptr) *error = refusal;

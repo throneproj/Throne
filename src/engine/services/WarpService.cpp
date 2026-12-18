@@ -15,7 +15,7 @@ namespace Engine::WarpService {
         bool warpServiceRegistering = false;
 
         ServiceError warpServiceEditing() {
-            return {409, QStringLiteral("editing"), QStringLiteral("Routing Settings is open in Throne's window; close it and try again")};
+            return {409, QStringLiteral("editing"), QStringLiteral("Network Settings is open in Throne's window; close it and try again")};
         }
 
         std::optional<ServiceError> warpServiceCheckMode(const QString &mode) {

@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>760</width>
-    <height>520</height>
+    <width>560</width>
+    <height>760</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -49,7 +49,7 @@
        <item row="0" column="1">
         <widget class="QLineEdit" name="jc"/>
        </item>
-       <item row="0" column="2">
+       <item row="1" column="0">
         <widget class="QLabel" name="jmin_l">
          <property name="text">
           <string>Junk Packet Min Size (Jmin)</string>
@@ -59,10 +59,10 @@
          </property>
         </widget>
        </item>
-       <item row="0" column="3">
+       <item row="1" column="1">
         <widget class="QLineEdit" name="jmin"/>
        </item>
-       <item row="1" column="0">
+       <item row="2" column="0">
         <widget class="QLabel" name="jmax_l">
          <property name="text">
           <string>Junk Packet Max Size (Jmax)</string>
@@ -72,10 +72,10 @@
          </property>
         </widget>
        </item>
-       <item row="1" column="1">
+       <item row="2" column="1">
         <widget class="QLineEdit" name="jmax"/>
        </item>
-       <item row="1" column="2">
+       <item row="3" column="0">
         <widget class="QLabel" name="s1_l">
          <property name="text">
           <string>Init Packet Junk Size (S1)</string>
@@ -85,10 +85,10 @@
          </property>
         </widget>
        </item>
-       <item row="1" column="3">
+       <item row="3" column="1">
         <widget class="QLineEdit" name="s1"/>
        </item>
-       <item row="2" column="0">
+       <item row="4" column="0">
         <widget class="QLabel" name="s2_l">
          <property name="text">
           <string>Response Packet Junk Size (S2)</string>
@@ -98,10 +98,10 @@
          </property>
         </widget>
        </item>
-       <item row="2" column="1">
+       <item row="4" column="1">
         <widget class="QLineEdit" name="s2"/>
        </item>
-       <item row="2" column="2">
+       <item row="5" column="0">
         <widget class="QLabel" name="s3_l">
          <property name="text">
           <string>Cookie Reply Packet Junk Size (S3)</string>
@@ -111,10 +111,10 @@
          </property>
         </widget>
        </item>
-       <item row="2" column="3">
+       <item row="5" column="1">
         <widget class="QLineEdit" name="s3"/>
        </item>
-       <item row="3" column="0">
+       <item row="6" column="0">
         <widget class="QLabel" name="s4_l">
          <property name="text">
           <string>Transport Packet Junk Size (S4)</string>
@@ -124,10 +124,10 @@
          </property>
         </widget>
        </item>
-       <item row="3" column="1">
+       <item row="6" column="1">
         <widget class="QLineEdit" name="s4"/>
        </item>
-       <item row="3" column="2">
+       <item row="7" column="0">
         <widget class="QLabel" name="h1_l">
          <property name="text">
           <string>Init Packet Magic Header (H1)</string>
@@ -137,10 +137,10 @@
          </property>
         </widget>
        </item>
-       <item row="3" column="3">
+       <item row="7" column="1">
         <widget class="QLineEdit" name="h1"/>
        </item>
-       <item row="4" column="0">
+       <item row="8" column="0">
         <widget class="QLabel" name="h2_l">
          <property name="text">
           <string>Response Packet Magic Header (H2)</string>
@@ -150,10 +150,10 @@
          </property>
         </widget>
        </item>
-       <item row="4" column="1">
+       <item row="8" column="1">
         <widget class="QLineEdit" name="h2"/>
        </item>
-       <item row="4" column="2">
+       <item row="9" column="0">
         <widget class="QLabel" name="h3_l">
          <property name="text">
           <string>Cookie Reply Packet Magic Header (H3)</string>
@@ -163,10 +163,10 @@
          </property>
         </widget>
        </item>
-       <item row="4" column="3">
+       <item row="9" column="1">
         <widget class="QLineEdit" name="h3"/>
        </item>
-       <item row="5" column="0">
+       <item row="10" column="0">
         <widget class="QLabel" name="h4_l">
          <property name="text">
           <string>Transport Packet Magic Header (H4)</string>
@@ -176,10 +176,10 @@
          </property>
         </widget>
        </item>
-       <item row="5" column="1">
+       <item row="10" column="1">
         <widget class="QLineEdit" name="h4"/>
        </item>
-       <item row="5" column="2">
+       <item row="11" column="0">
         <widget class="QLabel" name="i1_l">
          <property name="text">
           <string>Signature Packet (I1)</string>
@@ -189,10 +189,10 @@
          </property>
         </widget>
        </item>
-       <item row="5" column="3">
+       <item row="11" column="1">
         <widget class="QLineEdit" name="i1"/>
        </item>
-       <item row="6" column="0">
+       <item row="12" column="0">
         <widget class="QLabel" name="i2_l">
          <property name="text">
           <string>Signature Packet (I2)</string>
@@ -202,10 +202,10 @@
          </property>
         </widget>
        </item>
-       <item row="6" column="1">
+       <item row="12" column="1">
         <widget class="QLineEdit" name="i2"/>
        </item>
-       <item row="6" column="2">
+       <item row="13" column="0">
         <widget class="QLabel" name="i3_l">
          <property name="text">
           <string>Signature Packet (I3)</string>
@@ -215,10 +215,10 @@
          </property>
         </widget>
        </item>
-       <item row="6" column="3">
+       <item row="13" column="1">
         <widget class="QLineEdit" name="i3"/>
        </item>
-       <item row="7" column="0">
+       <item row="14" column="0">
         <widget class="QLabel" name="i4_l">
          <property name="text">
           <string>Signature Packet (I4)</string>
@@ -228,10 +228,10 @@
          </property>
         </widget>
        </item>
-       <item row="7" column="1">
+       <item row="14" column="1">
         <widget class="QLineEdit" name="i4"/>
        </item>
-       <item row="7" column="2">
+       <item row="15" column="0">
         <widget class="QLabel" name="i5_l">
          <property name="text">
           <string>Signature Packet (I5)</string>
@@ -241,10 +241,10 @@
          </property>
         </widget>
        </item>
-       <item row="7" column="3">
+       <item row="15" column="1">
         <widget class="QLineEdit" name="i5"/>
        </item>
-       <item row="8" column="0" colspan="4">
+       <item row="16" column="1">
         <layout class="QHBoxLayout" name="signature_layout">
          <item>
           <widget class="QPushButton" name="generate_signature">
@@ -271,7 +271,7 @@
          </item>
         </layout>
        </item>
-       <item row="9" column="0">
+       <item row="17" column="0">
         <widget class="QLabel" name="header_protection_key_l">
          <property name="toolTip">
           <string>AmneziaWG 3.0. Base64 key; needs S1-S4 of at least 12.</string>
@@ -284,10 +284,10 @@
          </property>
         </widget>
        </item>
-       <item row="9" column="1">
+       <item row="17" column="1">
         <widget class="QLineEdit" name="header_protection_key"/>
        </item>
-       <item row="9" column="2">
+       <item row="18" column="0">
         <widget class="QLabel" name="content_padding_addition_l">
          <property name="toolTip">
           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;AmneziaWG 3.0. Bytes of random trailing padding, as a value or range (e.g. 0-64).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -300,10 +300,10 @@
          </property>
         </widget>
        </item>
-       <item row="9" column="3">
+       <item row="18" column="1">
         <widget class="QLineEdit" name="content_padding_addition"/>
        </item>
-       <item row="10" column="0">
+       <item row="19" column="0">
         <widget class="QLabel" name="rekey_after_time_l">
          <property name="toolTip">
           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;AmneziaWG 3.0. Seconds before a rekey is attempted, as a value or range.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -316,10 +316,10 @@
          </property>
         </widget>
        </item>
-       <item row="10" column="1">
+       <item row="19" column="1">
         <widget class="QLineEdit" name="rekey_after_time"/>
        </item>
-       <item row="10" column="2">
+       <item row="20" column="0">
         <widget class="QLabel" name="rekey_timeout_l">
          <property name="toolTip">
           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;AmneziaWG 3.0. Seconds before a handshake is retried, as a value or range.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -332,10 +332,10 @@
          </property>
         </widget>
        </item>
-       <item row="10" column="3">
+       <item row="20" column="1">
         <widget class="QLineEdit" name="rekey_timeout"/>
        </item>
-       <item row="11" column="0">
+       <item row="21" column="0">
         <widget class="QLabel" name="reject_after_time_l">
          <property name="toolTip">
           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;AmneziaWG 3.0. Seconds before keys are rejected, as a value or range.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -348,10 +348,10 @@
          </property>
         </widget>
        </item>
-       <item row="11" column="1">
+       <item row="21" column="1">
         <widget class="QLineEdit" name="reject_after_time"/>
        </item>
-       <item row="11" column="2">
+       <item row="22" column="0">
         <widget class="QLabel" name="keepalive_timeout_l">
          <property name="toolTip">
           <string>AmneziaWG 3.0. Idle seconds before a keepalive, as a value or range.</string>
@@ -364,10 +364,10 @@
          </property>
         </widget>
        </item>
-       <item row="11" column="3">
+       <item row="22" column="1">
         <widget class="QLineEdit" name="keepalive_timeout"/>
        </item>
-       <item row="12" column="0">
+       <item row="23" column="0">
         <widget class="QLabel" name="max_handshake_attempts_l">
          <property name="toolTip">
           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;AmneziaWG 3.0. Handshake retries before giving up, as a value or range.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -380,10 +380,10 @@
          </property>
         </widget>
        </item>
-       <item row="12" column="1">
+       <item row="23" column="1">
         <widget class="QLineEdit" name="max_handshake_attempts"/>
        </item>
-       <item row="13" column="0" colspan="2">
+       <item row="24" column="1">
         <widget class="QCheckBox" name="random_trailers">
          <property name="toolTip">
           <string>AmneziaWG 3.1. Append a random trailer to every packet to hide its type.</string>
@@ -393,7 +393,7 @@
          </property>
         </widget>
        </item>
-       <item row="13" column="2" colspan="2">
+       <item row="25" column="1">
         <widget class="QCheckBox" name="disable_cookies">
          <property name="toolTip">
           <string>AmneziaWG 3.1. Never send fixed-size cookie replies under load.</string>
@@ -403,7 +403,7 @@
          </property>
         </widget>
        </item>
-       <item row="14" column="0">
+       <item row="26" column="0">
         <spacer name="bottom_spacer">
          <property name="orientation">
           <enum>Qt::Vertical</enum>

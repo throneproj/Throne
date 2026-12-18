@@ -33,6 +33,8 @@ EditWireguardAmnezia::EditWireguardAmnezia(QWidget *parent, const std::shared_pt
     , ui(new Ui::EditWireguardAmnezia)
 {
     ui->setupUi(this);
+    // The I1-I5 signatures are long hex strings.
+    ui->gridLayout->setColumnMinimumWidth(1, fontMetrics().averageCharWidth() * 40);
     form = new Validation::Form(this);
     form->attachStatus(ui->buttonBox);
     bindValidation();

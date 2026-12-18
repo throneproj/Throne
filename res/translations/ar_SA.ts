@@ -3043,8 +3043,8 @@ Included: %2</source>
         <translation>إدارة المجموعات</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>فتح إعدادات التوجيه</translation>
+        <source>Open Network Settings</source>
+        <translation>فتح إعدادات الشبكة</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -4065,8 +4065,8 @@ Included: %2</source>
         <translation>التوجيه</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>إعدادات التوجيه</translation>
+        <source>Network Settings</source>
+        <translation>إعدادات الشبكة</translation>
     </message>
     <message>
         <source>Routing profiles auto update</source>
@@ -8575,8 +8575,8 @@ Close without saving?</source>
         <translation>إيقاف</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>إعدادات التوجيه</translation>
+        <source>Network Settings</source>
+        <translation>إعدادات الشبكة</translation>
     </message>
     <message>
         <source>Paste from clipboard</source>
@@ -9746,8 +9746,8 @@ Close without saving?</source>
         <translation>تفعيل النافذة الرئيسية</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>فتح إعدادات التوجيه</translation>
+        <source>Open Network Settings</source>
+        <translation>فتح إعدادات الشبكة</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -9865,16 +9865,16 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>نافذة الإعدادات مفتوحة؛ أغلقها وحاول مرة أخرى.</translation>
     </message>
     <message>
-        <source>Routing Settings is open; close it and try again.</source>
-        <translation>إعدادات التوجيه مفتوحة؛ أغلقها وحاول مرة أخرى.</translation>
+        <source>Network Settings is open; close it and try again.</source>
+        <translation>إعدادات الشبكة مفتوحة؛ أغلقها وحاول مرة أخرى.</translation>
     </message>
     <message>
         <source>One of the profiles to delete is open in an editor. Close it first.</source>
         <translation>أحد ملفات التعريف المراد حذفها مفتوح في المحرر. أغلقه أولًا.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Routing Settings &gt; Exit.</source>
-        <translation>لا يوجد تكوين لـ WARP بعد: انقر «إنشاء تكوين WARP» في إعدادات التوجيه &gt; الخروج.</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
+        <translation>لا يوجد تكوين لـ WARP بعد: انقر «إنشاء تكوين WARP» في إعدادات الشبكة &gt; الخروج.</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -9903,8 +9903,8 @@ URL: %2</source>
         <translation>الصين</translation>
     </message>
     <message>
-        <source>Close Routing Settings before switching the routing profile.</source>
-        <translation>أغلق إعدادات التوجيه قبل تبديل ملف تعريف التوجيه.</translation>
+        <source>Close Network Settings before switching the routing profile.</source>
+        <translation>أغلق إعدادات الشبكة قبل تبديل ملف تعريف التوجيه.</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -11787,8 +11787,8 @@ How to update?</source>
         <translation>أغلق محرر هذه المجموعة أو محرر أحد ملفات تعريفها أولًا.</translation>
     </message>
     <message>
-        <source>Close Routing Settings or the editor of this group&apos;s routing profile first.</source>
-        <translation>أغلق إعدادات التوجيه أو محرر ملف تعريف التوجيه الخاص بهذه المجموعة أولًا.</translation>
+        <source>Close Network Settings or the editor of this group&apos;s routing profile first.</source>
+        <translation>أغلق إعدادات الشبكة أو محرر ملف تعريف التوجيه الخاص بهذه المجموعة أولًا.</translation>
     </message>
     <message>
         <source>This group no longer exists.</source>
@@ -12430,8 +12430,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>استخدام إعدادات DNS العامة</translation>
     </message>
     <message>
-        <source>The servers set in Routing Settings &gt; DNS.</source>
-        <translation>الخوادم المحددة في إعدادات التوجيه &gt; DNS.</translation>
+        <source>The servers set in Network Settings &gt; DNS.</source>
+        <translation>الخوادم المحددة في إعدادات الشبكة &gt; DNS.</translation>
     </message>
     <message>
         <source>Use custom DNS settings</source>
@@ -12442,8 +12442,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>تحلّ هذه الخوادم محل الخوادم العامة أثناء استخدام ملف تعريف التوجيه هذا.</translation>
     </message>
     <message>
-        <source>Routing Settings use a custom DNS object, so that object applies instead of the values below.</source>
-        <translation>تستخدم إعدادات التوجيه كائن DNS مخصّصًا، لذلك يُطبَّق هذا الكائن بدلًا من القيم الموجودة أدناه.</translation>
+        <source>Network Settings use a custom DNS object, so that object applies instead of the values below.</source>
+        <translation>تستخدم إعدادات الشبكة كائن DNS مخصّصًا، لذلك يُطبَّق هذا الكائن بدلًا من القيم الموجودة أدناه.</translation>
     </message>
     <message>
         <source>DNS servers, e.g. tls://8.8.8.8, https://domain/path or localhost.</source>
@@ -12490,8 +12490,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>لا تُوزِّع أي عناوين IPv6 وهمية؛ ويُرد على استعلامات AAAA بنتيجة فارغة.</translation>
     </message>
     <message>
-        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Routing Settings &gt; DNS.</source>
-        <translation>يأتي دائمًا من إعدادات التوجيه &gt; DNS: المحلِّل الخاص بأسماء خوادم DNS، وملف hosts، والردود المحددة مسبقًا، وإعدادات DNS المتقدمة.</translation>
+        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings &gt; DNS.</source>
+        <translation>يأتي دائمًا من إعدادات الشبكة &gt; DNS: المحلِّل الخاص بأسماء خوادم DNS، وملف hosts، والردود المحددة مسبقًا، وإعدادات DNS المتقدمة.</translation>
     </message>
 </context>
 <context>

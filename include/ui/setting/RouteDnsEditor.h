@@ -23,7 +23,7 @@ namespace DnsServerHistory {
     bool Remember(QStringList& history, const QStringList& presets, const QString& server);
 }
 
-// A routing profile's DNS tab: follow Routing Settings > DNS, or use its own servers.
+// A routing profile's DNS tab: follow Network Settings > DNS, or use its own servers.
 class RouteDnsEditor : public QWidget {
     Q_OBJECT
 

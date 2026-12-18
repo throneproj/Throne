@@ -86,6 +86,8 @@ namespace Configs {
         QString splitter_state = "";
         bool enable_stats = true;
         int stats_tab = 0; // either connection or log
+        // Object names of the stats tab pages, in the order the user dragged them into.
+        QStringList stats_tab_order = {};
         // LiveChartState of the traffic graph; keys are Stats::TrafficLine keys.
         QStringList traffic_graph_hidden = {};
         // Route, aux and "other" lines start hidden; these are the ones turned on.
@@ -99,6 +101,8 @@ namespace Configs {
         // Stats::ConnectionSort; 0 == Stats::Default, the core's own ordering.
         int connection_sort = 0;
         bool connection_sort_asc = false;
+        // The Expand all / Collapse all choice of the connections tree; single processes toggled by hand are not kept.
+        bool connection_groups_expanded = false;
         // "column=width" for the connection columns the user resized; the rest size themselves.
         QStringList connection_column_widths = {};
         // Days of hour-resolution history to retain (the 48h minute-resolution window is fixed); clamped to >= 1 in use.

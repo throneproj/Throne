@@ -34,8 +34,8 @@ namespace {
     QString warpRefusalText(const Engine::ServiceError &refusal) {
         if (refusal.code == QLatin1String("exiting")) return {};
         return refusal.code == QLatin1String("editing")
-                   ? MainWindow::tr("Routing Settings is open; close it and try again.")
-                   : MainWindow::tr("WARP has no config yet: click Generate WARP config in Routing Settings > Exit.");
+                   ? MainWindow::tr("Network Settings is open; close it and try again.")
+                   : MainWindow::tr("WARP has no config yet: click Generate WARP config in Network Settings > Exit.");
     }
 
     // Cut by characters, not pixels, since the shell may draw the tray menu; '&' doubled so it shows as itself.
@@ -186,7 +186,7 @@ void MainWindow::setupRoutingMenu() {
         syncExitChecks();
         if (Configs::ExitOf(Configs::dataManager->settingsRepo->exit_through) == wanted) return;
         if (Engine::IsBeingEdited(Engine::EditTarget::Routes)) {
-            MessageBoxWarning(clicked->text(), tr("Routing Settings is open; close it and try again."));
+            MessageBoxWarning(clicked->text(), tr("Network Settings is open; close it and try again."));
             return;
         }
         if (wanted == Configs::ExitThrough::Warp) {

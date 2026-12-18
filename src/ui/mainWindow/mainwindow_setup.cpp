@@ -430,12 +430,29 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     setupConnectionList();
+    int statsTabSlot = 0;
+    for (const auto &name : Configs::dataManager->settingsRepo->stats_tab_order) {
+        for (int from = statsTabSlot; from < ui->stats_widget->count(); ++from) {
+            if (ui->stats_widget->widget(from)->objectName() != name) continue;
+            ui->stats_widget->tabBar()->moveTab(from, statsTabSlot++);
+            break;
+        }
+    }
     ui->stats_widget->tabBar()->setCurrentIndex(Configs::dataManager->settingsRepo->stats_tab);
     connect(ui->stats_widget->tabBar(), &QTabBar::currentChanged, this, [=,this](int index)
     {
         Configs::dataManager->settingsRepo->stats_tab = ui->stats_widget->tabBar()->currentIndex();
         Configs::dataManager->settingsRepo->Save();
         syncConnectionViewState();
+    });
+    connect(ui->stats_widget->tabBar(), &QTabBar::tabMoved, this, [this] {
+        auto *settings = Configs::dataManager->settingsRepo.get();
+        QStringList order;
+        for (int i = 0; i < ui->stats_widget->count(); ++i) order << ui->stats_widget->widget(i)->objectName();
+        settings->stats_tab_order = order;
+        // Moving the current tab shifts its index without a currentChanged.
+        settings->stats_tab = ui->stats_widget->currentIndex();
+        settings->Save();
     });
     syncConnectionViewState();
 

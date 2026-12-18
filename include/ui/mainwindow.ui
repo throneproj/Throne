@@ -917,7 +917,7 @@ QToolButton::menu-indicator {
   </action>
   <action name="menu_routing_settings">
    <property name="text">
-    <string>Routing Settings</string>
+    <string>Network Settings</string>
    </property>
   </action>
   <action name="menu_add_from_clipboard">

@@ -45,7 +45,7 @@ body:
       label: Routing profile
       description: |-
         Please provide the routing profile.
-        Get routing profile by `Routing Settings - Route - <Profile name> - Export`.
+        Get routing profile by `Network Settings - Routing - <Profile name> - Export`.
       render: shell
     validations:
       required: true

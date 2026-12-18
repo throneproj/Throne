@@ -762,8 +762,8 @@ How to update?</source>
         <translation>ابتدا ویرایشگر این گروه یا یکی از نمایه‌های آن را ببندید.</translation>
     </message>
     <message>
-        <source>Close Routing Settings or the editor of this group&apos;s routing profile first.</source>
-        <translation>ابتدا تنظیمات مسیریابی یا ویرایشگر نمایه مسیریابی این گروه را ببندید.</translation>
+        <source>Close Network Settings or the editor of this group&apos;s routing profile first.</source>
+        <translation>ابتدا تنظیمات شبکه یا ویرایشگر نمایه مسیریابی این گروه را ببندید.</translation>
     </message>
     <message>
         <source>This group no longer exists.</source>
@@ -2325,8 +2325,8 @@ Included: %2</source>
         <translation>کلید میانبر</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>باز کردن تنظیمات مسیریابی</translation>
+        <source>Open Network Settings</source>
+        <translation>باز کردن تنظیمات شبکه</translation>
     </message>
     <message>
         <source>Manage groups</source>
@@ -2607,8 +2607,8 @@ Included: %2</source>
         <translation>مسیریابی</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>تنظیمات مسیریابی</translation>
+        <source>Network Settings</source>
+        <translation>تنظیمات شبکه</translation>
     </message>
     <message>
         <source>Routing profiles auto update</source>
@@ -4117,8 +4117,8 @@ Close without saving?</source>
         <translation>متوقف کردن</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>تنظیمات مسیریابی</translation>
+        <source>Network Settings</source>
+        <translation>تنظیمات شبکه</translation>
     </message>
     <message>
         <source>Paste from clipboard</source>
@@ -4707,16 +4707,16 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>یک پنجرهٔ تنظیمات باز است؛ آن را ببندید و دوباره تلاش کنید.</translation>
     </message>
     <message>
-        <source>Routing Settings is open; close it and try again.</source>
-        <translation>تنظیمات مسیریابی باز است؛ آن را ببندید و دوباره تلاش کنید.</translation>
+        <source>Network Settings is open; close it and try again.</source>
+        <translation>تنظیمات شبکه باز است؛ آن را ببندید و دوباره تلاش کنید.</translation>
     </message>
     <message>
         <source>One of the profiles to delete is open in an editor. Close it first.</source>
         <translation>یکی از نمایه‌هایی که حذف می‌شوند در ویرایشگر باز است. ابتدا آن را ببندید.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Routing Settings &gt; Exit.</source>
-        <translation>WARP هنوز پیکربندی ندارد: در «تنظیمات مسیریابی &gt; خروجی» روی «Generate WARP config» کلیک کنید.</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
+        <translation>WARP هنوز پیکربندی ندارد: در «تنظیمات شبکه &gt; خروجی» روی «Generate WARP config» کلیک کنید.</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -4745,8 +4745,8 @@ URL: %2</translation>
         <translation>چین</translation>
     </message>
     <message>
-        <source>Close Routing Settings before switching the routing profile.</source>
-        <translation>پیش از تغییر نمایهٔ مسیریابی، «تنظیمات مسیریابی» را ببندید.</translation>
+        <source>Close Network Settings before switching the routing profile.</source>
+        <translation>پیش از تغییر نمایهٔ مسیریابی، «تنظیمات شبکه» را ببندید.</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -5077,8 +5077,8 @@ Error: %2</source>
         <translation>استخراج پیکربندی</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>باز کردن تنظیمات مسیریابی</translation>
+        <source>Open Network Settings</source>
+        <translation>باز کردن تنظیمات شبکه</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -8396,16 +8396,16 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteDnsEditor</name>
     <message>
-        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Routing Settings &gt; DNS.</source>
-        <translation>ریزالور نام سرورهای DNS، فایل hosts، پاسخ‌های از پیش تعریف‌شده و تنظیمات پیشرفتهٔ DNS همیشه از «تنظیمات مسیریابی &gt; DNS» گرفته می‌شوند.</translation>
+        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings &gt; DNS.</source>
+        <translation>ریزالور نام سرورهای DNS، فایل hosts، پاسخ‌های از پیش تعریف‌شده و تنظیمات پیشرفتهٔ DNS همیشه از «تنظیمات شبکه &gt; DNS» گرفته می‌شوند.</translation>
     </message>
     <message>
         <source>Use the global DNS settings</source>
         <translation>استفاده از تنظیمات سراسری DNS</translation>
     </message>
     <message>
-        <source>The servers set in Routing Settings &gt; DNS.</source>
-        <translation>سرورهایی که در تنظیمات مسیریابی &gt; DNS تعیین شده‌اند.</translation>
+        <source>The servers set in Network Settings &gt; DNS.</source>
+        <translation>سرورهایی که در تنظیمات شبکه &gt; DNS تعیین شده‌اند.</translation>
     </message>
     <message>
         <source>Use custom DNS settings</source>
@@ -8416,8 +8416,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>تا وقتی این نمایهٔ مسیریابی در حال استفاده است، این سرورها جای سرورهای سراسری را می‌گیرند.</translation>
     </message>
     <message>
-        <source>Routing Settings use a custom DNS object, so that object applies instead of the values below.</source>
-        <translation>تنظیمات مسیریابی از یک شیء DNS سفارشی استفاده می‌کند، پس همان شیء به‌جای مقادیر زیر اعمال می‌شود.</translation>
+        <source>Network Settings use a custom DNS object, so that object applies instead of the values below.</source>
+        <translation>تنظیمات شبکه از یک شیء DNS سفارشی استفاده می‌کند، پس همان شیء به‌جای مقادیر زیر اعمال می‌شود.</translation>
     </message>
     <message>
         <source>DNS servers, e.g. tls://8.8.8.8, https://domain/path or localhost.</source>

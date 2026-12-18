@@ -3021,8 +3021,8 @@ Included: %2</source>
         <translation>管理分组</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>打开路由设置</translation>
+        <source>Open Network Settings</source>
+        <translation>打开网络设置</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -4012,8 +4012,8 @@ Included: %2</source>
         <translation>路由</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>路由设置</translation>
+        <source>Network Settings</source>
+        <translation>网络设置</translation>
     </message>
     <message>
         <source>Routing profiles auto update</source>
@@ -8864,8 +8864,8 @@ Close without saving?</source>
         <translation>停止</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>路由设置</translation>
+        <source>Network Settings</source>
+        <translation>网络设置</translation>
     </message>
     <message>
         <source>Paste from clipboard</source>
@@ -10030,8 +10030,8 @@ Close without saving?</source>
         <translation>显示/隐藏主窗口</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>打开路由设置</translation>
+        <source>Open Network Settings</source>
+        <translation>打开网络设置</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -10144,16 +10144,16 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>设置窗口已打开；关闭它然后再试一次。</translation>
     </message>
     <message>
-        <source>Routing Settings is open; close it and try again.</source>
-        <translation>打开了「路由设置」；关闭它并再试一次。</translation>
+        <source>Network Settings is open; close it and try again.</source>
+        <translation>打开了「网络设置」；关闭它并再试一次。</translation>
     </message>
     <message>
         <source>One of the profiles to delete is open in an editor. Close it first.</source>
         <translation>要删除的其中一个配置档正在编辑器中打开。先关闭它。</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Routing Settings &gt; Exit.</source>
-        <translation>WARP 尚未配置：点击“路由设置 &gt; 出口”中的【生成 WARP 配置】。</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
+        <translation>WARP 尚未配置：点击“网络设置 &gt; 出口”中的【生成 WARP 配置】。</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -10182,8 +10182,8 @@ URL: %2</translation>
         <translation>China</translation>
     </message>
     <message>
-        <source>Close Routing Settings before switching the routing profile.</source>
-        <translation>切换路由配置档之前关闭“路由设置”。</translation>
+        <source>Close Network Settings before switching the routing profile.</source>
+        <translation>切换路由配置档之前关闭“网络设置”。</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -12127,8 +12127,8 @@ How to update?</source>
         <translation>先关闭这个分组的编辑器，或者它的其中一个配置档的编辑器。</translation>
     </message>
     <message>
-        <source>Close Routing Settings or the editor of this group&apos;s routing profile first.</source>
-        <translation>先关闭“路由设置”或这个分组的路由配置档的编辑器。</translation>
+        <source>Close Network Settings or the editor of this group&apos;s routing profile first.</source>
+        <translation>先关闭“网络设置”或这个分组的路由配置档的编辑器。</translation>
     </message>
     <message>
         <source>This group no longer exists.</source>
@@ -12771,8 +12771,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>使用全局 DNS 设置</translation>
     </message>
     <message>
-        <source>The servers set in Routing Settings &gt; DNS.</source>
-        <translation>服务器在 “路由设置 &gt; DNS” 中设置。</translation>
+        <source>The servers set in Network Settings &gt; DNS.</source>
+        <translation>服务器在 “网络设置 &gt; DNS” 中设置。</translation>
     </message>
     <message>
         <source>Use custom DNS settings</source>
@@ -12783,8 +12783,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>当使用这个路由配置档期间，这些服务器会替代全局服务器。</translation>
     </message>
     <message>
-        <source>Routing Settings use a custom DNS object, so that object applies instead of the values below.</source>
-        <translation>“路由设置”使用自定义 DNS 对象，所以会应用该对象而不是下面的值。</translation>
+        <source>Network Settings use a custom DNS object, so that object applies instead of the values below.</source>
+        <translation>“网络设置”使用自定义 DNS 对象，所以会应用该对象而不是下面的值。</translation>
     </message>
     <message>
         <source>DNS servers, e.g. tls://8.8.8.8, https://domain/path or localhost.</source>
@@ -12831,8 +12831,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>不发出伪 IPv6 地址； AAAA 查询会被回答空结果。</translation>
     </message>
     <message>
-        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Routing Settings &gt; DNS.</source>
-        <translation>用于 DNS 服务器名称的解析器、hosts 文件、预定义的应答以及高级 DNS 设置（始终来自“路由设置 &gt; DNS”）。</translation>
+        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings &gt; DNS.</source>
+        <translation>用于 DNS 服务器名称的解析器、hosts 文件、预定义的应答以及高级 DNS 设置（始终来自“网络设置 &gt; DNS”）。</translation>
     </message>
 </context>
 <context>

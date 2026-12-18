@@ -8,7 +8,7 @@
 
 #include "include/engine/services/ServiceTypes.h"
 
-// The built-in WARP of Routing Settings (settings exit_through and warp_*), for the Throne API. Main thread only.
+// The built-in WARP of Network Settings (settings exit_through and warp_*), for the Throne API. Main thread only.
 namespace Engine::WarpService {
     inline constexpr auto kTermsUrl = "https://www.cloudflare.com/application/terms/";
 
@@ -42,7 +42,7 @@ namespace Engine::WarpService {
     };
 
     // Commits exit_through and warp_mode through SettingsService, which raises the restart hint. Refuses an unknown mode; a change that
-    // changes nothing succeeds. A real change is refused while Routing Settings is open, when enabled with an unconfigured mode, when
+    // changes nothing succeeds. A real change is refused while Network Settings is open, when enabled with an unconfigured mode, when
     // beforeWrite refuses, and while Throne exits.
     std::optional<ServiceError> Apply(const Change &change, const std::function<std::optional<ServiceError>()> &beforeWrite,
                                       ChangeResult *result);
@@ -54,9 +54,9 @@ namespace Engine::WarpService {
         bool restartNeeded = false;
     };
 
-    // Refuses an unknown mode, while Routing Settings is open, while another registration runs, and while the terms are
+    // Refuses an unknown mode, while Network Settings is open, while another registration runs, and while the terms are
     // not accepted; acceptTerms accepts and saves them first. Otherwise registers a new Cloudflare device on a new thread,
-    // then, on the main thread, stores its identity for mode and sets warp_mode unless Routing Settings opened meanwhile or
+    // then, on the main thread, stores its identity for mode and sets warp_mode unless Network Settings opened meanwhile or
     // beforeStore refuses, and runs done.
     std::optional<ServiceError> Register(const QString &mode, bool acceptTerms,
                                          const std::function<std::optional<ServiceError>()> &beforeStore,

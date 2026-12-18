@@ -212,7 +212,7 @@ namespace Engine {
         if (settings->current_route_id == routeId) return false;
         // The modeless editor writes current_route_id back on OK.
         if (IsBeingEdited(EditTarget::Routes)) {
-            MW_show_log(MainWindowTr::tr("Close Routing Settings before switching the routing profile."));
+            MW_show_log(MainWindowTr::tr("Close Network Settings before switching the routing profile."));
             return false;
         }
         settings->current_route_id = routeId;

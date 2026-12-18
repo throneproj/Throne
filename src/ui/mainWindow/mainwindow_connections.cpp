@@ -242,6 +242,7 @@ void MainWindow::setupConnectionList()
     // A single click already toggles a process row; QTreeView's own double-click toggle would undo it.
     ui->connections->setExpandsOnDoubleClick(false);
 
+    m_processesExpandedByDefault = Configs::dataManager->settingsRepo->connection_groups_expanded;
     refreshConnectionIcons();
     restoreConnectionSort();
     setupConnectionSortMenu();
@@ -515,6 +516,11 @@ void MainWindow::setConnectionGroupsExpanded(bool expanded)
     // Also decides how processes that show up later start out, until one is toggled by hand.
     m_processesExpandedByDefault = expanded;
     m_processExpanded.clear();
+    auto* settings = Configs::dataManager->settingsRepo.get();
+    if (settings->connection_groups_expanded != expanded) {
+        settings->connection_groups_expanded = expanded;
+        settings->Save();
+    }
     {
         const QSignalBlocker blocker(ui->connections);
         if (expanded) ui->connections->expandAll();
@@ -554,7 +560,7 @@ QString MainWindow::routeRuleAppendBlocker() const
     if (const auto owner = dm->groupsRepo->GetGroup(currentRoute->source_gid); owner != nullptr && owner->import_sub_route)
         return tr("The current routing profile is updated by the subscription \"%1\".").arg(owner->name);
     if (Engine::IsBeingEdited(Engine::EditTarget::Routes, currentRoute->id))
-        return tr("Routing Settings is open; close it and try again.");
+        return tr("Network Settings is open; close it and try again.");
     return {};
 }
 

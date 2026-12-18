@@ -3101,8 +3101,8 @@ Throne will restart to complete the restore.</source>
         <translation>Не удалось зарегистрировать эти глобальные горячие клавиши:</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>Открыть настройки маршрутизации</translation>
+        <source>Open Network Settings</source>
+        <translation>Открыть настройки сети</translation>
     </message>
     <message>
         <source>Manage groups</source>
@@ -4094,8 +4094,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Маршрутизация</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>Настройки маршрутизации</translation>
+        <source>Network Settings</source>
+        <translation>Настройки сети</translation>
     </message>
     <message>
         <source>Routing profiles auto update</source>
@@ -8914,8 +8914,8 @@ Close without saving?</source>
         <translation>Остановить</translation>
     </message>
     <message>
-        <source>Routing Settings</source>
-        <translation>Настройки маршрутизации</translation>
+        <source>Network Settings</source>
+        <translation>Настройки сети</translation>
     </message>
     <message>
         <source>Integration Settings</source>
@@ -10108,8 +10108,8 @@ Name: %1</source>
         <translation>Показать/скрыть главное окно</translation>
     </message>
     <message>
-        <source>Open Routing Settings</source>
-        <translation>Открыть настройки маршрутизации</translation>
+        <source>Open Network Settings</source>
+        <translation>Открыть настройки сети</translation>
     </message>
     <message>
         <source>Proxy mode</source>
@@ -10292,16 +10292,16 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Открыто окно настроек; закройте его и повторите попытку.</translation>
     </message>
     <message>
-        <source>Routing Settings is open; close it and try again.</source>
-        <translation>Открыты настройки маршрутизации; закройте их и повторите попытку.</translation>
+        <source>Network Settings is open; close it and try again.</source>
+        <translation>Открыты настройки сети; закройте их и повторите попытку.</translation>
     </message>
     <message>
         <source>One of the profiles to delete is open in an editor. Close it first.</source>
         <translation>Один из удаляемых профилей открыт в редакторе. Сначала закройте его.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Routing Settings &gt; Exit.</source>
-        <translation>У WARP еще нет конфигурации: нажмите «Сгенерировать конфигурацию WARP» в разделе «Настройки маршрутизации &gt; Выход».</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
+        <translation>У WARP еще нет конфигурации: нажмите «Сгенерировать конфигурацию WARP» в разделе «Настройки сети &gt; Выход».</translation>
     </message>
     <message>
         <source>Another test is still running. Wait for it to finish, or stop it first.</source>
@@ -10312,8 +10312,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Китай</translation>
     </message>
     <message>
-        <source>Close Routing Settings before switching the routing profile.</source>
-        <translation>Закройте настройки маршрутизации, прежде чем переключать профиль маршрутизации.</translation>
+        <source>Close Network Settings before switching the routing profile.</source>
+        <translation>Закройте настройки сети, прежде чем переключать профиль маршрутизации.</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -12088,8 +12088,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Сначала закройте редактор этой группы или одного из её профилей.</translation>
     </message>
     <message>
-        <source>Close Routing Settings or the editor of this group&apos;s routing profile first.</source>
-        <translation>Сначала закройте настройки маршрутизации или редактор профиля маршрутизации этой группы.</translation>
+        <source>Close Network Settings or the editor of this group&apos;s routing profile first.</source>
+        <translation>Сначала закройте настройки сети или редактор профиля маршрутизации этой группы.</translation>
     </message>
     <message>
         <source>This group no longer exists.</source>
@@ -17260,20 +17260,20 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Не выдавать FakeIP-адреса IPv6; на запросы AAAA даются пустые ответы.</translation>
     </message>
     <message>
-        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Routing Settings &gt; DNS.</source>
-        <translation>Резолвер имен DNS-серверов, файл hosts, предопределенные ответы и дополнительные настройки DNS всегда берутся из «Настройки маршрутизации → DNS».</translation>
+        <source>The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings &gt; DNS.</source>
+        <translation>Резолвер имен DNS-серверов, файл hosts, предопределенные ответы и дополнительные настройки DNS всегда берутся из «Настройки сети → DNS».</translation>
     </message>
     <message>
         <source>Remote DNS</source>
         <translation>Удалённый DNS</translation>
     </message>
     <message>
-        <source>Routing Settings use a custom DNS object, so that object applies instead of the values below.</source>
-        <translation>В «Настройках маршрутизации» используется собственный объект DNS, поэтому он применяется вместо значений ниже.</translation>
+        <source>Network Settings use a custom DNS object, so that object applies instead of the values below.</source>
+        <translation>В «Настройках сети» используется собственный объект DNS, поэтому он применяется вместо значений ниже.</translation>
     </message>
     <message>
-        <source>The servers set in Routing Settings &gt; DNS.</source>
-        <translation>Серверы, указанные в «Настройки маршрутизации → DNS».</translation>
+        <source>The servers set in Network Settings &gt; DNS.</source>
+        <translation>Серверы, указанные в «Настройки сети → DNS».</translation>
     </message>
     <message>
         <source>These servers replace the global ones while this routing profile is in use.</source>

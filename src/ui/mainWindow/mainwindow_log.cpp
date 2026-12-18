@@ -134,11 +134,6 @@ namespace {
         }
         return icon;
     }
-
-    QString withAlpha(QColor color, float alpha) {
-        color.setAlphaF(alpha);
-        return color.name(QColor::HexArgb);
-    }
 }
 
 void MainWindow::applyLogBrowserFont() {
@@ -195,12 +190,8 @@ void MainWindow::refreshLogLevelChips() {
     const auto dots = logLevelColors(tokens);
     QColor offDot = tokens.muted;
     offDot.setAlphaF(0.45f);
-    // The widget's own sheet beats every theme's QToolButton:checked fill, so an enabled level stays plain.
-    const QString sheet = QStringLiteral("QToolButton { background-color: transparent; border: none; border-radius: 4px; padding: 2px 6px; color: %1; }"
-                                         "QToolButton:hover { background-color: %2; }"
-                                         "QToolButton:pressed { background-color: %3; }"
-                                         "QToolButton:!checked { color: %4; }")
-                              .arg(tokens.onSurface.name(), withAlpha(tokens.onSurface, 0.08f), withAlpha(tokens.onSurface, 0.14f), tokens.muted.name());
+    // Only a colour: a fill, border or padding rule would replace the theme's own button chrome.
+    const QString sheet = QStringLiteral("QToolButton:!checked { color: %1; }").arg(tokens.muted.name());
     for (int i = 0; i < 4; ++i) {
         if (logLevelChips[i] == nullptr) continue;
         logLevelChips[i]->setIcon(levelDotIcon(dots[i], offDot));
