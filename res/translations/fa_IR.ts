@@ -4353,8 +4353,8 @@ Error: %1</source>
         <translation>رفتن به نمایهٔ در حال اجرا</translation>
     </message>
     <message>
-        <source>All groups</source>
-        <translation>همه گروه‌ها</translation>
+        <source>Right-click for all groups</source>
+        <translation>برای همه گروه‌ها کلیک راست کنید</translation>
     </message>
     <message>
         <source>Filter groups</source>

@@ -71,7 +71,6 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
-#include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -329,26 +328,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::closeRequested,
             btnFilter, [btnFilter] { btnFilter->setChecked(false); });
     profileFilterButton = btnFilter;
-    groupListButton = new QToolButton(this);
-    groupListButton->setIcon(ThemedIcon(QStringLiteral("folders")));
-    groupListButton->setContextMenuPolicy(Qt::PreventContextMenu);
-    groupListButton->hide();
-    const auto syncGroupListTip = [this] {
-        const QString keys = ui->actionGo_to_Group->shortcut().toString(QKeySequence::NativeText);
-        groupListButton->setToolTip(keys.isEmpty() ? tr("All groups") : QString("%1 (%2)").arg(tr("All groups"), keys));
-    };
-    syncGroupListTip();
-    connect(ui->actionGo_to_Group, &QAction::changed, this, syncGroupListTip);
     connect(ui->actionGo_to_Group, &QAction::triggered, this, [this] { show_group_list(); });
-    connect(groupListButton, &QToolButton::clicked, this, [this] { show_group_list(); });
-    auto *groupsCorner = new QWidget(this);
-    groupsCorner->setContextMenuPolicy(Qt::PreventContextMenu);
-    auto *groupsCornerLayout = new QHBoxLayout(groupsCorner);
-    groupsCornerLayout->setContentsMargins(0, 0, 0, 0);
-    groupsCornerLayout->setSpacing(2);
-    groupsCornerLayout->addWidget(groupListButton);
-    groupsCornerLayout->addWidget(btnFilter);
-    ui->tabWidget->setCornerWidget(groupsCorner, Qt::TopRightCorner);
+    ui->tabWidget->setCornerWidget(btnFilter, Qt::TopRightCorner);
     ui->tabWidget->tabBar()->installEventFilter(this);
     setup_group_tab_scrolling();
     RegisterHotkey(false);

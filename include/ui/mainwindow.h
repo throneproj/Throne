@@ -298,7 +298,6 @@ private:
     QTimer *connectionFilterDebounce = nullptr;
     QToolButton *connectionExpandButton = nullptr;
     QToolButton *connectionCloseAllButton = nullptr;
-    QToolButton *groupListButton = nullptr;
     QToolButton *profileFilterButton = nullptr;
     QIcon connectionCloseIcon;
     QIcon connectionExpandIcon;
@@ -463,9 +462,8 @@ private:
     // Runs after the user confirmed; title heads the warning when Engine::GroupService refuses.
     void delete_group(int gid, const QString &title);
 
-    void show_group_list();
-
-    void refresh_group_list_button();
+    // Anchored to a strip scroll arrow, or under the strip when anchor is null.
+    void show_group_list(QWidget *anchor = nullptr);
 
     void setup_group_tab_scrolling();
 

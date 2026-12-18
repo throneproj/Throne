@@ -8727,8 +8727,8 @@ Close without saving?</source>
         <translation>الانتقال إلى ملف التعريف قيد التشغيل</translation>
     </message>
     <message>
-        <source>All groups</source>
-        <translation>كل المجموعات</translation>
+        <source>Right-click for all groups</source>
+        <translation>انقر بالزر الأيمن لعرض كل المجموعات</translation>
     </message>
     <message>
         <source>Filter groups</source>

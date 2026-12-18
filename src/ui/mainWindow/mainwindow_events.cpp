@@ -227,7 +227,6 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
             ui->toolButton_startstop->setFixedSize(h, h);
         }
     }
-    if (type == QEvent::Resize && obj == ui->tabWidget->tabBar()) refresh_group_list_button();
     if (type == QEvent::ToolTip && obj == ui->tabWidget->tabBar()) {
         auto *bar = ui->tabWidget->tabBar();
         const auto *help = static_cast<QHelpEvent *>(event);

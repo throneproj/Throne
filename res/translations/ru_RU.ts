@@ -9054,8 +9054,8 @@ Close without saving?</source>
         <translation>Перейти к запущенному профилю</translation>
     </message>
     <message>
-        <source>All groups</source>
-        <translation>Все группы</translation>
+        <source>Right-click for all groups</source>
+        <translation>Щёлкните правой кнопкой, чтобы открыть все группы</translation>
     </message>
     <message>
         <source>Filter groups</source>

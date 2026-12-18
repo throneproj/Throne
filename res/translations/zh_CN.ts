@@ -9016,8 +9016,8 @@ Close without saving?</source>
         <translation>转到正在运行的配置档</translation>
     </message>
     <message>
-        <source>All groups</source>
-        <translation>所有分组</translation>
+        <source>Right-click for all groups</source>
+        <translation>右键单击查看所有分组</translation>
     </message>
     <message>
         <source>Filter groups</source>
