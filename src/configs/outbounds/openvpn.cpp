@@ -326,12 +326,12 @@ namespace Configs {
         {
             const auto value = text.trimmed().toUpper();
             if (value.isEmpty()) return {};
-            static const QStringList known = {"X25519", "CURVE25519", "SECP256R1", "PRIME256V1", "P-256", "NISTP256",
+            static const QStringList known = {"X25519", "CURVE25519", "X25519MLKEM768", "SECP256R1", "PRIME256V1", "P-256", "NISTP256",
                                               "SECP384R1", "P-384", "NISTP384", "SECP521R1", "P-521", "NISTP521"};
             for (const auto& token : value.split(':')) {
                 if (token.isEmpty()) return QCoreApplication::translate("Validation", "Remove the empty entry between two colons.");
                 if (!known.contains(token)) {
-                    return QCoreApplication::translate("Validation", "\"%1\" is not a TLS group the core supports. Use X25519, P-256, P-384 or P-521, separated by colons.").arg(token);
+                    return QCoreApplication::translate("Validation", "\"%1\" is not a TLS group the core supports. Use X25519, X25519MLKEM768, P-256, P-384 or P-521, separated by colons.").arg(token);
                 }
             }
             return {};

@@ -14657,8 +14657,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>&quot;%1&quot; ليس مجموعة تشفير TLS 1.2 تدعمها النواة، مثل ECDHE-RSA-AES256-GCM-SHA384.</translation>
     </message>
     <message>
-        <source>&quot;%1&quot; is not a TLS group the core supports. Use X25519, P-256, P-384 or P-521, separated by colons.</source>
-        <translation>&quot;%1&quot; ليس مجموعة TLS تدعمها النواة. استخدم X25519 أو P-256 أو P-384 أو P-521، مفصولة بنقطتين رأسيتين.</translation>
+        <source>&quot;%1&quot; is not a TLS group the core supports. Use X25519, X25519MLKEM768, P-256, P-384 or P-521, separated by colons.</source>
+        <translation>&quot;%1&quot; ليس مجموعة TLS تدعمها النواة. استخدم X25519 أو X25519MLKEM768 أو P-256 أو P-384 أو P-521، مفصولة بنقطتين رأسيتين.</translation>
     </message>
     <message>
         <source>Must be 0 (off) or at least 68.</source>

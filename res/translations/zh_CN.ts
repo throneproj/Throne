@@ -14951,8 +14951,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>&quot;%1&quot; 不是核心支持的 TLS 1.2 密码套件，例如 ECDHE-RSA-AES256-GCM-SHA384。</translation>
     </message>
     <message>
-        <source>&quot;%1&quot; is not a TLS group the core supports. Use X25519, P-256, P-384 or P-521, separated by colons.</source>
-        <translation>&quot;%1&quot; 不是核心支持的 TLS 组。请使用 X25519、P-256、P-384 或 P-521，用冒号间隔。</translation>
+        <source>&quot;%1&quot; is not a TLS group the core supports. Use X25519, X25519MLKEM768, P-256, P-384 or P-521, separated by colons.</source>
+        <translation>&quot;%1&quot; 不是核心支持的 TLS 组。请使用 X25519、X25519MLKEM768、P-256、P-384 或 P-521，用冒号间隔。</translation>
     </message>
     <message>
         <source>Must be 0 (off) or at least 68.</source>
