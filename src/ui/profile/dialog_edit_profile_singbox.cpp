@@ -3,6 +3,7 @@
 #include "include/configs/common/utils.h"
 #include "include/database/DatabaseManager.h"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ValidationForm.h"
 #include "include/ui/widget/MuxSettingsWidget.h"
 
@@ -12,31 +13,23 @@
 #include <climits>
 
 namespace {
-// Fragment combo items; Off is Configs::kTriStateOff.
-constexpr int kFragmentDefault = 0;
-constexpr int kFragmentSegment = 1;
-constexpr int kFragmentRecord = 3;
-constexpr int kFragmentDisorder = 4;
+// Fragment combo: Keep default, then AddTlsFragmentItems.
+constexpr int kFragmentKeepDefault = 0;
 
-int fragmentIndex(const Configs::TLS &tls) {
-    if (tls.fragment_unspecified) return kFragmentDefault;
-    if (tls.fragment_method == Configs::tlsFragmentSegment) return kFragmentSegment;
-    if (tls.fragment_method == Configs::tlsFragmentRecord) return kFragmentRecord;
-    if (tls.fragment_method == Configs::tlsFragmentDisorder) return kFragmentDisorder;
-    return Configs::kTriStateOff;
-}
-
-QString fragmentMethod(int index) {
-    if (index == kFragmentSegment) return Configs::tlsFragmentSegment;
-    if (index == kFragmentRecord) return Configs::tlsFragmentRecord;
-    if (index == kFragmentDisorder) return Configs::tlsFragmentDisorder;
-    return {};
+int fragmentIndex(const QComboBox *combo, const Configs::TLS &tls) {
+    if (tls.fragment_unspecified) return kFragmentKeepDefault;
+    for (int i = kFragmentKeepDefault + 1; i < combo->count(); i++) {
+        if (combo->itemData(i).toString() == tls.fragment_method) return i;
+    }
+    return kFragmentKeepDefault + 1;
 }
 }
 
 void DialogEditProfile::setupSingboxStream() {
     network_title_base = ui->network_box->title();
     ui->utlsFingerprint->addItems(Configs::tlsFingerprints);
+    ui->fragment->addItem(tr("Keep default"));
+    AddTlsFragmentItems(ui->fragment);
 
     connect(ui->network, &QComboBox::currentTextChanged, this, [this] { relayout(); });
     connect(ui->security, &QComboBox::currentTextChanged, this, [this] { relayout(); });
@@ -55,9 +48,9 @@ QString DialogEditProfile::ownTlsSpoof() {
 
 QString DialogEditProfile::singboxFragmentMethod() {
     if (ent == nullptr || !ent->outbound->HasTLS() || ui->security->currentText() != "tls") return {};
-    const int index = ui->fragment->currentIndex();
-    if (index != kFragmentDefault) return fragmentMethod(index);
-    return Configs::dataManager->settingsRepo->fragment_default_on ? Configs::tlsFragmentSegment : QString();
+    if (ui->fragment->currentIndex() != kFragmentKeepDefault) return ui->fragment->currentData().toString();
+    const auto &preset = Configs::dataManager->settingsRepo->fragment_default_method;
+    return Configs::tlsFragmentMethods.contains(preset) ? preset : QString();
 }
 
 void DialogEditProfile::bindSingboxStream() {
@@ -147,7 +140,7 @@ void DialogEditProfile::loadSingboxStream() {
         ui->sni->setText(tls->server_name);
         ui->alpn->setText(tls->alpn.join(","));
         ui->handshake_timeout->setText(tls->handshake_timeout);
-        fragmentLoadedIndex = fragmentIndex(*tls);
+        fragmentLoadedIndex = fragmentIndex(ui->fragment, *tls);
         ui->fragment->setCurrentIndex(fragmentLoadedIndex);
         if (!tls->utls->supported || outbound->LimitedTLS()) {
             ui->utlsFingerprint->setCurrentText("");
@@ -188,8 +181,8 @@ void DialogEditProfile::saveSingboxStream() {
         tls->alpn = SplitAndTrim(ui->alpn->text(), ",", false);
         tls->handshake_timeout = ui->handshake_timeout->text().trimmed();
         if (const int fragment = ui->fragment->currentIndex(); fragment != fragmentLoadedIndex) {
-            tls->fragment_method = fragmentMethod(fragment);
-            tls->fragment_unspecified = fragment == kFragmentDefault;
+            tls->fragment_unspecified = fragment == kFragmentKeepDefault;
+            tls->fragment_method = tls->fragment_unspecified ? QString() : ui->fragment->currentData().toString();
         }
         tls->utls->fingerPrint = ui->utlsFingerprint->currentText().trimmed();
         tls->utls->enabled = !tls->utls->fingerPrint.isEmpty();
@@ -274,7 +267,9 @@ void DialogEditProfile::updateTlsControlsEnabled() {
     ui->fragment_l->setEnabled(fragment);
     ui->fragment->setEnabled(fragment);
     if (auto *model = qobject_cast<QStandardItemModel *>(ui->fragment->model())) {
-        for (const int index: {kFragmentRecord, kFragmentDisorder}) model->item(index)->setEnabled(!limited);
+        for (const auto &method: {Configs::tlsFragmentDisorder, Configs::tlsFragmentRecord}) {
+            if (auto *item = model->item(ui->fragment->findData(method))) item->setEnabled(!limited);
+        }
     }
 }
 

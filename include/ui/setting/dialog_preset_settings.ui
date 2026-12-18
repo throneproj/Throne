@@ -149,27 +149,44 @@
              </property>
              <layout class="QFormLayout" name="formLayout_tls_fragment">
               <item row="0" column="0">
+               <widget class="QLabel" name="fragment_default_method_l">
+                <property name="text">
+                 <string>Default</string>
+                </property>
+                <property name="buddy">
+                 <cstring>fragment_default_method</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="fragment_default_method">
+                <property name="toolTip">
+                 <string>Method for profiles left on "Keep default". Disorder needs a direct connection.</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
                <widget class="QLabel" name="fragment_implementation_l">
                 <property name="text">
                  <string>Implementation</string>
                 </property>
                </widget>
               </item>
-              <item row="0" column="1">
+              <item row="1" column="1">
                <widget class="QComboBox" name="fragment_implementation">
                 <property name="toolTip">
-                 <string>TLS fragmentation used by profiles: built-in (sing-box) or custom (Hiddify).</string>
+                 <string>How Segment splits: built-in (sing-box) or custom (Hiddify).</string>
                 </property>
                </widget>
               </item>
-              <item row="1" column="0">
+              <item row="2" column="0">
                <widget class="QLabel" name="fragment_size_l">
                 <property name="text">
                  <string>Size</string>
                 </property>
                </widget>
               </item>
-              <item row="1" column="1">
+              <item row="2" column="1">
                <widget class="QLineEdit" name="fragment_size">
                 <property name="maximumSize">
                  <size>
@@ -182,14 +199,14 @@
                 </property>
                </widget>
               </item>
-              <item row="2" column="0">
+              <item row="3" column="0">
                <widget class="QLabel" name="fragment_sleep_l">
                 <property name="text">
                  <string>Sleep</string>
                 </property>
                </widget>
               </item>
-              <item row="2" column="1">
+              <item row="3" column="1">
                <widget class="QLineEdit" name="fragment_sleep">
                 <property name="maximumSize">
                  <size>
@@ -199,16 +216,6 @@
                 </property>
                 <property name="toolTip">
                  <string>Custom only: milliseconds between fragment bursts, as min-max (e.g. 2-5).</string>
-                </property>
-               </widget>
-              </item>
-              <item row="3" column="0" colspan="2">
-               <widget class="QCheckBox" name="fragment_default_on">
-                <property name="toolTip">
-                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fragment profiles whose Fragment setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                </property>
-                <property name="text">
-                 <string>Default on</string>
                 </property>
                </widget>
               </item>

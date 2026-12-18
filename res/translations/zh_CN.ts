@@ -2883,16 +2883,8 @@ Included: %2</source>
         <translation>额外</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>握手</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>未设定额外设置。可用键:</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>记录</translation>
     </message>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
@@ -2911,16 +2903,12 @@ Included: %2</source>
         <translation>allowInsecure：跳过证书检查；固定的证书或名称仍然生效。</translation>
     </message>
     <message>
-        <source>Disorder</source>
-        <translation>乱序</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
-        <translation>Handshake (握手)拆分 ClientHello 为 TCP 分片，Records (记录)拆分为 TLS 记录；Disorder (乱序)仅适用于直接连接。</translation>
-    </message>
-    <message>
         <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
         <translation>当 TLS 分片为 Disorder (乱序)时，TCP Fast Open （快速开启）会被忽略。</translation>
+    </message>
+    <message>
+        <source>How to split the ClientHello; Disorder needs a direct connection.</source>
+        <translation>如何拆分 ClientHello；乱序需要直接连接。</translation>
     </message>
 </context>
 <context>
@@ -4054,16 +4042,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>「高级」中的 %1</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>握手</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>钥匙，MASQUE 选项，注册域名和 TLS 分片</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>记录</translation>
     </message>
     <message>
         <source>IP Lists</source>
@@ -4076,10 +4056,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>管理 IP 列表</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>乱序</translation>
     </message>
 </context>
 <context>
@@ -4280,10 +4256,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>实现</translation>
     </message>
     <message>
-        <source>TLS fragmentation used by profiles: built-in (sing-box) or custom (Hiddify).</source>
-        <translation>配置档使用的 TLS 分片：内置（sing-box）或自定义（Hiddify）。</translation>
-    </message>
-    <message>
         <source>Size</source>
         <translation>大小</translation>
     </message>
@@ -4298,10 +4270,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Custom only: milliseconds between fragment bursts, as min-max (e.g. 2-5).</source>
         <translation>仅自定义：分片爆发之间的毫秒数，按“最小-最大”形式（例如 2-5）。</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fragment profiles whose Fragment setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;其分片设置被保留为“保持默认”的分片配置档。&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>TLS Tricks</source>
@@ -4390,6 +4358,18 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Not applied to XHTTP, which pools connections itself.</source>
         <translation>不应用于 XHTTP，它自己管理连接池。</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>How Segment splits: built-in (sing-box) or custom (Hiddify).</source>
+        <translation>分段的拆分方式：内置（sing-box）或自定义（Hiddify）。</translation>
+    </message>
+    <message>
+        <source>Method for profiles left on &quot;Keep default&quot;. Disorder needs a direct connection.</source>
+        <translation>用于保留为“保持默认”的配置档的方法。乱序需要直接连接。</translation>
     </message>
 </context>
 <context>
@@ -5307,16 +5287,16 @@ Close without saving?</source>
         <translation>TLS 技巧</translation>
     </message>
     <message>
-        <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
-        <translation>无法测量往返时间时，在握手分片之间等待一段时间，例如在 Windows 上未获得管理员权限时。</translation>
-    </message>
-    <message>
         <source>A local address, or a prefix to use a random address from it for each connection.</source>
         <translation>本地地址，或一个前缀：每个连接使用其中的随机地址。</translation>
     </message>
     <message>
         <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
         <translation>当 TLS 分片为 Disorder (乱序)时，TCP Fast Open （快速开启）会被忽略。</translation>
+    </message>
+    <message>
+        <source>Wait between segments when the round trip cannot be measured.</source>
+        <translation>无法测量往返时间时，在分段之间等待的时间。</translation>
     </message>
 </context>
 <context>
@@ -12696,6 +12676,22 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
         <translation>OpenVPN、OpenConnect、IKEv2 或 SSTP 配置档</translation>
     </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation>分段</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>乱序</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>记录</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18653,18 +18649,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>这条规则的配置档不再存在。选取另一个以查看 JSON。</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>握手</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>记录</translation>
-    </message>
-    <message>
         <source>Done</source>
         <translation>完成</translation>
     </message>
@@ -18697,10 +18681,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>复制全部值</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>乱序</translation>
     </message>
     <message>
         <source>Disorder works only with a direct outbound.</source>

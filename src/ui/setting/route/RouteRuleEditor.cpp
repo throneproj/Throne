@@ -6,6 +6,7 @@
 #include "include/ui/setting/route/RouteEditorCommon.h"
 #include "include/ui/setting/route/RouteEditorWidgets.h"
 #include "include/ui/setting/route/RouteThenPicker.h"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
 
 #include <srslist.h>
@@ -583,10 +584,7 @@ void RouteRuleEditor::buildOptions(QVBoxLayout* layout, QLayout* toggles) {
 
     auto* fragmentLabel = new QLabel(RouteEditor::ConditionLabel(QStringLiteral("tls_fragment")), optionsFrame);
     fragmentCombo = new NoWheelComboBox(optionsFrame);
-    fragmentCombo->addItem(tr("Off"), QString());
-    fragmentCombo->addItem(tr("Handshake"), QStringLiteral("segment"));
-    fragmentCombo->addItem(tr("Records"), QStringLiteral("record"));
-    fragmentCombo->addItem(tr("Disorder"), QStringLiteral("disorder"));
+    AddTlsFragmentItems(fragmentCombo);
     fragmentCombo->setToolTip(tr("Disorder works only with a direct outbound."));
     ruleEditorSealCombo(fragmentCombo);
     fragmentLabel->setBuddy(fragmentCombo);

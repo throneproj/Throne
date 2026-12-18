@@ -37,7 +37,8 @@ DialogPresetSettings::DialogPresetSettings(QWidget *parent) : QDialog(parent), u
     S_LOAD_COMBO_STRING(fragment_implementation)
     S_LOAD_STRING(fragment_size)
     S_LOAD_STRING(fragment_sleep)
-    S_LOAD_BOOL(fragment_default_on)
+    AddTlsFragmentItems(ui->fragment_default_method);
+    ui->fragment_default_method->setCurrentIndex(qMax(0, ui->fragment_default_method->findData(snapshot_.fragment_default_method)));
     S_LOAD_BOOL(tls_tricks_default_on)
     ui->fragment_size->setValidator(new QRegularExpressionValidator(QRegularExpression("^[0-9]+(-[0-9]+)?$"), this));
     ui->fragment_sleep->setValidator(new QRegularExpressionValidator(QRegularExpression("^[0-9]+(-[0-9]+)?$"), this));
@@ -131,7 +132,7 @@ void DialogPresetSettings::accept() {
     S_SAVE_COMBO_STRING(fragment_implementation)
     proposed.fragment_size = ui->fragment_size->text().trimmed();
     proposed.fragment_sleep = ui->fragment_sleep->text().trimmed();
-    S_SAVE_BOOL(fragment_default_on)
+    proposed.fragment_default_method = ui->fragment_default_method->currentData().toString();
     S_SAVE_BOOL(tls_tricks_default_on)
     proposed.utlsFingerprint = ui->utlsFingerprint->currentText().trimmed();
     proposed.tls_spoof = ui->tls_spoof->text().trimmed();

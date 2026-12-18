@@ -26,6 +26,7 @@ namespace Configs
     inline const QString tlsFragmentSegment = "segment";
     inline const QString tlsFragmentDisorder = "disorder";
     inline const QString tlsFragmentRecord = "record";
+    inline const QStringList tlsFragmentMethods = {tlsFragmentSegment, tlsFragmentDisorder, tlsFragmentRecord};
 
     // Go crypto/tls CipherSuites(): the only names sing-box accepts.
     inline const QStringList tlsSecureCipherSuites = {
@@ -168,7 +169,7 @@ namespace Configs
         QStringList client_key;
         QString client_key_path;
         QString handshake_timeout;
-        // Tri-state: unspecified == "Keep Default", resolved against the global setting at Build; an empty method is Off.
+        // Tri-state: unspecified == "Keep Default", resolved against the preset method at Build; an empty method is Off.
         QString fragment_method;
         bool fragment_unspecified = true;
         QString fragment_fallback_delay;

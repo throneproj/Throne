@@ -2901,16 +2901,8 @@ Included: %2</source>
         <translation>إضافي</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>المصافحة</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>لم تُضبط أي إعدادات إضافية. المفاتيح المتاحة:</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>السجلات</translation>
     </message>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
@@ -2929,12 +2921,8 @@ Included: %2</source>
         <translation>allowInsecure: تخطّي فحص الشهادة؛ تظل الشهادة المثبّتة أو الاسم ساريين.</translation>
     </message>
     <message>
-        <source>Disorder</source>
-        <translation>خارج الترتيب</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
-        <translation>المصافحة تقسّم ClientHello إلى مقاطع TCP، والسجلات تقسّمها إلى سجلات TLS؛ «خارج الترتيب» يعمل فقط مع الاتصالات المباشرة.</translation>
+        <source>How to split the ClientHello; Disorder needs a direct connection.</source>
+        <translation>كيفية تقسيم ClientHello؛ «خارج الترتيب» يتطلب اتصالًا مباشرًا.</translation>
     </message>
 </context>
 <context>
@@ -4104,16 +4092,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>%1 في الإعدادات المتقدمة</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>المصافحة</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>المفاتيح، وخيارات MASQUE، ونطاقات التسجيل، وتجزئة TLS</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>السجلات</translation>
     </message>
     <message>
         <source>IP Lists</source>
@@ -4126,10 +4106,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>إدارة قوائم IP</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>خارج الترتيب</translation>
     </message>
 </context>
 <context>
@@ -4331,10 +4307,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>التنفيذ</translation>
     </message>
     <message>
-        <source>TLS fragmentation used by profiles: built-in (sing-box) or custom (Hiddify).</source>
-        <translation>تجزئة TLS المستخدمة في ملفات التعريف: مدمجة (sing-box) أو مخصصة (Hiddify).</translation>
-    </message>
-    <message>
         <source>Size</source>
         <translation>الحجم</translation>
     </message>
@@ -4349,10 +4321,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Custom only: milliseconds between fragment bursts, as min-max (e.g. 2-5).</source>
         <translation>للتجزئة المخصصة فقط: الفاصل بالمللي ثانية بين دفعات الأجزاء، بصيغة الأدنى-الأقصى (مثل 2-5).</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fragment profiles whose Fragment setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;ملفات التعريف التي يُترك فيها إعداد التجزئة على &amp;quot;الإبقاء على الافتراضي&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>TLS Tricks</source>
@@ -4441,6 +4409,18 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Not applied to XHTTP, which pools connections itself.</source>
         <translation>لا يُطبَّق على XHTTP، فهو يدير تجمّع اتصالاته بنفسه.</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>افتراضي</translation>
+    </message>
+    <message>
+        <source>How Segment splits: built-in (sing-box) or custom (Hiddify).</source>
+        <translation>طريقة تقسيم «مقطع»: مدمجة (sing-box) أو مخصصة (Hiddify).</translation>
+    </message>
+    <message>
+        <source>Method for profiles left on &quot;Keep default&quot;. Disorder needs a direct connection.</source>
+        <translation>الطريقة لملفات التعريف المتروكة على «الإبقاء على الافتراضي». «خارج الترتيب» يتطلب اتصالًا مباشرًا.</translation>
     </message>
 </context>
 <context>
@@ -5388,8 +5368,8 @@ Close without saving?</source>
         <translation>حيل TLS</translation>
     </message>
     <message>
-        <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
-        <translation>الانتظار بين أجزاء المصافحة عندما يتعذّر قياس زمن الذهاب والإياب، مثل Windows دون صلاحيات المسؤول.</translation>
+        <source>Wait between segments when the round trip cannot be measured.</source>
+        <translation>الانتظار بين المقاطع عندما يتعذّر قياس زمن الذهاب والإياب.</translation>
     </message>
 </context>
 <context>
@@ -12172,6 +12152,22 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
         <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP</translation>
     </message>
+    <message>
+        <source>Off</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation>مقطع</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج الترتيب</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>سجل</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18008,18 +18004,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>ملف تعريف هذه القاعدة لم يعد موجودًا. اختر ملفًا آخر لعرض JSON.</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>المصافحة</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>إيقاف</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>السجلات</translation>
-    </message>
-    <message>
         <source>Done</source>
         <translation>تم</translation>
     </message>
@@ -18057,10 +18041,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>نسخ كل القيم</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>خارج الترتيب</translation>
     </message>
 </context>
 <context>

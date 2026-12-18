@@ -2935,16 +2935,8 @@ Throne will restart to complete the restore.</source>
         <translation>Дополнительно (Extra)</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>Рукопожатие</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>Дополнительные настройки не заданы. Доступные ключи:</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>Записи</translation>
     </message>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
@@ -2963,16 +2955,12 @@ Throne will restart to complete the restore.</source>
         <translation>allowInsecure: не проверять сертификат; закрепленный сертификат или имя по-прежнему проверяются.</translation>
     </message>
     <message>
-        <source>Disorder</source>
-        <translation>Перестановка</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
-        <translation>«Рукопожатие» разбивает ClientHello на TCP-сегменты, «Записи» — на TLS-записи; «Перестановка» работает только при прямом подключении.</translation>
-    </message>
-    <message>
         <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
         <translation>TCP Fast Open игнорируется, пока фрагментация TLS — «Перестановка».</translation>
+    </message>
+    <message>
+        <source>How to split the ClientHello; Disorder needs a direct connection.</source>
+        <translation>Как разбивать ClientHello; «Перестановке» нужно прямое подключение.</translation>
     </message>
 </context>
 <context>
@@ -4122,16 +4110,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>%1 в разделе «Дополнительно»</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>Рукопожатие</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>Ключи, параметры MASQUE, домены регистрации и фрагментация TLS</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>Записи</translation>
     </message>
     <message>
         <source>IP Lists</source>
@@ -4144,10 +4124,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>Управление списками IP</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>Перестановка</translation>
     </message>
 </context>
 <context>
@@ -4350,10 +4326,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Реализация</translation>
     </message>
     <message>
-        <source>TLS fragmentation used by profiles: built-in (sing-box) or custom (Hiddify).</source>
-        <translation>Какую фрагментацию TLS используют профили: built-in (sing-box) или custom (Hiddify).</translation>
-    </message>
-    <message>
         <source>Size</source>
         <translation>Размер</translation>
     </message>
@@ -4368,10 +4340,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Custom only: milliseconds between fragment bursts, as min-max (e.g. 2-5).</source>
         <translation>Только для custom: миллисекунды между отправками фрагментов, в виде мин-макс (например, 2-5).</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Fragment profiles whose Fragment setting is left on &amp;quot;Keep default&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Применять фрагментацию к профилям, у которых параметр «Фрагментация» оставлен в значении &amp;quot;По умолчанию&amp;quot;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>TLS Tricks</source>
@@ -4460,6 +4428,18 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Not applied to XHTTP, which pools connections itself.</source>
         <translation>Не применяется к XHTTP: он сам управляет пулом соединений.</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>How Segment splits: built-in (sing-box) or custom (Hiddify).</source>
+        <translation>Как разбивает «Сегмент»: built-in (sing-box) или custom (Hiddify).</translation>
+    </message>
+    <message>
+        <source>Method for profiles left on &quot;Keep default&quot;. Disorder needs a direct connection.</source>
+        <translation>Метод для профилей, оставленных на «По умолчанию». «Перестановке» нужно прямое подключение.</translation>
     </message>
 </context>
 <context>
@@ -5357,16 +5337,16 @@ Close without saving?</source>
         <translation>TLS Tricks</translation>
     </message>
     <message>
-        <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
-        <translation>Пауза между фрагментами рукопожатия, когда время приема-передачи нельзя измерить, например в Windows без прав администратора.</translation>
-    </message>
-    <message>
         <source>A local address, or a prefix to use a random address from it for each connection.</source>
         <translation>Локальный адрес или префикс, из которого для каждого подключения берётся случайный адрес.</translation>
     </message>
     <message>
         <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
         <translation>TCP Fast Open игнорируется, пока фрагментация TLS — «Перестановка».</translation>
+    </message>
+    <message>
+        <source>Wait between segments when the round trip cannot be measured.</source>
+        <translation>Пауза между сегментами, когда время приема-передачи нельзя измерить.</translation>
     </message>
 </context>
 <context>
@@ -12733,6 +12713,22 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
         <translation>профиль OpenVPN, OpenConnect, IKEv2 или SSTP</translation>
     </message>
+    <message>
+        <source>Off</source>
+        <translation>Выкл.</translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation>Сегмент</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>Перестановка</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>Запись</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18919,18 +18915,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Профиль этого правила больше не существует. Выберите другой, чтобы увидеть JSON.</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>Рукопожатие</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>Выкл.</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>Записи</translation>
-    </message>
-    <message>
         <source>Done</source>
         <translation>Готово</translation>
     </message>
@@ -18965,10 +18949,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>Копировать все значения</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>Перестановка</translation>
     </message>
     <message>
         <source>Disorder works only with a direct outbound.</source>

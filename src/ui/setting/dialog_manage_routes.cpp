@@ -519,10 +519,7 @@ void DialogManageRoutes::show_warp_advanced_editor() {
     addHint(registrationGrid, 1, tr("One domain per line. They are tried in order and the first one that accepts the registration is used. "
                                     "Leave empty to use %1.").arg(defaultWarpApiHosts().join(", ")));
     auto fragment = new QComboBox(registration);
-    fragment->addItem(tr("Off"), QString());
-    fragment->addItem(tr("Handshake"), Configs::tlsFragmentSegment);
-    fragment->addItem(tr("Records"), Configs::tlsFragmentRecord);
-    fragment->addItem(tr("Disorder"), Configs::tlsFragmentDisorder);
+    AddTlsFragmentItems(fragment);
     fragment->setCurrentIndex(qMax(0, fragment->findData(settings->warp_api_tls_fragment_method)));
     addRow(registrationGrid, 2, tr("Fragment TLS"), fragment);
     auto fallbackDelay = new QLineEdit(settings->warp_api_tls_fragment_fallback_delay, registration);

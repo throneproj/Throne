@@ -1073,6 +1073,22 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>%1 scans in progress</source>
         <translation>%1 اسکن در حال انجام</translation>
     </message>
+    <message>
+        <source>Off</source>
+        <translation>خاموش</translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation>قطعه</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج از ترتیب</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>رکورد</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -2266,16 +2282,8 @@ Included: %2</source>
         <translation>تنظیمات اضافی (Extra)</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>دست‌دهی</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>هیچ تنظیم اضافه‌ای مشخص نشده است. کلیدهای موجود:</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>رکوردها</translation>
     </message>
     <message>
         <source>XHTTP extra settings as JSON: padding, upload tuning, session keys, xmux and downloadSettings.</source>
@@ -2294,12 +2302,8 @@ Included: %2</source>
         <translation>allowInsecure: از بررسی گواهی صرف‌نظر می‌کند؛ گواهی پین‌شده یا نام همچنان اعمال می‌شود.</translation>
     </message>
     <message>
-        <source>Disorder</source>
-        <translation>خارج از ترتیب</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
-        <translation>«دست‌دهی» پیام ClientHello را به قطعه‌های TCP و «رکوردها» آن را به رکوردهای TLS تقسیم می‌کند؛ «خارج از ترتیب» فقط در اتصال مستقیم کار می‌کند.</translation>
+        <source>How to split the ClientHello; Disorder needs a direct connection.</source>
+        <translation>نحوهٔ تقسیم ClientHello؛ «خارج از ترتیب» به اتصال مستقیم نیاز دارد.</translation>
     </message>
 </context>
 <context>
@@ -2649,16 +2653,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>%1 در «پیشرفته»</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>دست‌دهی</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>کلیدها، گزینه‌های MASQUE، دامنه‌های ثبت‌نام و قطعه‌بندی TLS</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>رکوردها</translation>
     </message>
     <message>
         <source>IP Lists</source>
@@ -2671,10 +2667,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>مدیریت فهرست‌های IP</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>خارج از ترتیب</translation>
     </message>
 </context>
 <context>
@@ -3047,8 +3039,8 @@ Close without saving?</source>
         <translation>ترفندهای TLS</translation>
     </message>
     <message>
-        <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
-        <translation>فاصلهٔ زمانی بین قطعه‌های دست‌دهی وقتی زمان رفت‌وبرگشت قابل اندازه‌گیری نیست، مثلاً در ویندوز بدون دسترسی مدیر.</translation>
+        <source>Wait between segments when the round trip cannot be measured.</source>
+        <translation>فاصلهٔ زمانی بین قطعه‌ها وقتی زمان رفت‌وبرگشت قابل اندازه‌گیری نیست.</translation>
     </message>
 </context>
 <context>
@@ -9065,18 +9057,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>نمایهٔ این قانون دیگر وجود ندارد. برای دیدن JSON نمایهٔ دیگری انتخاب کنید.</translation>
     </message>
     <message>
-        <source>Handshake</source>
-        <translation>دست‌دهی</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>خاموش</translation>
-    </message>
-    <message>
-        <source>Records</source>
-        <translation>رکوردها</translation>
-    </message>
-    <message>
         <source>Done</source>
         <translation>انجام شد</translation>
     </message>
@@ -9109,10 +9089,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>کپی همه مقادیر</translation>
-    </message>
-    <message>
-        <source>Disorder</source>
-        <translation>خارج از ترتیب</translation>
     </message>
 </context>
 <context>
@@ -9213,6 +9189,18 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Not applied to XHTTP, which pools connections itself.</source>
         <translation>برای XHTTP اعمال نمی‌شود، چون خودش اتصال‌ها را تجمیع می‌کند.</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>How Segment splits: built-in (sing-box) or custom (Hiddify).</source>
+        <translation>نحوهٔ تقسیم «قطعه»: built-in (sing-box) یا custom (Hiddify).</translation>
+    </message>
+    <message>
+        <source>Method for profiles left on &quot;Keep default&quot;. Disorder needs a direct connection.</source>
+        <translation>روش برای پروفایل‌هایی که روی «نگه داری مقدار پیشفرض» مانده‌اند. «خارج از ترتیب» به اتصال مستقیم نیاز دارد.</translation>
     </message>
 </context>
 <context>

@@ -1,10 +1,12 @@
 #include "include/ui/utils/GuiUtils.hpp"
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QSet>
 
 #include <algorithm>
 
+#include "include/configs/common/TLS.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 
@@ -19,6 +21,13 @@ QString SettingsApplyErrorText(const Engine::ServiceError &error) {
         return QObject::tr("Two of these settings would use the same port. Choose a different port, then try again.");
     if (error.code == QLatin1String("exiting")) return QObject::tr("Throne is shutting down, so the settings were not saved.");
     return error.message;
+}
+
+void AddTlsFragmentItems(QComboBox *combo) {
+    combo->addItem(QObject::tr("Off"), QString());
+    combo->addItem(QObject::tr("Segment"), Configs::tlsFragmentSegment);
+    combo->addItem(QObject::tr("Disorder"), Configs::tlsFragmentDisorder);
+    combo->addItem(QObject::tr("Record"), Configs::tlsFragmentRecord);
 }
 
 QString HopReferenceWarning(const QList<int> &profileIds, int deletedGroup) {

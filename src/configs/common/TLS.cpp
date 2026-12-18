@@ -332,7 +332,7 @@ namespace Configs {
 
         QString FragmentMethod(const QString& method)
         {
-            return Validation::OneOf(method, {tlsFragmentSegment, tlsFragmentDisorder, tlsFragmentRecord});
+            return Validation::OneOf(method, tlsFragmentMethods);
         }
 
         bool OwnSpoofOn(const QString& spoof, int spoofState)
@@ -1049,7 +1049,8 @@ namespace Configs {
     QString TLS::EffectiveFragment()
     {
         if (!fragment_unspecified) return fragment_method;
-        return Configs::dataManager->settingsRepo->fragment_default_on ? tlsFragmentSegment : QString();
+        const auto& preset = Configs::dataManager->settingsRepo->fragment_default_method;
+        return tlsFragmentMethods.contains(preset) ? preset : QString();
     }
 
     bool TLS::SpoofEffectivelyOn()

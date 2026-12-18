@@ -73,7 +73,7 @@ namespace Configs::SettingsSchema {
                 {"mux_brutal_down_mbps", &SettingsValues::mux_brutal_down_mbps, Portable, RestartProfile},
                 {"mux_default_on", &SettingsValues::mux_default_on, Portable, RestartProfile},
                 {"fragment_implementation", &SettingsValues::fragment_implementation, Portable, RestartProfile},
-                {"fragment_default_on", &SettingsValues::fragment_default_on, Portable, RestartProfile},
+                {"fragment_default_method", &SettingsValues::fragment_default_method, Portable, RestartProfile},
                 {"fragment_size", &SettingsValues::fragment_size, Portable, RestartProfile},
                 {"fragment_sleep", &SettingsValues::fragment_sleep, Portable, RestartProfile},
                 {"tls_tricks_default_on", &SettingsValues::tls_tricks_default_on, Portable, RestartProfile},

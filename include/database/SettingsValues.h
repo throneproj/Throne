@@ -49,7 +49,7 @@ namespace Configs {
         bool mux_default_on = false;
         // "built-in" = sing-box tls.fragment, "custom" = hiddify dialer-level tls_fragment.
         QString fragment_implementation = "built-in";
-        bool fragment_default_on = false;
+        QString fragment_default_method = ""; // what Keep default resolves to: "" (off), segment, disorder or record
         // "min-max" ranges, custom implementation only: bytes per ClientHello fragment, and ms to sleep between bursts.
         QString fragment_size = "10-100";
         QString fragment_sleep = "2-5";

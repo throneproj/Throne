@@ -368,7 +368,7 @@
           <item row="4" column="2">
            <widget class="QLabel" name="fragment_fallback_delay_l">
             <property name="toolTip">
-             <string>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</string>
+             <string>Wait between segments when the round trip cannot be measured.</string>
             </property>
             <property name="text">
              <string>Fragment Fallback Delay</string>
