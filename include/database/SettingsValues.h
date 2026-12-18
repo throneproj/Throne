@@ -293,9 +293,8 @@ namespace Configs {
         int warp_masque_http_mode = 0; // 0 = HTTP/3 with fallback, 1 = HTTP/3 only, 2 = HTTP/2
         QStringList warp_api_hosts = {}; // registration API domains, tried in order; empty = api.cloudflareclient.com
         // Registration ClientHello shaping; the core skips it when registration goes through the mixed inbound.
-        bool warp_api_tls_fragment = false;
-        bool warp_api_tls_record_fragment = false;
-        QString warp_api_tls_fragment_fallback_delay = ""; // Go duration; empty = 500ms
+        QString warp_api_tls_fragment_method = ""; // "" (off), segment, disorder or record
+        QString warp_api_tls_fragment_fallback_delay = ""; // Go duration, segment only; empty = 500ms
         // Find WARP endpoint: the node filter's text, e.g. "!DME"; see Scanner::ParseNodeFilter.
         QString warp_finder_node_filter = "";
 

@@ -40,9 +40,9 @@ type Identity struct {
 
 // TLSFragmentOptions apply to direct API calls only: through a proxy the ClientHello is the proxy outbound's to shape.
 type TLSFragmentOptions struct {
-	Fragment       bool
-	RecordFragment bool
-	FallbackDelay  string
+	// "" | segment | disorder | record
+	Method        string
+	FallbackDelay string
 }
 
 // dial, when not nil, makes the API calls' connections in place of a plain dialer.

@@ -70,7 +70,7 @@ namespace Configs
             if (type != CustomOutbound) return false;
             static const QStringList endpointTypes = {"wireguard", "tailscale", "masque", "masque-client", "masque-server",
                                                       "openvpn-client", "openvpn-server", "openconnect",
-                                                      "ikev2-client", "ikev2-server"};
+                                                      "ikev2-client", "ikev2-server", "sstp-client", "sstp-server"};
             return endpointTypes.contains(QString2QJsonObject(config)["type"].toString());
         }
 

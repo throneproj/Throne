@@ -26,6 +26,7 @@
 #include "include/configs/outbounds/openvpn.h"
 #include "include/configs/outbounds/openconnect.h"
 #include "include/configs/outbounds/ikev2.h"
+#include "include/configs/outbounds/sstp.h"
 #include "include/configs/outbounds/shadowtls.h"
 #include "include/configs/outbounds/vless.h"
 #include "include/configs/outbounds/vmess.h"
@@ -193,6 +194,10 @@ namespace Configs {
 
         [[nodiscard]] Configs::ikev2 *IKEv2() const {
             return dynamic_cast<Configs::ikev2 *>(outbound.get());
+        };
+
+        [[nodiscard]] Configs::sstp *SSTP() const {
+            return dynamic_cast<Configs::sstp *>(outbound.get());
         };
 
         [[nodiscard]] Configs::Custom *Custom() const {

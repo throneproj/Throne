@@ -337,7 +337,7 @@ namespace Configs {
                         return;
                     }
                     if (!Protocols::Is(exitEnt->type, Protocols::VpnEndpoint)) {
-                        ctx.error = QObject::tr("%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile").arg(endpointName);
+                        ctx.error = QObject::tr("%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile").arg(endpointName);
                         return;
                     }
                     for (int hopID : hopIDs) {

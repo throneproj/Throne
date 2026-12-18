@@ -96,7 +96,7 @@ private:
     struct Stash {
         std::shared_ptr<Configs::RouteRule> rule;
         QHash<QString, QStringList> values;
-        // The fallback delay a Fragment TLS choice without the handshake cleared.
+        // The fallback delay a Fragment TLS choice other than segment cleared.
         QString fragmentDelay;
     };
 
@@ -144,7 +144,7 @@ private:
     void applyStash();
     void setScopedText(const QString& attr, const QString& text);
     void setScopedFlag(const QString& attr, bool on);
-    void setFragment(bool handshake, bool records);
+    void setFragment(const QString& method);
     void setOptionsOpen(bool open);
     void setJsonOpen(bool open);
     void refreshIssues();

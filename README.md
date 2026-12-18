@@ -60,6 +60,7 @@ brew install --cask throneproj/tap/throne
 - Xray VLESS (XHTTP/XDRIVE)
 - OpenVPN/OpenConnect
 - IKEv2
+- SSTP
 - Custom Outbound (Both sing-box and Xray)
 - Custom Config (Both sing-box and Xray)
 - Chaining outbounds

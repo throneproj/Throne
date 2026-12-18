@@ -5,7 +5,9 @@
 namespace Configs
 {
     namespace Checks {
-        // An IPv6 literal; a zone (fe80::1%eth0) is allowed, as netip.ParseAddr takes it.
+        // An address, or a CIDR prefix: each connection then binds a random address from it.
+        QString BindAddress4(const QString& text);
+        // As BindAddress4; a bare address may carry a zone (fe80::1%eth0), as netip.ParseAddr takes it.
         QString BindAddress6(const QString& text);
     }
 

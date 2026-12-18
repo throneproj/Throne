@@ -293,7 +293,7 @@ namespace Configs {
             "ip_version", "network", "protocol", "inbound", "domain", "domain_suffix", "domain_keyword", "domain_regex",
             "source_ip_cidr", "source_ip_is_private", "ip_cidr", "ip_is_private", "source_port", "source_port_range",
             "port", "port_range", "process_name", "process_path", "process_path_regex", "package_name",
-            "wifi_ssid", "wifi_bssid", "rule_set", "invert", "action", "method", "reject_method", "no_drop",
+            "wifi_ssid", "wifi_bssid", "gateway_mac_address", "rule_set", "invert", "action", "method", "reject_method", "no_drop",
             "override_address", "override_port", "tls_fragment", "tls_fragment_fallback_delay", "tls_record_fragment",
             "tls_spoof", "tls_spoof_method", "override_destination", "strategy",
             "sniffers",
@@ -373,6 +373,9 @@ namespace Configs {
         auto rule = std::make_shared<RouteRule>();
         // The caller sets it too; validation needs it now, since simple rules have fixed actions.
         rule->type = tokenToRuleType(obj.value("type").toString());
+        if (obj.value("tls_fragment").toBool() && obj.value("tls_record_fragment").toBool()) {
+            appendWarning(warnings, QCoreApplication::translate("Validation", "Rule \"%1\": tls_fragment and tls_record_fragment cannot both be on, so tls_record_fragment was ignored.").arg(label));
+        }
         for (const auto& key: obj.keys()) {
             if (key == "name" || key == "type") continue;
             auto val = obj.value(key);
@@ -570,6 +573,11 @@ namespace Configs {
         if (type == "openconnect") return issue.field == "tls.client_certificate" || issue.field == "tls.mca_certificate";
         if (type == "ikev2") {
             static const QStringList stripped = {"pre_shared_key", "username", "password", "client_key", "eap_tls.client_key"};
+            return stripped.contains(issue.field);
+        }
+        if (type == "sstp") {
+            // auth_methods: a restricted list can need the credentials that were cleared.
+            static const QStringList stripped = {"username", "password", "auth_methods", "eap_tls.client_key", "tls.client_key"};
             return stripped.contains(issue.field);
         }
         return false;
@@ -1034,7 +1042,7 @@ namespace Configs {
         return res;
     }
 
-    // The Wi-Fi keys of a rule, which a DNS rule takes too.
+    // The local network keys of a rule, which a DNS rule takes too.
     static QJsonObject routeRuleNetworkConditions(const RouteRule& rule) {
         QJsonObject obj;
         const auto put = [&obj](const QString& key, const QStringList& values) {
@@ -1046,6 +1054,7 @@ namespace Configs {
         };
         put("wifi_ssid", rule.wifi_ssid);
         put("wifi_bssid", rule.wifi_bssid);
+        put("gateway_mac_address", rule.gateway_mac_address);
         return obj;
     }
 

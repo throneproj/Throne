@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditSSTPAdvanced</class>
+ <widget class="QDialog" name="EditSSTPAdvanced">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>480</width>
+    <height>420</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>SSTP Advanced</string>
+  </property>
+  <layout class="QVBoxLayout" name="dialog_layout">
+   <item>
+    <widget class="QGroupBox" name="connection_box">
+     <property name="title">
+      <string>Connection</string>
+     </property>
+     <layout class="QFormLayout" name="connection_form">
+      <item row="0" column="0">
+       <widget class="QLabel" name="mtu_l">
+        <property name="toolTip">
+         <string>Tunnel MTU. Empty: 1500.</string>
+        </property>
+        <property name="text">
+         <string>MTU</string>
+        </property>
+        <property name="buddy">
+         <cstring>mtu</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="mtu">
+        <property name="placeholderText">
+         <string notr="true">1500</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="mppe">
+        <property name="toolTip">
+         <string>Also encrypt packets with MPPE inside TLS, for servers that require it.</string>
+        </property>
+        <property name="text">
+         <string>MPPE encryption</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="auth_methods_box">
+     <property name="title">
+      <string>Sign-in Methods</string>
+     </property>
+     <layout class="QGridLayout" name="auth_methods_layout">
+      <item row="0" column="0" colspan="2">
+       <widget class="QLabel" name="auth_methods_hint">
+        <property name="text">
+         <string>None checked: every method the credentials allow.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QCheckBox" name="auth_mschapv2">
+        <property name="text">
+         <string notr="true">MS-CHAPv2</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QCheckBox" name="auth_eap_tls">
+        <property name="text">
+         <string notr="true">EAP-TLS</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QCheckBox" name="auth_mschap">
+        <property name="text">
+         <string notr="true">MS-CHAP</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QCheckBox" name="auth_peap">
+        <property name="text">
+         <string notr="true">PEAP</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QCheckBox" name="auth_chap">
+        <property name="text">
+         <string notr="true">CHAP</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="auth_eap_mschapv2">
+        <property name="text">
+         <string notr="true">EAP-MSCHAPv2</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QCheckBox" name="auth_pap">
+        <property name="text">
+         <string notr="true">PAP</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QCheckBox" name="auth_eap_md5">
+        <property name="text">
+         <string notr="true">EAP-MD5</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="eap_box">
+     <property name="toolTip">
+      <string>Used by PEAP and EAP-TLS. Until one of these or a client certificate is set, the TLS settings apply.</string>
+     </property>
+     <property name="title">
+      <string>Inner TLS</string>
+     </property>
+     <layout class="QFormLayout" name="eap_form">
+      <item row="0" column="0">
+       <widget class="QLabel" name="eap_server_name_l">
+        <property name="toolTip">
+         <string>Name the inner TLS certificate must match. Empty: the TLS server name or address.</string>
+        </property>
+        <property name="text">
+         <string>Server Name</string>
+        </property>
+        <property name="buddy">
+         <cstring>eap_server_name</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="eap_server_name"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="eap_certificate_l">
+        <property name="toolTip">
+         <string>CA certificate in PEM for the inner TLS. Empty: the system store.</string>
+        </property>
+        <property name="text">
+         <string>CA Certificate</string>
+        </property>
+        <property name="buddy">
+         <cstring>eap_certificate</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QPushButton" name="eap_certificate">
+        <property name="text">
+         <string>Not set</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QCheckBox" name="eap_insecure">
+        <property name="toolTip">
+         <string>Skip the inner TLS certificate and hostname checks (unsafe).</string>
+        </property>
+        <property name="text">
+         <string>Allow insecure</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>mtu</tabstop>
+  <tabstop>mppe</tabstop>
+  <tabstop>auth_mschapv2</tabstop>
+  <tabstop>auth_eap_tls</tabstop>
+  <tabstop>auth_mschap</tabstop>
+  <tabstop>auth_peap</tabstop>
+  <tabstop>auth_chap</tabstop>
+  <tabstop>auth_eap_mschapv2</tabstop>
+  <tabstop>auth_pap</tabstop>
+  <tabstop>auth_eap_md5</tabstop>
+  <tabstop>eap_server_name</tabstop>
+  <tabstop>eap_certificate</tabstop>
+  <tabstop>eap_insecure</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

@@ -8,6 +8,7 @@
 #include <include/global/Utils.hpp>
 
 #include <algorithm>
+#include <optional>
 
 #include "include/configs/common/utils.h"
 #include "include/configs/ParseDiagnostics.h"
@@ -121,6 +122,27 @@ namespace Configs {
         {
             static const QStringList on = {"1", "true", "yes", "on"};
             return on.contains(value.trimmed(), Qt::CaseInsensitive);
+        }
+
+        // Before sing-box 1.15 the fragment was a flag: true is segment and false is off; nullopt for a value it ignores.
+        std::optional<QString> tlsFragmentFromText(const QString& value, const QString& field)
+        {
+            const auto text = value.trimmed();
+            if (text == QLatin1String("true")) return tlsFragmentSegment;
+            if (text == QLatin1String("false")) return QString();
+            if (!AcceptOptional(field, Checks::FragmentMethod(text), text)) return std::nullopt;
+            return text;
+        }
+
+        // The legacy record flag adds the record method only where no other method is set, as the core refuses both.
+        void tlsMergeRecordFragment(TLS& tls, const QString& field)
+        {
+            if (tls.fragment_method.isEmpty()) {
+                tls.fragment_method = tlsFragmentRecord;
+                tls.fragment_unspecified = false;
+                return;
+            }
+            ParseDiag::Warn(field, QCoreApplication::translate("Validation", "TLS fragment and record fragment cannot both be on, so record fragment was ignored."));
         }
 
         // Xray's lowercased uTLS names by the closest sing-box hello: a pinned version gets its family's current one.
@@ -308,6 +330,11 @@ namespace Configs {
             return Validation::OneOf(method, tlsSpoofMethods);
         }
 
+        QString FragmentMethod(const QString& method)
+        {
+            return Validation::OneOf(method, {tlsFragmentSegment, tlsFragmentDisorder, tlsFragmentRecord});
+        }
+
         bool OwnSpoofOn(const QString& spoof, int spoofState)
         {
             return !spoof.trimmed().isEmpty() && spoofState != kTriStateOff;
@@ -346,12 +373,6 @@ namespace Configs {
             }
             if (fake.compare(name, Qt::CaseInsensitive) == 0) return QCoreApplication::translate("Validation", "The spoof SNI must differ from the real SNI.");
             return {};
-        }
-
-        QString SpoofIgnored(bool spoof, bool utls, bool fragment, bool recordFragment)
-        {
-            if (!spoof || !utls || (!fragment && !recordFragment)) return {};
-            return QCoreApplication::translate("Validation", "TLS spoof is skipped while TLS fragment or record fragment is on with a uTLS fingerprint.");
         }
     }
 
@@ -660,13 +681,19 @@ namespace Configs {
         if (query.hasQueryItem("tls_client_certificate_path")) client_certificate_path = query.queryItemValue("tls_client_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("tls_client_key")) client_key = query.queryItemValue("tls_client_key", QUrl::FullyDecoded).split(",");
         if (query.hasQueryItem("tls_client_key_path")) client_key_path = query.queryItemValue("tls_client_key_path", QUrl::FullyDecoded);
-        if (query.hasQueryItem("tls_fragment")) { fragment = query.queryItemValue("tls_fragment", QUrl::FullyDecoded) == "true"; fragment_unspecified = false; }
-        else fragment_unspecified = true;
+        fragment_method.clear();
+        fragment_unspecified = true;
+        if (query.hasQueryItem("tls_fragment")) {
+            if (const auto method = tlsFragmentFromText(query.queryItemValue("tls_fragment", QUrl::FullyDecoded), "tls_fragment")) {
+                fragment_method = *method;
+                fragment_unspecified = false;
+            }
+        }
         if (query.hasQueryItem("tls_fragment_fallback_delay")) {
             const auto delay = query.queryItemValue("tls_fragment_fallback_delay", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("tls_fragment_fallback_delay", Validation::Duration(delay), delay)) fragment_fallback_delay = delay;
         }
-        if (query.hasQueryItem("tls_record_fragment")) record_fragment = query.queryItemValue("tls_record_fragment", QUrl::FullyDecoded) == "true";
+        if (query.queryItemValue("tls_record_fragment", QUrl::FullyDecoded) == "true") tlsMergeRecordFragment(*this, "tls_record_fragment");
         if (query.hasQueryItem("tls_spoof")) spoof = query.queryItemValue("tls_spoof", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("tls_spoof_method")) {
             const auto method = query.queryItemValue("tls_spoof_method", QUrl::FullyDecoded).trimmed();
@@ -730,13 +757,23 @@ namespace Configs {
             const auto timeout = object["handshake_timeout"].toString().trimmed();
             if (!importing || AcceptOptional("tls.handshake_timeout", Validation::Duration(timeout), timeout)) handshake_timeout = timeout;
         }
-        if (object.contains("fragment")) { fragment = object["fragment"].toBool(); fragment_unspecified = false; }
-        else fragment_unspecified = true;
+        fragment_method.clear();
+        fragment_unspecified = true;
+        if (const auto value = object["fragment"]; value.isBool()) {
+            fragment_method = value.toBool() ? tlsFragmentSegment : QString();
+            fragment_unspecified = false;
+        } else if (value.isString()) {
+            const auto method = value.toString().trimmed();
+            if (!importing || AcceptOptional("tls.fragment", Checks::FragmentMethod(method), method)) {
+                fragment_method = method;
+                fragment_unspecified = false;
+            }
+        }
         if (object.contains("fragment_fallback_delay")) {
             const auto delay = object["fragment_fallback_delay"].toString().trimmed();
             if (!importing || AcceptOptional("tls.fragment_fallback_delay", Validation::Duration(delay), delay)) fragment_fallback_delay = delay;
         }
-        if (object.contains("record_fragment")) record_fragment = object["record_fragment"].toBool();
+        if (object["record_fragment"].toBool()) tlsMergeRecordFragment(*this, "tls.record_fragment");
         if (object.contains("spoof")) spoof = object["spoof"].toString();
         if (object.contains("spoof_method")) {
             const auto method = object["spoof_method"].toString().trimmed();
@@ -858,9 +895,13 @@ namespace Configs {
         if (!client_certificate_path.isEmpty()) query.addQueryItem("tls_client_certificate_path", queryText(client_certificate_path));
         if (!client_key.isEmpty()) query.addQueryItem("tls_client_key", queryText(client_key.join(",")));
         if (!client_key_path.isEmpty()) query.addQueryItem("tls_client_key_path", queryText(client_key_path));
-        if (!fragment_unspecified) query.addQueryItem("tls_fragment", fragment ? "true" : "false");
+        if (!fragment_unspecified) {
+            // Segment and record keep the flags older readers know.
+            query.addQueryItem("tls_fragment", fragment_method == tlsFragmentSegment ? QStringLiteral("true")
+                                               : fragment_method == tlsFragmentDisorder ? tlsFragmentDisorder : QStringLiteral("false"));
+            if (fragment_method == tlsFragmentRecord) query.addQueryItem("tls_record_fragment", "true");
+        }
         if (!fragment_fallback_delay.isEmpty()) query.addQueryItem("tls_fragment_fallback_delay", queryText(fragment_fallback_delay));
-        if (record_fragment) query.addQueryItem("tls_record_fragment", "true");
         if (!spoof_unspecified) query.addQueryItem("tls_spoof_enabled", spoof_enabled ? "true" : "false");
         if (!spoof.isEmpty()) {
             query.addQueryItem("tls_spoof", queryText(spoof));
@@ -908,10 +949,9 @@ namespace Configs {
         }
         if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
         if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
-        // Tri-state: true = On, false = Off, key absent = Keep Default.
-        if (!fragment_unspecified) object["fragment"] = fragment;
+        // Tri-state: a method, "" = Off, key absent = Keep Default.
+        if (!fragment_unspecified) object["fragment"] = fragment_method;
         if (!fragment_fallback_delay.isEmpty()) object["fragment_fallback_delay"] = fragment_fallback_delay;
-        if (record_fragment) object["record_fragment"] = record_fragment;
         // spoof_enabled is ours, not sing-box's: Build() resolves it away, but ExportToJson is the stored form.
         if (!spoof_unspecified) object["spoof_enabled"] = spoof_enabled;
         // spoof_method only means anything alongside a spoof SNI.
@@ -974,12 +1014,12 @@ namespace Configs {
         }
         if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
         if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
-        // The "custom" fragment implementation is emitted at the dialer level in outbound::Build() instead.
-        if (FragmentEffectivelyOn() && Configs::dataManager->settingsRepo->fragment_implementation != "custom") {
-            object["fragment"] = true;
-            if (!fragment_fallback_delay.isEmpty()) object["fragment_fallback_delay"] = fragment_fallback_delay;
+        // The "custom" fragment implementation stands in for segment at the dialer level in outbound::Build().
+        if (const auto method = EffectiveFragment();
+            !method.isEmpty() && (method != tlsFragmentSegment || Configs::dataManager->settingsRepo->fragment_implementation != "custom")) {
+            object["fragment"] = method;
+            if (method == tlsFragmentSegment && !fragment_fallback_delay.isEmpty()) object["fragment_fallback_delay"] = fragment_fallback_delay;
         }
-        if (record_fragment) object["record_fragment"] = record_fragment;
         const auto spoofPreset = Configs::dataManager->settingsRepo->tls_spoof.trimmed();
         // The global preset stays off where the core would refuse it; an empty server_name means the address, unknown here.
         const bool presetRefused = reality->enabled || !reality->public_key.isEmpty() || disable_sni ||
@@ -1006,11 +1046,10 @@ namespace Configs {
         return {object, realityResult.error};
     }
 
-    bool TLS::FragmentEffectivelyOn()
+    QString TLS::EffectiveFragment()
     {
-        if (fragment) return true;
-        if (fragment_unspecified) return Configs::dataManager->settingsRepo->fragment_default_on;
-        return false;
+        if (!fragment_unspecified) return fragment_method;
+        return Configs::dataManager->settingsRepo->fragment_default_on ? tlsFragmentSegment : QString();
     }
 
     bool TLS::SpoofEffectivelyOn()
@@ -1049,7 +1088,7 @@ namespace Configs {
         // Options the system engines lack; TLS::Build writes each only while it is in use.
         static const QStringList goOnly = {"reality", "utls", "ech", "disable_sni", "cipher_suites", "curve_preferences",
                                            "client_certificate", "client_certificate_path", "client_key", "client_key_path",
-                                           "fragment", "record_fragment", "tls_tricks", "spoof", "spoof_method", "kernel_tx", "kernel_rx"};
+                                           "fragment", "tls_tricks", "spoof", "spoof_method", "kernel_tx", "kernel_rx"};
         if (outbound.contains("tls_fragment") || std::any_of(goOnly.cbegin(), goOnly.cend(), [&tls](const QString& key) { return tls.contains(key); })) return;
         if (engine == "windows") {
             // Schannel negotiates TLS 1.3 only from Windows 11 and Server 2022.
@@ -1093,8 +1132,8 @@ namespace Configs {
                Checks::ClientCertificatePair(tlsHasText(client_certificate) || !client_certificate_path.isEmpty(),
                                              tlsHasText(client_key) || !client_key_path.isEmpty()));
 
-        const bool tlsFragment = FragmentEffectivelyOn() && Configs::dataManager->settingsRepo->fragment_implementation != "custom";
-        if (tlsFragment) {
+        if (!fragment_unspecified) tlsAdd(issues, Severity::Error, "tls.fragment", Checks::FragmentMethod(fragment_method), fragment_method);
+        if (EffectiveFragment() == tlsFragmentSegment && Configs::dataManager->settingsRepo->fragment_implementation != "custom") {
             tlsAdd(issues, Severity::Error, "tls.fragment_fallback_delay", Validation::Duration(fragment_fallback_delay), fragment_fallback_delay);
         }
 
@@ -1109,8 +1148,6 @@ namespace Configs {
         } else {
             tlsAdd(issues, Severity::Error, "tls.spoof", Checks::SpoofServerName(ownSpoof, server_name.isEmpty() ? serverAddress : server_name, disable_sni), ownSpoof);
         }
-        const bool utlsOn = realityOn || !utls->Build().object.isEmpty();
-        tlsAdd(issues, Severity::Warning, "tls.spoof", Checks::SpoofIgnored(!ownSpoof.isEmpty(), utlsOn, tlsFragment, record_fragment));
     }
 }
 

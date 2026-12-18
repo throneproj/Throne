@@ -2013,6 +2013,10 @@ Included: %2</source>
         <source>WireGuard / AmneziaWG</source>
         <translation>WireGuard / AmneziaWG</translation>
     </message>
+    <message>
+        <source>SSTP</source>
+        <translation>SSTP</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -2883,14 +2887,6 @@ Included: %2</source>
         <translation>握手</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>握手+记录</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records. Keep default: Preset Settings.</source>
-        <translation>Handshake (握手)拆分 ClientHello 为 TCP 分片，Records (记录)拆分为 TLS 记录。保持默认: 预设的设置。</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>未设定额外设置。可用键:</translation>
     </message>
@@ -2913,6 +2909,18 @@ Included: %2</source>
     <message>
         <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
         <translation>allowInsecure：跳过证书检查；固定的证书或名称仍然生效。</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>乱序</translation>
+    </message>
+    <message>
+        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
+        <translation>Handshake (握手)拆分 ClientHello 为 TCP 分片，Records (记录)拆分为 TLS 记录；Disorder (乱序)仅适用于直接连接。</translation>
+    </message>
+    <message>
+        <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
+        <translation>当 TLS 分片为 Disorder (乱序)时，TCP Fast Open （快速开启）会被忽略。</translation>
     </message>
 </context>
 <context>
@@ -4050,10 +4058,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>握手</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>握手+记录</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>钥匙，MASQUE 选项，注册域名和 TLS 分片</translation>
     </message>
@@ -4072,6 +4076,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>管理 IP 列表</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>乱序</translation>
     </message>
 </context>
 <context>
@@ -5302,6 +5310,14 @@ Close without saving?</source>
         <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
         <translation>无法测量往返时间时，在握手分片之间等待一段时间，例如在 Windows 上未获得管理员权限时。</translation>
     </message>
+    <message>
+        <source>A local address, or a prefix to use a random address from it for each connection.</source>
+        <translation>本地地址，或一个前缀：每个连接使用其中的随机地址。</translation>
+    </message>
+    <message>
+        <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
+        <translation>当 TLS 分片为 Disorder (乱序)时，TCP Fast Open （快速开启）会被忽略。</translation>
+    </message>
 </context>
 <context>
     <name>EditAnyTLS</name>
@@ -5858,6 +5874,10 @@ Close without saving?</source>
     <message>
         <source>Another test is running; try again when it finishes.</source>
         <translation>另一个测试正在运行中；在它完成后再试一次。</translation>
+    </message>
+    <message>
+        <source>Hop %1 uses TLS fragment Disorder, which works only on the top hop.</source>
+        <translation>第 %1 跳使用 TLS 分片 Disorder (乱序)，它只在最上面的一跳有效。</translation>
     </message>
 </context>
 <context>
@@ -7832,6 +7852,172 @@ Close without saving?</source>
     <message>
         <source>Choose file</source>
         <translation>选择文件</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTP</name>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Advanced: %1</source>
+        <translation>高级：%1</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>已设置</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>身份验证</translation>
+    </message>
+    <message>
+        <source>Block traffic outside the subnets the VPN server advertises.</source>
+        <translation>阻止 VPN 服务器宣告的子网外的流量.</translation>
+    </message>
+    <message>
+        <source>Client Certificate</source>
+        <translation>客户端证书</translation>
+    </message>
+    <message>
+        <source>Client Key</source>
+        <translation>客户端钥匙</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>主机</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the VPN server pushes.</source>
+        <translation>DNS 如何使用 VPN 服务器推送的解析器。</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未设置</translation>
+    </message>
+    <message>
+        <source>Only route advertised network</source>
+        <translation>仅路由通告的网络</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>密码</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>优先</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>严格</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>隧道 DNS</translation>
+    </message>
+    <message>
+        <source>Unencrypted client private key in PEM.</source>
+        <translation>未加密的客户端私钥，采用 PEM 格式。</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>用户名</translation>
+    </message>
+    <message>
+        <source>Client certificate chain in PEM, for EAP-TLS.</source>
+        <translation>PEM 格式的客户端证书链，用于 EAP-TLS。</translation>
+    </message>
+    <message>
+        <source>EAP Identity</source>
+        <translation>EAP 身份</translation>
+    </message>
+    <message>
+        <source>EAP identity. Empty: the username, else taken from the client certificate.</source>
+        <translation>EAP 身份。空：使用用户名，否则取自客户端证书。</translation>
+    </message>
+    <message>
+        <source>Host header of the SSTP request. Empty: the server address.</source>
+        <translation>SSTP 请求的 Host 标头。空：服务器地址。</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTPAdvanced</name>
+    <message>
+        <source>Allow insecure</source>
+        <translation>允许不安全</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>已设置</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>未设置</translation>
+    </message>
+    <message>
+        <source>Server Name</source>
+        <translation>服务器名称</translation>
+    </message>
+    <message>
+        <source>Also encrypt packets with MPPE inside TLS, for servers that require it.</source>
+        <translation>在 TLS 内再用 MPPE 加密数据包，用于要求它的服务器。</translation>
+    </message>
+    <message>
+        <source>CA Certificate</source>
+        <translation>CA 证书</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM for the inner TLS. Empty: the system store.</source>
+        <translation>内层 TLS 使用的 PEM 格式 CA 证书。空：使用系统证书库。</translation>
+    </message>
+    <message>
+        <source>Inner TLS</source>
+        <translation>内层 TLS</translation>
+    </message>
+    <message>
+        <source>MPPE encryption</source>
+        <translation>MPPE 加密</translation>
+    </message>
+    <message>
+        <source>Name the inner TLS certificate must match. Empty: the TLS server name or address.</source>
+        <translation>内层 TLS 证书必须匹配的名称。空：使用 TLS 服务器名称或地址。</translation>
+    </message>
+    <message>
+        <source>None checked: every method the credentials allow.</source>
+        <translation>都不勾选：凭据允许的所有方法。</translation>
+    </message>
+    <message>
+        <source>SSTP Advanced</source>
+        <translation>SSTP 高级设置</translation>
+    </message>
+    <message>
+        <source>Sign-in Methods</source>
+        <translation>登录方式</translation>
+    </message>
+    <message>
+        <source>Skip the inner TLS certificate and hostname checks (unsafe).</source>
+        <translation>跳过内层 TLS 证书和主机名检查（不安全）。</translation>
+    </message>
+    <message>
+        <source>Tunnel MTU. Empty: 1500.</source>
+        <translation>隧道 MTU。空：1500。</translation>
+    </message>
+    <message>
+        <source>Used by PEAP and EAP-TLS. Until one of these or a client certificate is set, the TLS settings apply.</source>
+        <translation>用于 PEAP 和 EAP-TLS。在设置其中任一项或客户端证书之前，使用 TLS 设置。</translation>
     </message>
 </context>
 <context>
@@ -10781,10 +10967,6 @@ Error: %2</source>
         <translation>Tailscale 配置档</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>OpenVPN、OpenConnect 或 IKEv2 配置档</translation>
-    </message>
-    <message>
         <source>filtered out by name</source>
         <translation>按名称过滤掉</translation>
     </message>
@@ -10843,10 +11025,6 @@ Error: %2</source>
     <message>
         <source>%1 is listed as a routing profile endpoint but a hop of it no longer exists</source>
         <translation>%1 被列为路由配置档端点，但它的其中一跳转节点不再存在</translation>
-    </message>
-    <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect 或 IKEv2 配置档</translation>
     </message>
     <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
@@ -12510,6 +12688,14 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>IPsec</source>
         <translation>IPsec</translation>
     </message>
+    <message>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect、IKEv2 或 SSTP 配置档</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>OpenVPN、OpenConnect、IKEv2 或 SSTP 配置档</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -12918,10 +13104,6 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>允许路由到内部跳点</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
-        <translation>为这个出口后的每个 OpenVPN、OpenConnect 或 IKEv2 跳点添加规则。</translation>
-    </message>
-    <message>
         <source>%1 route prefer</source>
         <translation>%1 路由首选</translation>
     </message>
@@ -12994,12 +13176,16 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>每次更新都会替换来自该 URL 的规则，因此对这些规则的修改只会保留到下次更新。这里添加的规则则会保留。</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>OpenVPN、OpenConnect 和 IKEv2 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
-    </message>
-    <message>
         <source>Choose a profile</source>
         <translation>选择一个配置档</translation>
+    </message>
+    <message>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
+        <translation>为这个出口后的每个 OpenVPN、OpenConnect、IKEv2 或 SSTP 跳点添加规则。</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>OpenVPN、OpenConnect、IKEv2 和 SSTP 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
     </message>
 </context>
 <context>
@@ -14261,10 +14447,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The spoof SNI must differ from the real SNI.</source>
         <translation>伪造的 SNI 必须与真实的 SNI 不同。</translation>
-    </message>
-    <message>
-        <source>TLS spoof is skipped while TLS fragment or record fragment is on with a uTLS fingerprint.</source>
-        <translation>当使用 uTLS 指纹是，若同时启用了 TLS 分片或记录分片时，TLS 伪装会被跳过。</translation>
     </message>
     <message>
         <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Only VLESS profiles running on Xray support it.</source>
@@ -15801,18 +15983,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>未知规则集。使用内置名称，如 geosite-google，或 .srs 或 .json 规则集文件的 http(s) URL。</translation>
     </message>
     <message>
-        <source>A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both.</source>
-        <translation>oute-options (路由选项)规则不能同时开启 tls_fragment 和 tls_record_fragment；保留其中一个，或使用可同时接受两者的路由规则。</translation>
-    </message>
-    <message>
-        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment, tls_record_fragment or tls_spoof.</source>
-        <translation>oute-options (路由选项)规则不能同时开启 tls_fragment 和 tls_record_fragment；保留其中一个，或者使用可同时接受两者的路由规则。</translation>
-    </message>
-    <message>
-        <source>Has no effect unless tls_fragment is on.</source>
-        <translation>无效果，除非 tls_fragment 开启。</translation>
-    </message>
-    <message>
         <source>Has no effect without a tls_spoof host name.</source>
         <translation>没有 tls_spoof 主机名则无效果。</translation>
     </message>
@@ -16958,6 +17128,46 @@ Remove that endpoint from this routing profile as well?</source>
         <source>uTLS is not used with HTTP/3.</source>
         <translation>uTLS 不用于 HTTP/3。</translation>
     </message>
+    <message>
+        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment or tls_spoof.</source>
+        <translation>route-options (路由选项)规则必须至少设置一个选项：override_address、override_port、tls_fragment 或 tls_spoof。</translation>
+    </message>
+    <message>
+        <source>Has no effect unless tls_fragment is segment.</source>
+        <translation>无效果，除非 tls_fragment 为 segment。</translation>
+    </message>
+    <message>
+        <source>Disorder needs a direct outbound; through a proxy every connection fails.</source>
+        <translation>Disorder (乱序)需要直连出站；通过代理时每个连接都会失败。</translation>
+    </message>
+    <message>
+        <source>EAP-TLS needs a client certificate.</source>
+        <translation>EAP-TLS 需要客户端证书。</translation>
+    </message>
+    <message>
+        <source>Methods other than EAP-TLS and PEAP need a username and password.</source>
+        <translation>除 EAP-TLS 和 PEAP 外的方法需要用户名和密码。</translation>
+    </message>
+    <message>
+        <source>PEAP needs a username and password or a client certificate.</source>
+        <translation>PEAP 需要用户名和密码或客户端证书。</translation>
+    </message>
+    <message>
+        <source>Rule &quot;%1&quot;: tls_fragment and tls_record_fragment cannot both be on, so tls_record_fragment was ignored.</source>
+        <translation>规则 &quot;%1&quot;: tls_fragment 和 tls_record_fragment 不能同时开启，因此忽略了 tls_record_fragment。</translation>
+    </message>
+    <message>
+        <source>SSTP always runs over TLS, so TLS was turned on.</source>
+        <translation>SSTP 始终基于 TLS 运行，因此已开启 TLS。</translation>
+    </message>
+    <message>
+        <source>TLS fragment and record fragment cannot both be on, so record fragment was ignored.</source>
+        <translation>TLS 分片和记录分片不能同时开启，因此忽略了记录分片。</translation>
+    </message>
+    <message>
+        <source>With a client certificate the inner TLS no longer uses the TLS certificate, pin or insecure settings; set its own in Advanced.</source>
+        <translation>设置客户端证书后，内层 TLS 不再使用 TLS 的证书、固定或不安全设置；请在高级设置中单独设置。</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>
@@ -18068,10 +18278,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>连接</translation>
     </message>
     <message>
-        <source>Wi-Fi</source>
-        <translation>Wi-Fi</translation>
-    </message>
-    <message>
         <source>any private address</source>
         <translation>任何私人地址</translation>
     </message>
@@ -18094,6 +18300,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Fragment TLS</source>
         <translation>分片 TLS</translation>
+    </message>
+    <message>
+        <source>Gateway MAC</source>
+        <translation>网关 MAC</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>本地网络</translation>
     </message>
 </context>
 <context>
@@ -18443,10 +18657,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>握手</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>握手+记录</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>关闭</translation>
     </message>
@@ -18487,6 +18697,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>复制全部值</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>乱序</translation>
+    </message>
+    <message>
+        <source>Disorder works only with a direct outbound.</source>
+        <translation>Disorder (乱序)仅适用于直连出站。</translation>
     </message>
 </context>
 <context>

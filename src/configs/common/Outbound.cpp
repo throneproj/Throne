@@ -89,7 +89,14 @@ namespace Configs {
     {
         if (!out.HasTLS() || Configs::dataManager->settingsRepo->fragment_implementation != "custom") return false;
         const auto tls = out.GetTLS();
-        return tls->enabled && tls->FragmentEffectivelyOn() && outboundDialsTcp(out);
+        return tls->enabled && tls->EffectiveFragment() == tlsFragmentSegment && outboundDialsTcp(out);
+    }
+
+    bool TlsDisorderApplies(outbound& out)
+    {
+        if (!out.HasTLS() || out.LimitedTLS()) return false;
+        const auto tls = out.GetTLS();
+        return tls->enabled && tls->EffectiveFragment() == tlsFragmentDisorder && outboundDialsTcp(out);
     }
 
     QString DisplayTransportName(const QString& type)
@@ -339,6 +346,7 @@ namespace Configs {
                 {"sleep", outboundFragmentSleep()},
             };
         }
+        if (TlsDisorderApplies(*this)) object.remove("tcp_fast_open");
         return {object, ""};
     }
 }

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditSSTP</class>
+ <widget class="QWidget" name="EditSSTP">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>720</width>
+    <height>280</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string notr="true">EditSSTP</string>
+  </property>
+  <layout class="QHBoxLayout" name="horizontalLayout">
+   <item>
+    <widget class="QWidget" name="basic_w" native="true">
+     <layout class="QFormLayout" name="basic_layout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="host_l">
+        <property name="toolTip">
+         <string>Host header of the SSTP request. Empty: the server address.</string>
+        </property>
+        <property name="text">
+         <string>Host</string>
+        </property>
+        <property name="buddy">
+         <cstring>host</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="host"/>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="only_advertised_routes">
+        <property name="toolTip">
+         <string>Block traffic outside the subnets the VPN server advertises.</string>
+        </property>
+        <property name="text">
+         <string>Only route advertised network</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="tunnel_dns_l">
+        <property name="toolTip">
+         <string>How DNS uses the resolvers the VPN server pushes.</string>
+        </property>
+        <property name="text">
+         <string>Tunnel DNS</string>
+        </property>
+        <property name="buddy">
+         <cstring>tunnel_dns</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="tunnel_dns"/>
+      </item>
+      <item row="3" column="0" colspan="2">
+       <widget class="QPushButton" name="advanced_button">
+        <property name="text">
+         <string>Advanced</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="auth_box">
+     <property name="title">
+      <string>Authentication</string>
+     </property>
+     <layout class="QVBoxLayout" name="auth_layout">
+      <item>
+       <widget class="QWidget" name="auth_form_w" native="true">
+        <layout class="QFormLayout" name="auth_form">
+         <item row="0" column="0">
+          <widget class="QLabel" name="username_l">
+           <property name="text">
+            <string>Username</string>
+           </property>
+           <property name="buddy">
+            <cstring>username</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QLineEdit" name="username"/>
+         </item>
+         <item row="1" column="0">
+          <widget class="QLabel" name="password_l">
+           <property name="text">
+            <string>Password</string>
+           </property>
+           <property name="buddy">
+            <cstring>password</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="QLineEdit" name="password"/>
+         </item>
+         <item row="2" column="0">
+          <widget class="QLabel" name="client_certificate_l">
+           <property name="toolTip">
+            <string>Client certificate chain in PEM, for EAP-TLS.</string>
+           </property>
+           <property name="text">
+            <string>Client Certificate</string>
+           </property>
+           <property name="buddy">
+            <cstring>client_certificate</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="1">
+          <widget class="QPushButton" name="client_certificate">
+           <property name="text">
+            <string>Not set</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="client_key_l">
+           <property name="toolTip">
+            <string>Unencrypted client private key in PEM.</string>
+           </property>
+           <property name="text">
+            <string>Client Key</string>
+           </property>
+           <property name="buddy">
+            <cstring>client_key</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <widget class="QPushButton" name="client_key">
+           <property name="text">
+            <string>Not set</string>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="0">
+          <widget class="QLabel" name="identity_l">
+           <property name="toolTip">
+            <string>EAP identity. Empty: the username, else taken from the client certificate.</string>
+           </property>
+           <property name="text">
+            <string>EAP Identity</string>
+           </property>
+           <property name="buddy">
+            <cstring>identity</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="1">
+          <widget class="QLineEdit" name="identity"/>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <spacer name="auth_spacer">
+        <property name="orientation">
+         <enum>Qt::Vertical</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>0</width>
+          <height>0</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>host</tabstop>
+  <tabstop>only_advertised_routes</tabstop>
+  <tabstop>tunnel_dns</tabstop>
+  <tabstop>advanced_button</tabstop>
+  <tabstop>username</tabstop>
+  <tabstop>password</tabstop>
+  <tabstop>client_certificate</tabstop>
+  <tabstop>client_key</tabstop>
+  <tabstop>identity</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

@@ -38,6 +38,8 @@ namespace Configs {
         if (!query) return;
 
         bool legacyWarp = false;
+        bool legacyWarpApiFragment = false;
+        bool legacyWarpApiRecordFragment = false;
         bool legacyExclude = false;
         bool legacyExcludeOn = false;
         QStringList legacyExcludeKeywords;
@@ -59,6 +61,15 @@ namespace Configs {
             // Before exit_through, WARP was a switch of its own.
             if (key == "enable_warp") {
                 legacyWarp = str == "true" || str == "1";
+                continue;
+            }
+            // Before sing-box 1.15 the registration fragment was two switches.
+            if (key == "warp_api_tls_fragment") {
+                legacyWarpApiFragment = str == "true" || str == "1";
+                continue;
+            }
+            if (key == "warp_api_tls_record_fragment") {
+                legacyWarpApiRecordFragment = str == "true" || str == "1";
                 continue;
             }
             // Log exclusion was a switch plus keywords and patterns; only the pattern list remains.
@@ -86,6 +97,11 @@ namespace Configs {
             log_exclude_regex = patterns;
         }
         if (!stored.contains(QStringLiteral("exit_through")) && legacyWarp) exit_through = ExitValue(ExitThrough::Warp);
+        // Both switches on is what the core now refuses; segment wins, as in the profile migration.
+        if (!stored.contains(QStringLiteral("warp_api_tls_fragment_method"))) {
+            warp_api_tls_fragment_method = legacyWarpApiFragment ? QStringLiteral("segment")
+                                         : legacyWarpApiRecordFragment ? QStringLiteral("record") : QString();
+        }
         // An exit this version lacks reads as the selected profile, and the row is rewritten.
         exit_through = ExitValue(ExitOf(exit_through));
         // Builds before 1.2.1 saved the translated interval label ("5 мин.", "۱۰ دقیقه"), which the core rejects.
@@ -99,7 +115,8 @@ namespace Configs {
         // Retired keys nothing writes back; the DNS ones would otherwise keep overriding the migrated flags on every load.
         db.exec("DELETE FROM settings WHERE key IN ('direct_dns_strategy', 'remote_dns_strategy', 'log_auto_scroll', 'simple_mode', "
                 "'enable_tor', 'enable_warp', 'disable_traffic_stats', 'log_enable_include', 'log_include_keyword', "
-                "'log_include_regex', 'log_enable_exclude', 'log_exclude_keyword', 'profile_table_style')");
+                "'log_include_regex', 'log_enable_exclude', 'log_exclude_keyword', 'warp_api_tls_fragment', 'warp_api_tls_record_fragment', "
+                "'profile_table_style')");
     }
 
     std::vector<std::pair<QString, std::string>> SettingsRepo::serializeAll() const {

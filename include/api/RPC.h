@@ -94,7 +94,7 @@ namespace API {
         libcore::GenWgKeyPairResponse GenWgKeyPair(bool *rpcOK);
 
         libcore::WarpRegisterResponse WarpRegister(bool *rpcOK, const QString &tunnelType, const QString &proxy,
-                                                   const QStringList &apiHosts, bool tlsFragment, bool tlsRecordFragment,
+                                                   const QStringList &apiHosts, const QString &tlsFragment,
                                                    const QString &tlsFragmentFallbackDelay);
 
         libcore::GenQuicSignatureResponse GenQuicSignature(bool *rpcOK, const QString &domain);

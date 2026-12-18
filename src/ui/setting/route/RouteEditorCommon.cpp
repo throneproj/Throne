@@ -136,7 +136,8 @@ namespace RouteEditor {
 
         const QStringList& standaloneOrder() {
             static const QStringList order = {"process_name", "process_path", "process_path_regex", "package_name", "network",
-                                              "ip_version",   "protocol",     "inbound",            "wifi_ssid",    "wifi_bssid"};
+                                              "ip_version",   "protocol",     "inbound",            "wifi_ssid",    "wifi_bssid",
+                                              "gateway_mac_address"};
             return order;
         }
 
@@ -519,6 +520,7 @@ namespace RouteEditor {
             {"package_name", QT_TRANSLATE_NOOP("RouteEditor", "Package name")},
             {"wifi_ssid", QT_TRANSLATE_NOOP("RouteEditor", "Wi-Fi name (SSID)")},
             {"wifi_bssid", QT_TRANSLATE_NOOP("RouteEditor", "Wi-Fi BSSID")},
+            {"gateway_mac_address", QT_TRANSLATE_NOOP("RouteEditor", "Gateway MAC")},
             {"rule_set", QT_TRANSLATE_NOOP("RouteEditor", "Rule-set")},
             {"invert", QT_TRANSLATE_NOOP("RouteEditor", "Invert")},
             {"action", QT_TRANSLATE_NOOP("RouteEditor", "Action")},
@@ -527,7 +529,6 @@ namespace RouteEditor {
             {"override_port", QT_TRANSLATE_NOOP("RouteEditor", "Override port")},
             {"tls_fragment", QT_TRANSLATE_NOOP("RouteEditor", "Fragment TLS")},
             {"tls_fragment_fallback_delay", QT_TRANSLATE_NOOP("RouteEditor", "Fallback delay")},
-            {"tls_record_fragment", QT_TRANSLATE_NOOP("RouteEditor", "Fragment TLS")},
             {"tls_spoof", QT_TRANSLATE_NOOP("RouteEditor", "Spoof SNI")},
             {"tls_spoof_method", QT_TRANSLATE_NOOP("RouteEditor", "Spoof method")},
             {"method", QT_TRANSLATE_NOOP("RouteEditor", "Reject with")},
@@ -552,7 +553,8 @@ namespace RouteEditor {
             {tr("App"), {"process_name", "process_path", "process_path_regex"}},
             {tr("Connection"), {"network", "ip_version", "protocol", "inbound"}},
         };
-        if (getOS() != Darwin) groups.append({tr("Wi-Fi"), {"wifi_ssid", "wifi_bssid"}});
+        groups.append({tr("Local network"), getOS() != Darwin ? QStringList{"wifi_ssid", "wifi_bssid", "gateway_mac_address"}
+                                                               : QStringList{"gateway_mac_address"}});
         return groups;
     }
 

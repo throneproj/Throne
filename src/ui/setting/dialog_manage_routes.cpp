@@ -136,9 +136,6 @@ namespace {
         };
     }
 
-    constexpr int warpFragmentHandshake = 1;
-    constexpr int warpFragmentRecords = 2;
-
     // The core takes interface addresses as prefixes only.
     QStringList manageRoutesWithPrefix(QStringList addresses) {
         for (auto &address : addresses) {
@@ -522,21 +519,20 @@ void DialogManageRoutes::show_warp_advanced_editor() {
     addHint(registrationGrid, 1, tr("One domain per line. They are tried in order and the first one that accepts the registration is used. "
                                     "Leave empty to use %1.").arg(defaultWarpApiHosts().join(", ")));
     auto fragment = new QComboBox(registration);
-    fragment->addItem(tr("Off"), 0);
-    fragment->addItem(tr("Handshake"), warpFragmentHandshake);
-    fragment->addItem(tr("Records"), warpFragmentRecords);
-    fragment->addItem(tr("Handshake + Records"), warpFragmentHandshake | warpFragmentRecords);
-    fragment->setCurrentIndex(fragment->findData((settings->warp_api_tls_fragment ? warpFragmentHandshake : 0)
-                                                 | (settings->warp_api_tls_record_fragment ? warpFragmentRecords : 0)));
+    fragment->addItem(tr("Off"), QString());
+    fragment->addItem(tr("Handshake"), Configs::tlsFragmentSegment);
+    fragment->addItem(tr("Records"), Configs::tlsFragmentRecord);
+    fragment->addItem(tr("Disorder"), Configs::tlsFragmentDisorder);
+    fragment->setCurrentIndex(qMax(0, fragment->findData(settings->warp_api_tls_fragment_method)));
     addRow(registrationGrid, 2, tr("Fragment TLS"), fragment);
     auto fallbackDelay = new QLineEdit(settings->warp_api_tls_fragment_fallback_delay, registration);
     fallbackDelay->setPlaceholderText(QStringLiteral("500ms"));
     auto fallbackDelayLabel = addRow(registrationGrid, 3, tr("Fallback delay"), fallbackDelay);
     addHint(registrationGrid, 4, tr("Applies only when registration connects directly, not through a running profile."));
     const auto syncFallbackDelay = [=] {
-        const bool handshake = (fragment->currentData().toInt() & warpFragmentHandshake) != 0;
-        fallbackDelayLabel->setEnabled(handshake);
-        fallbackDelay->setEnabled(handshake);
+        const bool segment = fragment->currentData().toString() == Configs::tlsFragmentSegment;
+        fallbackDelayLabel->setEnabled(segment);
+        fallbackDelay->setEnabled(segment);
     };
     connect(fragment, &QComboBox::currentIndexChanged, w, syncFallbackDelay);
     syncFallbackDelay();
@@ -572,17 +568,14 @@ void DialogManageRoutes::show_warp_advanced_editor() {
         auto hosts = normalizeWarpApiHosts(hostsEdit->toPlainText());
         // Saving the defaults verbatim would freeze them and miss later changes to the built-in list.
         if (hosts == defaultWarpApiHosts()) hosts.clear();
-        const int split = fragment->currentData().toInt();
-        const bool tlsFragment = (split & warpFragmentHandshake) != 0;
-        const bool recordFragment = (split & warpFragmentRecords) != 0;
+        const auto method = fragment->currentData().toString();
         const auto delay = fallbackDelay->text().trimmed();
         // Generate WARP config reads these from the settings, so they are saved now, not with the dialog.
-        if (hosts != settings->warp_api_hosts || tlsFragment != settings->warp_api_tls_fragment
-            || recordFragment != settings->warp_api_tls_record_fragment || delay != settings->warp_api_tls_fragment_fallback_delay) {
+        if (hosts != settings->warp_api_hosts || method != settings->warp_api_tls_fragment_method
+            || delay != settings->warp_api_tls_fragment_fallback_delay) {
             const auto error = Engine::SettingsService::Update([&](Configs::SettingsValues &values) {
                 values.warp_api_hosts = hosts;
-                values.warp_api_tls_fragment = tlsFragment;
-                values.warp_api_tls_record_fragment = recordFragment;
+                values.warp_api_tls_fragment_method = method;
                 values.warp_api_tls_fragment_fallback_delay = delay;
             }, {.interactive = true});
             if (error) {

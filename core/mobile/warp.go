@@ -13,6 +13,7 @@ import (
 	"ThroneCore/internal/resolve"
 	"ThroneCore/internal/warp"
 
+	C "github.com/sagernet/sing-box/constant"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -22,13 +23,16 @@ const (
 	warpDialTimeout         = 10 * time.Second
 )
 
-// TLSFragmentFallbackDelay is a Go duration, empty = 500ms; the fragment fields are ignored with a Proxy.
+// TLSFragmentMethod is "" | segment | disorder | record and TLSFragmentFallbackDelay a Go duration for segment, empty =
+// 500ms; the fragment fields are ignored with a Proxy.
 type WarpRegisterRequest struct {
 	TunnelType               string
 	Proxy                    string
-	TLSFragment              bool
-	TLSRecordFragment        bool
+	TLSFragmentMethod        string
 	TLSFragmentFallbackDelay string
+	// Legacy, read only while TLSFragmentMethod is empty.
+	TLSFragment       bool
+	TLSRecordFragment bool
 
 	apiHosts []string
 }
@@ -67,10 +71,17 @@ func WarpRegister(request *WarpRegisterRequest) (*WarpIdentity, error) {
 	if request.Proxy == "" {
 		dial = directWarpDial()
 	}
+	method := request.TLSFragmentMethod
+	if method == "" {
+		if request.TLSFragment {
+			method = C.TLSFragmentSegment
+		} else if request.TLSRecordFragment {
+			method = C.TLSFragmentRecord
+		}
+	}
 	identity, err := warp.Register(ctx, request.TunnelType, request.Proxy, request.apiHosts, warp.TLSFragmentOptions{
-		Fragment:       request.TLSFragment,
-		RecordFragment: request.TLSRecordFragment,
-		FallbackDelay:  request.TLSFragmentFallbackDelay,
+		Method:        method,
+		FallbackDelay: request.TLSFragmentFallbackDelay,
 	}, dial)
 	if err != nil {
 		return nil, err

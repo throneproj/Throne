@@ -113,7 +113,8 @@ namespace Configs {
         if (query.hasQueryItem("tls_certificate")) tls->certificate = query.queryItemValue("tls_certificate", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts);
         if (query.hasQueryItem("tls_certificate_path")) tls->certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("tls_fragment")) {
-            tls->fragment = query.queryItemValue("tls_fragment", QUrl::FullyDecoded) == "true";
+            const auto value = query.queryItemValue("tls_fragment", QUrl::FullyDecoded);
+            tls->fragment_method = value == "true" || value == tlsFragmentSegment ? tlsFragmentSegment : QString();
             tls->fragment_unspecified = false;
         }
         tls->ech->ParseFromLink(link);
@@ -186,7 +187,7 @@ namespace Configs {
         }
         if (!tls->certificate.isEmpty()) query.addQueryItem("tls_certificate", queryText(tls->certificate.join(",")));
         if (!tls->certificate_path.isEmpty()) query.addQueryItem("tls_certificate_path", queryText(tls->certificate_path));
-        if (!tls->fragment_unspecified) query.addQueryItem("tls_fragment", tls->fragment ? "true" : "false");
+        if (!tls->fragment_unspecified) query.addQueryItem("tls_fragment", tls->fragment_method == tlsFragmentSegment ? "true" : "false");
 
         mergeUrlQuery(query, tls->ech->ExportToLink());
         mergeUrlQuery(query, outbound::ExportToLink());

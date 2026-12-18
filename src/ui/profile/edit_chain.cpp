@@ -224,6 +224,16 @@ void EditChain::bindValidation(Validation::Form &form) {
         if (droppedHops == 0) return QString();
         return tr("%n hop(s) no longer exist or cannot be hops, so they were left out; saving removes them.", nullptr, droppedHops);
     }, this, Validation::Severity::Warning, label);
+    form.addRule({ui->listWidget}, [this] {
+        const auto ids = hopIds();
+        // Only the top hop dials out itself.
+        for (int i = 1; i < ids.size(); i++) {
+            const auto hop = Configs::dataManager->profilesRepo->GetProfile(ids[i]);
+            if (hop != nullptr && hop->outbound != nullptr && !hop->outbound->IsXray() && Configs::TlsDisorderApplies(*hop->outbound))
+                return tr("Hop %1 uses TLS fragment Disorder, which works only on the top hop.").arg(i + 1);
+        }
+        return QString();
+    }, this, Validation::Severity::Warning, label);
 }
 
 QList<int> EditChain::hopIds() const {

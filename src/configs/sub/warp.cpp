@@ -29,11 +29,10 @@ namespace Configs_network {
 
         bool rpcOK = false;
         const auto &settings = Configs::dataManager->settingsRepo;
-        // The dialog validates the delay only while fragmenting is on.
-        const auto fallbackDelay = settings->warp_api_tls_fragment ? settings->warp_api_tls_fragment_fallback_delay.trimmed() : QString();
-        const auto reply = API::defaultClient->WarpRegister(&rpcOK, tunnelType, proxy, settings->warp_api_hosts,
-                                                            settings->warp_api_tls_fragment, settings->warp_api_tls_record_fragment,
-                                                            fallbackDelay);
+        // The dialog validates the delay only for segment.
+        const auto method = settings->warp_api_tls_fragment_method;
+        const auto fallbackDelay = method == QLatin1String("segment") ? settings->warp_api_tls_fragment_fallback_delay.trimmed() : QString();
+        const auto reply = API::defaultClient->WarpRegister(&rpcOK, tunnelType, proxy, settings->warp_api_hosts, method, fallbackDelay);
         if (!rpcOK) {
             *error = QObject::tr("Failed to reach the core.");
             return nullptr;

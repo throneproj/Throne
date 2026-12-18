@@ -136,14 +136,14 @@ namespace Configs {
         // A rule's name in messages: its own, else "#" and its 1-based place in Rules.
         [[nodiscard]] QString RuleLabel(qsizetype index) const;
 
-        // These three take only the rules that hold on every network for every app: not inverted, no app or Wi-Fi condition.
+        // These three take only the rules that hold on every network for every app: not inverted, no app or local network condition.
         QStringList get_direct_sites();
 
         QStringList get_proxy_sites();
 
         QStringList get_direct_ips();
 
-        // A direct or proxy route rule that holds only on some Wi-Fi networks: its wifi_ssid / wifi_bssid keys and its sites.
+        // A direct or proxy route rule that holds only on some local networks: its Wi-Fi and gateway MAC keys and its sites.
         struct ConditionalSites {
             int outboundID;
             QJsonObject conditions;

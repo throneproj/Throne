@@ -11,7 +11,7 @@ namespace Configs {
         QString dialFieldsRule(const QString& key, const QString& value)
         {
             if (key.endsWith(QLatin1String("connect_timeout"))) return Validation::Duration(value);
-            if (key.endsWith(QLatin1String("inet4_bind_address"))) return Validation::Ip(value, Validation::Family::V4, Validation::Empty::Allowed);
+            if (key.endsWith(QLatin1String("inet4_bind_address"))) return Checks::BindAddress4(value);
             return Checks::BindAddress6(value);
         }
 
@@ -34,13 +34,18 @@ namespace Configs {
     }
 
     namespace Checks {
+        QString BindAddress4(const QString& text)
+        {
+            return Validation::Cidr(text, Validation::Family::V4, true, Validation::Empty::Allowed);
+        }
+
         QString BindAddress6(const QString& text)
         {
             const auto t = text.trimmed();
-            if (const auto zone = t.indexOf('%'); zone > 0 && zone < t.size() - 1 && !t.mid(zone + 1).contains(':')) {
+            if (const auto zone = t.indexOf('%'); zone > 0 && zone < t.size() - 1 && !t.mid(zone + 1).contains(':') && !t.contains('/')) {
                 return Validation::Ip(t.left(zone), Validation::Family::V6);
             }
-            return Validation::Ip(t, Validation::Family::V6, Validation::Empty::Allowed);
+            return Validation::Cidr(t, Validation::Family::V6, true, Validation::Empty::Allowed);
         }
     }
 

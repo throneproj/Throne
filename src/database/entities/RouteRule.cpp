@@ -181,6 +181,10 @@ namespace Configs {
             }
         }
 
+        // the core reads the delay only for segment
+        if (obj.value("tls_fragment").toString() == QLatin1String("segment")) {
+            if (const QString delay = tls_fragment_fallback_delay.trimmed(); !delay.isEmpty()) obj["tls_fragment_fallback_delay"] = delay;
+        }
         if (action == "reject")
         {
             // the core fails on an unknown method and on no_drop alongside drop
@@ -342,6 +346,17 @@ namespace Configs {
         if (fieldName == "sniffers")
         {
             sniffers = filterEmpty(value);
+            return;
+        }
+        // Before sing-box 1.15 tls_fragment was a flag and tls_record_fragment its record twin; keys come sorted, so both keep segment.
+        if (fieldName == "tls_fragment" && (scalar == "true" || scalar == "false"))
+        {
+            tls_fragment = scalar == "true" ? QStringLiteral("segment") : QString();
+            return;
+        }
+        if (fieldName == "tls_record_fragment")
+        {
+            if (scalar == "true" && tls_fragment.isEmpty()) tls_fragment = QStringLiteral("record");
             return;
         }
         // Older builds wrote "reject_method", so shares and remote profiles may arrive with that key.
@@ -526,6 +541,13 @@ namespace Configs {
             }
             return {};
         }
+
+        bool routeRuleDirectOutbound(int id) {
+            if (id == directID) return true;
+            if (id < 0) return false;
+            const auto ent = dataManager->profilesRepo->GetProfile(id);
+            return ent != nullptr && ent->type == "direct";
+        }
     }
 
     const QList<RouteRuleAttribute>& RouteRule::attribute_table() {
@@ -581,6 +603,7 @@ namespace Configs {
             {.name = "package_name", .member = &RouteRule::package_name, .flags = A::Match, .column = "package_name_json"},
             {.name = "wifi_ssid", .member = &RouteRule::wifi_ssid, .flags = A::Match | A::NotOnDarwin, .column = "wifi_ssid_json"},
             {.name = "wifi_bssid", .member = &RouteRule::wifi_bssid, .flags = A::Match | A::NotOnDarwin, .column = "wifi_bssid_json"},
+            {.name = "gateway_mac_address", .member = &RouteRule::gateway_mac_address, .flags = A::Match, .column = "gateway_mac_address_json"},
             {.name = "rule_set", .member = &RouteRule::rule_set, .flags = A::Match, .column = "rule_set_json", .json = A::Json::RuleSets,
              .check = routeRuleRuleSetProblem},
             {.name = "invert", .member = &RouteRule::invert, .input = trufalse, .flags = A::Match, .column = "invert"},
@@ -601,14 +624,14 @@ namespace Configs {
              .json = A::Json::PositiveNumber,
              .unset = [](const QString& v) { return v.trimmed().isEmpty() || v.trimmed() == QStringLiteral("0"); },
              .check = [](const QString& v, Severity*) { return v != QStringLiteral("0") ? Validation::Port(v) : QString(); }},
-            {.name = "tls_fragment", .member = &RouteRule::tls_fragment, .input = trufalse, .scope = routeLike, .column = "tls_fragment"},
-            // the core reads the delay only alongside tls_fragment
+            // tls_fragment and tls_record_fragment are the flag columns of builds before sing-box 1.15
+            {.name = "tls_fragment", .member = &RouteRule::tls_fragment, .input = select, .scope = routeLike, .column = "tls_fragment_method",
+             .values = [] { return QStringList{"", "segment", "disorder", "record"}; },
+             .check = [](const QString& v, Severity*) { return Validation::OneOf(v, {"segment", "disorder", "record"}); }},
             {.name = "tls_fragment_fallback_delay", .member = &RouteRule::tls_fragment_fallback_delay, .scope = routeLike,
-             .column = "tls_fragment_fallback_delay", .needs = "tls_fragment",
+             .column = "tls_fragment_fallback_delay", .json = A::Json::ByHand,
              .unset = [](const QString& v) { return QStringView(v).trimmed().isEmpty(); },
              .check = [](const QString& v, Severity*) { return Validation::Duration(v); }},
-            {.name = "tls_record_fragment", .member = &RouteRule::tls_record_fragment, .input = trufalse, .scope = routeLike,
-             .column = "tls_record_fragment"},
             {.name = "tls_spoof", .member = &RouteRule::tls_spoof, .scope = routeLike, .column = "tls_spoof", .check = routeRuleSpoofProblem},
             // the method only qualifies a spoof, the core rejects it standalone
             {.name = "tls_spoof_method", .member = &RouteRule::tls_spoof_method, .input = select, .scope = routeLike,
@@ -675,8 +698,8 @@ namespace Configs {
     namespace {
         // The core refuses a route-options rule without one ("empty route option action").
         bool routeRuleSetsRouteOption(const RouteRule& rule) {
-            return !rule.override_address.trimmed().isEmpty() || rule.override_port.trimmed().toInt() > 0 || rule.tls_fragment ||
-                   rule.tls_record_fragment || !rule.tls_spoof.trimmed().isEmpty();
+            return !rule.override_address.trimmed().isEmpty() || rule.override_port.trimmed().toInt() > 0 ||
+                   !rule.tls_fragment.trimmed().isEmpty() || !rule.tls_spoof.trimmed().isEmpty();
         }
     }
 
@@ -722,23 +745,18 @@ namespace Configs {
 
         if (act == "route" || act == "bypass") {
             if (const auto message = routeRuleOutboundProblem(outboundID); !message.isEmpty()) add(Severity::Error, "outbound", message);
+            if (tls_fragment.trimmed() == QLatin1String("disorder") && !routeRuleDirectOutbound(outboundID))
+                add(Severity::Warning, "tls_fragment",
+                    QCoreApplication::translate("Validation", "Disorder needs a direct outbound; through a proxy every connection fails."), "outbound");
         }
-        // The core's RouteOptionsActionOptions.UnmarshalJSON checks; route and bypass rules accept both fragment kinds.
-        if (act == "route-options") {
-            if (tls_fragment && tls_record_fragment) {
-                add(Severity::Error, "tls_record_fragment",
-                    QCoreApplication::translate("Validation", "A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both."),
-                    "tls_fragment");
-            }
-            // Without conditions either, FilterEmptyRules drops the rule at save.
-            if (!routeRuleSetsRouteOption(*this) && has_match_conditions()) {
-                add(Severity::Error, "action",
-                    QCoreApplication::translate("Validation", "A route-options rule must set at least one option: override_address, override_port, tls_fragment, tls_record_fragment or tls_spoof."));
-            }
+        // The core's RouteOptionsActionOptions.UnmarshalJSON check; without conditions either, FilterEmptyRules drops the rule at save.
+        if (act == "route-options" && !routeRuleSetsRouteOption(*this) && has_match_conditions()) {
+            add(Severity::Error, "action",
+                QCoreApplication::translate("Validation", "A route-options rule must set at least one option: override_address, override_port, tls_fragment or tls_spoof."));
         }
         if (applies("tls_fragment")) {
-            if (!tls_fragment_fallback_delay.trimmed().isEmpty() && !tls_fragment)
-                add(Severity::Warning, "tls_fragment_fallback_delay", QCoreApplication::translate("Validation", "Has no effect unless tls_fragment is on."), "tls_fragment");
+            if (!tls_fragment_fallback_delay.trimmed().isEmpty() && tls_fragment.trimmed() != QLatin1String("segment"))
+                add(Severity::Warning, "tls_fragment_fallback_delay", QCoreApplication::translate("Validation", "Has no effect unless tls_fragment is segment."), "tls_fragment");
             if (!tls_spoof_method.trimmed().isEmpty() && tls_spoof.trimmed().isEmpty())
                 add(Severity::Warning, "tls_spoof_method", QCoreApplication::translate("Validation", "Has no effect without a tls_spoof host name."), "tls_spoof");
         }
@@ -763,7 +781,7 @@ namespace Configs {
     QList<RuleIssue> RouteRule::cross_checks() {
         using Validation::Severity;
         QList<RuleIssue> out = {
-            {Severity::Error, "tls_record_fragment", {}, {}, "tls_fragment"},
+            {Severity::Warning, "tls_fragment", {}, {}, "outbound"},
             {Severity::Warning, "tls_fragment_fallback_delay", {}, {}, "tls_fragment"},
             {Severity::Warning, "tls_spoof_method", {}, {}, "tls_spoof"},
             {Severity::Warning, "no_drop", {}, {}, "method"},

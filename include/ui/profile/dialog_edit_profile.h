@@ -23,6 +23,9 @@ public:
 
     ~DialogEditProfile() override;
 
+    // The TLS fragment method the Fragment choice applies, Keep default resolved; empty when off.
+    QString singboxFragmentMethod();
+
 public slots:
 
     void accept() override;
@@ -96,8 +99,6 @@ private:
     void updateTlsControlsEnabled();
     // The profile's own spoof SNI (set in Advanced) while its spoof state is on, else empty.
     QString ownTlsSpoof();
-    bool singboxTlsFragmentOn();
-    bool singboxUtlsActive();
 
     // dialog_edit_profile_xray.cpp: Xray stream settings
     void setupXrayStream();

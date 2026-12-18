@@ -26,6 +26,7 @@
 #include "include/ui/profile/edit_snell.h"
 #include "include/ui/profile/edit_socks.h"
 #include "include/ui/profile/edit_ssh.h"
+#include "include/ui/profile/edit_sstp.h"
 #include "include/ui/profile/edit_tailscale.h"
 #include "include/ui/profile/edit_trojan.h"
 #include "include/ui/profile/edit_trusttunnel.h"
@@ -82,6 +83,7 @@ EditorFactory editorFactory(const QString &type) {
         {"openvpn", makeEditor<EditOpenVPN>},
         {"openconnect", makeEditor<EditOpenConnect>},
         {"ikev2", makeEditor<EditIKEv2>},
+        {"sstp", makeEditor<EditSSTP>},
         {"tailscale", makeEditor<EditTailScale>},
         {"ssh", makeEditor<EditSSH>},
         {"dnstt", makeEditor<EditDnstt>},

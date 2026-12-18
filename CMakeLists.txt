@@ -443,6 +443,14 @@ set(PROJECT_SOURCES
         src/ui/profile/edit_ikev2_advanced.cpp
         include/ui/profile/edit_ikev2_advanced.ui
 
+        include/ui/profile/edit_sstp.h
+        src/ui/profile/edit_sstp.cpp
+        include/ui/profile/edit_sstp.ui
+
+        include/ui/profile/edit_sstp_advanced.h
+        src/ui/profile/edit_sstp_advanced.cpp
+        include/ui/profile/edit_sstp_advanced.ui
+
         include/ui/profile/dialog_vpn_auth.h
         src/ui/profile/dialog_vpn_auth.cpp
         include/ui/profile/dialog_vpn_auth.ui
@@ -660,6 +668,8 @@ set(PROJECT_SOURCES
         src/configs/outbounds/openconnect.cpp
         include/configs/outbounds/ikev2.h
         src/configs/outbounds/ikev2.cpp
+        include/configs/outbounds/sstp.h
+        src/configs/outbounds/sstp.cpp
         include/configs/outbounds/dnstt.h
         src/configs/outbounds/dnstt.cpp
         include/configs/outbounds/masterdns.h

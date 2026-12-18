@@ -12,6 +12,7 @@
 #include "include/configs/generate.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/IpListsRepo.h"
+#include "include/ui/profile/dialog_edit_profile.h"
 #include "include/ui/profile/editor_table_utils.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -95,10 +96,17 @@ EditAdvanced::EditAdvanced(QWidget *parent, const std::shared_ptr<Configs::Profi
         syncSpoofFields();
         ui->tls_tricks->setCurrentIndex(tlsObj->getTlsTricksState());
         ui->fragment_fallback_delay->setText(tlsObj->fragment_fallback_delay);
-        if (ent->outbound->LimitedTLS()) {
-            for (QWidget *w: std::initializer_list<QWidget *>{ui->tls_tricks_l, ui->tls_tricks, ui->fragment_fallback_delay_l, ui->fragment_fallback_delay}) {
-                w->hide();
-            }
+        auto *editor = qobject_cast<DialogEditProfile *>(parent);
+        fragmentMethod = editor != nullptr ? editor->singboxFragmentMethod() : tlsObj->EffectiveFragment();
+        const bool limited = ent->outbound->LimitedTLS();
+        if (limited) {
+            ui->tls_tricks_l->hide();
+            ui->tls_tricks->hide();
+        }
+        // The core waits the fallback delay only for segment, which the custom implementation replaces.
+        if (limited || fragmentMethod != Configs::tlsFragmentSegment || Configs::dataManager->settingsRepo->fragment_implementation == "custom") {
+            ui->fragment_fallback_delay_l->hide();
+            ui->fragment_fallback_delay->hide();
         }
         ui->enable_ech->setChecked(tlsObj->ech->enabled);
         ui->ech_server_name->setText(tlsObj->ech->QueryTarget());
@@ -176,7 +184,7 @@ void EditAdvanced::bindValidation() {
     namespace Checks = Configs::Checks;
 
     form->bind(ui->connect_timeout, Rules::Duration());
-    form->bind(ui->inet4_bind_address, Rules::Ip(Validation::Family::V4, Validation::Empty::Allowed));
+    form->bind(ui->inet4_bind_address, Checks::BindAddress4);
     form->bind(ui->inet6_bind_address, Checks::BindAddress6);
     form->addRule({ui->tcp_fast_open}, [this] {
         if (!ui->tcp_fast_open->isChecked() || ent->type != "anytls") return QString();
@@ -186,6 +194,10 @@ void EditAdvanced::bindValidation() {
         // outbound::Build drops TFO for the dialer-level fragment, which the core cannot combine with it.
         if (!ui->tcp_fast_open->isChecked() || !Configs::CustomFragmentApplies(*ent->outbound)) return QString();
         return tr("TCP Fast Open is ignored while the custom TLS fragment is on.");
+    }, nullptr, Severity::Warning);
+    form->addRule({ui->tcp_fast_open}, [this] {
+        if (!ui->tcp_fast_open->isChecked() || ent->outbound->LimitedTLS() || fragmentMethod != Configs::tlsFragmentDisorder) return QString();
+        return tr("TCP Fast Open is ignored while TLS fragment is Disorder.");
     }, nullptr, Severity::Warning);
 
     form->bind(ui->min_version, Checks::TlsVersion);

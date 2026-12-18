@@ -2905,14 +2905,6 @@ Included: %2</source>
         <translation>المصافحة</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>المصافحة + السجلات</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records. Keep default: Preset Settings.</source>
-        <translation>المصافحة تقسّم ClientHello إلى مقاطع TCP، والسجلات تقسّمها إلى سجلات TLS. الإبقاء على الافتراضي: الإعدادات المعدّة مسبقًا.</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>لم تُضبط أي إعدادات إضافية. المفاتيح المتاحة:</translation>
     </message>
@@ -2935,6 +2927,14 @@ Included: %2</source>
     <message>
         <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
         <translation>allowInsecure: تخطّي فحص الشهادة؛ تظل الشهادة المثبّتة أو الاسم ساريين.</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج الترتيب</translation>
+    </message>
+    <message>
+        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
+        <translation>المصافحة تقسّم ClientHello إلى مقاطع TCP، والسجلات تقسّمها إلى سجلات TLS؛ «خارج الترتيب» يعمل فقط مع الاتصالات المباشرة.</translation>
     </message>
 </context>
 <context>
@@ -4108,10 +4108,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>المصافحة</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>المصافحة + السجلات</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>المفاتيح، وخيارات MASQUE، ونطاقات التسجيل، وتجزئة TLS</translation>
     </message>
@@ -4130,6 +4126,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>إدارة قوائم IP</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج الترتيب</translation>
     </message>
 </context>
 <context>
@@ -10435,10 +10435,6 @@ Error: %2</source>
         <translation>ملف تعريف Tailscale</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2</translation>
-    </message>
-    <message>
         <source>filtered out by name</source>
         <translation>مستبعد حسب الاسم</translation>
     </message>
@@ -10497,10 +10493,6 @@ Error: %2</source>
     <message>
         <source>%1 is listed as a routing profile endpoint but a hop of it no longer exists</source>
         <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لكن إحدى قفزاته لم تعد موجودة.</translation>
-    </message>
-    <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2.</translation>
     </message>
     <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
@@ -12172,6 +12164,14 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <source>`scramble` is a patched OpenVPN obfuscation that the OpenVPN endpoint does not implement, so the server would refuse every connection.</source>
         <translation>`scramble` تمويه خاص بنسخة OpenVPN معدّلة لا تنفّذه نقطة نهاية OpenVPN، لذلك سيرفض الخادم كل اتصال.</translation>
     </message>
+    <message>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP.</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -12577,10 +12577,6 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>السماح بالتوجيه إلى القفزات الداخلية</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
-        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 خلف هذا الخروج.</translation>
-    </message>
-    <message>
         <source>%1 route prefer</source>
         <translation>تفضيل المسار %1</translation>
     </message>
@@ -12653,12 +12649,16 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>كل تحديث يستبدل القواعد المستمدة من الرابط، لذلك لا تبقى التعديلات عليها إلا حتى التحديث التالي. القواعد المضافة هنا تبقى محفوظة.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
-    </message>
-    <message>
         <source>Choose a profile</source>
         <translation>اختر ملف تعريف</translation>
+    </message>
+    <message>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
+        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 أو SSTP خلف هذا الخروج.</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 و SSTP التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
     </message>
 </context>
 <context>
@@ -13967,10 +13967,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The spoof SNI must differ from the real SNI.</source>
         <translation>يجب أن يختلف SNI المموَّه عن SNI الحقيقي.</translation>
-    </message>
-    <message>
-        <source>TLS spoof is skipped while TLS fragment or record fragment is on with a uTLS fingerprint.</source>
-        <translation>يُتخطى تمويه TLS عندما تكون تجزئة TLS أو تجزئة السجلات مفعّلة مع بصمة uTLS.</translation>
     </message>
     <message>
         <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Only VLESS profiles running on Xray support it.</source>
@@ -15532,18 +15528,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>مجموعة قواعد غير معروفة. استخدم اسمًا مدمجًا مثل geosite-google، أو عنوان URL من نوع http(s) لملف مجموعة قواعد بامتداد .srs أو .json.</translation>
     </message>
     <message>
-        <source>A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both.</source>
-        <translation>لا يمكن لقاعدة خيارات المسار تفعيل tls_fragment و tls_record_fragment معًا؛ أبقِ واحدًا منهما، أو استخدم قاعدة مسار، فهي تقبل الاثنين.</translation>
-    </message>
-    <message>
-        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment, tls_record_fragment or tls_spoof.</source>
-        <translation>يجب أن تحدد قاعدة خيارات المسار خيارًا واحدًا على الأقل: override_address، أو override_port، أو tls_fragment، أو tls_record_fragment، أو tls_spoof.</translation>
-    </message>
-    <message>
-        <source>Has no effect unless tls_fragment is on.</source>
-        <translation>لا يُحدث أثرًا ما لم يكن tls_fragment مفعّلًا.</translation>
-    </message>
-    <message>
         <source>Has no effect without a tls_spoof host name.</source>
         <translation>لا يُحدث أثرًا بدون اسم مضيف tls_spoof.</translation>
     </message>
@@ -16555,6 +16539,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 inside %2 is not supported.</source>
         <translation>%1 داخل %2 غير مدعوم.</translation>
+    </message>
+    <message>
+        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment or tls_spoof.</source>
+        <translation>يجب أن تحدد قاعدة خيارات المسار خيارًا واحدًا على الأقل: override_address، أو override_port، أو tls_fragment، أو tls_spoof.</translation>
+    </message>
+    <message>
+        <source>Has no effect unless tls_fragment is segment.</source>
+        <translation>لا يُحدث أثرًا ما لم يكن tls_fragment هو segment.</translation>
     </message>
 </context>
 <context>
@@ -17648,10 +17640,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>الاتصال</translation>
     </message>
     <message>
-        <source>Wi-Fi</source>
-        <translation>Wi-Fi</translation>
-    </message>
-    <message>
         <source>any private address</source>
         <translation>أي عنوان خاص</translation>
     </message>
@@ -17674,6 +17662,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Fragment TLS</source>
         <translation>تقسيم TLS</translation>
+    </message>
+    <message>
+        <source>Gateway MAC</source>
+        <translation>MAC البوابة</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>الشبكة المحلية</translation>
     </message>
 </context>
 <context>
@@ -18016,10 +18012,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>المصافحة</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>المصافحة + السجلات</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>إيقاف</translation>
     </message>
@@ -18065,6 +18057,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>نسخ كل القيم</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج الترتيب</translation>
     </message>
 </context>
 <context>

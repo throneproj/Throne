@@ -61,6 +61,8 @@ private:
     Ui::EditAdvanced *ui;
     Validation::Form *form{};
     std::shared_ptr<Configs::Profile> ent;
+    // The profile editor's Fragment choice, which it saves only with the profile.
+    QString fragmentMethod;
 
     QStringList m_systemInterfaces;
     QStringList m_systemIpv4Addresses;

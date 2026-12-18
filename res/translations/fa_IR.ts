@@ -2270,14 +2270,6 @@ Included: %2</source>
         <translation>دست‌دهی</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>دست‌دهی + رکوردها</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records. Keep default: Preset Settings.</source>
-        <translation>«دست‌دهی» پیام ClientHello را به قطعه‌های TCP و «رکوردها» آن را به رکوردهای TLS تقسیم می‌کند. «نگه داری مقدار پیشفرض»: مطابق تنظیمات از پیش‌تعیین‌شده.</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>هیچ تنظیم اضافه‌ای مشخص نشده است. کلیدهای موجود:</translation>
     </message>
@@ -2300,6 +2292,14 @@ Included: %2</source>
     <message>
         <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
         <translation>allowInsecure: از بررسی گواهی صرف‌نظر می‌کند؛ گواهی پین‌شده یا نام همچنان اعمال می‌شود.</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج از ترتیب</translation>
+    </message>
+    <message>
+        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
+        <translation>«دست‌دهی» پیام ClientHello را به قطعه‌های TCP و «رکوردها» آن را به رکوردهای TLS تقسیم می‌کند؛ «خارج از ترتیب» فقط در اتصال مستقیم کار می‌کند.</translation>
     </message>
 </context>
 <context>
@@ -2653,10 +2653,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>دست‌دهی</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>دست‌دهی + رکوردها</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>کلیدها، گزینه‌های MASQUE، دامنه‌های ثبت‌نام و قطعه‌بندی TLS</translation>
     </message>
@@ -2675,6 +2671,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>مدیریت فهرست‌های IP</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج از ترتیب</translation>
     </message>
 </context>
 <context>
@@ -5582,10 +5582,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>هر به‌روزرسانی قوانینی را که از URL آمده‌اند جایگزین می‌کند، پس تغییرات شما در آن‌ها تا به‌روزرسانی بعدی می‌مانند. قوانینی که اینجا اضافه می‌کنید حفظ می‌شوند.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>نمایه‌های OpenVPN، OpenConnect و IKEv2 که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
-    </message>
-    <message>
         <source>Choose a profile</source>
         <translation>یک نمایه انتخاب کنید</translation>
     </message>
@@ -5646,10 +5642,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اجازهٔ مسیریابی به هاپ‌های داخلی</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
-        <translation>برای هر هاپ OpenVPN، OpenConnect یا IKEv2 پشت این خروجی یک قانون اضافه می‌کند.</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>حذف</translation>
     </message>
@@ -5696,6 +5688,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Endpoint rule</source>
         <translation>قانون نقطهٔ پایانی</translation>
+    </message>
+    <message>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
+        <translation>برای هر هاپ OpenVPN، OpenConnect، IKEv2 یا SSTP پشت این خروجی یک قانون اضافه می‌کند.</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>نمایه‌های OpenVPN، OpenConnect، IKEv2 و SSTP که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
     </message>
 </context>
 <context>
@@ -8690,10 +8690,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اتصال</translation>
     </message>
     <message>
-        <source>Wi-Fi</source>
-        <translation>Wi-Fi</translation>
-    </message>
-    <message>
         <source>any private address</source>
         <translation>هر نشانی خصوصی</translation>
     </message>
@@ -8716,6 +8712,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Fragment TLS</source>
         <translation>قطعه‌بندی TLS</translation>
+    </message>
+    <message>
+        <source>Gateway MAC</source>
+        <translation>MAC دروازه</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>شبکهٔ محلی</translation>
     </message>
 </context>
 <context>
@@ -9065,10 +9069,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>دست‌دهی</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>دست‌دهی + رکوردها</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>خاموش</translation>
     </message>
@@ -9109,6 +9109,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>کپی همه مقادیر</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>خارج از ترتیب</translation>
     </message>
 </context>
 <context>

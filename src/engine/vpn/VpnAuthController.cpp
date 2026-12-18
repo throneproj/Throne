@@ -273,7 +273,7 @@ namespace Engine {
             runOnUiThread([=, this] {
                 m_vpnChallengeBusy.store(false);
                 if (m_vpnChallengeTimer == nullptr || !m_vpnChallengeTimer->isActive()) return;
-                // The core lists every OpenVPN/OpenConnect/IKEv2 endpoint of the box, custom configs included, so none means this run
+                // The core lists every OpenVPN/OpenConnect/IKEv2/SSTP endpoint of the box, custom configs included, so none means this run
                 // has nothing to poll (#2171). The serial keeps an answer from the previous run from stopping this one.
                 if (rpcOK && endpointStates.isEmpty() && runSerial == m_vpnRunSerial) {
                     m_vpnChallengeTimer->stop();

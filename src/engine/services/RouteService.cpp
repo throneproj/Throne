@@ -380,7 +380,7 @@ namespace Engine::RouteService {
                     continue;
                 }
                 if (endpoints && !Configs::CanBeAuxEndpoint(ent)) {
-                    problems->append(QStringLiteral("endpoints: Profile %1 cannot be an endpoint; only OpenVPN, OpenConnect and IKEv2 profiles, "
+                    problems->append(QStringLiteral("endpoints: Profile %1 cannot be an endpoint; only OpenVPN, OpenConnect, IKEv2 and SSTP profiles, "
                                                     "and chains that exit through one, can").arg(id));
                     continue;
                 }

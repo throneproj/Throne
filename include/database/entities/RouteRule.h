@@ -155,6 +155,8 @@ namespace Configs {
         QList<QString> package_name;
         QList<QString> wifi_ssid;
         QList<QString> wifi_bssid;
+        // since sing-box 1.15.0
+        QList<QString> gateway_mac_address;
         QList<QString> rule_set;
         bool invert = false;
         int outboundID = directID; // -1 is proxy -2 is direct -3 is block -4 is dns_out
@@ -166,10 +168,9 @@ namespace Configs {
 
         QString override_address;
         QString override_port;
-        // since sing-box 1.12.0
-        bool tls_fragment = false;
+        // since sing-box 1.12.0; a method name since 1.15.0, empty when off
+        QString tls_fragment;
         QString tls_fragment_fallback_delay;
-        bool tls_record_fragment = false;
         // since sing-box 1.14.0
         QString tls_spoof;
         QString tls_spoof_method;

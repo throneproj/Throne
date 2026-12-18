@@ -304,44 +304,27 @@ type tunnelHandshake struct {
 	wait     func(ctx context.Context) error
 }
 
-// OpenVPN, OpenConnect, IKEv2 and MASQUE IP refuse dials until their handshake completes; other tunnels hold them instead.
+// VPN endpoints and MASQUE IP refuse dials until their handshake completes; other tunnels hold them instead.
 func handshakeOf(endpoint adapter.Endpoint) *tunnelHandshake {
 	switch typed := endpoint.(type) {
 	case *masque.ClientEndpoint:
 		return &tunnelHandshake{wait: typed.WaitReady}
-	case adapter.OpenVPNEndpoint:
+	case adapter.VPNEndpoint:
 		return &tunnelHandshake{
 			updated: typed.StatusUpdated,
 			snapshot: func() (string, string) {
-				status := typed.OpenVPNStatus()
-				return status.State, status.Error
-			},
-		}
-	case adapter.OpenConnectEndpoint:
-		return &tunnelHandshake{
-			updated: typed.StatusUpdated,
-			snapshot: func() (string, string) {
-				status := typed.OpenConnectStatus()
-				return status.State, status.Error
-			},
-		}
-	case adapter.IKEv2Endpoint:
-		return &tunnelHandshake{
-			updated: typed.StatusUpdated,
-			snapshot: func() (string, string) {
-				status := typed.IKEv2Status()
-				// IKEv2 keeps retrying through failed attempts; the last one explains a timeout.
+				status := typed.VPNStatus()
+				// IKEv2 and SSTP keep retrying through failed attempts; the last one explains a timeout.
 				if status.Error == "" {
-					return status.State, status.LastError
+					return status.State(), status.LastError
 				}
-				return status.State, status.Error
+				return status.State(), status.Error
 			},
 		}
 	}
 	return nil
 }
 
-// All three protocols spell their states the same way.
 func (h *tunnelHandshake) await(ctx context.Context) error {
 	if h.wait != nil {
 		if err := h.wait(ctx); err != nil {
@@ -354,11 +337,11 @@ func (h *tunnelHandshake) await(ctx context.Context) error {
 		updated := h.updated()
 		state, failure := h.snapshot()
 		switch state {
-		case adapter.OpenVPNStateConnected:
+		case adapter.VPNStateConnected:
 			return nil
-		case adapter.OpenVPNStateError:
+		case adapter.VPNStateError:
 			return errors.New(failure)
-		case adapter.OpenVPNStateAuthPending:
+		case adapter.VPNStateAuthPending:
 			return errors.New("waiting for authentication")
 		}
 		select {

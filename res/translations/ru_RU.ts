@@ -2051,6 +2051,10 @@ Throne will restart to complete the restore.</source>
         <source>WireGuard / AmneziaWG</source>
         <translation>WireGuard / AmneziaWG</translation>
     </message>
+    <message>
+        <source>SSTP</source>
+        <translation>SSTP</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -2935,14 +2939,6 @@ Throne will restart to complete the restore.</source>
         <translation>Рукопожатие</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>Рукопожатие + записи</translation>
-    </message>
-    <message>
-        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records. Keep default: Preset Settings.</source>
-        <translation>«Рукопожатие» разбивает ClientHello на TCP-сегменты, «Записи» — на TLS-записи. «По умолчанию» — как в предустановленных настройках.</translation>
-    </message>
-    <message>
         <source>No extra settings are set. Available keys:</source>
         <translation>Дополнительные настройки не заданы. Доступные ключи:</translation>
     </message>
@@ -2965,6 +2961,18 @@ Throne will restart to complete the restore.</source>
     <message>
         <source>allowInsecure: skip the certificate check; a pinned certificate or name still applies.</source>
         <translation>allowInsecure: не проверять сертификат; закрепленный сертификат или имя по-прежнему проверяются.</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>Перестановка</translation>
+    </message>
+    <message>
+        <source>Handshake splits the ClientHello into TCP segments, Records into TLS records; Disorder works only on direct connections.</source>
+        <translation>«Рукопожатие» разбивает ClientHello на TCP-сегменты, «Записи» — на TLS-записи; «Перестановка» работает только при прямом подключении.</translation>
+    </message>
+    <message>
+        <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
+        <translation>TCP Fast Open игнорируется, пока фрагментация TLS — «Перестановка».</translation>
     </message>
 </context>
 <context>
@@ -4118,10 +4126,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Рукопожатие</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>Рукопожатие + записи</translation>
-    </message>
-    <message>
         <source>Keys, MASQUE options, registration domains and TLS fragmentation</source>
         <translation>Ключи, параметры MASQUE, домены регистрации и фрагментация TLS</translation>
     </message>
@@ -4140,6 +4144,10 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Manage IP lists</source>
         <translation>Управление списками IP</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>Перестановка</translation>
     </message>
 </context>
 <context>
@@ -5352,6 +5360,14 @@ Close without saving?</source>
         <source>Wait between handshake fragments when the round trip cannot be measured, e.g. on Windows without administrator rights.</source>
         <translation>Пауза между фрагментами рукопожатия, когда время приема-передачи нельзя измерить, например в Windows без прав администратора.</translation>
     </message>
+    <message>
+        <source>A local address, or a prefix to use a random address from it for each connection.</source>
+        <translation>Локальный адрес или префикс, из которого для каждого подключения берётся случайный адрес.</translation>
+    </message>
+    <message>
+        <source>TCP Fast Open is ignored while TLS fragment is Disorder.</source>
+        <translation>TCP Fast Open игнорируется, пока фрагментация TLS — «Перестановка».</translation>
+    </message>
 </context>
 <context>
     <name>EditAnyTLS</name>
@@ -5912,6 +5928,10 @@ Close without saving?</source>
     <message>
         <source>Another test is running; try again when it finishes.</source>
         <translation>Выполняется другая проверка; повторите, когда она завершится.</translation>
+    </message>
+    <message>
+        <source>Hop %1 uses TLS fragment Disorder, which works only on the top hop.</source>
+        <translation>Звено %1 использует фрагментацию TLS «Перестановка», которая работает только на верхнем звене.</translation>
     </message>
 </context>
 <context>
@@ -7886,6 +7906,172 @@ Close without saving?</source>
     <message>
         <source>Choose file</source>
         <translation>Выбрать файл</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTP</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
+    <message>
+        <source>Advanced: %1</source>
+        <translation>Дополнительно: %1</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>Уже задано</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>Аутентификация</translation>
+    </message>
+    <message>
+        <source>Block traffic outside the subnets the VPN server advertises.</source>
+        <translation>Блокировать трафик вне подсетей, объявленных VPN-сервером.</translation>
+    </message>
+    <message>
+        <source>Client Certificate</source>
+        <translation>Сертификат клиента</translation>
+    </message>
+    <message>
+        <source>Client Key</source>
+        <translation>Ключ клиента</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Хост (Host)</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the VPN server pushes.</source>
+        <translation>Как DNS использует резолверы, которые передает VPN-сервер.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Не задано</translation>
+    </message>
+    <message>
+        <source>Only route advertised network</source>
+        <translation>Только объявленные сервером сети</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>Предпочитать</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>Строго</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS туннеля</translation>
+    </message>
+    <message>
+        <source>Unencrypted client private key in PEM.</source>
+        <translation>Незашифрованный закрытый ключ клиента в формате PEM.</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Имя пользователя</translation>
+    </message>
+    <message>
+        <source>Client certificate chain in PEM, for EAP-TLS.</source>
+        <translation>Цепочка клиентских сертификатов в формате PEM для EAP-TLS.</translation>
+    </message>
+    <message>
+        <source>EAP Identity</source>
+        <translation>Идентификатор EAP</translation>
+    </message>
+    <message>
+        <source>EAP identity. Empty: the username, else taken from the client certificate.</source>
+        <translation>Идентификатор EAP. Пусто: имя пользователя, иначе берётся из клиентского сертификата.</translation>
+    </message>
+    <message>
+        <source>Host header of the SSTP request. Empty: the server address.</source>
+        <translation>Заголовок Host запроса SSTP. Пусто: адрес сервера.</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTPAdvanced</name>
+    <message>
+        <source>Allow insecure</source>
+        <translation>Не проверять сертификат (Allow insecure)</translation>
+    </message>
+    <message>
+        <source>Already set</source>
+        <translation>Уже задано</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Соединение</translation>
+    </message>
+    <message>
+        <source>MTU</source>
+        <translation>MTU</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Не задано</translation>
+    </message>
+    <message>
+        <source>Server Name</source>
+        <translation>Имя сервера</translation>
+    </message>
+    <message>
+        <source>Also encrypt packets with MPPE inside TLS, for servers that require it.</source>
+        <translation>Дополнительно шифровать пакеты MPPE внутри TLS — для серверов, которые этого требуют.</translation>
+    </message>
+    <message>
+        <source>CA Certificate</source>
+        <translation>Сертификат CA</translation>
+    </message>
+    <message>
+        <source>CA certificate in PEM for the inner TLS. Empty: the system store.</source>
+        <translation>Сертификат CA в формате PEM для внутреннего TLS. Пусто: системное хранилище.</translation>
+    </message>
+    <message>
+        <source>Inner TLS</source>
+        <translation>Внутренний TLS</translation>
+    </message>
+    <message>
+        <source>MPPE encryption</source>
+        <translation>Шифрование MPPE</translation>
+    </message>
+    <message>
+        <source>Name the inner TLS certificate must match. Empty: the TLS server name or address.</source>
+        <translation>Имя, которому должен соответствовать сертификат внутреннего TLS. Пусто: имя сервера TLS или адрес.</translation>
+    </message>
+    <message>
+        <source>None checked: every method the credentials allow.</source>
+        <translation>Ничего не отмечено: все методы, которые допускают учётные данные.</translation>
+    </message>
+    <message>
+        <source>SSTP Advanced</source>
+        <translation>Дополнительные параметры SSTP</translation>
+    </message>
+    <message>
+        <source>Sign-in Methods</source>
+        <translation>Методы входа</translation>
+    </message>
+    <message>
+        <source>Skip the inner TLS certificate and hostname checks (unsafe).</source>
+        <translation>Пропускать проверку сертификата и имени хоста внутреннего TLS (небезопасно).</translation>
+    </message>
+    <message>
+        <source>Tunnel MTU. Empty: 1500.</source>
+        <translation>MTU туннеля. Пусто: 1500.</translation>
+    </message>
+    <message>
+        <source>Used by PEAP and EAP-TLS. Until one of these or a client certificate is set, the TLS settings apply.</source>
+        <translation>Используется PEAP и EAP-TLS. Пока не задано одно из этих полей или клиентский сертификат, действуют настройки TLS.</translation>
     </message>
 </context>
 <context>
@@ -11052,10 +11238,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>%1 указан как конечная точка профиля маршрутизации, но одно из его звеньев больше не существует</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect или IKEv2</translation>
-    </message>
-    <message>
         <source>Hops of the routing profile endpoint %1 cannot use an extra core, a full config, or be a chain</source>
         <translation>Звенья конечной точки профиля маршрутизации %1 не могут использовать доп. ядро или полную конфигурацию и не могут быть цепочкой</translation>
     </message>
@@ -11326,10 +11508,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Tailscale profile</source>
         <translation>профиль Tailscale</translation>
-    </message>
-    <message>
-        <source>OpenVPN, OpenConnect or IKEv2 profile</source>
-        <translation>профиль OpenVPN, OpenConnect или IKEv2</translation>
     </message>
     <message>
         <source>filtered out by name</source>
@@ -12547,6 +12725,14 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>IPsec</source>
         <translation>IPsec</translation>
     </message>
+    <message>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect, IKEv2 или SSTP</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
+        <translation>профиль OpenVPN, OpenConnect, IKEv2 или SSTP</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -12928,10 +13114,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Разрешить маршрутизацию на внутренние звенья</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect or IKEv2 hop behind this exit.</source>
-        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect или IKEv2 перед этим выходом.</translation>
-    </message>
-    <message>
         <source>%1 route prefer</source>
         <translation>%1 — предпочтительный маршрут</translation>
     </message>
@@ -13056,12 +13238,16 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Каждое обновление заменяет правила, полученные по URL, поэтому правки в них сохранятся только до следующего. Добавленные здесь правила сохраняются.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect and IKEv2 profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Профили OpenVPN, OpenConnect и IKEv2, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
-    </message>
-    <message>
         <source>Choose a profile</source>
         <translation>Выберите профиль</translation>
+    </message>
+    <message>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
+        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect, IKEv2 или SSTP перед этим выходом.</translation>
+    </message>
+    <message>
+        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Профили OpenVPN, OpenConnect, IKEv2 и SSTP, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
     </message>
 </context>
 <context>
@@ -14357,10 +14543,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The spoof SNI must differ from the real SNI.</source>
         <translation>Поддельный SNI должен отличаться от настоящего.</translation>
-    </message>
-    <message>
-        <source>TLS spoof is skipped while TLS fragment or record fragment is on with a uTLS fingerprint.</source>
-        <translation>Подмена TLS не применяется, пока при uTLS fingerprint включена фрагментация TLS или фрагментация записи TLS.</translation>
     </message>
     <message>
         <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Only VLESS profiles running on Xray support it.</source>
@@ -15755,18 +15937,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Неизвестный набор правил. Используйте встроенное имя, например geosite-google, или http(s) URL файла набора правил .srs или .json.</translation>
     </message>
     <message>
-        <source>A route-options rule cannot turn on both tls_fragment and tls_record_fragment; keep one, or use a route rule, which accepts both.</source>
-        <translation>Правило route-options не может одновременно включать tls_fragment и tls_record_fragment; оставьте один из них или используйте правило route, которое принимает оба.</translation>
-    </message>
-    <message>
-        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment, tls_record_fragment or tls_spoof.</source>
-        <translation>Правило route-options должно задавать хотя бы один параметр: override_address, override_port, tls_fragment, tls_record_fragment или tls_spoof.</translation>
-    </message>
-    <message>
-        <source>Has no effect unless tls_fragment is on.</source>
-        <translation>Не действует, если не включен tls_fragment.</translation>
-    </message>
-    <message>
         <source>Has no effect without a tls_spoof host name.</source>
         <translation>Не действует без имени хоста tls_spoof.</translation>
     </message>
@@ -17082,6 +17252,46 @@ Remove that endpoint from this routing profile as well?</source>
         <source>uTLS is not used with HTTP/3.</source>
         <translation>uTLS не используется с HTTP/3.</translation>
     </message>
+    <message>
+        <source>A route-options rule must set at least one option: override_address, override_port, tls_fragment or tls_spoof.</source>
+        <translation>Правило route-options должно задавать хотя бы один параметр: override_address, override_port, tls_fragment или tls_spoof.</translation>
+    </message>
+    <message>
+        <source>Has no effect unless tls_fragment is segment.</source>
+        <translation>Не действует, если tls_fragment не segment.</translation>
+    </message>
+    <message>
+        <source>Disorder needs a direct outbound; through a proxy every connection fails.</source>
+        <translation>Для «Перестановки» нужен прямой исходящий; через прокси каждое подключение завершится ошибкой.</translation>
+    </message>
+    <message>
+        <source>EAP-TLS needs a client certificate.</source>
+        <translation>Для EAP-TLS нужен клиентский сертификат.</translation>
+    </message>
+    <message>
+        <source>Methods other than EAP-TLS and PEAP need a username and password.</source>
+        <translation>Для методов, кроме EAP-TLS и PEAP, нужны имя пользователя и пароль.</translation>
+    </message>
+    <message>
+        <source>PEAP needs a username and password or a client certificate.</source>
+        <translation>Для PEAP нужны имя пользователя и пароль или клиентский сертификат.</translation>
+    </message>
+    <message>
+        <source>Rule &quot;%1&quot;: tls_fragment and tls_record_fragment cannot both be on, so tls_record_fragment was ignored.</source>
+        <translation>Правило «%1»: tls_fragment и tls_record_fragment нельзя включить одновременно, поэтому tls_record_fragment проигнорирован.</translation>
+    </message>
+    <message>
+        <source>SSTP always runs over TLS, so TLS was turned on.</source>
+        <translation>SSTP всегда работает поверх TLS, поэтому TLS включён.</translation>
+    </message>
+    <message>
+        <source>TLS fragment and record fragment cannot both be on, so record fragment was ignored.</source>
+        <translation>Фрагментацию TLS и фрагментацию записей нельзя включить одновременно, поэтому фрагментация записей проигнорирована.</translation>
+    </message>
+    <message>
+        <source>With a client certificate the inner TLS no longer uses the TLS certificate, pin or insecure settings; set its own in Advanced.</source>
+        <translation>С клиентским сертификатом внутренний TLS больше не использует сертификат, закрепление или небезопасные настройки TLS; задайте собственные в дополнительных параметрах.</translation>
+    </message>
 </context>
 <context>
     <name>Sys::CoreElevation</name>
@@ -18332,10 +18542,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Подключение</translation>
     </message>
     <message>
-        <source>Wi-Fi</source>
-        <translation>Wi-Fi</translation>
-    </message>
-    <message>
         <source>any private address</source>
         <translation>любой частный адрес</translation>
     </message>
@@ -18358,6 +18564,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Fragment TLS</source>
         <translation>Фрагментация TLS</translation>
+    </message>
+    <message>
+        <source>Gateway MAC</source>
+        <translation>MAC шлюза</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>Локальная сеть</translation>
     </message>
 </context>
 <context>
@@ -18709,10 +18923,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Рукопожатие</translation>
     </message>
     <message>
-        <source>Handshake + Records</source>
-        <translation>Рукопожатие + записи</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Выкл.</translation>
     </message>
@@ -18755,6 +18965,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>Копировать все значения</translation>
+    </message>
+    <message>
+        <source>Disorder</source>
+        <translation>Перестановка</translation>
+    </message>
+    <message>
+        <source>Disorder works only with a direct outbound.</source>
+        <translation>«Перестановка» работает только с прямым исходящим.</translation>
     </message>
 </context>
 <context>

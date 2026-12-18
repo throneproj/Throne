@@ -369,7 +369,7 @@ namespace Subscription {
             if (sub["skip_verification"].toBool()) tls["insecure"] = true;
             if (const auto pem = sub["certificate"].toString().remove('\r').trimmed(); !pem.isEmpty()) tls["certificate"] = pem;
             // anti_dpi splits the ClientHello across segments, as the deep link's tag 0x0A does.
-            if (sub["anti_dpi"].toBool()) tls["fragment"] = true;
+            if (sub["anti_dpi"].toBool()) tls["fragment"] = Configs::tlsFragmentSegment;
             if (const auto profile = sub["tls_profile"].toString().trimmed(); !profile.isEmpty() && !Configs::trustTunnelTlsProfiles.contains(profile.toLower())) {
                 Configs::ParseDiag::Warn(QStringLiteral("tls_profile"), QCoreApplication::translate("Validation", "sing-box has no such TLS fingerprint, so the default one is sent."), profile);
             }
