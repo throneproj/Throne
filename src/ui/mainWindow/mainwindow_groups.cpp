@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QFrame>
 #include <QGuiApplication>
+#include <QInputDevice>
 #include <QInputMethod>
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
@@ -17,10 +18,15 @@
 #include <QScrollBar>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
+#include <QStyle>
+#include <QStyleOption>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QTextDocument>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <functional>
 #include <utility>
 
@@ -256,6 +262,120 @@ namespace {
         bool bridged = false;
         bool hostTookInput = false;
     };
+
+    // QTabBar's arrows only uncover the clipped rest of the next tab, often a few pixels. A second step follows whenever that
+    // tab already shows more than half, so each step brings a whole tab in; the wheel anywhere on the strip takes the same steps.
+    class GroupTabScroller : public QObject {
+    public:
+        explicit GroupTabScroller(QTabWidget *tabWidget) : QObject(tabWidget), tabs(tabWidget), bar(tabWidget->tabBar()) {
+            back = bar->findChild<QToolButton *>(QStringLiteral("ScrollLeftButton"), Qt::FindDirectChildrenOnly);
+            forward = bar->findChild<QToolButton *>(QStringLiteral("ScrollRightButton"), Qt::FindDirectChildrenOnly);
+            for (QToolButton *button : {back, forward}) {
+                if (button == nullptr) continue;
+                // released always comes right before clicked, so it still sees the strip that QTabBar's own step starts from.
+                connect(button, &QAbstractButton::released, this, [this, button] {
+                    pending = extraStepNeeded(button == forward) ? button : nullptr;
+                });
+                connect(button, &QAbstractButton::clicked, this, [this, button] {
+                    if (pending != button) return;
+                    pending = nullptr;
+                    emit button->clicked();
+                });
+            }
+            bar->installEventFilter(this);
+            tabs->installEventFilter(this);
+        }
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override {
+            if (event->type() != QEvent::Wheel || (watched != bar && watched != tabs)) return QObject::eventFilter(watched, event);
+            auto *wheel = static_cast<QWheelEvent *>(event);
+            if (watched == tabs) {
+                // Wheel events the profile table leaves unhandled bubble up here too.
+                QRect row = bar->geometry();
+                if (const QWidget *corner = tabs->cornerWidget(Qt::TopRightCorner); corner != nullptr && corner->isVisible()) row |= corner->geometry();
+                const int y = wheel->position().toPoint().y();
+                if (y < row.top() || y > row.bottom()) return false;
+            }
+            const QPoint angle = wheel->angleDelta();
+            const bool vertical = qAbs(angle.y()) >= qAbs(angle.x());
+            // QTabBar scrolls a touchpad's horizontal swipe by pixels itself.
+            if (const QInputDevice *device = wheel->device();
+                !vertical && device != nullptr && device->capabilities().testFlag(QInputDevice::Capability::PixelScroll)) {
+                return false;
+            }
+            wheel->accept();
+            if (back == nullptr || forward == nullptr || back->isHidden()) {
+                accumulated = 0;
+                return true;
+            }
+            int delta = vertical ? angle.y() : angle.x();
+            if (!vertical && bar->isRightToLeft()) delta = -delta;
+            if (accumulated != 0 && (delta > 0) != (accumulated > 0)) accumulated = 0;
+            accumulated += delta;
+            for (; accumulated >= QWheelEvent::DefaultDeltasPerStep; accumulated -= QWheelEvent::DefaultDeltasPerStep) back->click();
+            for (; accumulated <= -QWheelEvent::DefaultDeltasPerStep; accumulated += QWheelEvent::DefaultDeltasPerStep) forward->click();
+            return true;
+        }
+
+    private:
+        [[nodiscard]] QRect logical(const QRect &visual) const { return QStyle::visualRect(bar->layoutDirection(), bar->rect(), visual); }
+
+        // QTabBarPrivate::normalizedScrollRect() as the arrows use it, in logical x: [first, end) between the arrows and any tear marks.
+        [[nodiscard]] std::pair<int, int> visibleSpan(const QRect &firstTab, const QRect &lastTab) const {
+            QStyleOptionTab option;
+            option.initFrom(bar);
+            option.shape = bar->shape();
+            option.rect = bar->rect();
+            const auto element = [&](QStyle::SubElement which) { return logical(bar->style()->subElementRect(which, &option, bar)); };
+            const QRect leftArrow = element(QStyle::SE_TabBarScrollLeftButton);
+            const QRect rightArrow = element(QStyle::SE_TabBarScrollRightButton);
+            const int middle = bar->width() / 2;
+            int first = 0;
+            int end = bar->width();
+            if (leftArrow.x() < middle && rightArrow.x() < middle) {
+                first = rightArrow.right() + 1;
+            } else if (leftArrow.x() >= middle && rightArrow.x() >= middle) {
+                end = leftArrow.left();
+            } else {
+                first = leftArrow.right() + 1;
+                end = rightArrow.left();
+            }
+            if (const QRect tear = element(QStyle::SE_TabBarTearIndicatorLeft); !tear.isNull() && firstTab.left() != first) first = tear.right() + 1;
+            if (const QRect tear = element(QStyle::SE_TabBarTearIndicatorRight); !tear.isNull() && lastTab.right() + 1 != end) end = tear.left();
+            return {first, end};
+        }
+
+        // Mirrors QTabBarPrivate::scrollTabs()'s pick of the tab it will bring into view.
+        [[nodiscard]] bool extraStepNeeded(bool toEnd) const {
+            if (back == nullptr || back->isHidden()) return false;
+            QList<QRect> rects;
+            for (int i = 0; i < bar->count(); ++i) {
+                if (bar->isTabVisible(i)) rects << logical(bar->tabRect(i));
+            }
+            if (rects.size() < 2) return false;
+            const auto [first, end] = visibleSpan(rects.first(), rects.last());
+            if (toEnd) {
+                for (qsizetype i = 0; i < rects.size(); ++i) {
+                    const QRect &tab = rects.at(i);
+                    if (tab.right() >= end && tab.left() > first) return i + 1 < rects.size() && 2 * (end - tab.left()) > tab.width();
+                }
+            } else {
+                for (qsizetype i = rects.size() - 1; i >= 0; --i) {
+                    const QRect &tab = rects.at(i);
+                    if (tab.left() < first) return i > 0 && 2 * (tab.right() + 1 - first) > tab.width();
+                }
+            }
+            return false;
+        }
+
+        QTabWidget *tabs;
+        QTabBar *bar;
+        QToolButton *back = nullptr;
+        QToolButton *forward = nullptr;
+        QToolButton *pending = nullptr;
+        int accumulated = 0;
+    };
 }
 
 void MainWindow::on_tabWidget_currentChanged(int index) {
@@ -407,6 +527,10 @@ void MainWindow::refresh_group_list_button() {
     if (groupListButton == nullptr) return;
     const QTabBar *bar = ui->tabWidget->tabBar();
     groupListButton->setVisible(bar->sizeHint().width() > bar->width());
+}
+
+void MainWindow::setup_group_tab_scrolling() {
+    new GroupTabScroller(ui->tabWidget);
 }
 
 void MainWindow::show_group_list() {

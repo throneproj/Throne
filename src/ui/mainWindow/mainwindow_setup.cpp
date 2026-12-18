@@ -350,6 +350,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     groupsCornerLayout->addWidget(btnFilter);
     ui->tabWidget->setCornerWidget(groupsCorner, Qt::TopRightCorner);
     ui->tabWidget->tabBar()->installEventFilter(this);
+    setup_group_tab_scrolling();
     RegisterHotkey(false);
     auto last_size = Configs::dataManager->settingsRepo->mw_size.split("x");
     if (last_size.length() == 2) {

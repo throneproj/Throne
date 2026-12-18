@@ -467,6 +467,8 @@ private:
 
     void refresh_group_list_button();
 
+    void setup_group_tab_scrolling();
+
     void dialog_message_impl(MwMessage cmd, const QStringList &args);
 
     // The SettingsSchema Ui bits in effects, for a settings commit.
