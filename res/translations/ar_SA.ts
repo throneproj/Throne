@@ -637,22 +637,6 @@ Outbound: %4</source>
         <translation>إظهار أمان ملف التعريف</translation>
     </message>
     <message>
-        <source>Table style</source>
-        <translation>نمط الجدول</translation>
-    </message>
-    <message>
-        <source>Refined marks the running row with a band and aligns numbers right.</source>
-        <translation>النمط المحسّن يميّز الصف قيد التشغيل بشريط ويحاذي الأرقام إلى نهاية الخلية.</translation>
-    </message>
-    <message>
-        <source>Classic</source>
-        <translation>كلاسيكي</translation>
-    </message>
-    <message>
-        <source>Refined</source>
-        <translation>محسّن</translation>
-    </message>
-    <message>
         <source>Hide main window at startup</source>
         <translation>إخفاء النافذة الرئيسية عند بدء التشغيل</translation>
     </message>
@@ -4041,16 +4025,12 @@ Included: %2</source>
         <translation>استراتيجية النطاق</translation>
     </message>
     <message>
-        <source>Exit</source>
-        <translation>الخروج</translation>
+        <source>Config</source>
+        <translation>التكوين</translation>
     </message>
     <message>
         <source>Enable</source>
         <translation>تفعيل</translation>
-    </message>
-    <message>
-        <source>Exit through</source>
-        <translation>الخروج عبر</translation>
     </message>
     <message>
         <source>Interval (minute, invalid if less than 30)</source>
@@ -4073,16 +4053,8 @@ Included: %2</source>
         <translation>التحديث التلقائي لملفات تعريف التوجيه</translation>
     </message>
     <message>
-        <source>Selected profile</source>
-        <translation>ملف التعريف المحدد</translation>
-    </message>
-    <message>
         <source>Servers</source>
         <translation>الخوادم</translation>
-    </message>
-    <message>
-        <source>Traffic leaves through the profile you started.</source>
-        <translation>تخرج حركة البيانات عبر ملف التعريف الذي بدأته.</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -4120,8 +4092,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
 أي نطاق مُدرَج بعائلة عناوين واحدة فقط يُجاب بـ NXDOMAIN للعائلة الأخرى، حتى لا يمكن تجاوز هذا التخصيص.</translation>
     </message>
     <message>
-        <source>Exit Through</source>
-        <translation>الخروج عبر</translation>
+        <source>Enable WARP</source>
+        <translation>تفعيل WARP</translation>
     </message>
     <message>
         <source>Import Routing Profile</source>
@@ -9490,12 +9462,12 @@ Close without saving?</source>
         <translation>هل تريد تحديث جميع الاشتراكات؟</translation>
     </message>
     <message>
-        <source>Block ads</source>
-        <translation>حظر الإعلانات</translation>
+        <source>Enable ad blocker</source>
+        <translation>تفعيل مانع الإعلانات</translation>
     </message>
     <message>
-        <source>Toggle WARP</source>
-        <translation>تفعيل WARP أو تعطيله</translation>
+        <source>Enable WARP</source>
+        <translation>تفعيل WARP</translation>
     </message>
     <message>
         <source> Test result(s) copied to clipboard!</source>
@@ -9873,8 +9845,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>أحد ملفات التعريف المراد حذفها مفتوح في المحرر. أغلقه أولًا.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
-        <translation>لا يوجد تكوين لـ WARP بعد: انقر «إنشاء تكوين WARP» في إعدادات الشبكة &gt; الخروج.</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; WARP.</source>
+        <translation>لا يوجد تكوين لـ WARP بعد: انقر «إنشاء تكوين WARP» في إعدادات الشبكة &gt; WARP.</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -10101,10 +10073,6 @@ Error: %1</source>
     <message>
         <source>Move to group</source>
         <translation>نقل إلى المجموعة</translation>
-    </message>
-    <message>
-        <source>Selected profile</source>
-        <translation>ملف التعريف المحدد</translation>
     </message>
     <message>
         <source>Edit current profile</source>
@@ -12665,8 +12633,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>متابعة التحرير</translation>
     </message>
     <message>
-        <source>Final Exit</source>
-        <translation>الخروج النهائي</translation>
+        <source>Default outbound</source>
+        <translation>الصادر الافتراضي</translation>
     </message>
     <message>
         <source>Remote profile</source>

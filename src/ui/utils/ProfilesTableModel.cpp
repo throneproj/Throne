@@ -4,7 +4,6 @@
 #include "include/configs/common/Outbound.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/LatencyGrade.h"
-#include "include/ui/utils/MotionPrefs.h"
 #include "include/ui/utils/ServiceCheckHtml.h"
 #include <QApplication>
 #include <QJsonArray>
@@ -186,12 +185,11 @@ QVariant ProfilesTableModel::data(const QModelIndex &index, int role) const {
             const QColor color = latencyColor(profile->latency, text);
             if (color.isValid()) return color;
         }
-        // Refined marks the running row with its own band instead.
-        if (!running || MotionPrefs::refinedTable()) return {};
+        if (!running) return {};
         return tokens.runningRow.isValid() ? tokens.onRunningRow : QApplication::palette().link().color();
     }
     if (role == Qt::BackgroundRole) {
-        if (isRunning && tokens.runningRow.isValid() && !MotionPrefs::refinedTable()) return tokens.runningRow;
+        if (isRunning && tokens.runningRow.isValid()) return tokens.runningRow;
         if (isPinnedRow(index.row())) return tokens.pinnedRow;
     }
     return {};

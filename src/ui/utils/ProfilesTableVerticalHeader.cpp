@@ -102,19 +102,17 @@ void ProfilesTableVerticalHeader::paintSection(QPainter *painter, const QRect &r
     painter->restore();
 }
 
-// paintSection plus the motion layers: the fading ✓ or the drawn check, the rail, the connecting spinner.
+// paintSection plus the motion layers: the fading ✓ and the connecting spinner.
 void ProfilesTableVerticalHeader::paintMovingSection(QPainter *painter, const QRect &rect, int logicalIndex) const {
     const int sourceRow = m_proxy ? m_proxy->toSourceRow(logicalIndex) : logicalIndex;
     const ThemeTokens &tokens = themeManager()->tokens;
     const int id = m_model ? m_model->profileIdAt(sourceRow) : -1;
-    const bool refined = m_motion->refined();
     const qreal look = id >= 0 ? m_motion->runningLook(id, m_model->isStartedRow(sourceRow)) : 0;
-    // Classic on a stylesheet theme fills the running row's cell; the fill fades with the look.
-    const qreal mark = !refined && tokens.runningMark.isValid() ? look : 0;
+    // A stylesheet theme fills the running row's cell; the fill fades with the look.
+    const qreal mark = tokens.runningMark.isValid() ? look : 0;
     const QColor ink = ProfilesTableMotion::mixed(palette().color(foregroundRole()), tokens.onRunningMark, mark);
     painter->save();
     painter->fillRect(rect, ProfilesTableMotion::mixed(palette().color(QPalette::Button), tokens.runningMark, mark));
-    if (refined) m_motion->paintRail(painter, rect);
     const int pinWidth = m_pinnedVisible ? fontMetrics().height() + 6 : 0;
     if (m_pinnedVisible && m_model && m_model->isPinnedRow(sourceRow)) {
         const int side = fontMetrics().height();
@@ -135,14 +133,6 @@ void ProfilesTableVerticalHeader::paintMovingSection(QPainter *painter, const QR
     if (m_motion->isConnecting(id)) {
         ProfilesTableMotion::paintSpinner(painter, QPointF(textRect.center().x() + 0.5, rect.center().y() + 0.5), m_motion->spinnerAngle(),
                                           ProfilesTableMotion::kConnectingColor);
-    } else if (refined) {
-        if (look < 1) {
-            painter->setPen(ProfilesTableMotion::withAlpha(ink, ink.alphaF() * (1 - look)));
-            painter->drawText(textRect, Qt::AlignCenter, number);
-        }
-        const qreal side = fontMetrics().height() * 0.62;
-        const QPointF center = QRectF(textRect).center();
-        ProfilesTableMotion::paintCheck(painter, QRectF(center.x() - side / 2, center.y() - side * 0.38, side, side * 0.76), look, tokens.accent);
     } else {
         if (look < 1) {
             painter->setPen(ProfilesTableMotion::withAlpha(ink, ink.alphaF() * (1 - look)));

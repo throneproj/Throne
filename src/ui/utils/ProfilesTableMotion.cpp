@@ -6,16 +6,12 @@
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ProfilesTableView.h"
 
+#include <QEvent>
 #include <QHeaderView>
-#include <QHoverEvent>
 #include <QItemSelectionModel>
-#include <QLineF>
-#include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QRegion>
 #include <QScrollBar>
-#include <QStyleOptionViewItem>
 #include <QThread>
 #include <QtMath>
 
@@ -26,27 +22,13 @@
 namespace {
     constexpr int kFastFrameMs = 16;
     constexpr int kSlowFrameMs = 40;
-    constexpr int kClassicLookMs = 260;
-    constexpr int kCheckDrawMs = 260;
-    constexpr int kCheckUndrawMs = 140;
-    constexpr int kCheckAfterGlideMs = 210;
-    constexpr int kCheckAfterFadeMs = 60;
-    constexpr int kBandGlideMs = 300;
-    constexpr int kBandFadeMs = 220;
-    constexpr int kBandDimMs = 200;
-    constexpr qreal kBandDimmed = 0.45;
-    constexpr int kSelectionGlideMs = 170;
-    constexpr int kHoverInMs = 70;
-    constexpr int kHoverOutMs = 130;
+    constexpr int kLookFadeMs = 260;
     constexpr int kSpinnerTurnMs = 900;
     constexpr int kFlashMs = 700;
     constexpr int kLocateRiseMs = 120;
     constexpr int kLocateHoldMs = 280;
     constexpr int kLocateFallMs = 700;
     constexpr int kLocateMs = kLocateRiseMs + kLocateHoldMs + kLocateFallMs;
-    constexpr int kProgressInMs = 160;
-    constexpr int kProgressMoveMs = 240;
-    constexpr int kProgressOutMs = 250;
     constexpr int kGlideMoveMs = 340;
     constexpr int kGlideTotalMs = 430;
     // Per snapshot, in device pixels; the glide holds two for its 430 ms.
@@ -74,39 +56,15 @@ namespace {
     private:
         const ProfilesTableMotion *m_motion;
     };
-
-    class ProfilesTableProgressLine : public QWidget {
-    public:
-        ProfilesTableProgressLine(const ProfilesTableMotion *motion, QWidget *parent)
-            : QWidget(parent), m_motion(motion) {
-            setAttribute(Qt::WA_TransparentForMouseEvents);
-            hide();
-        }
-
-    protected:
-        void paintEvent(QPaintEvent *) override {
-            QPainter painter(this);
-            m_motion->paintProgress(&painter, rect());
-        }
-
-    private:
-        const ProfilesTableMotion *m_motion;
-    };
 }
 
 qreal ProfilesTableMotion::Anim::valueAt(qint64 now) const {
     if (duration <= 0) return to;
-    const qint64 begin = start + delay;
-    if (now <= begin) return from;
-    if (now >= begin + duration) return to;
-    qreal t = qreal(now - begin) / duration;
+    if (now <= start) return from;
+    if (now >= start + duration) return to;
+    qreal t = qreal(now - start) / duration;
     switch (curve) {
     case Curve::Linear: break;
-    case Curve::OutCubic: {
-        const qreal u = 1 - t;
-        t = 1 - u * u * u;
-        break;
-    }
     case Curve::InOutCubic: {
         if (t < 0.5) {
             t = 4 * t * t * t;
@@ -122,8 +80,7 @@ qreal ProfilesTableMotion::Anim::valueAt(qint64 now) const {
 
 bool ProfilesTableMotion::Anim::changedBetween(qint64 since, qint64 now) const {
     if (duration <= 0 || from == to) return false;
-    const qint64 begin = start + delay;
-    return begin < now && begin + duration > since;
+    return start < now && start + duration > since;
 }
 
 ProfilesTableMotion::ProfilesTableMotion(ProfilesTableView *view)
@@ -131,22 +88,18 @@ ProfilesTableMotion::ProfilesTableMotion(ProfilesTableView *view)
     m_clock.start();
     connect(&m_timer, &QTimer::timeout, this, &ProfilesTableMotion::tick);
     view->viewport()->installEventFilter(this);
-    connect(view->verticalScrollBar(), &QScrollBar::valueChanged, this, &ProfilesTableMotion::scrolled);
-    connect(view->horizontalScrollBar(), &QScrollBar::valueChanged, this, &ProfilesTableMotion::columnsChanged);
-    connect(themeManager(), &ThemeManager::themeChanged, this, [this] {
-        updateTracking();
-        snap();
-    });
+    connect(view->verticalScrollBar(), &QScrollBar::valueChanged, this, &ProfilesTableMotion::viewMoved);
+    connect(view->horizontalScrollBar(), &QScrollBar::valueChanged, this, &ProfilesTableMotion::viewMoved);
+    connect(themeManager(), &ThemeManager::themeChanged, this, &ProfilesTableMotion::snap);
 }
 
 ProfilesTableMotion::~ProfilesTableMotion() {
     delete m_glideOverlay.data();
-    delete m_progressLine.data();
 }
 
-ProfilesTableMotion::Anim ProfilesTableMotion::anim(qreal from, qreal to, int duration, Curve curve, int delay) const {
+ProfilesTableMotion::Anim ProfilesTableMotion::anim(qreal from, qreal to, int duration, Curve curve) const {
     if (from == to || duration <= 0) return held(to);
-    return Anim{now(), delay, duration, from, to, curve};
+    return Anim{now(), duration, from, to, curve};
 }
 
 ProfilesTableMotion::Anim ProfilesTableMotion::held(qreal value) {
@@ -161,10 +114,6 @@ bool ProfilesTableMotion::canRun() const {
 
 bool ProfilesTableMotion::canAnimate() const {
     return canRun() && MotionPrefs::enabled();
-}
-
-bool ProfilesTableMotion::ownsSelection() const {
-    return m_refined && !themeManager()->tokens.runningRow.isValid();
 }
 
 void ProfilesTableMotion::setModels(ProfilesTableModel *model, ProfilesFilterProxyModel *proxy) {
@@ -184,21 +133,10 @@ void ProfilesTableMotion::setModels(ProfilesTableModel *model, ProfilesFilterPro
         connect(rows, &QAbstractItemModel::rowsInserted, this, &ProfilesTableMotion::rowsChanged);
         connect(rows, &QAbstractItemModel::rowsRemoved, this, &ProfilesTableMotion::rowsChanged);
     }
-    if (QItemSelectionModel *selection = m_view->selectionModel()) {
-        connect(selection, &QItemSelectionModel::selectionChanged, this, &ProfilesTableMotion::selectionChanged, Qt::UniqueConnection);
-    }
-    connect(m_view->horizontalHeader(), &QHeaderView::sectionResized, this, &ProfilesTableMotion::columnsChanged, Qt::UniqueConnection);
-    connect(m_view->horizontalHeader(), &QHeaderView::sectionMoved, this, &ProfilesTableMotion::columnsChanged, Qt::UniqueConnection);
+    connect(m_view->horizontalHeader(), &QHeaderView::sectionResized, this, &ProfilesTableMotion::viewMoved, Qt::UniqueConnection);
+    connect(m_view->horizontalHeader(), &QHeaderView::sectionMoved, this, &ProfilesTableMotion::viewMoved, Qt::UniqueConnection);
     watchWindow();
     rowsChanged();
-}
-
-void ProfilesTableMotion::setRefined(bool refined) {
-    m_refined = refined;
-    if (!m_refined && m_progressLine) m_progressLine->hide();
-    updateTracking();
-    m_selRow = singleSelectedRow();
-    snap();
 }
 
 void ProfilesTableMotion::snap() {
@@ -207,29 +145,10 @@ void ProfilesTableMotion::snap() {
     m_looks.clear();
     m_flashes.clear();
     m_locateId = -1;
-    m_bandGliding = false;
-    m_selGliding = false;
-    m_hover.clear();
-    if (m_hoverRow >= 0 && ownsSelection()) m_hover.insert(m_hoverRow, held(1));
-    else m_hoverRow = -1;
-    const qreal band = bandTargetOpacity();
-    m_bandId = m_refined && band > 0 ? m_runningId : -1;
-    m_bandOpacity = held(band);
-    m_bandRowValid = false;
     m_spinners = enabled && !m_pending.isEmpty();
     m_connectingShown = enabled && m_connectingId >= 0;
-    m_progress = held(m_progress.to);
-    m_progressOpacity = held(m_refined ? m_progressOpacity.to : 0);
-    if (m_progressLine) {
-        m_progressLine->setVisible(m_progressOpacity.to > 0);
-        m_progressLine->update();
-    }
     repaintAll();
     ensureClock();
-}
-
-void ProfilesTableMotion::viewGeometryChanged() {
-    placeProgressLine();
 }
 
 void ProfilesTableMotion::watchWindow() {
@@ -240,24 +159,6 @@ void ProfilesTableMotion::watchWindow() {
     if (window != nullptr && window != m_view) window->installEventFilter(this);
 }
 
-void ProfilesTableMotion::updateTracking() {
-    QWidget *viewport = m_view->viewport();
-    // Fusion sets no WA_Hover on item views, so the wash follows mouse moves.
-    if (ownsSelection()) {
-        if (!viewport->hasMouseTracking()) {
-            viewport->setMouseTracking(true);
-            m_trackingSet = true;
-        }
-        return;
-    }
-    if (m_trackingSet) {
-        viewport->setMouseTracking(false);
-        m_trackingSet = false;
-    }
-    m_hover.clear();
-    m_hoverRow = -1;
-}
-
 // ---- clock
 
 void ProfilesTableMotion::ensureClock() {
@@ -265,12 +166,9 @@ void ProfilesTableMotion::ensureClock() {
     if (canRun()) {
         const qint64 t = now();
         const auto running = [t](const Anim &a) { return a.runningAt(t); };
-        const bool fast = m_bandGliding || m_selGliding || m_glideState == GlideState::Running || m_locateId >= 0
-                          || (m_bandId >= 0 && m_bandOpacity.runningAt(t))
-                          || std::any_of(m_looks.cbegin(), m_looks.cend(), running)
-                          || std::any_of(m_hover.cbegin(), m_hover.cend(), running);
-        const bool slow = m_spinners || m_connectingShown || !m_flashes.isEmpty() || m_progress.runningAt(t)
-                          || m_progressOpacity.runningAt(t);
+        const bool fast = m_glideState == GlideState::Running || m_locateId >= 0
+                          || std::any_of(m_looks.cbegin(), m_looks.cend(), running);
+        const bool slow = m_spinners || m_connectingShown || !m_flashes.isEmpty();
         interval = fast ? kFastFrameMs : slow ? kSlowFrameMs : 0;
     }
     if (interval == 0) {
@@ -299,13 +197,6 @@ void ProfilesTableMotion::tick() {
     QRegion cells, header;
     const int viewportWidth = m_view->viewport()->width();
     const int headerWidth = m_view->verticalHeader()->width();
-    // From one frame's position to the next: a repaint between ticks may have drawn the band anywhere in between.
-    const auto addSpan = [&](qreal from, qreal to, bool toHeader) {
-        const QRect span = spanRect(from, to);
-        if (span.isEmpty()) return;
-        cells += span;
-        if (toHeader) header += QRect(0, span.y(), headerWidth, span.height());
-    };
     const auto addProfile = [&](int profileId, bool toCells, bool toHeader) {
         const int row = proxyRowOf(profileId);
         if (row < 0) return;
@@ -316,39 +207,9 @@ void ProfilesTableMotion::tick() {
     };
 
     for (auto it = m_looks.begin(); it != m_looks.end();) {
-        if (it->changedBetween(since, t)) addProfile(it.key(), !m_refined, true);
+        if (it->changedBetween(since, t)) addProfile(it.key(), true, true);
         if (!it->runningAt(t) && it->to == (it.key() == m_runningId ? 1 : 0)) {
             it = m_looks.erase(it);
-        } else {
-            ++it;
-        }
-    }
-
-    if (m_bandId >= 0 && (m_bandGliding || m_bandOpacity.changedBetween(since, t))) {
-        const qreal top = bandTop(t);
-        addSpan(m_bandPaintedY, top, true);
-        m_bandPaintedY = top;
-    }
-    if (m_bandGliding && !m_bandGlide.runningAt(t)) m_bandGliding = false;
-    if (m_bandId >= 0 && !m_bandOpacity.runningAt(t) && m_bandOpacity.to <= 0) {
-        m_bandId = -1;
-        m_bandRowValid = false;
-    }
-
-    if (m_selGliding) {
-        const qreal top = selectionTop(t);
-        addSpan(m_selPaintedY, top, false);
-        m_selPaintedY = top;
-        if (!m_selGlide.runningAt(t)) m_selGliding = false;
-    }
-
-    for (auto it = m_hover.begin(); it != m_hover.end();) {
-        if (it->changedBetween(since, t)) {
-            const qreal top = m_view->rowViewportPosition(it.key());
-            addSpan(top, top, false);
-        }
-        if (!it->runningAt(t) && it->to <= 0) {
-            it = m_hover.erase(it);
         } else {
             ++it;
         }
@@ -388,12 +249,6 @@ void ProfilesTableMotion::tick() {
             m_locateId = -1;
             m_locatePainted = {};
         }
-    }
-
-    if (m_progressLine && m_progressLine->isVisible()) {
-        const bool fading = m_progressOpacity.changedBetween(since, t);
-        if (fading || m_progress.changedBetween(since, t)) repaintProgress(t, fading);
-        if (!m_progressOpacity.runningAt(t) && m_progressOpacity.to <= 0) m_progressLine->hide();
     }
 
     if (m_glideState == GlideState::Running) {
@@ -438,20 +293,6 @@ int ProfilesTableMotion::lineHeight() const {
     return m_view->verticalHeader()->defaultSectionSize();
 }
 
-bool ProfilesTableMotion::lineOnScreen(qreal top) const {
-    return top > kNoPos / 2 && top + lineHeight() > 0 && top < m_view->viewport()->height();
-}
-
-QRect ProfilesTableMotion::spanRect(qreal from, qreal to) const {
-    if (from <= kNoPos / 2) from = to;
-    if (to <= kNoPos / 2) to = from;
-    if (from <= kNoPos / 2) return {};
-    const QWidget *viewport = m_view->viewport();
-    const qreal top = std::min(from, to);
-    const qreal bottom = std::max(from, to) + lineHeight();
-    return QRectF(0, top, viewport->width(), bottom - top).toAlignedRect() & viewport->rect();
-}
-
 QRect ProfilesTableMotion::cellRect(int row, int column) const {
     return {m_view->columnViewportPosition(column), m_view->rowViewportPosition(row), m_view->columnWidth(column), m_view->rowHeight(row)};
 }
@@ -471,16 +312,9 @@ QRect ProfilesTableMotion::rowSpanRect(int row) const {
 }
 
 QRect ProfilesTableMotion::spinnerRect(int row) const {
-    const QPointF center = spinnerCenter(cellRect(row, m_testColumn), m_refined);
+    const QPointF center = spinnerCenter(cellRect(row, m_testColumn));
     constexpr int reach = kSpinnerRadius + 2;
     return {qFloor(center.x()) - reach, qFloor(center.y()) - reach, 2 * reach + 2, 2 * reach + 2};
-}
-
-void ProfilesTableMotion::dirtySpan(qreal from, qreal to, bool header) {
-    const QRect span = spanRect(from, to);
-    if (span.isEmpty()) return;
-    m_view->viewport()->update(span);
-    if (header) m_view->verticalHeader()->viewport()->update(QRect(0, span.y(), m_view->verticalHeader()->width(), span.height()));
 }
 
 void ProfilesTableMotion::dirtyProfile(int profileId, bool cells, bool header) {
@@ -528,11 +362,10 @@ void ProfilesTableMotion::sync(int runningId, bool connecting) {
         dirtyProfile(connectingId, false, true);
         m_connectingShown = shown;
     }
-    const bool glided = updateBand(animate);
     QSet<int> touched{oldRunning, runningId, oldConnecting, connectingId};
     for (auto it = m_looks.cbegin(); it != m_looks.cend(); ++it) touched.insert(it.key());
     touched.remove(-1);
-    for (const int id : std::as_const(touched)) updateLook(id, oldRunning, animate, glided);
+    for (const int id : std::as_const(touched)) updateLook(id, oldRunning, animate);
     ensureClock();
 }
 
@@ -541,7 +374,7 @@ qreal ProfilesTableMotion::lookTarget(int profileId) const {
     return profileId == m_runningId && (m_connectingId < 0 || m_connectingId == profileId) ? 1 : 0;
 }
 
-void ProfilesTableMotion::updateLook(int profileId, int oldRunning, bool animate, bool glided) {
+void ProfilesTableMotion::updateLook(int profileId, int oldRunning, bool animate) {
     const qint64 t = now();
     const qreal target = lookTarget(profileId);
     const qreal model = profileId == m_runningId ? 1 : 0;
@@ -551,7 +384,7 @@ void ProfilesTableMotion::updateLook(int profileId, int oldRunning, bool animate
     const qreal shown = had ? it->valueAt(t) : (profileId == oldRunning ? 1 : 0);
     if (!animate) {
         if (had) m_looks.erase(it);
-        if (shown != model) dirtyProfile(profileId, !m_refined, true);
+        if (shown != model) dirtyProfile(profileId, true, true);
         return;
     }
     if (had && it->to == target) {
@@ -560,22 +393,13 @@ void ProfilesTableMotion::updateLook(int profileId, int oldRunning, bool animate
     }
     if (!had && shown == target && target == model) return;
 
-    Anim next;
-    if (shown == target) {
-        next = held(target);
-    } else if (!m_refined) {
-        next = anim(shown, target, kClassicLookMs, Curve::InOutCubic);
-    } else if (target > shown) {
-        next = anim(shown, target, kCheckDrawMs, Curve::OutCubic, glided ? kCheckAfterGlideMs : kCheckAfterFadeMs);
-    } else {
-        next = anim(shown, target, kCheckUndrawMs, Curve::OutCubic);
-    }
+    const Anim next = anim(shown, target, kLookFadeMs, Curve::InOutCubic);
     if (next.to == model && !next.runningAt(t)) {
         if (had) m_looks.erase(it);
     } else {
         m_looks.insert(profileId, next);
     }
-    dirtyProfile(profileId, !m_refined, true);
+    dirtyProfile(profileId, true, true);
 }
 
 qreal ProfilesTableMotion::runningLook(int profileId, bool modelRunning) const {
@@ -583,180 +407,20 @@ qreal ProfilesTableMotion::runningLook(int profileId, bool modelRunning) const {
     return modelRunning ? 1 : 0;
 }
 
-qreal ProfilesTableMotion::classicLook(int profileId) const {
-    if (m_refined || m_looks.isEmpty()) return -1;
+qreal ProfilesTableMotion::fadingLook(int profileId) const {
+    if (m_looks.isEmpty()) return -1;
     const auto it = m_looks.constFind(profileId);
     return it != m_looks.cend() ? it->valueAt(now()) : -1;
 }
 
-qreal ProfilesTableMotion::bandTargetOpacity() const {
-    if (m_runningId < 0) return 0;
-    return m_connectingId >= 0 && m_connectingId != m_runningId ? kBandDimmed : 1;
-}
+// ---- view
 
-QColor ProfilesTableMotion::bandColor(bool dark, qreal opacity) const {
-    const ThemeTokens &tokens = themeManager()->tokens;
-    if (tokens.runningRow.isValid()) return withAlpha(tokens.runningRow, tokens.runningRow.alphaF() * opacity);
-    return withAlpha(tokens.accent, (dark ? 0.17 : 0.13) * opacity);
-}
-
-int ProfilesTableMotion::bandRow() const {
-    if (!m_bandRowValid) {
-        m_bandRow = proxyRowOf(m_bandId);
-        m_bandRowValid = true;
-    }
-    return m_bandRow;
-}
-
-qreal ProfilesTableMotion::bandTop(qint64 t) const {
-    if (m_bandId < 0) return kNoPos;
-    if (m_bandGliding) return m_bandFromY + (m_bandToY - m_bandFromY) * m_bandGlide.valueAt(t);
-    const int row = bandRow();
-    return row >= 0 ? m_view->rowViewportPosition(row) : kNoPos;
-}
-
-bool ProfilesTableMotion::updateBand(bool animate) {
-    if (!m_refined) return false;
-    const qint64 t = now();
-    const qreal target = bandTargetOpacity();
-    const qreal opacity = m_bandId >= 0 ? m_bandOpacity.valueAt(t) : 0;
-    const qreal fromTop = bandTop(t);
-    dirtySpan(m_bandGliding ? m_bandPaintedY : fromTop, fromTop, true);
-    bool glided = false;
-    if (!animate) {
-        m_bandGliding = false;
-        m_bandId = target > 0 ? m_runningId : -1;
-        m_bandRowValid = false;
-        m_bandOpacity = held(target);
-    } else if (m_runningId < 0) {
-        // Stopped: it fades where it is.
-        m_bandOpacity = anim(opacity, 0, kBandFadeMs, Curve::OutCubic);
-    } else if (m_runningId == m_bandId) {
-        m_bandOpacity = anim(opacity, target, opacity > 0 ? kBandDimMs : kBandFadeMs, Curve::OutCubic);
-    } else {
-        m_bandId = m_runningId;
-        m_bandRowValid = false;
-        const int row = bandRow();
-        const qreal toTop = row >= 0 ? m_view->rowViewportPosition(row) : kNoPos;
-        if (opacity > 0 && lineOnScreen(fromTop) && lineOnScreen(toTop)) {
-            m_bandFromY = fromTop;
-            m_bandToY = toTop;
-            m_bandGlide = anim(0, 1, kBandGlideMs, Curve::OutCubic);
-            m_bandGliding = true;
-            m_bandOpacity = anim(opacity, target, kBandGlideMs, Curve::OutCubic);
-            glided = true;
-        } else {
-            m_bandGliding = false;
-            m_bandOpacity = anim(0, target, kBandFadeMs, Curve::OutCubic);
-        }
-    }
-    m_bandPaintedY = bandTop(t);
-    dirtySpan(m_bandPaintedY, m_bandPaintedY, true);
-    return glided;
-}
-
-// ---- selection and hover
-
-int ProfilesTableMotion::singleSelectedRow() const {
-    const QItemSelectionModel *selection = m_view->selectionModel();
-    if (selection == nullptr) return -1;
-    const QItemSelection ranges = selection->selection();
-    if (ranges.size() != 1) return -1;
-    return ranges.constFirst().top() == ranges.constFirst().bottom() ? ranges.constFirst().top() : -1;
-}
-
-qreal ProfilesTableMotion::selectionTop(qint64 t) const {
-    return m_selFromY + (m_selToY - m_selFromY) * m_selGlide.valueAt(t);
-}
-
-void ProfilesTableMotion::selectionChanged() {
-    const int row = singleSelectedRow();
-    const int old = m_selRow;
-    m_selRow = row;
-    if (!ownsSelection() || row == old) return;
-    const qint64 t = now();
-    const qreal from = m_selGliding ? selectionTop(t) : old >= 0 ? m_view->rowViewportPosition(old) : kNoPos;
-    if (m_selGliding) {
-        dirtySpan(m_selPaintedY, from, false);
-        m_selGliding = false;
-    }
-    if (row < 0 || !lineOnScreen(from) || !canAnimate()) return;
-    const qreal to = m_view->rowViewportPosition(row);
-    if (!lineOnScreen(to)) return;
-    m_selFromY = from;
-    m_selToY = to;
-    m_selGlide = anim(0, 1, kSelectionGlideMs, Curve::OutCubic);
-    m_selGliding = true;
-    m_selPaintedY = from;
-    dirtySpan(from, from, false);
-    dirtySpan(to, to, false);
-    ensureClock();
-}
-
-void ProfilesTableMotion::setHoverRow(int row, bool fade) {
-    if (row == m_hoverRow) return;
-    const qint64 t = now();
-    const bool animate = fade && canAnimate();
-    if (m_hoverRow >= 0) {
-        const auto it = m_hover.constFind(m_hoverRow);
-        const qreal value = it != m_hover.cend() ? it->valueAt(t) : 0;
-        if (animate && value > 0) {
-            m_hover.insert(m_hoverRow, anim(value, 0, qMax(1, qRound(kHoverOutMs * value)), Curve::OutCubic));
-        } else {
-            m_hover.remove(m_hoverRow);
-        }
-        dirtySpan(m_view->rowViewportPosition(m_hoverRow), m_view->rowViewportPosition(m_hoverRow), false);
-    }
-    m_hoverRow = row;
-    if (row >= 0) {
-        const auto it = m_hover.constFind(row);
-        const qreal value = it != m_hover.cend() ? it->valueAt(t) : 0;
-        m_hover.insert(row, animate ? anim(value, 1, qMax(1, qRound(kHoverInMs * (1 - value))), Curve::OutCubic) : held(1));
-        dirtySpan(m_view->rowViewportPosition(row), m_view->rowViewportPosition(row), false);
-    }
-    ensureClock();
-}
-
-void ProfilesTableMotion::takeFrame() {
-    m_frame.t = frameTime();
-    m_frame.dark = isDark(m_view->palette());
-    m_frame.bandTop = kNoPos;
-    if (m_bandId >= 0) {
-        if (const qreal opacity = m_bandOpacity.valueAt(m_frame.t); opacity > 0) {
-            m_frame.bandTop = bandTop(m_frame.t);
-            m_frame.band = bandColor(m_frame.dark, opacity);
-        }
-    }
-    m_frame.selTop = m_selGliding ? selectionTop(m_frame.t) : kNoPos;
-}
-
-void ProfilesTableMotion::stopGlides() {
-    if (!m_bandGliding && !m_selGliding) return;
-    m_bandGliding = false;
-    m_selGliding = false;
-    repaintAll();
-}
-
-void ProfilesTableMotion::scrolled() {
-    if (m_glideState == GlideState::Running) cancelGlide();
-    stopGlides();
-    // The rows moved under a still pointer.
-    if (m_hoverInside && ownsSelection()) setHoverRow(m_view->rowAt(m_hoverPos.y()), false);
-}
-
-void ProfilesTableMotion::columnsChanged() {
+void ProfilesTableMotion::viewMoved() {
     if (m_glideState == GlideState::Running) cancelGlide();
 }
 
 void ProfilesTableMotion::rowsChanged() {
-    m_bandRowValid = false;
     if (!m_inReorder) cancelGlide();
-    stopGlides();
-    // A reset clears the selection without selectionChanged.
-    m_selRow = singleSelectedRow();
-    m_hover.clear();
-    m_hoverRow = -1;
-    if (m_hoverInside && ownsSelection()) setHoverRow(m_view->rowAt(m_hoverPos.y()), false);
 }
 
 bool ProfilesTableMotion::eventFilter(QObject *watched, QEvent *event) {
@@ -769,28 +433,9 @@ bool ProfilesTableMotion::eventFilter(QObject *watched, QEvent *event) {
     }
     if (watched != m_view->viewport()) return false;
     switch (event->type()) {
-    case QEvent::Paint:
-        if (m_refined) takeFrame();
-        break;
-    case QEvent::MouseMove:
-    case QEvent::HoverMove:
-        if (ownsSelection()) {
-            m_hoverPos = event->type() == QEvent::MouseMove ? static_cast<QMouseEvent *>(event)->position().toPoint()
-                                                            : static_cast<QHoverEvent *>(event)->position().toPoint();
-            m_hoverInside = true;
-            setHoverRow(m_view->rowAt(m_hoverPos.y()), true);
-        }
-        break;
-    case QEvent::Leave:
-    case QEvent::HoverLeave:
-        m_hoverInside = false;
-        setHoverRow(-1, true);
-        break;
     case QEvent::Resize:
     case QEvent::Move:
         cancelGlide();
-        stopGlides();
-        placeProgressLine();
         break;
     case QEvent::Show:
         watchWindow();
@@ -808,7 +453,6 @@ bool ProfilesTableMotion::eventFilter(QObject *watched, QEvent *event) {
 // ---- tests
 
 void ProfilesTableMotion::beginTests(int column, const QList<int> &profileIds) {
-    const qint64 t = now();
     QWidget *viewport = m_view->viewport();
     const auto repaintColumn = [&](int col) {
         if (col >= 0) viewport->update(QRect(m_view->columnViewportPosition(col), 0, m_view->columnWidth(col), viewport->height()));
@@ -818,20 +462,8 @@ void ProfilesTableMotion::beginTests(int column, const QList<int> &profileIds) {
     m_flashes.clear();
     m_testColumn = column;
     m_pending = QSet<int>(profileIds.cbegin(), profileIds.cend());
-    m_testTotal = static_cast<int>(m_pending.size());
-    m_testDone = 0;
     m_spinners = !m_pending.isEmpty() && MotionPrefs::enabled();
     if (m_spinners) repaintColumn(column);
-    if (m_refined && m_testTotal > 0) {
-        if (!m_progressLine) m_progressLine = new ProfilesTableProgressLine(this, m_view);
-        placeProgressLine();
-        const qreal opacity = m_progressLine->isVisible() ? m_progressOpacity.valueAt(t) : 0;
-        m_progress = held(0);
-        m_progressOpacity = canAnimate() ? anim(opacity, 1, kProgressInMs, Curve::OutCubic) : held(1);
-        m_progressLine->show();
-        m_progressLine->raise();
-        repaintProgress(t, true);
-    }
     ensureClock();
 }
 
@@ -839,21 +471,15 @@ void ProfilesTableMotion::testsApplied(const QList<int> &profileIds) {
     if (m_pending.isEmpty()) return;
     const qint64 t = now();
     const bool animate = canAnimate();
-    int done = 0;
+    bool applied = false;
     for (const int id : profileIds) {
         if (!m_pending.remove(id)) continue;
-        ++done;
+        applied = true;
         if (animate) m_flashes.insert(id, t);
     }
-    if (done == 0) return;
-    m_testDone += done;
+    if (!applied) return;
     m_flashColumn = m_testColumn;
     if (m_pending.isEmpty()) m_spinners = false;
-    if (m_progressLine && m_progressLine->isVisible() && m_testTotal > 0) {
-        const qreal ratio = std::min<qreal>(1, qreal(m_testDone) / m_testTotal);
-        m_progress = animate ? anim(m_progress.valueAt(t), ratio, kProgressMoveMs, Curve::OutCubic) : held(ratio);
-        if (!animate) repaintProgress(t, false);
-    }
     ensureClock();
 }
 
@@ -864,20 +490,12 @@ void ProfilesTableMotion::endTests() {
     }
     m_pending.clear();
     m_spinners = false;
-    if (m_progressLine && m_progressLine->isVisible()) {
-        if (canAnimate()) {
-            m_progressOpacity = anim(m_progressOpacity.valueAt(now()), 0, kProgressOutMs, Curve::OutCubic);
-        } else {
-            m_progressOpacity = held(0);
-            m_progressLine->hide();
-        }
-    }
     ensureClock();
 }
 
 ProfilesTableMotion::CellState ProfilesTableMotion::cellState(int profileId, int column) const {
     CellState state;
-    state.look = classicLook(profileId);
+    state.look = fadingLook(profileId);
     if (m_spinners && column == m_testColumn && m_pending.contains(profileId)) {
         state.pending = true;
     } else if (column == m_flashColumn && !m_flashes.isEmpty()) {
@@ -891,31 +509,6 @@ ProfilesTableMotion::CellState ProfilesTableMotion::cellState(int profileId, int
 
 qreal ProfilesTableMotion::spinnerAngle() const {
     return qreal(now() % kSpinnerTurnMs) * 360 / kSpinnerTurnMs;
-}
-
-void ProfilesTableMotion::placeProgressLine() {
-    if (!m_progressLine) return;
-    const QRect viewport = m_view->viewport()->geometry();
-    const QRect line(viewport.x(), viewport.y() - 2, viewport.width(), 2);
-    if (m_progressLine->geometry() == line) return;
-    // A moved or resized widget is repainted whole.
-    m_progressLine->setGeometry(line);
-    m_progressLine->raise();
-    m_progressPaintedWidth = line.width() * std::clamp<qreal>(m_progress.valueAt(frameTime()), 0, 1);
-}
-
-void ProfilesTableMotion::repaintProgress(qint64 t, bool whole) {
-    if (!m_progressLine || !m_progressLine->isVisible()) return;
-    const qreal width = m_progressLine->width() * std::clamp<qreal>(m_progress.valueAt(t), 0, 1);
-    if (whole) {
-        m_progressLine->update();
-    } else {
-        // It sits over the header's bottom edge, so each repaint also repaints the header under it.
-        const int left = qFloor(std::min(width, m_progressPaintedWidth));
-        const int right = qCeil(std::max(width, m_progressPaintedWidth));
-        if (right > left) m_progressLine->update(QRect(left, 0, right - left + 1, m_progressLine->height()));
-    }
-    m_progressPaintedWidth = width;
 }
 
 // ---- locate
@@ -948,57 +541,6 @@ qreal ProfilesTableMotion::locateLevel(qint64 t) const {
 
 // ---- painting
 
-void ProfilesTableMotion::paintBands(QPainter *painter, const QStyleOptionViewItem &option, int row) const {
-    const QRectF cell(option.rect);
-    const auto fillLine = [&](qreal top, const QColor &color) {
-        const QRectF part = QRectF(cell.left(), top, cell.width(), lineHeight()).intersected(cell);
-        if (!part.isEmpty()) painter->fillRect(part, color);
-    };
-    // Positions are the viewport's; render() into the glide snapshots paints through it as well.
-    const bool onViewport = painter->device() == m_view->viewport();
-    const bool dark = onViewport ? m_frame.dark : isDark(option.palette);
-    if (onViewport) {
-        if (m_frame.bandTop > kNoPos / 2) fillLine(m_frame.bandTop, m_frame.band);
-    } else if (m_bandId >= 0 && row == bandRow()) {
-        if (const qreal opacity = m_bandOpacity.valueAt(frameTime()); opacity > 0) painter->fillRect(option.rect, bandColor(dark, opacity));
-    }
-    if (!ownsSelection()) return;
-    const bool gliding = onViewport && m_frame.selTop > kNoPos / 2;
-    const auto it = onViewport ? m_hover.constFind(row) : m_hover.cend();
-    if (!gliding && !(option.state & QStyle::State_Selected) && it == m_hover.cend()) return;
-    const QPalette::ColorGroup group = !(option.state & QStyle::State_Enabled) ? QPalette::Disabled
-                                       : option.state & QStyle::State_Active   ? QPalette::Active
-                                                                               : QPalette::Inactive;
-    const QColor selection = SoftSelectionFill(option);
-    if (gliding) {
-        fillLine(m_frame.selTop, selection);
-    } else if (option.state & QStyle::State_Selected) {
-        painter->fillRect(option.rect, selection);
-    }
-    if (it != m_hover.cend()) {
-        if (const qreal hover = it->valueAt(m_frame.t); hover > 0) {
-            painter->fillRect(option.rect, withAlpha(option.palette.color(group, QPalette::Text), (dark ? 0.07 : 0.05) * hover));
-        }
-    }
-}
-
-void ProfilesTableMotion::paintRail(QPainter *painter, const QRect &section) const {
-    if (m_bandId < 0) return;
-    const qint64 t = frameTime();
-    const qreal opacity = m_bandOpacity.valueAt(t);
-    const qreal top = opacity > 0 ? bandTop(t) : kNoPos;
-    if (top <= kNoPos / 2) return;
-    const QRectF rail(section.right() - 4, top + 4, 3, lineHeight() - 8);
-    if (!rail.intersects(QRectF(section))) return;
-    painter->save();
-    painter->setClipRect(section, Qt::IntersectClip);
-    painter->setRenderHint(QPainter::Antialiasing);
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(withAlpha(themeManager()->tokens.accent, opacity));
-    painter->drawRoundedRect(rail, 1.5, 1.5);
-    painter->restore();
-}
-
 void ProfilesTableMotion::paintLocate(QPainter *painter) const {
     const qreal level = locateLevel(frameTime());
     if (level <= 0) return;
@@ -1013,14 +555,6 @@ void ProfilesTableMotion::paintLocate(QPainter *painter) const {
     painter->setBrush(withAlpha(tint, (isDark(m_view->palette()) ? 0.22 : 0.16) * level));
     painter->drawRoundedRect(QRectF(row).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
     painter->restore();
-}
-
-void ProfilesTableMotion::paintProgress(QPainter *painter, const QRect &rect) const {
-    const qint64 t = frameTime();
-    const qreal opacity = m_progressOpacity.valueAt(t);
-    const qreal width = rect.width() * std::clamp<qreal>(m_progress.valueAt(t), 0, 1);
-    if (opacity <= 0 || width <= 0) return;
-    painter->fillRect(QRectF(rect.left(), rect.top(), width, rect.height()), withAlpha(themeManager()->tokens.accent, opacity));
 }
 
 void ProfilesTableMotion::paintGlide(QPainter *painter, const QRect &rect) const {
@@ -1056,9 +590,8 @@ void ProfilesTableMotion::paintGlide(QPainter *painter, const QRect &rect) const
     }
 }
 
-QPointF ProfilesTableMotion::spinnerCenter(const QRect &cell, bool refined) {
-    const qreal x = refined ? cell.right() - 8 - kSpinnerRadius : cell.left() + 7 + kSpinnerRadius;
-    return {x, cell.center().y() + 0.5};
+QPointF ProfilesTableMotion::spinnerCenter(const QRect &cell) {
+    return QPointF(cell.left() + 7 + kSpinnerRadius, cell.center().y() + 0.5);
 }
 
 void ProfilesTableMotion::paintSpinner(QPainter *painter, const QPointF &center, qreal angle, const QColor &color) {
@@ -1072,28 +605,6 @@ void ProfilesTableMotion::paintSpinner(QPainter *painter, const QPointF &center,
     arc.setCapStyle(Qt::RoundCap);
     painter->setPen(arc);
     painter->drawArc(box, qRound(-angle * 16), 110 * 16);
-    painter->restore();
-}
-
-void ProfilesTableMotion::paintCheck(QPainter *painter, const QRectF &box, qreal progress, const QColor &color) {
-    if (progress <= 0.001) return;
-    const QPointF a(box.left(), box.top() + box.height() * 0.55);
-    const QPointF b(box.left() + box.width() * 0.36, box.bottom());
-    const QPointF c(box.right(), box.top());
-    const qreal first = QLineF(a, b).length();
-    const qreal second = QLineF(b, c).length();
-    const qreal drawn = std::min<qreal>(progress, 1) * (first + second);
-    QPainterPath path(a);
-    path.lineTo(drawn < first ? a + (b - a) * (drawn / first) : b);
-    if (drawn > first) path.lineTo(b + (c - b) * ((drawn - first) / second));
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing);
-    QPen pen(color, 1.8);
-    pen.setCapStyle(Qt::RoundCap);
-    pen.setJoinStyle(Qt::RoundJoin);
-    painter->setPen(pen);
-    painter->setBrush(Qt::NoBrush);
-    painter->drawPath(path);
     painter->restore();
 }
 
@@ -1160,7 +671,7 @@ void ProfilesTableMotion::beforeReorder() {
         const int y = m_view->rowViewportPosition(row);
         m_glideRows.append({id, y});
         const bool pinned = m_model->isPinnedRow(m_proxy ? m_proxy->toSourceRow(row) : row);
-        if (pinned || id == m_runningId || id == m_bandId || (selection && selection->isRowSelected(row))) m_glideMarkedY.append(y);
+        if (pinned || id == m_runningId || (selection && selection->isRowSelected(row))) m_glideMarkedY.append(y);
     }
     m_glideOldIds = m_model->profileIds();
     m_glideOldFirst = m_proxy ? m_proxy->toSourceRow(first) : first;
@@ -1177,7 +688,6 @@ void ProfilesTableMotion::beforeReorder() {
 
 void ProfilesTableMotion::afterReorder() {
     m_inReorder = false;
-    m_bandRowValid = false;
     if (m_glideState != GlideState::Armed) return;
     const quint64 serial = ++m_glideSerial;
     // Next turn: the reset is followed by the selection restore and its scroll.

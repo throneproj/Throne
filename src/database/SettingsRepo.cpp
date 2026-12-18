@@ -99,7 +99,7 @@ namespace Configs {
         // Retired keys nothing writes back; the DNS ones would otherwise keep overriding the migrated flags on every load.
         db.exec("DELETE FROM settings WHERE key IN ('direct_dns_strategy', 'remote_dns_strategy', 'log_auto_scroll', 'simple_mode', "
                 "'enable_tor', 'enable_warp', 'disable_traffic_stats', 'log_enable_include', 'log_include_keyword', "
-                "'log_include_regex', 'log_enable_exclude', 'log_exclude_keyword')");
+                "'log_include_regex', 'log_enable_exclude', 'log_exclude_keyword', 'profile_table_style')");
     }
 
     std::vector<std::pair<QString, std::string>> SettingsRepo::serializeAll() const {

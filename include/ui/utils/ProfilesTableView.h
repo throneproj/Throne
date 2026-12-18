@@ -22,12 +22,11 @@ public:
 
     ProfilesTableMotion *motion() const { return m_motion; }
 
-    // Rereads the table style and the Animations setting.
+    // Rereads the Animations setting.
     void applyLook();
 
 protected:
     bool event(QEvent *event) override;
-    void updateGeometries() override;
     void paintEvent(QPaintEvent *event) override;
     void startDrag(Qt::DropActions supportedActions) override;
     void dragEnterEvent(QDragEnterEvent *event) override;

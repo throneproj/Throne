@@ -26,7 +26,6 @@
 #include <QRegularExpression>
 #include <QDialogButtonBox>
 #include <QApplication>
-#include <QButtonGroup>
 #include <QPainter>
 #include <QRadioButton>
 #include <QStyledItemDelegate>
@@ -547,7 +546,7 @@ void DialogManageRoutes::show_warp_advanced_editor() {
     layout->addWidget(buttons);
     ADD_ASTERISK(w)
 
-    const auto warpOn = [this] { return ui->exit_warp->isChecked(); };
+    const auto warpOn = [this] { return ui->enable_warp->isChecked(); };
     const auto warpKey = Validation::Rules::Base64Key(32, false, true, Validation::Empty::Allowed);
     auto popupForm = new Validation::Form(w);
     popupForm->attachStatus(buttons);
@@ -723,14 +722,9 @@ DialogManageRoutes::DialogManageRoutes(QWidget *parent) : QDialog(parent), ui(ne
         on_import_route_clicked();
     });
 
-    exitButtons = new QButtonGroup(this);
-    exitButtons->addButton(ui->exit_server, static_cast<int>(Configs::ExitThrough::Server));
-    exitButtons->addButton(ui->exit_warp, static_cast<int>(Configs::ExitThrough::Warp));
-    if (auto *current = exitButtons->button(static_cast<int>(Configs::ExitOf(snapshot_.exit_through)))) current->setChecked(true);
-    // Lines each hint up with its radio button's text.
-    const int hintIndent = style()->pixelMetric(QStyle::PM_ExclusiveIndicatorWidth, nullptr, ui->exit_server)
-                         + style()->pixelMetric(QStyle::PM_RadioButtonLabelSpacing, nullptr, ui->exit_server);
-    for (auto *hint : {ui->exit_server_hint, ui->exit_warp_hint}) hint->setIndent(hintIndent);
+    ui->enable_warp->setChecked(Configs::ExitOf(snapshot_.exit_through) == Configs::ExitThrough::Warp);
+    ui->enable_warp_hint->setIndent(style()->pixelMetric(QStyle::PM_IndicatorWidth, nullptr, ui->enable_warp)
+                                    + style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing, nullptr, ui->enable_warp));
     ui->warp_mode->setCurrentIndex(snapshot_.warp_mode == "masque" ? 1 : snapshot_.warp_mode == "amnezia" ? 2 : 0);
     S_LOAD_STRING(warp_ep)
     ui->warp_ifc_addrs->setText(snapshot_.warp_ifc_addrs.join(","));
@@ -778,7 +772,7 @@ DialogManageRoutes::DialogManageRoutes(QWidget *parent) : QDialog(parent), ui(ne
         return QString();
     }, nullptr, Validation::Severity::Error, tr("DNS Object"));
 
-    const auto warpOn = [this] { return ui->exit_warp->isChecked(); };
+    const auto warpOn = [this] { return ui->enable_warp->isChecked(); };
     const auto addresses = Validation::Rules::List(Validation::Split::Comma, Validation::Rules::Cidr(Validation::Family::Any, true));
     form->bind(ui->warp_ep, manageRoutesWarpField(Validation::Rules::HostPort(false))).when(warpOn);
     form->bind(ui->warp_ifc_addrs, manageRoutesWarpField(addresses)).when(warpOn);
@@ -801,10 +795,10 @@ DialogManageRoutes::DialogManageRoutes(QWidget *parent) : QDialog(parent), ui(ne
     const auto revalidateWarp = [this, warpFields] {
         for (auto *field : warpFields) form->revalidate(field);
     };
-    connect(ui->exit_warp, &QAbstractButton::toggled, form, revalidateWarp);
+    connect(ui->enable_warp, &QAbstractButton::toggled, form, revalidateWarp);
     connect(ui->warp_mode, &QComboBox::currentIndexChanged, form, revalidateWarp);
-    form->addRule({ui->exit_warp, ui->warp_mode}, [this] {
-        if (!ui->exit_warp->isChecked() || ui->warp_mode->currentIndex() != 2 || !warpAmneziaPackets.isEmpty()) return QString();
+    form->addRule({ui->enable_warp, ui->warp_mode}, [this] {
+        if (!ui->enable_warp->isChecked() || ui->warp_mode->currentIndex() != 2 || !warpAmneziaPackets.isEmpty()) return QString();
         if (warpAmneziaPending) return tr("Generating the AmneziaWG QUIC signature...");
         return warpAmneziaError.isEmpty() ? tr("AmneziaWG has no QUIC signature yet: click Generate WARP config.") : warpAmneziaError;
     }, nullptr, Validation::Severity::Error, ui->warp_mode_l->text());
@@ -951,8 +945,7 @@ void DialogManageRoutes::accept() {
     }
     proposed.dns_predefined_rules = predefinedRules;
 
-    if (const int chosenExit = exitButtons->checkedId(); chosenExit >= 0)
-        proposed.exit_through = Configs::ExitValue(static_cast<Configs::ExitThrough>(chosenExit));
+    proposed.exit_through = Configs::ExitValue(ui->enable_warp->isChecked() ? Configs::ExitThrough::Warp : Configs::ExitThrough::Server);
     proposed.warp_ep = ui->warp_ep->text().trimmed();
     proposed.warp_ifc_addrs = manageRoutesWithPrefix(SplitAndTrim(ui->warp_ifc_addrs->text(), ",", false));
     proposed.warp_private_key = warp_advanced.private_key.trimmed();

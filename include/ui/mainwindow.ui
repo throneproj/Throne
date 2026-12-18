@@ -1339,7 +1339,7 @@ QToolButton::menu-indicator {
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Block ads</string>
+    <string>Enable ad blocker</string>
    </property>
   </action>
   <action name="actionWarp">
@@ -1347,7 +1347,7 @@ QToolButton::menu-indicator {
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Toggle WARP</string>
+    <string>Enable WARP</string>
    </property>
   </action>
   <action name="actionRule_Tester">
@@ -1363,22 +1363,6 @@ QToolButton::menu-indicator {
   <action name="menu_add_subscription">
    <property name="text">
     <string>Add subscription</string>
-   </property>
-  </action>
-  <action name="menu_exit_server">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Selected profile</string>
-   </property>
-  </action>
-  <action name="menu_exit_warp">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string notr="true">Cloudflare WARP</string>
    </property>
   </action>
   <action name="menu_edit_route">

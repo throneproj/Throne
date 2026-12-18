@@ -802,22 +802,6 @@ Outbound: %4</translation>
         <translation>Отображать безопасность профилей</translation>
     </message>
     <message>
-        <source>Table style</source>
-        <translation>Стиль таблицы</translation>
-    </message>
-    <message>
-        <source>Refined marks the running row with a band and aligns numbers right.</source>
-        <translation>«Улучшенный» выделяет работающую строку полосой и выравнивает числа по правому краю.</translation>
-    </message>
-    <message>
-        <source>Classic</source>
-        <translation>Классический</translation>
-    </message>
-    <message>
-        <source>Refined</source>
-        <translation>Улучшенный</translation>
-    </message>
-    <message>
         <source>Show the connection status icon in the dock or taskbar.</source>
         <translation>Показывать иконку статуса подключения в доке или на панели задач.</translation>
     </message>
@@ -4070,16 +4054,12 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Стратегия доменов</translation>
     </message>
     <message>
-        <source>Exit</source>
-        <translation>Выход</translation>
+        <source>Config</source>
+        <translation>Конфигурация</translation>
     </message>
     <message>
         <source>Enable</source>
         <translation>Включить</translation>
-    </message>
-    <message>
-        <source>Exit through</source>
-        <translation>Выход через</translation>
     </message>
     <message>
         <source>Interval (minute, invalid if less than 30)</source>
@@ -4102,16 +4082,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Автообновление профилей маршрутизации</translation>
     </message>
     <message>
-        <source>Selected profile</source>
-        <translation>Выбранный профиль</translation>
-    </message>
-    <message>
         <source>Servers</source>
         <translation>Серверы</translation>
-    </message>
-    <message>
-        <source>Traffic leaves through the profile you started.</source>
-        <translation>Трафик выходит через запущенный профиль.</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -4130,8 +4102,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         </translation>
     </message>
     <message>
-        <source>Exit Through</source>
-        <translation>Выход через</translation>
+        <source>Enable WARP</source>
+        <translation>Включить WARP</translation>
     </message>
     <message>
         <source>Import Routing Profile</source>
@@ -9202,12 +9174,12 @@ Close without saving?</source>
         <translation>Обновить все подписки?</translation>
     </message>
     <message>
-        <source>Block ads</source>
-        <translation>Блокировать рекламу</translation>
+        <source>Enable ad blocker</source>
+        <translation>Включить блокировщик рекламы</translation>
     </message>
     <message>
-        <source>Toggle WARP</source>
-        <translation>Переключить WARP</translation>
+        <source>Enable WARP</source>
+        <translation>Включить WARP</translation>
     </message>
     <message>
         <source>Add this subscription?
@@ -10300,8 +10272,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Один из удаляемых профилей открыт в редакторе. Сначала закройте его.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
-        <translation>У WARP еще нет конфигурации: нажмите «Сгенерировать конфигурацию WARP» в разделе «Настройки сети &gt; Выход».</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; WARP.</source>
+        <translation>У WARP еще нет конфигурации: нажмите «Сгенерировать конфигурацию WARP» в разделе «Настройки сети &gt; WARP».</translation>
     </message>
     <message>
         <source>Another test is still running. Wait for it to finish, or stop it first.</source>
@@ -10466,10 +10438,6 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
     <message>
         <source>Move to group</source>
         <translation>Переместить в группу</translation>
-    </message>
-    <message>
-        <source>Selected profile</source>
-        <translation>Выбранный профиль</translation>
     </message>
     <message>
         <source>Edit current profile</source>
@@ -13068,8 +13036,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Продолжить редактирование</translation>
     </message>
     <message>
-        <source>Final Exit</source>
-        <translation>Конечный выход</translation>
+        <source>Default outbound</source>
+        <translation>Outbound по умолчанию</translation>
     </message>
     <message>
         <source>Remote profile</source>

@@ -1558,22 +1558,6 @@ Included: %2</source>
         <source>Animations</source>
         <translation>پویانمایی‌ها</translation>
     </message>
-    <message>
-        <source>Table style</source>
-        <translation>سبک جدول</translation>
-    </message>
-    <message>
-        <source>Refined marks the running row with a band and aligns numbers right.</source>
-        <translation>«پیراسته» ردیف در حال اجرا را با یک نوار مشخص می‌کند و اعداد را در انتهای خانه‌ها تراز می‌کند.</translation>
-    </message>
-    <message>
-        <source>Classic</source>
-        <translation>کلاسیک</translation>
-    </message>
-    <message>
-        <source>Refined</source>
-        <translation>پیراسته</translation>
-    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -2587,12 +2571,8 @@ Included: %2</source>
         <translation>استراتژی دامنه</translation>
     </message>
     <message>
-        <source>Exit</source>
-        <translation>خروجی</translation>
-    </message>
-    <message>
-        <source>Exit through</source>
-        <translation>خروج از طریق</translation>
+        <source>Config</source>
+        <translation>پیکربندی</translation>
     </message>
     <message>
         <source>Interval (minute, invalid if less than 30)</source>
@@ -2615,16 +2595,8 @@ Included: %2</source>
         <translation>به‌روزرسانی خودکار نمایه‌های مسیریابی</translation>
     </message>
     <message>
-        <source>Selected profile</source>
-        <translation>نمایهٔ انتخاب‌شده</translation>
-    </message>
-    <message>
         <source>Servers</source>
         <translation>سرورها</translation>
-    </message>
-    <message>
-        <source>Traffic leaves through the profile you started.</source>
-        <translation>ترافیک از نمایه‌ای که اجرا کرده‌اید خارج می‌شود.</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -2669,8 +2641,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>فعال کردن مسیریابی DNS</translation>
     </message>
     <message>
-        <source>Exit Through</source>
-        <translation>خروج از طریق</translation>
+        <source>Enable WARP</source>
+        <translation>فعال‌سازی WARP</translation>
     </message>
     <message>
         <source>%1 in Advanced</source>
@@ -4715,8 +4687,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>یکی از نمایه‌هایی که حذف می‌شوند در ویرایشگر باز است. ابتدا آن را ببندید.</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
-        <translation>WARP هنوز پیکربندی ندارد: در «تنظیمات شبکه &gt; خروجی» روی «Generate WARP config» کلیک کنید.</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; WARP.</source>
+        <translation>WARP هنوز پیکربندی ندارد: در «تنظیمات شبکه &gt; WARP» روی «Generate WARP config» کلیک کنید.</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -4957,12 +4929,8 @@ Error: %1</source>
         <translation>افزودن اشتراک</translation>
     </message>
     <message>
-        <source>Selected profile</source>
-        <translation>نمایهٔ انتخاب‌شده</translation>
-    </message>
-    <message>
-        <source>Block ads</source>
-        <translation>مسدودسازی تبلیغات</translation>
+        <source>Enable ad blocker</source>
+        <translation>فعال‌سازی مسدودکنندهٔ تبلیغات</translation>
     </message>
     <message>
         <source>Edit current profile</source>
@@ -5021,8 +4989,8 @@ Error: %1</source>
         <translation>راه‌اندازی مجدد</translation>
     </message>
     <message>
-        <source>Toggle WARP</source>
-        <translation>روشن/خاموش کردن WARP</translation>
+        <source>Enable WARP</source>
+        <translation>فعال‌سازی WARP</translation>
     </message>
     <message>
         <source>A selected profile is open in an editor. Close it first.</source>
@@ -5594,8 +5562,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>ادامهٔ ویرایش</translation>
     </message>
     <message>
-        <source>Final Exit</source>
-        <translation>خروجی نهایی</translation>
+        <source>Default outbound</source>
+        <translation>خروجی پیش‌فرض</translation>
     </message>
     <message>
         <source>Remote profile</source>

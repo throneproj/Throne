@@ -67,10 +67,6 @@ namespace MotionPrefs {
         return Configs::dataManager->settingsRepo->ui_animations && !systemReducesMotion();
     }
 
-    bool refinedTable() {
-        return Configs::dataManager->settingsRepo->profile_table_style == 1;
-    }
-
     bool systemReducesMotion() {
 #ifdef Q_OS_WIN
         return !Windows_ClientAreaAnimation();

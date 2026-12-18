@@ -35,7 +35,7 @@ namespace {
         if (refusal.code == QLatin1String("exiting")) return {};
         return refusal.code == QLatin1String("editing")
                    ? MainWindow::tr("Network Settings is open; close it and try again.")
-                   : MainWindow::tr("WARP has no config yet: click Generate WARP config in Network Settings > Exit.");
+                   : MainWindow::tr("WARP has no config yet: click Generate WARP config in Network Settings > WARP.");
     }
 
     // Cut by characters, not pixels, since the shell may draw the tray menu; '&' doubled so it shows as itself.
@@ -167,50 +167,6 @@ void MainWindow::setupRoutingMenu() {
         if (result.restartNeeded) connection()->applyPendingRestart();
     });
 
-    const QList<std::pair<QAction *, Configs::ExitThrough>> exitActions{
-        {ui->menu_exit_server, Configs::ExitThrough::Server},
-        {ui->menu_exit_warp, Configs::ExitThrough::Warp},
-    };
-    const auto syncExitChecks = [exitActions] {
-        const auto exit = Configs::ExitOf(Configs::dataManager->settingsRepo->exit_through);
-        for (const auto &[action, value] : exitActions) action->setChecked(value == exit);
-    };
-    const auto setExit = [this](Configs::ExitThrough exit) {
-        Engine::SettingsService::ApplyResult result;
-        Engine::SettingsService::Update([exit](Configs::SettingsValues &values) { values.exit_through = Configs::ExitValue(exit); },
-                                        {.interactive = true}, &result);
-        if (!result.changed.isEmpty()) connection()->applyPendingRestart();
-    };
-    const auto chooseExit = [this, syncExitChecks, setExit](QAction *clicked, Configs::ExitThrough wanted) {
-        // The exclusive group has already checked the clicked item.
-        syncExitChecks();
-        if (Configs::ExitOf(Configs::dataManager->settingsRepo->exit_through) == wanted) return;
-        if (Engine::IsBeingEdited(Engine::EditTarget::Routes)) {
-            MessageBoxWarning(clicked->text(), tr("Network Settings is open; close it and try again."));
-            return;
-        }
-        if (wanted == Configs::ExitThrough::Warp) {
-            Engine::WarpService::ChangeResult warpResult;
-            if (const auto refused = Engine::WarpService::Apply({.enabled = true}, {}, &warpResult)) {
-                if (const QString reason = warpRefusalText(*refused); !reason.isEmpty()) MessageBoxWarning(clicked->text(), reason);
-                return;
-            }
-            if (warpResult.restartNeeded) connection()->applyPendingRestart();
-        } else {
-            setExit(wanted);
-        }
-        syncExitChecks();
-    };
-    auto *exitMenu = new QMenu(QCoreApplication::translate("DialogManageRoutes", "Exit through"), menu);
-    auto *exitGroup = new QActionGroup(exitMenu);
-    for (const auto &entry : exitActions) {
-        QAction *item = entry.first;
-        const auto exit = entry.second;
-        exitGroup->addAction(item);
-        exitMenu->addAction(item);
-        connect(item, &QAction::triggered, this, [chooseExit, item, exit] { chooseExit(item, exit); });
-    }
-
     auto *downloadMenu = new QMenu(tr("Download routing profile"), menu);
     const QList<QPair<QString, QString>> routeCountries{{"China", tr("China")}, {"Iran", tr("Iran")}, {"Russia", tr("Russia")}};
     for (const auto &entry : routeCountries) {
@@ -258,7 +214,7 @@ void MainWindow::setupRoutingMenu() {
     menu->addAction(ui->menu_routing_settings);
     menu->addAction(ui->menu_edit_route);
     menu->addMenu(downloadMenu);
-    menu->addMenu(exitMenu);
+    menu->addAction(ui->actionWarp);
     menu->addAction(ui->actionAdblock);
     menu->addSeparator();
     menu->addAction(routesHeading);
@@ -272,9 +228,9 @@ void MainWindow::setupRoutingMenu() {
         const int current = Configs::dataManager->settingsRepo->current_route_id;
         for (auto *action : routeGroup->actions()) action->setChecked(action->data().toInt() == current);
     };
-    connect(menu, &QMenu::aboutToShow, this, [this, menu, routesHeading, moreRoutesMenu, moreRoutesAction, routeGroup, syncExitChecks, syncRouteChecks] {
+    connect(menu, &QMenu::aboutToShow, this, [this, menu, routesHeading, moreRoutesMenu, moreRoutesAction, routeGroup, syncRouteChecks] {
         ui->actionAdblock->setChecked(Configs::dataManager->settingsRepo->adblock_enable);
-        syncExitChecks();
+        ui->actionWarp->setChecked(Configs::ExitOf(Configs::dataManager->settingsRepo->exit_through) == Configs::ExitThrough::Warp);
         refresh_action_states();
 
         // Kept across shows unless the profiles' ids or names changed: the command palette holds on to these actions.

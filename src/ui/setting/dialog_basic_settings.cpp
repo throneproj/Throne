@@ -312,7 +312,6 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     S_LOAD_BOOL(start_minimal)
     ui->skip_delete_confirm->setChecked(snapshot_.skip_delete_confirmation);
     S_LOAD_BOOL(show_config_security)
-    ui->profile_table_style->setCurrentIndex(std::clamp(snapshot_.profile_table_style, 0, ui->profile_table_style->count() - 1));
     ui->language->setCurrentIndex(snapshot_.language);
     CACHE.theme = snapshot_.theme;
     CACHE.font = snapshot_.font;
@@ -655,7 +654,6 @@ void DialogBasicSettings::accept() {
     S_SAVE_BOOL(start_minimal)
     proposed.skip_delete_confirmation = ui->skip_delete_confirm->isChecked();
     S_SAVE_BOOL(show_config_security)
-    proposed.profile_table_style = ui->profile_table_style->currentIndex();
     proposed.theme = CACHE.theme;
     proposed.font = CACHE.font;
     proposed.font_size = CACHE.font_size;

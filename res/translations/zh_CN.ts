@@ -652,22 +652,6 @@ Outbound: %4</source>
         <translation>显示配置档安全性</translation>
     </message>
     <message>
-        <source>Table style</source>
-        <translation>表格样式</translation>
-    </message>
-    <message>
-        <source>Refined marks the running row with a band and aligns numbers right.</source>
-        <translation>精致样式用色带标记正在运行的行，并将数字右对齐。</translation>
-    </message>
-    <message>
-        <source>Classic</source>
-        <translation>经典</translation>
-    </message>
-    <message>
-        <source>Refined</source>
-        <translation>精致</translation>
-    </message>
-    <message>
         <source>Hide main window at startup</source>
         <translation>启动时隐藏主窗口</translation>
     </message>
@@ -3988,16 +3972,12 @@ Included: %2</source>
         <translation>域名策略</translation>
     </message>
     <message>
-        <source>Exit</source>
-        <translation>出口</translation>
+        <source>Config</source>
+        <translation>配置</translation>
     </message>
     <message>
         <source>Enable</source>
         <translation>启用</translation>
-    </message>
-    <message>
-        <source>Exit through</source>
-        <translation>出口通过</translation>
     </message>
     <message>
         <source>Interval (minute, invalid if less than 30)</source>
@@ -4020,16 +4000,8 @@ Included: %2</source>
         <translation>路由配置档自动更新</translation>
     </message>
     <message>
-        <source>Selected profile</source>
-        <translation>选定的配置档</translation>
-    </message>
-    <message>
         <source>Servers</source>
         <translation>服务器</translation>
-    </message>
-    <message>
-        <source>Traffic leaves through the profile you started.</source>
-        <translation>流量通过你启动的配置档离开。</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -4062,8 +4034,8 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
 一个仅配置了一个地址族的域名，对于其它的地址族会回答 NXDOMAIN (Non-Existent Domain 不存在域名)，因此无法绕过该覆盖设置。</translation>
     </message>
     <message>
-        <source>Exit Through</source>
-        <translation>出口通过</translation>
+        <source>Enable WARP</source>
+        <translation>启用 WARP</translation>
     </message>
     <message>
         <source>Import Routing Profile</source>
@@ -9774,12 +9746,12 @@ Close without saving?</source>
         <translation>更新所有订阅吗？</translation>
     </message>
     <message>
-        <source>Block ads</source>
-        <translation>拦截广告</translation>
+        <source>Enable ad blocker</source>
+        <translation>启用广告拦截</translation>
     </message>
     <message>
-        <source>Toggle WARP</source>
-        <translation>切换 WARP</translation>
+        <source>Enable WARP</source>
+        <translation>启用 WARP</translation>
     </message>
     <message>
         <source> Test result(s) copied to clipboard!</source>
@@ -10152,8 +10124,8 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>要删除的其中一个配置档正在编辑器中打开。先关闭它。</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; Exit.</source>
-        <translation>WARP 尚未配置：点击“网络设置 &gt; 出口”中的【生成 WARP 配置】。</translation>
+        <source>WARP has no config yet: click Generate WARP config in Network Settings &gt; WARP.</source>
+        <translation>WARP 尚未配置：点击“网络设置 &gt; WARP”中的【生成 WARP 配置】。</translation>
     </message>
     <message>
         <source>Add this routing profile?
@@ -10380,10 +10352,6 @@ Error: %1</source>
     <message>
         <source>Move to group</source>
         <translation>移到分组</translation>
-    </message>
-    <message>
-        <source>Selected profile</source>
-        <translation>选定的配置档</translation>
     </message>
     <message>
         <source>Edit current profile</source>
@@ -13006,8 +12974,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>继续编辑</translation>
     </message>
     <message>
-        <source>Final Exit</source>
-        <translation>最终出口</translation>
+        <source>Default outbound</source>
+        <translation>默认出站</translation>
     </message>
     <message>
         <source>Remote profile</source>

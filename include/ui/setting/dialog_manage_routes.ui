@@ -571,81 +571,45 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="tab_egress">
+     <widget class="QWidget" name="tab_warp">
       <attribute name="title">
-       <string>Exit</string>
+       <string notr="true">WARP</string>
       </attribute>
-      <layout class="QVBoxLayout" name="egress_page_layout">
+      <layout class="QVBoxLayout" name="warp_page_layout">
        <item>
-        <widget class="QGroupBox" name="egress_box">
-         <property name="title">
-          <string>Exit Through</string>
+        <layout class="QVBoxLayout" name="enable_warp_option">
+         <property name="spacing">
+          <number>2</number>
          </property>
-         <layout class="QGridLayout" name="egress_box_layout">
-          <item row="0" column="0">
-           <layout class="QVBoxLayout" name="exit_server_option">
-            <property name="spacing">
-             <number>2</number>
-            </property>
-            <item>
-             <widget class="QRadioButton" name="exit_server">
-              <property name="text">
-               <string>Selected profile</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLabel" name="exit_server_hint">
-              <property name="text">
-               <string>Traffic leaves through the profile you started.</string>
-              </property>
-              <property name="wordWrap">
-               <bool>true</bool>
-              </property>
-              <property name="colorRole" stdset="0">
-               <string notr="true">muted</string>
-              </property>
-             </widget>
-            </item>
-           </layout>
-          </item>
-          <item row="1" column="0">
-           <layout class="QVBoxLayout" name="exit_warp_option">
-            <property name="spacing">
-             <number>2</number>
-            </property>
-            <item>
-             <widget class="QRadioButton" name="exit_warp">
-              <property name="toolTip">
-               <string>Send traffic out through WARP, for services that block other VPNs.</string>
-              </property>
-              <property name="text">
-               <string notr="true">Cloudflare WARP</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QLabel" name="exit_warp_hint">
-              <property name="text">
-               <string>WARP runs over the selected profile.</string>
-              </property>
-              <property name="wordWrap">
-               <bool>true</bool>
-              </property>
-              <property name="colorRole" stdset="0">
-               <string notr="true">muted</string>
-              </property>
-             </widget>
-            </item>
-           </layout>
-          </item>
-         </layout>
-        </widget>
+         <item>
+          <widget class="QCheckBox" name="enable_warp">
+           <property name="toolTip">
+            <string>Send traffic out through WARP, for services that block other VPNs.</string>
+           </property>
+           <property name="text">
+            <string>Enable WARP</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="enable_warp_hint">
+           <property name="text">
+            <string>WARP runs over the selected profile.</string>
+           </property>
+           <property name="wordWrap">
+            <bool>true</bool>
+           </property>
+           <property name="colorRole" stdset="0">
+            <string notr="true">muted</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
        <item>
         <widget class="QGroupBox" name="warp_box">
          <property name="title">
-          <string notr="true">WARP</string>
+          <string>Config</string>
          </property>
          <layout class="QGridLayout" name="warp_box_layout">
           <item row="0" column="0">

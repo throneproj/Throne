@@ -48,7 +48,7 @@
      <item>
       <widget class="QLabel" name="defaultLabel">
        <property name="text">
-        <string>Final Exit</string>
+        <string>Default outbound</string>
        </property>
        <property name="buddy">
         <cstring>defaultCombo</cstring>
