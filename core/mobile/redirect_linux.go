@@ -7,6 +7,7 @@ package mobile
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"net/netip"
@@ -273,7 +274,15 @@ func newJudgeFlowServer(conn net.Conn, handler tun.AutoRedirectHandler) *judgeFl
 }
 
 func (s *judgeFlowServer) Close() error {
-	return s.conn.Close()
+	return closeJudgeConn(s.conn)
+}
+
+// Both read loops close the conn when the other side hangs up first.
+func closeJudgeConn(conn net.Conn) error {
+	if err := conn.Close(); !errors.Is(err, net.ErrClosed) {
+		return err
+	}
+	return nil
 }
 
 func (s *judgeFlowServer) loopRead() {
@@ -353,7 +362,7 @@ func newJudgeFlowClient(conn net.Conn) *judgeFlowClient {
 
 func (c *judgeFlowClient) Close() error {
 	c.failAll(net.ErrClosed)
-	return c.conn.Close()
+	return closeJudgeConn(c.conn)
 }
 
 func (c *judgeFlowClient) failAll(err error) {
