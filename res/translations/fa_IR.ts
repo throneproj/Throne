@@ -1193,6 +1193,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <translation>مخفی کردن پنجرهٔ اصلی هنگام راه‌اندازی</translation>
     </message>
     <message>
+        <source>Start minimized to the tray.</source>
+        <translation>اجرا به حالت کوچک‌شده در سینی سیستم.</translation>
+    </message>
+    <message>
         <source>Clear profiles before updating subscription</source>
         <translation>قبل از به‌روزرسانی اشتراک، نمایه‌ها پاک شوند</translation>
     </message>

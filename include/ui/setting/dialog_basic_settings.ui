@@ -119,6 +119,9 @@
               <verstretch>0</verstretch>
              </sizepolicy>
             </property>
+            <property name="toolTip">
+             <string>Start minimized to the tray.</string>
+            </property>
             <property name="text">
              <string>Hide main window at startup</string>
             </property>

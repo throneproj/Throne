@@ -188,6 +188,8 @@ int main(int argc, char* argv[]) {
 #endif
 
     if (Configs::dataManager->settingsRepo->start_minimal) Configs::dataManager->settingsRepo->flag_tray = true;
+    // Without a tray icon a hidden window has no way back, so autostart's -tray is dropped too.
+    if (Configs::dataManager->settingsRepo->disable_tray) Configs::dataManager->settingsRepo->flag_tray = false;
 
     GuiStartup::LoadTranslator();
 

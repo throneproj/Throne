@@ -310,6 +310,8 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->connection_statistics->setChecked(snapshot_.enable_stats);
     ui->disable_traffic_aggregation->setChecked(snapshot_.disable_traffic_aggregation);
     S_LOAD_BOOL(start_minimal)
+    ui->start_minimal->setDisabled(ui->disable_tray->isChecked());
+    connect(ui->disable_tray, &QCheckBox::toggled, ui->start_minimal, &QWidget::setDisabled);
     ui->skip_delete_confirm->setChecked(snapshot_.skip_delete_confirmation);
     S_LOAD_BOOL(show_config_security)
     ui->language->setCurrentIndex(snapshot_.language);

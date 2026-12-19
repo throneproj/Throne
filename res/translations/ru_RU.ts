@@ -514,6 +514,10 @@ Outbound: %4</translation>
         <translation>Скрывать главное окно при запуске</translation>
     </message>
     <message>
+        <source>Start minimized to the tray.</source>
+        <translation>Запускать свёрнутым в трей.</translation>
+    </message>
+    <message>
         <source>Max log lines</source>
         <translation>Макс. кол-во строк в логах</translation>
     </message>

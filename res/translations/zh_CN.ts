@@ -656,6 +656,10 @@ Outbound: %4</source>
         <translation>启动时隐藏主窗口</translation>
     </message>
     <message>
+        <source>Start minimized to the tray.</source>
+        <translation>启动时最小化到托盘。</translation>
+    </message>
+    <message>
         <source>Exit when the window is closed instead of minimizing to the tray.</source>
         <translation>窗口关闭时退出，而不是最小化到托盘。</translation>
     </message>
