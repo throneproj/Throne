@@ -2,8 +2,10 @@
 
 #include <QCoreApplication>
 #include <QKeyCombination>
+#include <QList>
 #include <QString>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -26,6 +28,10 @@ std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_Create();
 #ifdef Q_OS_LINUX
 std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_CreateKde();
 std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_CreateX11();
+std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_CreateWayland();
+
+// X11 keysyms for the key, best first; XKB numbers keysyms the same way.
+QList<uint32_t> GlobalHotkeyBackend_Keysyms(QKeyCombination key);
 
 // The session decides, not Qt's platform plugin: under XWayland, X11 grabs only fire while an X11 window has focus.
 inline bool GlobalHotkeyBackend_WaylandSession() {

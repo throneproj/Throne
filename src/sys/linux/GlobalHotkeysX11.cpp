@@ -315,6 +315,10 @@ namespace {
     };
 }
 
+QList<uint32_t> GlobalHotkeyBackend_Keysyms(QKeyCombination key) {
+    return hotkeyKeysyms(key);
+}
+
 std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_CreateX11() {
     auto *x11 = qGuiApp ? qGuiApp->nativeInterface<QNativeInterface::QX11Application>() : nullptr;
     if (!x11 || !x11->connection()) return nullptr;

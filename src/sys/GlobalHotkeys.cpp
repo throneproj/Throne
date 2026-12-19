@@ -6,7 +6,13 @@
 
 #ifdef Q_OS_LINUX
 std::unique_ptr<GlobalHotkeyBackend> GlobalHotkeyBackend_Create() {
-    return GlobalHotkeyBackend_WaylandSession() ? GlobalHotkeyBackend_CreateKde() : GlobalHotkeyBackend_CreateX11();
+    if (!GlobalHotkeyBackend_WaylandSession()) return GlobalHotkeyBackend_CreateX11();
+    if (auto kde = GlobalHotkeyBackend_CreateKde()) return kde;
+#ifdef NKR_WAYLAND_HOTKEYS
+    return GlobalHotkeyBackend_CreateWayland();
+#else
+    return nullptr;
+#endif
 }
 #endif
 
