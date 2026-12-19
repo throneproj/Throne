@@ -21,6 +21,24 @@ type PlatformInterface interface {
 	ClearDNSCache()
 	SendNotification(notification *Notification) error
 	CancelNotification(identifier string, typeID int32) error
+	UsePlatformAutoRedirect() bool
+	CreateAutoRedirect(options []byte, handler AutoRedirectHandler) (AutoRedirectSession, error)
+	// Root makes fd transparent and, with a bind address, binds it there (SO_REUSEADDR, ports
+	// below 1024 included); the fd stays the caller's.
+	ControlTransparentSocket(fd int32, bindAddress string, bindPort int32) error
+}
+
+// Every *FileDescriptor call returns a new fd that the caller owns.
+type AutoRedirectHandler interface {
+	JudgeFlowFileDescriptor() (int32, error)
+	RedirectListenerFileDescriptor() (int32, error)
+	RouteAddressSetFileDescriptor() (int32, error)
+	WriteLog(level int32, message string)
+}
+
+type AutoRedirectSession interface {
+	Close() error
+	UpdateRouteAddressSet() error
 }
 
 type ConnectionOwner struct {
