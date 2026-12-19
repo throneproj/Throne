@@ -9694,6 +9694,10 @@ Close without saving?</source>
         <translation>以管理员身份重启</translation>
     </message>
     <message>
+        <source>Start core again</source>
+        <translation>再次启动核心</translation>
+    </message>
+    <message>
         <source>Retry</source>
         <translation>重试</translation>
     </message>
@@ -10266,10 +10270,10 @@ Grant them once with a Windows confirmation; Throne itself keeps running as a st
     <message>
         <source>The core did not get administrator rights, although they were granted. The log shows why.
 
-Restart Throne as administrator to use Tun mode and the kill switch.</source>
+Start the core again, or restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>核心没有获得管理员权限，尽管它们被授予了。日志显示了原因。
 
-以管理员身份重启 Throne 以使用 Tun 模式和急停开关。</translation>
+再次启动核心，或以管理员身份重启 Throne 以使用 Tun 模式和急停开关。</translation>
     </message>
     <message>
         <source>Throne can restart as administrator instead.</source>

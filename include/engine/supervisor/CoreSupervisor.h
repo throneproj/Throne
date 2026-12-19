@@ -106,6 +106,9 @@ namespace Engine {
         static constexpr qint64 kLogWindowMs = 1000;
         static constexpr int kPrivilegeProbeRetries = 2;
         static constexpr int kPrivilegeProbeRetryMs = 10000;
+        // A core started through the Windows grant that comes up unprivileged lost a race at logon more often than the grant broke.
+        static constexpr int kGrantRetries = 2;
+        static constexpr int kGrantRetryDelayMs = 3000;
 
         bool verifyCorePid(QLocalSocket *socket) const;
         void onNewConnection();
@@ -113,6 +116,7 @@ namespace Engine {
         // attempt > 0 is a retry after a probe that got no answer: it only refreshes the cached answer.
         void startPrivilegeProbe(quint64 gen, int attempt = 0);
         void onPrivilegeProbed(quint64 gen, bool ok, bool privileged, int attempt);
+        void retryGrantedCore(quint64 gen);
         void emitCoreStarted();
         void attachProcess(Configs_sys::CoreProcess *process);
 
@@ -149,6 +153,8 @@ namespace Engine {
         int m_failures = 0;
         // Consecutive exits of cores that never connected.
         int m_startFailures = 0;
+        // Restarts of unprivileged cores started through the grant since a core last reported privileged.
+        int m_grantRetries = 0;
         QString m_lastCoreError;
         quint64 m_lastCoreErrorGen = 0;
         // Exits of generations up to this one are handled or superseded by a restart already posted.

@@ -9215,6 +9215,10 @@ Close without saving?</source>
         <translation>إعادة التشغيل بصفة المسؤول</translation>
     </message>
     <message>
+        <source>Start core again</source>
+        <translation>تشغيل النواة مرة أخرى</translation>
+    </message>
+    <message>
         <source>Retry</source>
         <translation>إعادة المحاولة</translation>
     </message>
@@ -9792,10 +9796,10 @@ Grant them once with a Windows confirmation; Throne itself keeps running as a st
     <message>
         <source>The core did not get administrator rights, although they were granted. The log shows why.
 
-Restart Throne as administrator to use Tun mode and the kill switch.</source>
+Start the core again, or restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>لم تحصل النواة على صلاحيات المسؤول، رغم منحها. يوضّح السجل السبب.
 
-أعد تشغيل Throne بصلاحيات المسؤول لاستخدام وضع Tun ومفتاح الإيقاف الطارئ.</translation>
+شغّل النواة مرة أخرى، أو أعد تشغيل Throne بصلاحيات المسؤول لاستخدام وضع Tun ومفتاح الإيقاف الطارئ.</translation>
     </message>
     <message>
         <source>Throne can restart as administrator instead.</source>

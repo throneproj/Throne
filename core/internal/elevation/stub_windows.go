@@ -50,21 +50,29 @@ func RunStub(mode Mode) {
 func startStub(mode Mode, taskPath string) (_ *stub, err error) {
 	s := &stub{mode: mode}
 	var requestRead, replyWrite windows.Handle
+	taskStarted := false
 	defer func() {
 		if err == nil {
 			return
 		}
-		// The child joins the job before it answers, so closing the job also kills one that answered too late.
-		for _, h := range []windows.Handle{s.job, s.gui, requestRead, replyWrite} {
-			if h != 0 {
-				windows.CloseHandle(h)
-			}
+		// Closed first, so that a child that starts late fails at its first answer.
+		if s.reply != nil {
+			s.reply.Close()
 		}
 		if s.request != nil {
 			s.request.Close()
 		}
-		if s.reply != nil {
-			s.reply.Close()
+		handles := []windows.Handle{s.gui, s.job, requestRead, replyWrite}
+		if taskStarted {
+			// A child that is slow at logon still duplicates the job and pipe handle values it was given. If closed, they
+			// could be reused by the unelevated core and stolen. They stay open, and a child that already joined is killed.
+			_ = windows.TerminateJobObject(s.job, 1)
+			handles = handles[:1]
+		}
+		for _, h := range handles {
+			if h != 0 {
+				windows.CloseHandle(h)
+			}
 		}
 	}()
 
@@ -96,6 +104,7 @@ func startStub(mode Mode, taskPath string) (_ *stub, err error) {
 	if err = runTask(taskPath, arg0, session); err != nil {
 		return nil, err
 	}
+	taskStarted = true
 
 	s.replies = readLines(s.reply)
 	// Written off this goroutine: a child that never starts never drains the pipe, and the reply timeout must still fire.

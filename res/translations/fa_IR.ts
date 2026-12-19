@@ -4643,10 +4643,10 @@ Grant them once with a Windows confirmation; Throne itself keeps running as a st
     <message>
         <source>The core did not get administrator rights, although they were granted. The log shows why.
 
-Restart Throne as administrator to use Tun mode and the kill switch.</source>
+Start the core again, or restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>هسته با وجود اعطای دسترسی، با دسترسی مدیر اجرا نشد. علت در گزارش آمده است.
 
-برای استفاده از حالت Tun و کیل سوییچ، Throne را با دسترسی مدیر دوباره اجرا کنید.</translation>
+هسته را دوباره اجرا کنید، یا برای استفاده از حالت Tun و کیل سوییچ، Throne را با دسترسی مدیر دوباره اجرا کنید.</translation>
     </message>
     <message>
         <source>Throne can restart as administrator instead.</source>
@@ -4655,6 +4655,10 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
     <message>
         <source>Restart as administrator</source>
         <translation>اجرای دوباره با دسترسی مدیر</translation>
+    </message>
+    <message>
+        <source>Start core again</source>
+        <translation>اجرای دوباره هسته</translation>
     </message>
     <message>
         <source>Grant privileges</source>

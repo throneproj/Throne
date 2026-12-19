@@ -9830,6 +9830,10 @@ Error: %1</source>
         <translation>Перезапустить от имени администратора</translation>
     </message>
     <message>
+        <source>Start core again</source>
+        <translation>Запустить ядро снова</translation>
+    </message>
+    <message>
         <source>Retry</source>
         <translation>Повторить</translation>
     </message>
@@ -10396,10 +10400,10 @@ Grant them once with a Windows confirmation; Throne itself keeps running as a st
     <message>
         <source>The core did not get administrator rights, although they were granted. The log shows why.
 
-Restart Throne as administrator to use Tun mode and the kill switch.</source>
+Start the core again, or restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Ядро не получило права администратора, хотя они были предоставлены. Причина указана в журнале.
 
-Перезапустите Throne от имени администратора, чтобы использовать режим Tun и kill switch.</translation>
+Запустите ядро снова или перезапустите Throne от имени администратора, чтобы использовать режим Tun и kill switch.</translation>
     </message>
     <message>
         <source>Throne can restart as administrator instead.</source>

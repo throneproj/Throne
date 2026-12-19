@@ -130,28 +130,37 @@ void MainWindow::killSwitchProblem() {
     box->setProperty("identity", identity);
     // The guard still blocks and the core cannot join its group: neither a retry nor more privileges changes that.
     QPushButton *fix = nullptr;
+    QPushButton *again = nullptr;
 #ifdef Q_OS_WIN
+    const bool grantIneffective = Sys::CoreElevation::GrantIneffective();
     // Only an administrator's own account can grant the core, and a grant that did not take effect is not fixed by another.
-    const bool restartElevated = !Sys::CoreElevation::CanGrant() || Sys::CoreElevation::GrantIneffective();
+    const bool restartElevated = !Sys::CoreElevation::CanGrant() || grantIneffective;
 #else
+    const bool grantIneffective = false;
     const bool restartElevated = false;
 #endif
     if (!identity) {
+        if (privilege && grantIneffective) again = box->addButton(tr("Start core again"), QMessageBox::AcceptRole);
         fix = box->addButton(!privilege ? tr("Retry") : restartElevated ? tr("Restart as administrator") : tr("Grant privileges"),
                              QMessageBox::AcceptRole);
     }
     auto *disable = box->addButton(tr("Disable kill switch"), QMessageBox::DestructiveRole);
     auto *cancel = box->addButton(QMessageBox::Cancel);
-    box->setDefaultButton(fix != nullptr ? fix : cancel);
+    box->setDefaultButton(again != nullptr ? again : fix != nullptr ? fix : cancel);
     box->setEscapeButton(cancel);
     m_killSwitchDialog = box;
 
     // Custom-button result codes changed in Qt 6.5, so only the clicked button pointer is trusted.
-    connect(box, &QMessageBox::finished, this, [this, box, fix, disable, privilege, restartElevated] {
+    connect(box, &QMessageBox::finished, this, [this, box, fix, again, disable, privilege, restartElevated] {
         const auto *clicked = box->clickedButton();
         if (m_killSwitchDialog == box) m_killSwitchDialog = nullptr;
         if (clicked == disable) {
             connection()->disableKillSwitch();
+            return;
+        }
+        if (again != nullptr && clicked == again) {
+            // onCoreStarted applies the kill switch again once the restarted core is up.
+            StopVPNProcess();
             return;
         }
         if (fix == nullptr || clicked != fix) return;
@@ -275,9 +284,20 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
 #endif
 #ifdef Q_OS_WIN
     if (Sys::CoreElevation::GrantIneffective()) {
-        if (policyOfferElevatedRestart(GetMessageBoxParent(),
-                                       tr("The core did not get administrator rights, although they were granted. The log shows why.\n\n"
-                                          "Restart Throne as administrator to use Tun mode and the kill switch."))) {
+        QMessageBox box(QMessageBox::Warning, software_name,
+                        tr("The core did not get administrator rights, although they were granted. The log shows why.\n\n"
+                           "Start the core again, or restart Throne as administrator to use Tun mode and the kill switch."),
+                        QMessageBox::NoButton, GetMessageBoxParent());
+        auto *again = box.addButton(tr("Start core again"), QMessageBox::AcceptRole);
+        auto *restart = box.addButton(tr("Restart as administrator"), QMessageBox::AcceptRole);
+        auto *cancel = box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(again);
+        box.setEscapeButton(cancel);
+        box.exec();
+        if (box.clickedButton() == again) {
+            // A start that lost a race at logon usually works the next time; a privileged report clears GrantIneffective().
+            StopVPNProcess();
+        } else if (box.clickedButton() == restart) {
             this->exit_reason = ExitReason::RestartWithTun;
             on_menu_exit_triggered();
         }
