@@ -48,6 +48,7 @@ namespace Engine {
     void StatsService::beginRun(const QList<Configs::TrafficChainGroup> &chainGroups) {
         Stats::trafficLooper->SetChainGroups(chainGroups);
         Stats::trafficLooper->loop_enabled = true;
+        Stats::connection_lister->ForgetClosed();
         Stats::connection_lister->suspend = false;
     }
 

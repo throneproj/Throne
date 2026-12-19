@@ -96,6 +96,9 @@ namespace Stats
         // Tag -> profile name of the running config; empty while stopped.
         void SetOutboundNames(const QHash<QString, QString>& names);
 
+        // A new run starts without the last one's closed rows, even when the loop slept through the stop.
+        void ForgetClosed() { forgetClosed_ = true; }
+
     private:
         // Off-view polls still sample the traffic stats; only the sort and the pushes are skipped.
         void update(bool pushToUi, bool pushToApi);
@@ -141,6 +144,11 @@ namespace Stats
         // The core reports each closed connection once, so the API's closed rows are kept here while the API watches.
         QList<ConnectionMetadata> apiClosed_;
         bool apiSeeded_ = false;
+
+        // The tab's closed rows by id, and the last poll's live ones, whose disappearance stands in for a close the core has yet to report.
+        QHash<QString, ConnectionMetadata> uiClosed_;
+        QHash<QString, ConnectionMetadata> lastActive_;
+        std::atomic<bool> forgetClosed_{false};
 
         QMutex namesMu_;
         QHash<QString, QString> outboundNames_;

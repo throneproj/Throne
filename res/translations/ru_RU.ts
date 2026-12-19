@@ -165,6 +165,18 @@ Outbound: %4</translation>
         <source>Click to sort by speed; right-click to choose total/down/up</source>
         <translation>Нажмите, чтобы отсортировать по скорости; ПКМ — выбор: всего/скачивание/отдача</translation>
     </message>
+    <message>
+        <source>Closed</source>
+        <translation>Закрыто</translation>
+    </message>
+    <message>
+        <source>Recently closed: %1</source>
+        <translation>Недавно закрыто: %1</translation>
+    </message>
+    <message>
+        <source>Closed %1 s ago</source>
+        <translation>Закрыто %1 с назад</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>

@@ -1,7 +1,12 @@
 #include "include/ui/utils/ConnectionsTreeModel.h"
 #include "include/global/Utils.hpp"
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/ProcessIcon.h"
 
+#include <QBrush>
+#include <QDateTime>
+#include <QFont>
+#include <QGuiApplication>
 #include <QHash>
 #include <QHostAddress>
 
@@ -68,6 +73,18 @@ namespace {
     QString matchedPart(const Stats::ConnectionMetadata &meta) {
         if (!meta.ruleItem.isEmpty()) return meta.ruleItem;
         return meta.rule.isEmpty() ? QStringLiteral("final") : meta.rule;
+    }
+
+    // Muted and in italics: the italics stay on a selected row, whose text colour the style may replace.
+    QVariant closedRowStyle(int role) {
+        if (role == Qt::ForegroundRole) {
+            const QColor muted = themeManager()->tokens.muted;
+            return QBrush(muted.isValid() ? muted : QGuiApplication::palette().color(QPalette::Disabled, QPalette::Text));
+        }
+        if (role != Qt::FontRole) return {};
+        QFont font;
+        font.setItalic(true);
+        return font;
     }
 }
 
@@ -154,6 +171,7 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
             case ColTraffic:
                 return ReadableSize(group->totalUpload) + "↑ " + ReadableSize(group->totalDownload) + "↓";
             case ColSpeed:
+                if (group->closed) return tr("Closed");
                 return ReadableSize(group->totalUploadSpeed) + "/s↑ " + ReadableSize(group->totalDownloadSpeed) + "/s↓";
             default:
                 return {};
@@ -161,13 +179,19 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
         case Qt::DecorationRole:
             if (index.column() != ColTarget) return {};
             return ProcessIcon::ForPath(group->processPath);
-        case Qt::ToolTipRole:
+        case Qt::ForegroundRole:
+        case Qt::FontRole:
+            return group->closed ? closedRowStyle(role) : QVariant();
+        case Qt::ToolTipRole: {
             if (index.column() == ColOutbound && group->sameOutbound) return group->commonOutbound;
             if (index.column() != ColTarget) return {};
-            return tr("Process: %1\nActive connections: %2\nTotal traffic: %3↑ %4↓\nTotal speed: %5/s↑ %6/s↓")
-                .arg(displayProcessName(group->processName), QString::number(group->totalConnections),
+            QString tip = tr("Process: %1\nActive connections: %2\nTotal traffic: %3↑ %4↓\nTotal speed: %5/s↑ %6/s↓")
+                .arg(displayProcessName(group->processName), QString::number(group->totalConnections - group->closedConnections),
                      ReadableSize(group->totalUpload), ReadableSize(group->totalDownload),
                      ReadableSize(group->totalUploadSpeed), ReadableSize(group->totalDownloadSpeed));
+            if (group->closedConnections > 0) tip += '\n' + tr("Recently closed: %1").arg(group->closedConnections);
+            return tip;
+        }
         default:
             return {};
         }
@@ -194,23 +218,31 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
         case ColTraffic:
             return ReadableSize(leaf->upload) + "↑ " + ReadableSize(leaf->download) + "↓";
         case ColSpeed:
+            if (leaf->closed) return tr("Closed");
             return ReadableSize(leaf->uploadSpeed) + "/s↑ " + ReadableSize(leaf->downloadSpeed) + "/s↓";
         default:
             return {};
         }
+    case Qt::ForegroundRole:
+    case Qt::FontRole:
+        return leaf->closed ? closedRowStyle(role) : QVariant();
     case Qt::ToolTipRole: {
         if (index.column() == ColOutbound) return matchedRuleToolTip(leaf->meta);
         const QString outbound = outboundToolTip(leaf->meta.outboundName, leaf->meta.outbound);
         if (index.column() != ColTarget) return {};
         const QString process = displayProcessName(leaf->parent->processName);
-        if (leaf->count > 1) {
-            return tr("Destination: %1\nConnections: %2\nProcess: %3\nProtocol: %4\nOutbound: %5\nTotal traffic: %6↑ %7↓\nTotal speed: %8/s↑ %9/s↓")
-                .arg(leaf->destText, QString::number(leaf->count), process, leaf->protocolText, outbound,
-                     ReadableSize(leaf->upload), ReadableSize(leaf->download),
-                     ReadableSize(leaf->uploadSpeed), ReadableSize(leaf->downloadSpeed));
+        QString tip = leaf->count > 1
+            ? tr("Destination: %1\nConnections: %2\nProcess: %3\nProtocol: %4\nOutbound: %5\nTotal traffic: %6↑ %7↓\nTotal speed: %8/s↑ %9/s↓")
+                  .arg(leaf->destText, QString::number(leaf->count), process, leaf->protocolText, outbound,
+                       ReadableSize(leaf->upload), ReadableSize(leaf->download),
+                       ReadableSize(leaf->uploadSpeed), ReadableSize(leaf->downloadSpeed))
+            : tr("Destination: %1\nProcess: %2\nProtocol: %3\nOutbound: %4")
+                  .arg(leaf->destText, process, leaf->protocolText, outbound);
+        if (leaf->closed) {
+            const long long seconds = std::max(0LL, (QDateTime::currentMSecsSinceEpoch() - leaf->closedAtMs) / 1000);
+            tip += '\n' + tr("Closed %1 s ago").arg(seconds);
         }
-        return tr("Destination: %1\nProcess: %2\nProtocol: %3\nOutbound: %4")
-            .arg(leaf->destText, process, leaf->protocolText, outbound);
+        return tip;
     }
     default:
         return {};
@@ -265,22 +297,14 @@ void ConnectionsTreeModel::setConnections(const QList<Stats::ConnectionMetadata>
         if (group == nullptr) {
             group = groups.emplace_back(std::make_unique<ProcessGroupItem>()).get();
             group->processName = process;
-            group->commonOutbound = c.outboundName;
-            group->commonOutboundText = outboundText(c.outboundName);
-            group->commonSource = c.sourceDisplay;
         }
         if (group->processPath.isEmpty()) group->processPath = c.processPath;
-        group->sameOutbound = group->sameOutbound && group->commonOutbound == c.outboundName;
-        group->sameSource = group->sameSource && group->commonSource == c.sourceDisplay;
-        group->totalConnections++;
-        group->totalUpload += c.upload;
-        group->totalDownload += c.download;
-        group->totalUploadSpeed += c.uploadSpeed;
-        group->totalDownloadSpeed += c.downloadSpeed;
 
         const QString dest = DisplayDest(c.dest, c.domain);
         const QString protocol = c.protocol.isEmpty() ? c.network : c.network + " (" + c.protocol + ")";
+        // Closed sockets share the key, so a row that closes keeps its selection and expansion.
         const QString key = dest + "\t" + protocol + "\t" + c.outbound + "\t" + c.sourceDisplay + "\t" + c.rule + "\t" + c.ruleItem;
+        const bool closed = c.closedAtMs != 0;
         ConnectionLeafItem *&leaf = leafByKey[process + "\n" + key];
         if (leaf == nullptr) {
             leaf = group->children.emplace_back(std::make_unique<ConnectionLeafItem>()).get();
@@ -291,13 +315,45 @@ void ConnectionsTreeModel::setConnections(const QList<Stats::ConnectionMetadata>
             leaf->destKey = destSortKey(c.dest, c.domain);
             leaf->protocolText = protocol;
             leaf->outboundText = outboundText(c.outboundName);
+            leaf->closed = closed;
+        } else if (closed != leaf->closed) {
+            if (closed) continue;
+            leaf->meta = c;
+            leaf->closed = false;
+            leaf->closedAtMs = 0;
+            leaf->count = 0;
+            leaf->upload = 0;
+            leaf->download = 0;
+            leaf->uploadSpeed = 0;
+            leaf->downloadSpeed = 0;
         }
         leaf->count++;
-        if (!c.id.isEmpty()) leaf->connectionIds.append(c.id);
+        if (closed) leaf->closedAtMs = std::max(leaf->closedAtMs, c.closedAtMs);
+        else if (!c.id.isEmpty()) leaf->connectionIds.append(c.id);
         leaf->upload += c.upload;
         leaf->download += c.download;
         leaf->uploadSpeed += c.uploadSpeed;
         leaf->downloadSpeed += c.downloadSpeed;
+    }
+
+    // Totals come from the rows as shown, once the closed sockets a live one hides are gone.
+    for (auto &group : groups) {
+        const auto &first = *group->children.front();
+        group->commonOutbound = first.meta.outboundName;
+        group->commonOutboundText = first.outboundText;
+        group->commonSource = first.meta.sourceDisplay;
+        group->closed = true;
+        for (const auto &leaf : group->children) {
+            group->sameOutbound = group->sameOutbound && group->commonOutbound == leaf->meta.outboundName;
+            group->sameSource = group->sameSource && group->commonSource == leaf->meta.sourceDisplay;
+            group->closed = group->closed && leaf->closed;
+            group->totalConnections += leaf->count;
+            if (leaf->closed) group->closedConnections += leaf->count;
+            group->totalUpload += leaf->upload;
+            group->totalDownload += leaf->download;
+            group->totalUploadSpeed += leaf->uploadSpeed;
+            group->totalDownloadSpeed += leaf->downloadSpeed;
+        }
     }
 
     // Rows arrive in the lister's order, which already implements Default, Source, Protocol and Outbound.

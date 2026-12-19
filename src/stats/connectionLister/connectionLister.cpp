@@ -28,6 +28,9 @@ namespace Stats
     static constexpr qint64 kBaselineCarryMs = 30000;
     static constexpr qint64 kAccountedClosedMs = 15000;
 
+    // How long the connections tab keeps a closed connection, dimmed.
+    static constexpr qint64 kUiClosedKeepMs = 10000;
+
     static constexpr qint64 kApiClosedKeepMs = 60000;
     static constexpr qsizetype kApiClosedMaxRows = 1000;
 
@@ -59,8 +62,10 @@ namespace Stats
             // A forced poll is a user action on the table, so it runs even while stats are off.
             if (!forced && (suspend || !Configs::dataManager->settingsRepo->enable_stats))
             {
-                // The API's closed rows belong to the run that closed them.
+                // The API's closed rows belong to the run that closed them; the tab's would also pass a close from long ago as recent.
                 apiClosed_ = {};
+                uiClosed_.clear();
+                lastActive_.clear();
                 continue;
             }
 
@@ -226,8 +231,14 @@ namespace Stats
         // A new API watch starts from every closed connection the core still keeps.
         const bool seedApi = pushToApi && !apiSeeded_;
         libcore::QueryConnectionsResp resp = API::defaultClient->QueryConnections(seedApi ? 0 : closedSeq_);
+        if (forgetClosed_.exchange(false))
+        {
+            uiClosed_.clear();
+            lastActive_.clear();
+        }
         // 0 only when the call failed.
-        if (resp.closed_seq.value() != 0)
+        const bool queried = resp.closed_seq.value() != 0;
+        if (queried)
         {
             closedSeq_ = resp.closed_seq.value();
             if (seedApi) apiSeeded_ = true;
@@ -315,9 +326,13 @@ namespace Stats
         }
         for (const auto& cm : resp.closed)
         {
-            const QString id = QString::fromStdString(cm.id.value());
+            auto meta = metaFromProto(cm, localLabel, outboundNames);
+            if (meta.closedAtMs == 0) meta.closedAtMs = nowMs;
+            const QString id = meta.id;
             const bool accounted = accountedClosed_.contains(id);
-            if (pushToApi && (seedApi || !accounted)) apiClosed_.append(metaFromProto(cm, localLabel, outboundNames));
+            if (pushToApi && (seedApi || !accounted)) apiClosed_.append(meta);
+            // Also replaces the stand-in of a connection that left the live list before this report.
+            uiClosed_.insert(id, std::move(meta));
             if (accounted) continue;
             credit(cm, id, cm.upload.value(), cm.download.value());
             lastBytes_.remove(id);
@@ -325,6 +340,29 @@ namespace Stats
         }
         lastBytes_.removeIf([nowMs](const auto& it) { return nowMs - it.value().seenAtMs > kBaselineCarryMs; });
         accountedClosed_.removeIf([nowMs](const auto& it) { return nowMs - it.value() > kAccountedClosedMs; });
+
+        // A failed call lists nothing live, which must not read as every connection closing.
+        if (queried)
+        {
+            QHash<QString, ConnectionMetadata> active;
+            active.reserve(rows.size());
+            for (const auto& c : rows)
+            {
+                uiClosed_.remove(c.id);
+                active.insert(c.id, c);
+            }
+            for (auto it = lastActive_.cbegin(); it != lastActive_.cend(); ++it)
+            {
+                if (active.contains(it.key()) || uiClosed_.contains(it.key())) continue;
+                auto gone = it.value();
+                gone.closedAtMs = nowMs;
+                gone.uploadSpeed = 0;
+                gone.downloadSpeed = 0;
+                uiClosed_.insert(it.key(), std::move(gone));
+            }
+            lastActive_ = std::move(active);
+        }
+        uiClosed_.removeIf([nowMs](const auto& it) { return nowMs - it.value().closedAtMs >= kUiClosedKeepMs; });
 
         if (pushToApi)
         {
@@ -345,6 +383,9 @@ namespace Stats
         }
 
         if (!pushToUi) return;
+
+        rows.reserve(rows.size() + uiClosed_.size());
+        for (const auto& c : std::as_const(uiClosed_)) rows.append(c);
 
         switch (sort)
         {

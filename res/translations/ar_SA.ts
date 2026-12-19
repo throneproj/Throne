@@ -145,6 +145,18 @@ Outbound: %4</source>
         <source>Click to sort by speed; right-click to choose total/down/up</source>
         <translation>انقر للفرز حسب السرعة؛ والنقر بالزر الأيمن للاختيار بين الإجمالي أو التنزيل أو الرفع.</translation>
     </message>
+    <message>
+        <source>Closed</source>
+        <translation>مغلق</translation>
+    </message>
+    <message>
+        <source>Recently closed: %1</source>
+        <translation>أُغلق مؤخرًا: %1</translation>
+    </message>
+    <message>
+        <source>Closed %1 s ago</source>
+        <translation>أُغلق قبل %1 ث</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>

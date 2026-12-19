@@ -54,6 +54,18 @@
         <source>Click to sort by speed; right-click to choose total/down/up</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Closed</source>
+        <translation>بسته شده</translation>
+    </message>
+    <message>
+        <source>Recently closed: %1</source>
+        <translation>اخیراً بسته شده: %1</translation>
+    </message>
+    <message>
+        <source>Closed %1 s ago</source>
+        <translation>%1 ثانیه پیش بسته شد</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>

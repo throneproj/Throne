@@ -30,7 +30,10 @@ struct ConnectionLeafItem : public TreeItem {
     QString protocolText;
     QString outboundText;
     int count = 0;
-    QStringList connectionIds;
+    QStringList connectionIds; // live sockets only: these are what closing acts on
+    // Every socket closed, kept a while so short-lived ones can still be seen; a live socket hides the closed ones of its row.
+    bool closed = false;
+    long long closedAtMs = 0; // the latest close
     long long upload = 0;
     long long download = 0;
     long long uploadSpeed = 0;
@@ -46,7 +49,9 @@ struct ProcessGroupItem : public TreeItem {
     long long totalDownload = 0;
     long long totalUploadSpeed = 0;
     long long totalDownloadSpeed = 0;
-    int totalConnections = 0;
+    int totalConnections = 0; // closed rows included
+    int closedConnections = 0;
+    bool closed = false; // every row closed
     QString commonOutbound;
     QString commonOutboundText;
     bool sameOutbound = true;
