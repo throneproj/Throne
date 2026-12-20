@@ -318,7 +318,6 @@ namespace Configs {
 
             const auto &dns = ctx.prerequisites.dns;
             bool isTailscale = ctx.ent->type == "tailscale";
-            bool independentCache = false;
             QJsonArray servers;
             QJsonArray rules;
             // Merged in front of `rules` at the end.
@@ -509,7 +508,6 @@ namespace Configs {
                      {"action", "route"},
                      {"server", tags::dnsFake}
                 };
-                independentCache = true;
             }
 
             // Ahead of the site lists, so on its network a rule's DNS server wins the way its route does.
@@ -556,7 +554,6 @@ namespace Configs {
             if (settings.dns_disable_cache) dnsObj["disable_cache"] = true;
             if (settings.dns_disable_expire) dnsObj["disable_expire"] = true;
             if (settings.dns_reverse_mapping) dnsObj["reverse_mapping"] = true;
-            if (independentCache) dnsObj["independent_cache"] = true;
             if (!settings.dns_query_timeout.isEmpty()) dnsObj["timeout"] = settings.dns_query_timeout;
             // The core refuses the config outright when optimistic meets either cache switch.
             if (settings.dns_optimistic && !settings.dns_disable_cache && !settings.dns_disable_expire) {

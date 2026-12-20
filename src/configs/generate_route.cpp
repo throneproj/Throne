@@ -319,6 +319,27 @@ namespace Configs {
             return ruleSetArray;
         }
 
+        // Names the client the core used implicitly before 1.14: remote rule-sets download through the default outbound.
+        void addDefaultHttpClient(BuildContext &ctx, QJsonObject &route, const QString &finalTag) {
+            const auto ruleSets = route.value("rule_set").toArray();
+            const bool needed = std::any_of(ruleSets.cbegin(), ruleSets.cend(), [](const QJsonValue &rs) {
+                const auto obj = rs.toObject();
+                return obj.value("type").toString() == "remote" && !obj.contains("http_client");
+            });
+            if (!needed) return;
+            auto clients = ctx.result->coreConfig.value("http_clients").toArray();
+            const bool tagTaken = std::any_of(clients.cbegin(), clients.cend(),
+                                              [](const QJsonValue &c) { return c.toObject().value("tag").toString() == tags::httpDefault; });
+            if (!tagTaken) {
+                QJsonObject client{{"tag", tags::httpDefault}};
+                // The core refuses a detour to an empty direct outbound; without one it dials direct anyway.
+                if (finalTag != tags::direct) client["detour"] = finalTag;
+                clients.append(client);
+                ctx.result->coreConfig["http_clients"] = clients;
+            }
+            if (!route.contains("default_http_client")) route["default_http_client"] = tags::httpDefault;
+        }
+
     } // namespace
 
     namespace gen {
@@ -511,6 +532,7 @@ namespace Configs {
             QJsonObject route = routeChain->isRaw ? rawRouteObj : QJsonObject{};
             route["rules"] = routeRules;
             route["rule_set"] = ruleSetArray;
+            addDefaultHttpClient(ctx, route, finalTag);
             if (routeChain->isRaw) {
                 if (!route.contains("final")) route["final"] = tags::proxy;
             } else {

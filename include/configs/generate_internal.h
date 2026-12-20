@@ -50,6 +50,8 @@ namespace Configs {
             constexpr auto adblockRuleSet = adblockRuleSetTag;
             constexpr auto privateRangesRuleSet = "throne-private-ranges";
 
+            constexpr auto httpDefault = "http-default";
+
             constexpr auto mainChainPrefix = "config";
             constexpr auto routeChainPrefix = "route";
             constexpr auto auxEndpointPrefix = "aux";
