@@ -48,8 +48,12 @@ void EditNaive::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->uot->setChecked(outbound->uot);
     ui->quic->setChecked(outbound->quic);
     editNaiveSelectCongestion(ui->congestion_control, outbound->congestion_control);
+    ui->stream_receive_window->setText(outbound->stream_receive_window);
+    ui->connection_receive_window->setText(outbound->connection_receive_window);
+    ui->connection_rotation_interval->setText(outbound->connection_rotation_interval);
     ui->advanced_toggle->setChecked(!outbound->extra_headers.isEmpty() || outbound->insecure_concurrency != 0 || outbound->uot ||
-                                    ui->congestion_control->currentIndex() != 0);
+                                    ui->congestion_control->currentIndex() != 0 || !outbound->stream_receive_window.isEmpty() ||
+                                    !outbound->connection_receive_window.isEmpty() || !outbound->connection_rotation_interval.isEmpty());
 }
 
 bool EditNaive::onEnd() {
@@ -62,6 +66,9 @@ bool EditNaive::onEnd() {
     outbound->uot = ui->uot->isChecked();
     outbound->quic = ui->quic->isChecked();
     outbound->congestion_control = ui->congestion_control->currentIndex() <= 0 ? QString() : ui->congestion_control->currentText().trimmed();
+    outbound->stream_receive_window = ui->stream_receive_window->text().trimmed();
+    outbound->connection_receive_window = ui->connection_receive_window->text().trimmed();
+    outbound->connection_rotation_interval = ui->connection_rotation_interval->text().trimmed();
     return true;
 }
 
@@ -70,6 +77,12 @@ void EditNaive::bindValidation(Validation::Form &form) {
     form.bind(ui->extra_headers, [](const QString &text) {
         return Configs::Checks::NaiveExtraHeaderNames(Configs::parseHeaderPairs(text));
     }, this).warning();
+    form.bind(ui->stream_receive_window, Validation::Rules::MemoryBytes(true), this);
+    form.bind(ui->connection_receive_window, Validation::Rules::MemoryBytes(true), this);
+    form.bind(ui->connection_rotation_interval, Validation::Rules::Duration(), this);
     Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->extra_headers, Configs::Checks::NaiveExtraHeaders)}, this);
+                               {Disclosure::FieldCheck(ui->extra_headers, Configs::Checks::NaiveExtraHeaders),
+                                Disclosure::FieldCheck(ui->stream_receive_window, Validation::Rules::MemoryBytes(true)),
+                                Disclosure::FieldCheck(ui->connection_receive_window, Validation::Rules::MemoryBytes(true)),
+                                Disclosure::FieldCheck(ui->connection_rotation_interval, Validation::Rules::Duration())}, this);
 }

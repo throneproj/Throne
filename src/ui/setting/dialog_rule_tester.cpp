@@ -141,7 +141,8 @@ DialogRuleTester::DialogRuleTester(Engine::ConnectionManager *connection, int pr
     m_protocol->addItem(tr("Auto (by port)"), QStringLiteral("auto"));
     m_protocol->addItem(tr("None"), QStringLiteral("none"));
     const QList<QPair<QString, QString>> sniffers{
-        {"TLS", "tls"}, {"HTTP", "http"}, {"QUIC", "quic"}, {"DNS", "dns"}, {"STUN", "stun"}, {"BitTorrent", "bittorrent"},
+        {"TLS", "tls"}, {"HTTP", "http"}, {"QUIC", "quic"}, {"DNS", "dns"}, {"STUN", "stun"},
+        {"WireGuard", "wireguard"}, {"Tailscale Disco", "tailscale-disco"}, {"BitTorrent", "bittorrent"},
         {"DTLS", "dtls"}, {"SSH", "ssh"}, {"RDP", "rdp"}, {"NTP", "ntp"},
     };
     for (const auto &[label, name] : sniffers) m_protocol->addItem(label, name);

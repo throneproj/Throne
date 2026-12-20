@@ -152,6 +152,57 @@
         </item>
        </widget>
       </item>
+      <item row="4" column="0">
+       <widget class="QLabel" name="label_6">
+        <property name="text">
+         <string>Stream Receive Window</string>
+        </property>
+        <property name="buddy">
+         <cstring>stream_receive_window</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QLineEdit" name="stream_receive_window">
+        <property name="toolTip">
+         <string>Flow-control window per stream, such as 8m. Empty: default.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="label_7">
+        <property name="text">
+         <string>Connection Receive Window</string>
+        </property>
+        <property name="buddy">
+         <cstring>connection_receive_window</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QLineEdit" name="connection_receive_window">
+        <property name="toolTip">
+         <string>Flow-control window per connection, such as 16m. Empty: default.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QLabel" name="label_8">
+        <property name="text">
+         <string>Connection Rotation Interval</string>
+        </property>
+        <property name="buddy">
+         <cstring>connection_rotation_interval</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QLineEdit" name="connection_rotation_interval">
+        <property name="toolTip">
+         <string>Open a fresh connection for new streams after this long, such as 10m.</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>
@@ -166,6 +217,9 @@
   <tabstop>insecure_concurrency</tabstop>
   <tabstop>uot</tabstop>
   <tabstop>congestion_control</tabstop>
+  <tabstop>stream_receive_window</tabstop>
+  <tabstop>connection_receive_window</tabstop>
+  <tabstop>connection_rotation_interval</tabstop>
  </tabstops>
  <resources/>
  <connections/>

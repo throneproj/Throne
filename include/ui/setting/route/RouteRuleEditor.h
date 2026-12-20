@@ -169,6 +169,7 @@ private:
     QCheckBox* sniffOverrideCheck = nullptr;
     QWidget* resolveGroup = nullptr;
     NoWheelComboBox* strategyCombo = nullptr;
+    QCheckBox* resolveRouteOnlyCheck = nullptr;
 
     QWidget* optionsFrame = nullptr;
     QToolButton* optionsToggle = nullptr;

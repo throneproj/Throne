@@ -165,6 +165,7 @@ namespace Configs {
                 disabled INTEGER NOT NULL DEFAULT 0,
                 tls_fragment_method TEXT,
                 gateway_mac_address_json TEXT,
+                resolve_route_only INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (route_profile_id, rule_order),
                 FOREIGN KEY(route_profile_id) REFERENCES route_profiles(id) ON DELETE CASCADE
             )
@@ -194,6 +195,8 @@ namespace Configs {
                 "tls_fragment = 0, tls_record_fragment = 0 WHERE tls_fragment != 0 OR tls_record_fragment != 0");
         if (!routeRulesColumnExists("gateway_mac_address_json"))
             db.exec("ALTER TABLE route_rules ADD COLUMN gateway_mac_address_json TEXT");
+        if (!routeRulesColumnExists("resolve_route_only"))
+            db.exec("ALTER TABLE route_rules ADD COLUMN resolve_route_only INTEGER NOT NULL DEFAULT 0");
     }
 
     bool RoutesRepo::routeRulesColumnExists(const char* columnName) const {

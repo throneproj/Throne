@@ -535,6 +535,7 @@ namespace RouteEditor {
             {"no_drop", QT_TRANSLATE_NOOP("RouteEditor", "Never switch to drop")},
             {"override_destination", QT_TRANSLATE_NOOP("RouteEditor", "Use the sniffed domain as the destination")},
             {"strategy", QT_TRANSLATE_NOOP("RouteEditor", "Strategy")},
+            {"route_only", QT_TRANSLATE_NOOP("RouteEditor", "Only for rule matching")},
         };
         const char* label = labels.value(attr, nullptr);
         return label != nullptr ? tr(label) : attr;
@@ -601,6 +602,7 @@ namespace RouteEditor {
         if (attr == QLatin1String("protocol")) {
             static const QHash<QString, QString> names = {
                 {"tls", "TLS"}, {"http", "HTTP"}, {"quic", "QUIC"}, {"dns", "DNS"}, {"stun", "STUN"},
+                {"wireguard", "WireGuard"}, {"tailscale-disco", "Tailscale Disco"},
                 {"bittorrent", "BitTorrent"}, {"dtls", "DTLS"}, {"ssh", "SSH"}, {"rdp", "RDP"}, {"ntp", "NTP"},
             };
             return names.value(value, value);

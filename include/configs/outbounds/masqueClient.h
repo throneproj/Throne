@@ -25,6 +25,7 @@ namespace Configs
         // 0 resolves to 3 in the core.
         int version = 0;
         bool disable_version_fallback = false;
+        QString connection_rotation_interval;
         QString http2_connect_mode;
         bool capsule_include_context_id = true;
         // Empty: the server assigns them.

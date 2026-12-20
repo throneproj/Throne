@@ -8,25 +8,23 @@
 #include "include/configs/common/utils.h"
 
 namespace Configs {
-    namespace {
-        // sing-box MemoryBytes: a JSON integer, or a string that must carry a unit ("1m"); a bare digit string fails.
-        QJsonValue memoryBytesJson(const QString& text)
-        {
-            const bool digitsOnly = !text.isEmpty() && std::all_of(text.cbegin(), text.cend(), [](const QChar c) { return c >= '0' && c <= '9'; });
-            if (!digitsOnly) return text;
-            bool ok = false;
-            const auto value = text.toLongLong(&ok);
-            return ok ? QJsonValue(value) : QJsonValue(text);
-        }
+    // sing-box MemoryBytes: a JSON integer, or a string that must carry a unit ("1m"); a bare digit string fails.
+    QJsonValue MemoryBytesJson(const QString& text)
+    {
+        const bool digitsOnly = !text.isEmpty() && std::all_of(text.cbegin(), text.cend(), [](const QChar c) { return c >= '0' && c <= '9'; });
+        if (!digitsOnly) return text;
+        bool ok = false;
+        const auto value = text.toLongLong(&ok);
+        return ok ? QJsonValue(value) : QJsonValue(text);
+    }
 
-        QString memoryBytesText(const QJsonObject& object, const QString& key)
-        {
-            const auto value = object[key];
-            if (!value.isDouble()) return value.toString();
-            if (const auto bytes = value.toInteger(-1); bytes >= 0) return QString::number(bytes);
-            ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The receive window must be a whole number of bytes or a size such as 8m, so it was ignored."));
-            return {};
-        }
+    QString MemoryBytesText(const QJsonObject& object, const QString& key)
+    {
+        const auto value = object[key];
+        if (!value.isDouble()) return value.toString();
+        if (const auto bytes = value.toInteger(-1); bytes >= 0) return QString::number(bytes);
+        ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The receive window must be a whole number of bytes or a size such as 8m, so it was ignored."));
+        return {};
     }
 
     bool QUICFields::ParseFromLink(const QString& link)
@@ -74,7 +72,7 @@ namespace Configs {
         for (const auto& [key, target] : {std::pair{QStringLiteral("stream_receive_window"), &stream_receive_window},
                                           std::pair{QStringLiteral("connection_receive_window"), &connection_receive_window}}) {
             if (!object.contains(key)) continue;
-            const auto value = memoryBytesText(object, key);
+            const auto value = MemoryBytesText(object, key);
             if (!importing || AcceptOptional(key, Validation::MemoryBytes(value, true), value)) *target = value;
         }
         if (object.contains("max_concurrent_streams")) max_concurrent_streams = object["max_concurrent_streams"].toInt();
@@ -133,7 +131,7 @@ namespace Configs {
         if (initial_packet_size <= 0 && settings.quic_initial_packet_size > 0) object["initial_packet_size"] = settings.quic_initial_packet_size;
         if (disable_path_mtu_discovery_unspecified && settings.quic_disable_path_mtu_discovery) object["disable_path_mtu_discovery"] = true;
         for (const QString key : {QStringLiteral("stream_receive_window"), QStringLiteral("connection_receive_window")}) {
-            if (object.contains(key)) object[key] = memoryBytesJson(object[key].toString().trimmed());
+            if (object.contains(key)) object[key] = MemoryBytesJson(object[key].toString().trimmed());
         }
         return {object, ""};
     }

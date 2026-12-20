@@ -523,11 +523,17 @@ void RouteRuleEditor::buildThenSection(QVBoxLayout* layout) {
     strategyLabel->setBuddy(strategyCombo);
     resolveGrid->addWidget(strategyLabel, 0, 0);
     resolveGrid->addWidget(strategyCombo, 0, 1, Qt::AlignLeft);
-    resolveGrid->addWidget(addSettingIssues({QStringLiteral("strategy")}, resolveGroup), 1, 0, 1, 2);
+    resolveRouteOnlyCheck = new QCheckBox(RouteEditor::ConditionLabel(QStringLiteral("route_only")), resolveGroup);
+    resolveRouteOnlyCheck->setToolTip(tr("Outbounds that take domains still get the domain, not the resolved address."));
+    resolveGrid->addWidget(resolveRouteOnlyCheck, 1, 0, 1, 2);
+    resolveGrid->addWidget(addSettingIssues({QStringLiteral("strategy"), QStringLiteral("route_only")}, resolveGroup), 2, 0, 1, 2);
     resolveGrid->setColumnStretch(1, 1);
     extrasLayout->addWidget(resolveGroup);
     connect(strategyCombo, &QComboBox::currentIndexChanged, this, [this](int) {
         if (!loading && current != nullptr) setScopedText(QStringLiteral("strategy"), strategyCombo->currentData().toString());
+    });
+    connect(resolveRouteOnlyCheck, &QCheckBox::toggled, this, [this](bool on) {
+        if (!loading && current != nullptr) setScopedFlag(QStringLiteral("route_only"), on);
     });
 
     section->addWidget(extras);
@@ -536,6 +542,7 @@ void RouteRuleEditor::buildThenSection(QVBoxLayout* layout) {
     settingWidgets.insert(QStringLiteral("no_drop"), noDropCheck);
     settingWidgets.insert(QStringLiteral("override_destination"), sniffOverrideCheck);
     settingWidgets.insert(QStringLiteral("strategy"), strategyCombo);
+    settingWidgets.insert(QStringLiteral("route_only"), resolveRouteOnlyCheck);
 }
 
 void RouteRuleEditor::buildOptions(QVBoxLayout* layout, QLayout* toggles) {
@@ -727,6 +734,7 @@ void RouteRuleEditor::loadThenSection() {
     noDropCheck->setChecked(current->no_drop);
     sniffOverrideCheck->setChecked(current->sniffOverrideDest);
     ruleEditorSelectData(strategyCombo, current->strategy.trimmed());
+    resolveRouteOnlyCheck->setChecked(current->resolveRouteOnly);
     const auto setText = [](QLineEdit* edit, const QString& text) {
         if (edit->text() != text) edit->setText(text);
     };

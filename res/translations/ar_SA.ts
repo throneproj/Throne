@@ -6201,6 +6201,14 @@ Close without saving?</source>
         <source>Password</source>
         <translation>كلمة المرور</translation>
     </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>الفاصل الزمني لتدوير الاتصال</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>يفتح اتصالًا جديدًا للتدفقات الجديدة بعد هذه المدة، مثل 10m.</translation>
+    </message>
 </context>
 <context>
     <name>EditHysteria</name>
@@ -6610,6 +6618,17 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditMasqueClient</name>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>الفاصل الزمني لتدوير الاتصال</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>يفتح اتصالًا جديدًا للتدفقات الجديدة بعد هذه المدة، مثل 10m.</translation>
+    </message>
+</context>
+<context>
     <name>EditNaive</name>
     <message>
         <source>Password</source>
@@ -6654,6 +6673,30 @@ Close without saving?</source>
     <message>
         <source>Default</source>
         <translation>افتراضي</translation>
+    </message>
+    <message>
+        <source>Stream Receive Window</source>
+        <translation>نافذة استقبال التدفق</translation>
+    </message>
+    <message>
+        <source>Connection Receive Window</source>
+        <translation>نافذة استقبال الاتصال</translation>
+    </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>الفاصل الزمني لتدوير الاتصال</translation>
+    </message>
+    <message>
+        <source>Flow-control window per stream, such as 8m. Empty: default.</source>
+        <translation>نافذة التحكم في التدفق لكل تدفق، مثل 8m. فارغ: الافتراضي.</translation>
+    </message>
+    <message>
+        <source>Flow-control window per connection, such as 16m. Empty: default.</source>
+        <translation>نافذة التحكم في التدفق لكل اتصال، مثل 16m. فارغ: الافتراضي.</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>يفتح اتصالًا جديدًا للتدفقات الجديدة بعد هذه المدة، مثل 10m.</translation>
     </message>
 </context>
 <context>
@@ -16568,6 +16611,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Has no effect unless tls_fragment is segment.</source>
         <translation>لا يُحدث أثرًا ما لم يكن tls_fragment هو segment.</translation>
     </message>
+    <message>
+        <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
+        <translation>يتطلب تدوير الاتصال HTTP/2 أو HTTP/3.</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>
@@ -17691,6 +17738,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Local network</source>
         <translation>الشبكة المحلية</translation>
     </message>
+    <message>
+        <source>Only for rule matching</source>
+        <translation>لمطابقة القواعد فقط</translation>
+    </message>
 </context>
 <context>
     <name>RouteEditor::ValueChip</name>
@@ -18065,6 +18116,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>نسخ كل القيم</translation>
+    </message>
+    <message>
+        <source>Outbounds that take domains still get the domain, not the resolved address.</source>
+        <translation>تظل الصادرات التي تقبل النطاقات تتلقى النطاق، لا العنوان الذي تم تحليله.</translation>
     </message>
 </context>
 <context>

@@ -6204,6 +6204,14 @@ Close without saving?</source>
         <source>HTTP Version</source>
         <translation>Версия HTTP</translation>
     </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>Интервал смены соединения</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>Открывать новое соединение для новых потоков по истечении этого времени, например 10m.</translation>
+    </message>
 </context>
 <context>
     <name>EditHysteria</name>
@@ -6802,6 +6810,14 @@ Close without saving?</source>
         <source>Extra request headers as Name=&quot;value&quot; pairs.</source>
         <translation>Доп. заголовки запроса в виде пар Name=&quot;value&quot;.</translation>
     </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>Интервал смены соединения</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>Открывать новое соединение для новых потоков по истечении этого времени, например 10m.</translation>
+    </message>
 </context>
 <context>
     <name>EditMasterDns</name>
@@ -7026,6 +7042,30 @@ Close without saving?</source>
     <message>
         <source>Default</source>
         <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>Stream Receive Window</source>
+        <translation>Окно приема потока</translation>
+    </message>
+    <message>
+        <source>Connection Receive Window</source>
+        <translation>Окно приема соединения</translation>
+    </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>Интервал смены соединения</translation>
+    </message>
+    <message>
+        <source>Flow-control window per stream, such as 8m. Empty: default.</source>
+        <translation>Окно управления потоком для каждого потока, например 8m. Пусто: по умолчанию.</translation>
+    </message>
+    <message>
+        <source>Flow-control window per connection, such as 16m. Empty: default.</source>
+        <translation>Окно управления потоком для каждого соединения, например 16m. Пусто: по умолчанию.</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>Открывать новое соединение для новых потоков по истечении этого времени, например 10m.</translation>
     </message>
 </context>
 <context>
@@ -17316,6 +17356,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>With a client certificate the inner TLS no longer uses the TLS certificate, pin or insecure settings; set its own in Advanced.</source>
         <translation>С клиентским сертификатом внутренний TLS больше не использует сертификат, закрепление или небезопасные настройки TLS; задайте собственные в дополнительных параметрах.</translation>
     </message>
+    <message>
+        <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
+        <translation>Смена соединения требует HTTP/2 или HTTP/3.</translation>
+    </message>
 </context>
 <context>
     <name>Sys::CoreElevation</name>
@@ -18597,6 +18641,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Local network</source>
         <translation>Локальная сеть</translation>
     </message>
+    <message>
+        <source>Only for rule matching</source>
+        <translation>Только для сопоставления правил</translation>
+    </message>
 </context>
 <context>
     <name>RouteEditor::ValueChip</name>
@@ -18981,6 +19029,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Disorder works only with a direct outbound.</source>
         <translation>«Перестановка» работает только с прямым исходящим.</translation>
+    </message>
+    <message>
+        <source>Outbounds that take domains still get the domain, not the resolved address.</source>
+        <translation>Outbound, принимающие домены, по-прежнему получают домен, а не разрешённый адрес.</translation>
     </message>
 </context>
 <context>

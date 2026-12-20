@@ -558,6 +558,17 @@
     </message>
 </context>
 <context>
+    <name>EditMasqueClient</name>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>بازهٔ چرخش اتصال</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>پس از این مدت، برای جریان‌های تازه اتصال تازه‌ای باز می‌شود؛ مثلاً 10m.</translation>
+    </message>
+</context>
+<context>
     <name>EditNaive</name>
     <message>
         <source>Advanced</source>
@@ -566,6 +577,30 @@
     <message>
         <source>Default</source>
         <translation>پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>Stream Receive Window</source>
+        <translation>پنجرهٔ دریافت جریان</translation>
+    </message>
+    <message>
+        <source>Connection Receive Window</source>
+        <translation>پنجرهٔ دریافت اتصال</translation>
+    </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>بازهٔ چرخش اتصال</translation>
+    </message>
+    <message>
+        <source>Flow-control window per stream, such as 8m. Empty: default.</source>
+        <translation>پنجرهٔ کنترل جریان برای هر جریان، مثلاً 8m. خالی: پیش‌فرض.</translation>
+    </message>
+    <message>
+        <source>Flow-control window per connection, such as 16m. Empty: default.</source>
+        <translation>پنجرهٔ کنترل جریان برای هر اتصال، مثلاً 16m. خالی: پیش‌فرض.</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>پس از این مدت، برای جریان‌های تازه اتصال تازه‌ای باز می‌شود؛ مثلاً 10m.</translation>
     </message>
 </context>
 <context>
@@ -3451,6 +3486,14 @@ Close without saving?</source>
     <message>
         <source>Password</source>
         <translation type="unfinished">کلمه عبور</translation>
+    </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>بازهٔ چرخش اتصال</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>پس از این مدت، برای جریان‌های تازه اتصال تازه‌ای باز می‌شود؛ مثلاً 10m.</translation>
     </message>
 </context>
 <context>
@@ -7265,6 +7308,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>%1 inside %2 is not supported.</source>
         <translation>%1 درون %2 پشتیبانی نمی‌شود.</translation>
     </message>
+    <message>
+        <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
+        <translation>چرخش اتصال به HTTP/2 یا HTTP/3 نیاز دارد.</translation>
+    </message>
 </context>
 <context>
     <name>GuiStartup</name>
@@ -8741,6 +8788,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Local network</source>
         <translation>شبکهٔ محلی</translation>
     </message>
+    <message>
+        <source>Only for rule matching</source>
+        <translation>فقط برای تطبیق قوانین</translation>
+    </message>
 </context>
 <context>
     <name>RouteEditor::ValueChip</name>
@@ -9117,6 +9168,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Copy all values</source>
         <translation>کپی همه مقادیر</translation>
+    </message>
+    <message>
+        <source>Outbounds that take domains still get the domain, not the resolved address.</source>
+        <translation>خروجی‌هایی که دامنه می‌پذیرند همچنان خود دامنه را می‌گیرند، نه نشانی حل‌شده را.</translation>
     </message>
 </context>
 <context>

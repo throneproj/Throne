@@ -20,6 +20,9 @@ namespace Configs
         QString congestion_control;
         QStringList extra_headers;
         int insecure_concurrency = 0;
+        QString stream_receive_window;
+        QString connection_receive_window;
+        QString connection_rotation_interval;
         bool quic = false;
         bool uot = false;
         std::shared_ptr<TLS> tls = std::make_shared<TLS>();

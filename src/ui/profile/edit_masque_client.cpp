@@ -47,6 +47,7 @@ void EditMasqueClient::onStart(std::shared_ptr<Configs::Profile> _ent) {
     const auto *found = std::ranges::find(kEditMasqueClientVersions, outbound->version);
     ui->http_version->setCurrentIndex(found == std::end(kEditMasqueClientVersions) ? 0 : static_cast<int>(found - std::begin(kEditMasqueClientVersions)));
     ui->disable_version_fallback->setChecked(outbound->disable_version_fallback);
+    ui->connection_rotation_interval->setText(outbound->connection_rotation_interval);
     const bool plain = outbound->http2_connect_mode == "plain";
     ui->http2_connect_mode->setCurrentIndex(plain ? kEditMasqueClientPlain : 0);
     ui->capsule_include_context_id->setChecked(outbound->capsule_include_context_id);
@@ -55,7 +56,8 @@ void EditMasqueClient::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->mtu->setText(outbound->mtu > 0 ? QString::number(outbound->mtu) : QString());
     ui->headers->setText(Configs::getHeadersString(outbound->headers));
 
-    ui->advanced_toggle->setChecked(outbound->disable_version_fallback || plain || !outbound->capsule_include_context_id ||
+    ui->advanced_toggle->setChecked(outbound->disable_version_fallback || !outbound->connection_rotation_interval.isEmpty() || plain ||
+                                    !outbound->capsule_include_context_id ||
                                     !outbound->protocol.isEmpty() || !outbound->address.isEmpty() || outbound->mtu > 0 ||
                                     !outbound->headers.isEmpty());
 }
@@ -68,6 +70,7 @@ bool EditMasqueClient::onEnd() {
     outbound->path = ui->path->text().trimmed();
     outbound->version = version();
     outbound->disable_version_fallback = ui->disable_version_fallback->isChecked();
+    outbound->connection_rotation_interval = ui->connection_rotation_interval->text().trimmed();
     outbound->http2_connect_mode = ui->http2_connect_mode->currentIndex() == kEditMasqueClientPlain ? QStringLiteral("plain") : QString();
     outbound->capsule_include_context_id = ui->capsule_include_context_id->isChecked();
     outbound->protocol = ui->protocol->text().trimmed();
@@ -99,10 +102,17 @@ void EditMasqueClient::bindValidation(Validation::Form &form) {
     form.bind(ui->address, address, this);
     form.bind(ui->mtu, mtu, this);
     form.bind(ui->headers, headers, this);
+    form.bind(ui->connection_rotation_interval, Rules::Duration(), this);
+    const auto rotationIssue = [this] {
+        return Configs::Checks::HttpRotationVersion(version(), ui->connection_rotation_interval->text().trimmed());
+    };
+    form.addRule({ui->connection_rotation_interval, ui->http_version}, rotationIssue, this);
     form.addRule({ui->password, ui->username}, [this] {
         return Configs::Checks::HttpAuth(ui->username->text().trimmed(), ui->password->text());
     }, this, Severity::Warning);
     Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
                                {Disclosure::FieldCheck(ui->protocol, protocol), Disclosure::FieldCheck(ui->address, address),
-                                Disclosure::FieldCheck(ui->mtu, mtu), Disclosure::FieldCheck(ui->headers, headers)}, this);
+                                Disclosure::FieldCheck(ui->mtu, mtu), Disclosure::FieldCheck(ui->headers, headers),
+                                Disclosure::FieldCheck(ui->connection_rotation_interval, Rules::Duration()),
+                                {ui->connection_rotation_interval, rotationIssue}}, this);
 }

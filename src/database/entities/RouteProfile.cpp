@@ -295,7 +295,7 @@ namespace Configs {
             "port", "port_range", "process_name", "process_path", "process_path_regex", "package_name",
             "wifi_ssid", "wifi_bssid", "gateway_mac_address", "rule_set", "invert", "action", "method", "reject_method", "no_drop",
             "override_address", "override_port", "tls_fragment", "tls_fragment_fallback_delay", "tls_record_fragment",
-            "tls_spoof", "tls_spoof_method", "override_destination", "strategy",
+            "tls_spoof", "tls_spoof_method", "override_destination", "strategy", "route_only",
             "sniffers",
         };
         return keys.contains(key);

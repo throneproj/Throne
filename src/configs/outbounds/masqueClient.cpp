@@ -215,6 +215,10 @@ namespace Configs {
             if (masqueClientKeep("version", QString::number(value), Validation::Rules::OneOf(kMasqueClientVersions))) version = value;
         }
         if (object.contains("disable_version_fallback")) disable_version_fallback = object["disable_version_fallback"].toBool();
+        if (object.contains("connection_rotation_interval")) {
+            const auto value = object["connection_rotation_interval"].toString().trimmed();
+            if (masqueClientKeep("connection_rotation_interval", value, Validation::Rules::Duration())) connection_rotation_interval = value;
+        }
         if (object.contains("http2_connect_mode")) {
             const auto value = object["http2_connect_mode"].toString().trimmed();
             if (masqueClientKeep("http2_connect_mode", value, Validation::Rules::OneOf(kMasqueClientConnectModes))) http2_connect_mode = value;
@@ -277,6 +281,11 @@ namespace Configs {
         if (headers.size() % 2 == 0) masqueClientReport(issues, Severity::Error, "headers", Checks::NaiveExtraHeaderNames(headers));
         const auto versionText = QString::number(version);
         masqueClientReport(issues, Severity::Error, "version", Validation::OneOf(versionText, kMasqueClientVersions), versionText);
+        if (const auto message = Validation::Duration(connection_rotation_interval); !message.isEmpty())
+            masqueClientReport(issues, Severity::Error, "connection_rotation_interval", message, connection_rotation_interval);
+        else
+            masqueClientReport(issues, Severity::Warning, "connection_rotation_interval", Checks::HttpRotationVersion(version, connection_rotation_interval),
+                               connection_rotation_interval);
         masqueClientReport(issues, Severity::Error, "http2_connect_mode", Validation::OneOf(http2_connect_mode, kMasqueClientConnectModes), http2_connect_mode);
         masqueClientReport(issues, Severity::Error, "address", Validation::EachItem(address.join(','), Validation::Split::Comma, Validation::Rules::Cidr()));
         const auto mtuText = QString::number(mtu);
@@ -331,6 +340,7 @@ namespace Configs {
         if (!capsule_include_context_id) object["capsule_include_context_id"] = false;
         if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
         if (mtu > 0) object["mtu"] = mtu;
+        if (!connection_rotation_interval.isEmpty()) object["connection_rotation_interval"] = connection_rotation_interval;
         object["tls"] = tls->ExportToJson();
         mergeJsonObjects(object, quic->ExportToJson());
         return object;
@@ -364,6 +374,7 @@ namespace Configs {
         if (!capsule_include_context_id) object["capsule_include_context_id"] = false;
         if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
         if (mtu > 0) object["mtu"] = mtu;
+        if (!connection_rotation_interval.isEmpty() && version != 1) object["connection_rotation_interval"] = connection_rotation_interval;
         // TLS::Build fails only on REALITY, which is dropped here.
         auto tlsObject = tls->Build().object;
         tlsObject.remove("reality");

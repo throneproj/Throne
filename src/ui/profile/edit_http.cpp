@@ -29,7 +29,8 @@ void EditHttp::onStart(std::shared_ptr<Configs::Profile> _ent) {
     // The items run Auto, HTTP/1.1, HTTP/2, HTTP/3: the index is the version.
     ui->http_version->setCurrentIndex(outbound->version >= 0 && outbound->version <= 3 ? outbound->version : 0);
     ui->disable_version_fallback->setChecked(outbound->disable_version_fallback);
-    ui->advanced_toggle->setChecked(outbound->version != 0 || outbound->disable_version_fallback);
+    ui->connection_rotation_interval->setText(outbound->connection_rotation_interval);
+    ui->advanced_toggle->setChecked(outbound->version != 0 || outbound->disable_version_fallback || !outbound->connection_rotation_interval.isEmpty());
 }
 
 bool EditHttp::onEnd() {
@@ -38,6 +39,7 @@ bool EditHttp::onEnd() {
     outbound->password = ui->password->text();
     outbound->version = version();
     outbound->disable_version_fallback = ui->disable_version_fallback->isChecked();
+    outbound->connection_rotation_interval = ui->connection_rotation_interval->text().trimmed();
     return true;
 }
 
@@ -69,5 +71,13 @@ void EditHttp::bindValidation(Validation::Form &form) {
         if (auto *security = dialog->findChild<QComboBox *>("security")) participants << security;
     }
     form.addRule(participants, [this] { return versionIssue(); }, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box, {{ui->http_version, [this] { return versionIssue(); }}}, this);
+    form.bind(ui->connection_rotation_interval, Validation::Rules::Duration(), this);
+    const auto rotationIssue = [this] {
+        return Configs::Checks::HttpRotationVersion(version(), ui->connection_rotation_interval->text().trimmed());
+    };
+    form.addRule({ui->connection_rotation_interval, ui->http_version}, rotationIssue, this);
+    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
+                               {{ui->http_version, [this] { return versionIssue(); }},
+                                Disclosure::FieldCheck(ui->connection_rotation_interval, Validation::Rules::Duration()),
+                                {ui->connection_rotation_interval, rotationIssue}}, this);
 }

@@ -6150,6 +6150,14 @@ Close without saving?</source>
         <source>HTTP Version</source>
         <translation>HTTP 版本</translation>
     </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>连接轮换间隔</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>经过此时长后为新流打开新连接，例如 10m。</translation>
+    </message>
 </context>
 <context>
     <name>EditHysteria</name>
@@ -6748,6 +6756,14 @@ Close without saving?</source>
         <source>Extra request headers as Name=&quot;value&quot; pairs.</source>
         <translation>额外请求头，格式为 Name=&quot;value&quot; 对。</translation>
     </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>连接轮换间隔</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>经过此时长后为新流打开新连接，例如 10m。</translation>
+    </message>
 </context>
 <context>
     <name>EditMasterDns</name>
@@ -6972,6 +6988,30 @@ Close without saving?</source>
     <message>
         <source>Default</source>
         <translation>默认</translation>
+    </message>
+    <message>
+        <source>Stream Receive Window</source>
+        <translation>流接收窗口</translation>
+    </message>
+    <message>
+        <source>Connection Receive Window</source>
+        <translation>连接接收窗口</translation>
+    </message>
+    <message>
+        <source>Connection Rotation Interval</source>
+        <translation>连接轮换间隔</translation>
+    </message>
+    <message>
+        <source>Flow-control window per stream, such as 8m. Empty: default.</source>
+        <translation>每个流的流量控制窗口，例如 8m。留空：默认。</translation>
+    </message>
+    <message>
+        <source>Flow-control window per connection, such as 16m. Empty: default.</source>
+        <translation>每个连接的流量控制窗口，例如 16m。留空：默认。</translation>
+    </message>
+    <message>
+        <source>Open a fresh connection for new streams after this long, such as 10m.</source>
+        <translation>经过此时长后为新流打开新连接，例如 10m。</translation>
     </message>
 </context>
 <context>
@@ -17192,6 +17232,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>With a client certificate the inner TLS no longer uses the TLS certificate, pin or insecure settings; set its own in Advanced.</source>
         <translation>设置客户端证书后，内层 TLS 不再使用 TLS 的证书、固定或不安全设置；请在高级设置中单独设置。</translation>
     </message>
+    <message>
+        <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
+        <translation>连接轮换需要 HTTP/2 或 HTTP/3。</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>
@@ -18333,6 +18377,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Local network</source>
         <translation>本地网络</translation>
     </message>
+    <message>
+        <source>Only for rule matching</source>
+        <translation>仅用于规则匹配</translation>
+    </message>
 </context>
 <context>
     <name>RouteEditor::ValueChip</name>
@@ -18713,6 +18761,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Disorder works only with a direct outbound.</source>
         <translation>Disorder (乱序)仅适用于直连出站。</translation>
+    </message>
+    <message>
+        <source>Outbounds that take domains still get the domain, not the resolved address.</source>
+        <translation>接受域名的出站仍会收到域名，而不是解析出的地址。</translation>
     </message>
 </context>
 <context>

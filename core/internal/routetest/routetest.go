@@ -36,7 +36,7 @@ var boxSlot = make(chan struct{}, 1)
 
 var (
 	streamSniffable = []string{C.ProtocolTLS, C.ProtocolHTTP, C.ProtocolDNS, C.ProtocolBitTorrent, C.ProtocolSSH, C.ProtocolRDP}
-	packetSniffable = []string{C.ProtocolDNS, C.ProtocolQUIC, C.ProtocolSTUN, C.ProtocolBitTorrent, C.ProtocolDTLS, C.ProtocolNTP}
+	packetSniffable = []string{C.ProtocolDNS, C.ProtocolQUIC, C.ProtocolSTUN, C.ProtocolWireGuard, C.ProtocolTailscaleDisco, C.ProtocolBitTorrent, C.ProtocolDTLS, C.ProtocolNTP}
 	domainSniffers  = []string{C.ProtocolTLS, C.ProtocolHTTP, C.ProtocolQUIC}
 )
 

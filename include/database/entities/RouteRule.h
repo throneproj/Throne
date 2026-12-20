@@ -180,6 +180,8 @@ namespace Configs {
         bool sniffOverrideDest = false;
 
         QString strategy;
+        // since sing-box 1.15.0
+        bool resolveRouteOnly = false;
 
         QSet<QString> uiVisibleAttributes;
         bool uiAttributeTabsSeeded = false;

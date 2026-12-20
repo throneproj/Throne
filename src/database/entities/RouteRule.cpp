@@ -570,7 +570,7 @@ namespace Configs {
                  return resp;
              },
              .check = [](const QString& v, Severity*) {
-                 return Validation::OneOf(v, {"tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp"});
+                 return Validation::OneOf(v, {"tls", "http", "quic", "dns", "stun", "wireguard", "tailscale-disco", "bittorrent", "dtls", "ssh", "rdp", "ntp"});
              }},
             {.name = "inbound", .member = &RouteRule::inbound, .flags = A::Match, .column = "inbound_json"},
             {.name = "domain", .member = &RouteRule::domain, .flags = A::Match, .column = "domain_json", .check = routeRuleDomainProblem},
@@ -658,6 +658,8 @@ namespace Configs {
              .check = [](const QString& v, Severity*) {
                  return Validation::OneOf(v, {"as_is", "prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"});
              }},
+            {.name = "route_only", .member = &RouteRule::resolveRouteOnly, .input = trufalse, .scope = {"resolve"},
+             .column = "resolve_route_only"},
         };
         return table;
     }
