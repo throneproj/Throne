@@ -266,6 +266,7 @@ namespace Engine::SettingsRegistryImpl {
             list << boolKey(QStringLiteral("tun_strict_route"), &Settings::vpn_strict_route);
 #ifdef Q_OS_LINUX
             list << boolKey(QStringLiteral("tun_auto_redirect"), &Settings::vpn_auto_redirect);
+            list << boolKey(QStringLiteral("tun_force_auto_detect_interface"), &Settings::vpn_force_auto_detect_interface);
 #endif
             list << intKey(QStringLiteral("tun_mtu"), &Settings::vpn_mtu);
             list << boolKey(QStringLiteral("tun_ipv6"), &Settings::vpn_ipv6);

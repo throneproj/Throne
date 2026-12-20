@@ -4834,6 +4834,14 @@ Close without saving?</source>
         <translation>إعادة التوجيه التلقائي</translation>
     </message>
     <message>
+        <source>Bind core traffic to the default interface, ignoring other VPNs&apos; routes.</source>
+        <translation>ربط حركة مرور النواة بالواجهة الافتراضية مع تجاهل مسارات شبكات VPN الأخرى.</translation>
+    </message>
+    <message>
+        <source>Force auto detect interface</source>
+        <translation>فرض الكشف التلقائي عن الواجهة</translation>
+    </message>
+    <message>
         <source>Forward bypassed UDP and ICMP straight out, keeping NAT intact for games.</source>
         <translation>تُوجَّه حزم UDP و ICMP المتجاوزة مباشرةً إلى الخارج، مع الحفاظ على NAT سليمًا للألعاب.</translation>
     </message>

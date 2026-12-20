@@ -519,7 +519,9 @@ namespace Configs {
             if (settings.enable_stats && !route.contains("find_process"))  route["find_process"] = true;
             if (!route.contains("default_domain_resolver"))
                 route["default_domain_resolver"] = directDomainResolver();
-            if (settings.spmode_vpn && !route.contains("auto_detect_interface")) route["auto_detect_interface"] = true;
+            // auto_redirect's output mark already keeps the core off the Tun; a NIC bind would cut off routes via other interfaces (#2274).
+            const bool bindDefaultInterface = ctx.os != Linux || !settings.vpn_auto_redirect || settings.vpn_force_auto_detect_interface;
+            if (settings.spmode_vpn && bindDefaultInterface && !route.contains("auto_detect_interface")) route["auto_detect_interface"] = true;
 
             ctx.result->coreConfig["route"] = route;
         }

@@ -33,6 +33,15 @@ func defaultInterfaceFinder() string {
 
 var autoRedirectMark atomic.Uint32
 
+// The running box's auto_redirect mark when that box skips auto_detect_interface and follows the OS routes, else 0.
+func markOnlyEgress() uint32 {
+	box, mark := currentBox(), autoRedirectMark.Load()
+	if box == nil || mark == 0 || box.Network().AutoDetectInterface() {
+		return 0
+	}
+	return mark
+}
+
 // The interface choice of sing-box's auto_detect_interface: the running box's own, else the same rule on the core's monitor.
 type scanEgress struct{}
 
@@ -43,6 +52,9 @@ func (scanEgress) Control() (control.Func, error) {
 			return nil, scan.ErrNoEgress
 		}
 		return nil, nil
+	}
+	if mark := markOnlyEgress(); mark != 0 {
+		return control.RoutingMark(mark), nil
 	}
 	var bind control.Func
 	if box != nil {

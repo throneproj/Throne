@@ -113,6 +113,16 @@
          </widget>
         </item>
         <item>
+         <widget class="QCheckBox" name="force_auto_detect">
+          <property name="toolTip">
+           <string>Bind core traffic to the default interface, ignoring other VPNs' routes.</string>
+          </property>
+          <property name="text">
+           <string>Force auto detect interface</string>
+          </property>
+         </widget>
+        </item>
+        <item>
          <widget class="QCheckBox" name="l3_bridge">
           <property name="toolTip">
            <string>Forward bypassed UDP and ICMP straight out, keeping NAT intact for games.</string>

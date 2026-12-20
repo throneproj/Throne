@@ -219,6 +219,7 @@ namespace Configs::SettingsSchema {
                 {"enable_tun_routing", &SettingsValues::enable_tun_routing, Host, RestartTun | KillSwitch},
                 {"vpn_strict_route", &SettingsValues::vpn_strict_route, Host, RestartTun | KillSwitch},
                 {"vpn_auto_redirect", &SettingsValues::vpn_auto_redirect, Host, RestartTun | KillSwitch},
+                {"vpn_force_auto_detect_interface", &SettingsValues::vpn_force_auto_detect_interface, Host, RestartTun},
                 {"vpn_l3_bridge", &SettingsValues::vpn_l3_bridge, Host, RestartTun | KillSwitch},
                 {"vpn_mtu", &SettingsValues::vpn_mtu, Host, RestartTun | KillSwitch, IntRange{1000, 10000}},
                 {"disable_private_range_bypass", &SettingsValues::disable_private_range_bypass, Host, RestartTun | KillSwitch},

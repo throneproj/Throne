@@ -433,7 +433,7 @@ namespace Configs {
                         [&range](const QString &cidr) { return prefixesOverlap(range, cidr); });
                     if (!hijacked) preReqs.tun.bypassedPrivateRanges << range;
                 }
-                // auto_redirect hijacks DNS after static excludes but before address-set ones (#1895); a verbatim raw route cannot host the set.
+                // A rule-set exclude is checked after auto_redirect's DNS hijack in every sing-tun order (#1895); a verbatim raw route cannot host the set.
                 preReqs.tun.privateRangesAsRuleSet = ctx.tunEnabled && ctx.os == Linux && settings.vpn_auto_redirect &&
                     !preReqs.tun.bypassedPrivateRanges.isEmpty() && !(routeChain->isRaw && routeChain->preventModifications);
             }

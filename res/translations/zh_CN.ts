@@ -4767,6 +4767,14 @@ Close without saving?</source>
         <translation>自动重定向</translation>
     </message>
     <message>
+        <source>Bind core traffic to the default interface, ignoring other VPNs&apos; routes.</source>
+        <translation>将核心流量绑定到默认网卡，忽略其他 VPN 的路由。</translation>
+    </message>
+    <message>
+        <source>Force auto detect interface</source>
+        <translation>强制自动检测接口</translation>
+    </message>
+    <message>
         <source>Forward bypassed UDP and ICMP straight out, keeping NAT intact for games.</source>
         <translation>绕过代理的 UDP 和 ICMP 直接转发出去，同时为游戏保持 NAT 不受影响。</translation>
     </message>

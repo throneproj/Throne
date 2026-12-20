@@ -2967,6 +2967,14 @@ Close without saving?</source>
         <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
         <translation>توقف نمایه در حال اجرا و راه‌اندازی مجدد هسته، مثلاً وقتی Tun راه‌اندازی نمی‌شود.</translation>
     </message>
+    <message>
+        <source>Bind core traffic to the default interface, ignoring other VPNs&apos; routes.</source>
+        <translation>ترافیک هسته را به رابط پیش‌فرض متصل می‌کند و مسیرهای VPNهای دیگر را نادیده می‌گیرد.</translation>
+    </message>
+    <message>
+        <source>Force auto detect interface</source>
+        <translation>اجبار تشخیص خودکار رابط</translation>
+    </message>
 </context>
 <context>
     <name>EditAdvanced</name>

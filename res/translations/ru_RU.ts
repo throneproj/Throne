@@ -4833,6 +4833,14 @@ Close without saving?</source>
         <translation>Автоматическое перенаправление</translation>
     </message>
     <message>
+        <source>Bind core traffic to the default interface, ignoring other VPNs&apos; routes.</source>
+        <translation>Привязывать трафик ядра к интерфейсу по умолчанию, игнорируя маршруты других VPN.</translation>
+    </message>
+    <message>
+        <source>Force auto detect interface</source>
+        <translation>Принудительное автоопределение интерфейса</translation>
+    </message>
+    <message>
         <source>Forward bypassed UDP and ICMP straight out, keeping NAT intact for games.</source>
         <translation>Направлять трафик UDP и ICMP, идущий в обход, напрямую, не нарушая NAT для игр.</translation>
     </message>

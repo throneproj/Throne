@@ -256,6 +256,7 @@ namespace Configs {
 #endif
         // Linux only; while on, the host cannot act as a network gateway.
         bool vpn_auto_redirect = true;
+        bool vpn_force_auto_detect_interface = false;
         // Only UDP and ICMP reach the bridge: pre-match aborts at the sniff rule for TCP.
         bool vpn_l3_bridge = false;
         int vpn_mtu = 1500;
