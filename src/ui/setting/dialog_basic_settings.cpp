@@ -35,8 +35,6 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
-#include <QSslSocket>
-#include <QStandardItemModel>
 #include <QFile>
 #include <QFormLayout>
 #include <QLineEdit>
@@ -400,9 +398,6 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->user_agent->setPlaceholderText(Configs::dataManager->settingsRepo->GetUserAgent(true));
     ui->sub_tls_version->setCurrentIndex(std::clamp(snapshot_.sub_tls_version, 0, ui->sub_tls_version->count() - 1));
     ui->sub_http_version->setCurrentIndex(std::clamp(snapshot_.sub_http_version, 0, ui->sub_http_version->count() - 1));
-    if (auto *model = qobject_cast<QStandardItemModel *>(ui->sub_tls_version->model()); model && !QSslSocket::isProtocolSupported(QSsl::TlsV1_3)) {
-        model->item(static_cast<int>(Configs::subTlsVersion::tls13))->setEnabled(false);
-    }
     S_LOAD_BOOL(net_use_proxy)
     S_LOAD_BOOL(allow_stopping_active_profile)
     S_LOAD_BOOL(sub_clear)

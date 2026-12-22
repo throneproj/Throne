@@ -54,6 +54,8 @@ service LibcoreService {
   rpc ServiceTest(ServiceTestRequest) returns (ServiceTestResponse);
   rpc QueryServiceTest(EmptyReq) returns (QueryServiceTestResponse);
   rpc ParseServiceChecks(ParseServiceChecksRequest) returns (ParseServiceChecksResponse);
+  //
+  rpc HttpFetch(HttpFetchRequest) returns (HttpFetchResponse);
 }
 
 message EmptyReq {}
@@ -880,4 +882,37 @@ message ParseServiceChecksResponse {
   optional int64 revision = 3 [default = 0];
   repeated ServiceCategory categories = 4;
   repeated ServiceCheckInfo checks = 5;
+}
+
+// Where an RPC delivers bulk data: a local socket the GUI listens on for this one call. ipc.Stream has the format.
+message DataStream {
+  optional string socket = 1 [default = ""];
+  // The core sends it first, so the GUI knows who connected.
+  optional bytes token = 2;
+}
+
+message HttpHeader {
+  optional string name = 1 [default = ""];
+  optional bytes value = 2;
+}
+
+message HttpFetchRequest {
+  optional string url = 1 [default = ""];   // http or https
+  optional string proxy = 2 [default = ""]; // as in WarpRegisterRequest
+  repeated HttpHeader headers = 3;
+  optional bool insecure = 4 [default = false];
+  optional bool http1_only = 5 [default = false];
+  optional string tls_version = 6 [default = ""]; // "1.2" | "1.3"; empty = 1.2 and newer
+  // The longest pause in the body; 0 = 10 s.
+  optional int32 idle_timeout_ms = 7 [default = 0];
+  optional DataStream body = 8;
+}
+
+// Answers once the headers are in; the body, of any status, follows on the stream.
+message HttpFetchResponse {
+  // No response arrived, and nothing follows on the stream.
+  optional string error = 1 [default = ""];
+  optional int32 status = 2 [default = 0];
+  repeated HttpHeader headers = 3;
+  optional int64 content_length = 4 [default = -1]; // -1 = unknown
 }

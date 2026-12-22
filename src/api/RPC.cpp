@@ -768,6 +768,21 @@ namespace API {
         }
     }
 
+    libcore::HttpFetchResponse Client::HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const
+    {
+        libcore::HttpFetchResponse reply;
+        std::vector<uint8_t> resp;
+        auto status = channel->Call("HttpFetch", spb::pb::serialize<std::string>(request), resp, timeoutMs);
+
+        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
+            *rpcOK = true;
+            return reply;
+        } else {
+            NOT_OK
+            return {};
+        }
+    }
+
     QString Client::InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const
     {
         libcore::InstallDashboardRequest request;

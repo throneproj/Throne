@@ -13,8 +13,6 @@
 #include <QMenu>
 #include <QScreen>
 #include <QScrollBar>
-#include <QSslSocket>
-#include <QStandardItemModel>
 #include <QStyle>
 
 namespace {
@@ -65,9 +63,6 @@ DialogEditGroupAdvanced::DialogEditGroupAdvanced(const Configs::SubscriptionOpti
                                tr("Keep default (%1)").arg(globalSendHwid ? tr("On") : tr("Off")));
     ui->tls_version->setItemText(0, tr("Keep default (%1)").arg(ui->tls_version->itemText(overrideIndex(std::optional(defaults.tlsVersion)))));
     ui->http_version->setItemText(0, tr("Keep default (%1)").arg(ui->http_version->itemText(overrideIndex(std::optional(defaults.httpVersion)))));
-    if (auto *model = qobject_cast<QStandardItemModel *>(ui->tls_version->model()); model && !QSslSocket::isProtocolSupported(QSsl::TlsV1_3)) {
-        model->item(overrideIndex(std::optional(Configs::subTlsVersion::tls13)))->setEnabled(false);
-    }
     ui->user_agent->setPlaceholderText(defaults.userAgent);
     ui->hwid->setPlaceholderText(defaults.device.hwid);
     ui->hwid_os->setPlaceholderText(defaults.device.os);

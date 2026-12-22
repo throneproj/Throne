@@ -3,11 +3,12 @@
 package ipc
 
 import (
-	"log"
+	"fmt"
 	"net"
 )
 
-func ConnectIPC(socketName string, expectedPid int) (net.Conn, error) {
+// Dial connects to a socket Throne listens on; ErrPeer when another process answers.
+func Dial(socketName string, expectedPid int) (net.Conn, error) {
 	conn, err := net.Dial("unix", socketName)
 	if err != nil {
 		return nil, err
@@ -16,12 +17,12 @@ func ConnectIPC(socketName string, expectedPid int) (net.Conn, error) {
 	uc, ok := conn.(*net.UnixConn)
 	if !ok {
 		conn.Close()
-		log.Fatalf("ipc: dial returned %T, expected *net.UnixConn", conn)
+		return nil, fmt.Errorf("%w: dial returned %T, expected *net.UnixConn", ErrPeer, conn)
 	}
 	rc, err := uc.SyscallConn()
 	if err != nil {
 		conn.Close()
-		log.Fatalf("ipc: SyscallConn: %v", err)
+		return nil, fmt.Errorf("%w: SyscallConn: %v", ErrPeer, err)
 	}
 
 	var peerPid int
@@ -30,15 +31,15 @@ func ConnectIPC(socketName string, expectedPid int) (net.Conn, error) {
 		peerPid, sockErr = getServerPid(int(fd))
 	}); cerr != nil {
 		conn.Close()
-		log.Fatalf("ipc: Control: %v", cerr)
+		return nil, fmt.Errorf("%w: Control: %v", ErrPeer, cerr)
 	}
 	if sockErr != nil {
 		conn.Close()
-		log.Fatalf("ipc: get peer pid: %v", sockErr)
+		return nil, fmt.Errorf("%w: get peer pid: %v", ErrPeer, sockErr)
 	}
 	if peerPid != expectedPid {
 		conn.Close()
-		log.Fatalf("ipc: socket peer pid %d does not match expected parent pid %d", peerPid, expectedPid)
+		return nil, fmt.Errorf("%w: socket peer pid %d does not match expected parent pid %d", ErrPeer, peerPid, expectedPid)
 	}
 	return conn, nil
 }

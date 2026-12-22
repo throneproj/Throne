@@ -99,6 +99,9 @@ namespace API {
 
         libcore::GenQuicSignatureResponse GenQuicSignature(bool *rpcOK, const QString &domain);
 
+        // Answers once the headers are in; the body follows on the DataStream the request names.
+        libcore::HttpFetchResponse HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const;
+
         QString InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const;
 
         // Empty name = the OS has no default route.

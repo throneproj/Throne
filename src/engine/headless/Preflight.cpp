@@ -591,7 +591,8 @@ namespace Engine::Preflight {
 #else
             fixes << QStringLiteral("reinstall Throne: its TLS plugin is missing");
 #endif
-            report.fail(QStringLiteral("TLS: no usable TLS backend (%1); subscription updates and the other downloads Throne makes fail")
+            // Downloads fall back to the core's TLS (fetchThroughCore); WebDavBackup.cpp has only Qt's.
+            report.warn(QStringLiteral("TLS: no usable TLS backend (%1); downloads go through the core instead, and WebDAV backups over HTTPS fail")
                             .arg(backends.isEmpty() ? QStringLiteral("none found")
                                                     : QStringLiteral("found: ") + backends.join(QStringLiteral(", "))),
                         fixes);
