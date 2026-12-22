@@ -103,6 +103,7 @@ namespace Configs {
         bool connection_sort_asc = false;
         // The Expand all / Collapse all choice of the connections tree; single processes toggled by hand are not kept.
         bool connection_groups_expanded = false;
+        bool connection_show_closed = true;
         // "column=width" for the connection columns the user resized; the rest size themselves.
         QStringList connection_column_widths = {};
         // Days of hour-resolution history to retain (the 48h minute-resolution window is fixed); clamped to >= 1 in use.

@@ -619,6 +619,8 @@ private:
 
     void setupConnectionFilter();
 
+    void showConnectionOptions(const QToolButton *button);
+
     void restoreConnectionSort();
 
     void applyConnectionSort(Stats::ConnectionSort sort);

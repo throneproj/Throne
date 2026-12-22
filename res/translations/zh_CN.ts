@@ -10680,6 +10680,14 @@ Error: %2</source>
         <translation>导出配置</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>连接列表选项</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>显示最近关闭的连接</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>图表选项</translation>
     </message>

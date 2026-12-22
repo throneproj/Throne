@@ -384,8 +384,12 @@ namespace Stats
 
         if (!pushToUi) return;
 
-        rows.reserve(rows.size() + uiClosed_.size());
-        for (const auto& c : std::as_const(uiClosed_)) rows.append(c);
+        // Still collected while hidden, so turning them back on lists the recent ones at once.
+        if (Configs::dataManager->settingsRepo->connection_show_closed)
+        {
+            rows.reserve(rows.size() + uiClosed_.size());
+            for (const auto& c : std::as_const(uiClosed_)) rows.append(c);
+        }
 
         switch (sort)
         {

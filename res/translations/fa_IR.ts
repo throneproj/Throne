@@ -5128,6 +5128,14 @@ Error: %2</source>
         <translation>بازنشانی عرض ستون‌ها</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>گزینه‌های فهرست اتصال‌ها</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>نمایش اتصال‌های اخیراً بسته‌شده</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>گزینه‌های نمودار</translation>
     </message>

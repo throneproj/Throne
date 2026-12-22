@@ -335,6 +335,12 @@ void MainWindow::setupConnectionFilter()
     connectionCloseAllButton->setAccessibleName(connectionCloseAllButton->toolTip());
     connect(connectionCloseAllButton, &QToolButton::clicked, this, [this] { closeConnections(listedConnectionIds()); });
 
+    auto* connectionOptionsButton = new QToolButton(this);
+    connectionOptionsButton->setIcon(ThemedIcon(QStringLiteral("settings")));
+    connectionOptionsButton->setToolTip(tr("Connection list options"));
+    connectionOptionsButton->setAccessibleName(connectionOptionsButton->toolTip());
+    connect(connectionOptionsButton, &QToolButton::clicked, this, [this, connectionOptionsButton] { showConnectionOptions(connectionOptionsButton); });
+
     auto buttonGroup = [this](std::initializer_list<QWidget*> buttons) {
         auto* group = new QWidget(this);
         auto* layout = new QHBoxLayout(group);
@@ -349,7 +355,7 @@ void MainWindow::setupConnectionFilter()
     graphOptionsButton->setAccessibleName(graphOptionsButton->toolTip());
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
-    auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
+    auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton, connectionOptionsButton});
     // A tab widget has one top-right corner, so the Logs and Graph tabs' buttons share it.
     auto* logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
     auto* corner = buttonGroup({logButtons, connectionButtons, graphOptionsButton});
@@ -372,6 +378,23 @@ void MainWindow::setupConnectionFilter()
     connect(connectionFilterHeader, &ConnectionsFilterHeader::filtersChanged, this, [this] { connectionFilterDebounce->start(); });
 
     syncConnectionExpandButton();
+}
+
+void MainWindow::showConnectionOptions(const QToolButton* button)
+{
+    QMenu menu(this);
+    auto* showClosed = menu.addAction(tr("Show recently closed connections"));
+    showClosed->setCheckable(true);
+    showClosed->setChecked(Configs::dataManager->settingsRepo->connection_show_closed);
+    connect(showClosed, &QAction::toggled, this, [](bool on)
+    {
+        auto* settings = Configs::dataManager->settingsRepo.get();
+        settings->connection_show_closed = on;
+        settings->Save();
+        Stats::connection_lister->ForceUpdate();
+    });
+    // Right-aligned to the button, which sits at the window's edge.
+    menu.exec(button->mapToGlobal(QPoint(button->width() - menu.sizeHint().width(), button->height())));
 }
 
 void MainWindow::applyConnectionFilters()

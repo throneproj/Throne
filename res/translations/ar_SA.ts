@@ -10214,6 +10214,14 @@ Error: %2</source>
         <translation>تصدير التكوين</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>خيارات قائمة الاتصالات</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>إظهار الاتصالات المغلقة مؤخرًا</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>خيارات الرسم البياني</translation>
     </message>

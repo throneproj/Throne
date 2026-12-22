@@ -10766,6 +10766,14 @@ Error: %2</source>
         <translation>Экспортировать конфиг</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>Параметры списка подключений</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>Показывать недавно закрытые подключения</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>Параметры графика</translation>
     </message>

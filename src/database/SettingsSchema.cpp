@@ -112,6 +112,7 @@ namespace Configs::SettingsSchema {
                 {"connection_sort", &SettingsValues::connection_sort},
                 {"connection_sort_asc", &SettingsValues::connection_sort_asc},
                 {"connection_groups_expanded", &SettingsValues::connection_groups_expanded},
+                {"connection_show_closed", &SettingsValues::connection_show_closed},
                 {"connection_column_widths", &SettingsValues::connection_column_widths, Host},
                 {"traffic_stats_retention_days", &SettingsValues::traffic_stats_retention_days},
                 {"disable_traffic_aggregation", &SettingsValues::disable_traffic_aggregation, Portable, UiTrafficStats},
