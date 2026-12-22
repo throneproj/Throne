@@ -703,11 +703,12 @@ namespace Configs {
         if (query.hasQueryItem("h2")) h2 = QueryValue(query, "h2").trimmed(), enable_amnezia = true;
         if (query.hasQueryItem("h3")) h3 = QueryValue(query, "h3").trimmed(), enable_amnezia = true;
         if (query.hasQueryItem("h4")) h4 = QueryValue(query, "h4").trimmed(), enable_amnezia = true;
-        if (query.hasQueryItem("i1")) i1 = QueryValue(query, "i1"), enable_amnezia = true;
-        if (query.hasQueryItem("i2")) i2 = QueryValue(query, "i2"), enable_amnezia = true;
-        if (query.hasQueryItem("i3")) i3 = QueryValue(query, "i3"), enable_amnezia = true;
-        if (query.hasQueryItem("i4")) i4 = QueryValue(query, "i4"), enable_amnezia = true;
-        if (query.hasQueryItem("i5")) i5 = QueryValue(query, "i5"), enable_amnezia = true;
+        for (const auto &[key, target] : {std::pair{"i1", &i1}, std::pair{"i2", &i2}, std::pair{"i3", &i3}, std::pair{"i4", &i4}, std::pair{"i5", &i5}}) {
+            if (!query.hasQueryItem(key)) continue;
+            // Form encoders write the space inside <b 0x...> as '+', which no tag uses itself.
+            *target = QueryValue(query, key).replace(u'+', u' ');
+            enable_amnezia = true;
+        }
         // Panels' amneziawg:// links spell these without underscores, as the INI keys are.
         for (const auto &[key, alias, target] :
              {std::tuple{"header_protection_key", "headerprotectionkey", &header_protection_key},
