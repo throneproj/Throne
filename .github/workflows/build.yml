@@ -16,7 +16,7 @@ env:
   # behind run-time checks.
   GO_VERSION: "1.27.5"
   # Part of the fork-built cores' cache keys: bump it whenever throneproj/go republishes a go<version>_legacy release.
-  GO_LEGACY_REV: "1"
+  GO_LEGACY_REV: "2"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
   CRONET_GO_REF: "9738019042a2605e5d95ab6478d9392e0046b5f0"
@@ -25,7 +25,7 @@ env:
   # A THRONE_API_REF repository variable overrides it.
   THRONE_API_REF: ${{ vars.THRONE_API_REF || '6c9328d8a91945fc9c1c32d8432d2cda9487f1eb' }}
   # Part of the Qt archive cache keys: bump it whenever throneproj/buildqt republishes a Qt_<version> release.
-  QT_BUILD_REV: "1"
+  QT_BUILD_REV: "2"
 jobs:
   changelog:
     permissions:
