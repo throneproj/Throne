@@ -247,6 +247,8 @@ void MainWindow::setupRoutingMenu() {
                 action->setData(route->id);
                 action->setProperty("routeProfileId", route->id);
                 action->setCheckable(true);
+                // By default macOS picks the Quit item by its text, so a profile named "Exit…" would take Cmd+Q.
+                action->setMenuRole(QAction::NoRole);
                 routeGroup->addAction(action);
                 connect(action, &QAction::triggered, this, [this, action, syncRouteChecks] {
                     connection()->chooseRoute(action->data().toInt());
@@ -322,7 +324,10 @@ void MainWindow::setupTrayMenu() {
     auto *restartMenu = trayMenu->addMenu(tr("Restart"));
     restartMenu->addAction(ui->actionRestart_Proxy);
     restartMenu->addAction(ui->actionRestart_Program);
-    trayMenu->addAction(ui->menu_exit);
+    // Not menu_exit itself: macOS moves an action with QuitRole out of the tray menu into the app menu.
+    auto *trayQuitAction = new QAction(ui->menu_exit->text(), trayMenu);
+    connect(trayQuitAction, &QAction::triggered, ui->menu_exit, &QAction::trigger);
+    trayMenu->addAction(trayQuitAction);
 
     refreshTrayMenu();
 }
