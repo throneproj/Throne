@@ -173,6 +173,7 @@ namespace Configs::SettingsSchema {
                 {"system_proxy_enabled", &SettingsValues::remember_system_proxy, Host},
                 {"tun_mode_enabled", &SettingsValues::remember_tun, Host},
                 {"remember_id", &SettingsValues::remember_id},
+                {"last_connected_id", &SettingsValues::last_connected_id},
                 {"remember_enable", &SettingsValues::remember_enable, Host, UiMirrors},
                 {"windows_set_admin", &SettingsValues::windows_set_admin, Host},
                 {"shortcuts", shortcuts, Host, UiShortcuts},

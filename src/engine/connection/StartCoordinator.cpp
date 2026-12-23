@@ -800,7 +800,7 @@ namespace Engine {
 
     int StartCoordinator::resolveLastProfile() const {
         const auto &settings = Configs::dataManager->settingsRepo;
-        for (const int id : {m_state->resumeTarget(), m_state->lastTarget, settings->remember_id}) {
+        for (const int id : {m_state->resumeTarget(), m_state->lastTarget, settings->last_connected_id}) {
             if (id >= 0 && Configs::dataManager->profilesRepo->GetProfile(id) != nullptr) return id;
         }
         return -1;

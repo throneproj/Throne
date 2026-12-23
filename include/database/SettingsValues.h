@@ -195,6 +195,8 @@ namespace Configs {
         bool remember_system_proxy = false;
         bool remember_tun = false;
         int remember_id = NoProfileId;
+        // The latest profile that connected; unlike remember_id, a manual stop keeps it.
+        int last_connected_id = NoProfileId;
         bool remember_enable = false;
         bool windows_set_admin = false;
         QMap<QString, QKeySequence> shortcuts;

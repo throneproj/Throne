@@ -30,7 +30,9 @@ namespace Engine {
         connect(m_coordinator, &StartCoordinator::restartReasonsChanged, this, &ConnectionManager::restartReasonsChanged, Qt::DirectConnection);
         connect(coreSupervisor, &CoreSupervisor::coreStarted, this, &ConnectionManager::onCoreStarted);
         connect(coreSupervisor, &CoreSupervisor::coreGaveUp, m_coordinator, &StartCoordinator::onCoreGaveUp);
-        m_state->lastTarget = Configs::dataManager->settingsRepo->remember_id;
+        const auto &settings = Configs::dataManager->settingsRepo;
+        // Settings older than last_connected_id only have remember_id.
+        m_state->lastTarget = settings->last_connected_id >= 0 ? settings->last_connected_id : settings->remember_id;
     }
 
     void ConnectionManager::attach(TestRunner *tests, AutoSelectorController *autoSelector, VpnAuthController *vpnAuth) {

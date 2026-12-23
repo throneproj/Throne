@@ -32,6 +32,7 @@ namespace Engine {
         int resumeTarget() const;
 
         // persist: remember_id is set and saved as well, on the main thread (posted from others); the latest such call wins.
+        // A real profileId also becomes last_connected_id, which no clear touches.
         void setResumeTarget(int profileId, bool persist);
 
         // Clears only while the target is profileId; true when it did.
