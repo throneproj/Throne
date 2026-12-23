@@ -156,7 +156,7 @@ namespace Configs {
             return counter;
         }
 
-        // AmneziaWG 1.5's <c> packet counter is unknown to wireguard-go; I-packets are decoys the server never reads.
+        // AmneziaWG 1.5's <c> packet counter is unknown to the core; I-packets are decoys the server never reads.
         void wireguardCounterTags(wireguard& bean, const QString& prefix) {
             if (!ParseDiag::Active()) return;
             const QList<QString*> signatures = {&bean.i1, &bean.i2, &bean.i3, &bean.i4, &bean.i5};
@@ -363,7 +363,7 @@ namespace Configs {
         }
 
         QString AmneziaSignature(const QString& spec) {
-            // The core hands each value over as one UAPI line, so a line break splits it.
+            // A .conf file holds each value on one line, so a line break splits it.
             if (spec.contains(u'\n') || spec.contains(u'\r')) return QCoreApplication::translate("Validation", "Must not contain line breaks.");
             qsizetype pos = 0;
             while (true) {
@@ -503,7 +503,6 @@ namespace Configs {
         if (!pre_shared_key.isEmpty()) object["pre_shared_key"] = pre_shared_key;
         if (!reserved.isEmpty()) object["reserved"] = QListInt2QJsonArray(reserved);
         WriteKeepalive(object);
-        object["allowed_ips"] = QListStr2QJsonArray({"0.0.0.0/0", "::/0"});
         return {object, ""};
     }
 
