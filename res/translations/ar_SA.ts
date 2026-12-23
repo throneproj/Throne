@@ -12136,12 +12136,16 @@ How to update?</source>
 
 Windows then ignores the adapter binding that keeps Throne&apos;s own connections out of the Tun, so they loop back into it and fail.
 
-To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.</source>
+To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.
+
+If throne-tun is missing from Windows Settings, see https://throneproj.github.io/guides/recipes/#hotspot for the workaround.</source>
         <translation>إعادة توجيه IPv4 مفعّلة لمحوِّل الشبكة &quot;%1&quot;، ويحدث ذلك عادةً بسبب مشاركة نقطة الاتصال المحمولة أو مشاركة الاتصال بالإنترنت لهذا المحوِّل.
 
 عندها يتجاهل Windows ربط المحوِّل الذي يُبقي اتصالات Throne نفسها خارج Tun، فتعود هذه الاتصالات إلى Tun وتفشل.
 
-لإصلاح ذلك، شارِك نقطة الاتصال من محوِّل throne-tun بدلًا من &quot;%1&quot; (الإعدادات &gt; نقطة الاتصال المحمولة &gt; مشاركة اتصالي بالإنترنت من)، أو أوقف نقطة الاتصال أثناء استخدام وضع Tun.</translation>
+لإصلاح ذلك، شارِك نقطة الاتصال من محوِّل throne-tun بدلًا من &quot;%1&quot; (الإعدادات &gt; نقطة الاتصال المحمولة &gt; مشاركة اتصالي بالإنترنت من)، أو أوقف نقطة الاتصال أثناء استخدام وضع Tun.
+
+إذا لم يظهر throne-tun في إعدادات Windows، راجع https://throneproj.github.io/guides/recipes/#hotspot للاطلاع على الحل البديل.</translation>
     </message>
     <message>
         <source>System DNS not restored</source>
