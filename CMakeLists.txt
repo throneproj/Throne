@@ -306,6 +306,8 @@ set(PROJECT_SOURCES
         include/ui/utils/ConnectionsFilterHeader.h
         include/ui/utils/HeaderSortArrow.h
         include/ui/utils/ItemViewFit.h
+        include/ui/utils/ConnectionCloseDelegate.h
+        src/ui/utils/ConnectionCloseDelegate.cpp
         include/ui/utils/ConnectionsTreeModel.h
         src/ui/utils/ConnectionsTreeModel.cpp
         include/ui/utils/ProcessIcon.h

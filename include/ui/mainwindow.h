@@ -293,6 +293,7 @@ private:
     class ConnectionsTreeModel *connectionsModel = nullptr;
     class ConnectionsTreeFilterProxyModel *connectionsFilterModel = nullptr;
     class ConnectionsFilterHeader *connectionFilterHeader = nullptr;
+    class ConnectionCloseDelegate *connectionCloseDelegate = nullptr;
     QHash<QString, bool> m_processExpanded; // per-process choices; the rest follow m_processesExpandedByDefault
     bool m_processesExpandedByDefault = false;
     QTimer *connectionFilterDebounce = nullptr;

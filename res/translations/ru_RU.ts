@@ -177,6 +177,22 @@ Outbound: %4</translation>
         <source>Closed %1 s ago</source>
         <translation>Закрыто %1 с назад</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>Время жизни: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>Наибольшее время жизни: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>Закрыть подключение</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>Закрыть все подключения (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>

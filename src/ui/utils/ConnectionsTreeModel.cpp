@@ -1,4 +1,5 @@
 #include "include/ui/utils/ConnectionsTreeModel.h"
+#include "include/engine/vpn/VpnEndpoints.h"
 #include "include/global/Utils.hpp"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/ProcessIcon.h"
@@ -73,6 +74,12 @@ namespace {
     QString matchedPart(const Stats::ConnectionMetadata &meta) {
         if (!meta.ruleItem.isEmpty()) return meta.ruleItem;
         return meta.rule.isEmpty() ? QStringLiteral("final") : meta.rule;
+    }
+
+    QString closeButtonText(qsizetype connections) {
+        if (connections == 0) return {};
+        return connections == 1 ? ConnectionsTreeModel::tr("Close connection")
+                                : ConnectionsTreeModel::tr("Close all connections (%1)").arg(connections);
     }
 
     // Muted and in italics: the italics stay on a selected row, whose text colour the style may replace.
@@ -182,7 +189,10 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
         case Qt::ForegroundRole:
         case Qt::FontRole:
             return group->closed ? closedRowStyle(role) : QVariant();
+        case Qt::AccessibleTextRole:
+            return index.column() == ColClose ? closeButtonText(group->connectionIds().size()) : QVariant();
         case Qt::ToolTipRole: {
+            if (index.column() == ColClose) return closeButtonText(group->connectionIds().size());
             if (index.column() == ColOutbound && group->sameOutbound) return group->commonOutbound;
             if (index.column() != ColTarget) return {};
             QString tip = tr("Process: %1\nActive connections: %2\nTotal traffic: %3↑ %4↓\nTotal speed: %5/s↑ %6/s↓")
@@ -226,7 +236,10 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
     case Qt::ForegroundRole:
     case Qt::FontRole:
         return leaf->closed ? closedRowStyle(role) : QVariant();
+    case Qt::AccessibleTextRole:
+        return index.column() == ColClose ? closeButtonText(leaf->connectionIds.size()) : QVariant();
     case Qt::ToolTipRole: {
+        if (index.column() == ColClose) return closeButtonText(leaf->connectionIds.size());
         if (index.column() == ColOutbound) return matchedRuleToolTip(leaf->meta);
         const QString outbound = outboundToolTip(leaf->meta.outboundName, leaf->meta.outbound);
         if (index.column() != ColTarget) return {};
@@ -238,8 +251,11 @@ QVariant ConnectionsTreeModel::data(const QModelIndex &index, int role) const {
                        ReadableSize(leaf->uploadSpeed), ReadableSize(leaf->downloadSpeed))
             : tr("Destination: %1\nProcess: %2\nProtocol: %3\nOutbound: %4")
                   .arg(leaf->destText, process, leaf->protocolText, outbound);
+        const long long nowMs = QDateTime::currentMSecsSinceEpoch();
+        const QString lifetime = Stats::HumanizeDuration((leaf->closed ? leaf->lifetimeMs : nowMs - leaf->openedAtMs) / 1000);
+        tip += '\n' + (leaf->count > 1 ? tr("Longest lifetime: %1") : tr("Lifetime: %1")).arg(lifetime);
         if (leaf->closed) {
-            const long long seconds = std::max(0LL, (QDateTime::currentMSecsSinceEpoch() - leaf->closedAtMs) / 1000);
+            const long long seconds = std::max(0LL, (nowMs - leaf->closedAtMs) / 1000);
             tip += '\n' + tr("Closed %1 s ago").arg(seconds);
         }
         return tip;
@@ -321,6 +337,7 @@ void ConnectionsTreeModel::setConnections(const QList<Stats::ConnectionMetadata>
             leaf->meta = c;
             leaf->closed = false;
             leaf->closedAtMs = 0;
+            leaf->lifetimeMs = 0;
             leaf->count = 0;
             leaf->upload = 0;
             leaf->download = 0;
@@ -328,8 +345,13 @@ void ConnectionsTreeModel::setConnections(const QList<Stats::ConnectionMetadata>
             leaf->downloadSpeed = 0;
         }
         leaf->count++;
-        if (closed) leaf->closedAtMs = std::max(leaf->closedAtMs, c.closedAtMs);
-        else if (!c.id.isEmpty()) leaf->connectionIds.append(c.id);
+        if (closed) {
+            leaf->closedAtMs = std::max(leaf->closedAtMs, c.closedAtMs);
+            leaf->lifetimeMs = std::max(leaf->lifetimeMs, c.closedAtMs - c.createdAtMs);
+        } else {
+            leaf->openedAtMs = leaf->openedAtMs == 0 ? c.createdAtMs : std::min(leaf->openedAtMs, c.createdAtMs);
+            if (!c.id.isEmpty()) leaf->connectionIds.append(c.id);
+        }
         leaf->upload += c.upload;
         leaf->download += c.download;
         leaf->uploadSpeed += c.uploadSpeed;

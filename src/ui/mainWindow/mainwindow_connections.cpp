@@ -14,6 +14,7 @@
 #include "include/global/LocalNetwork.hpp"
 #include "include/global/RunningProfiles.hpp"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/ConnectionCloseDelegate.h"
 #include "include/ui/utils/ConnectionsFilterHeader.h"
 #include "include/ui/utils/ConnectionsTreeFilterProxyModel.h"
 #include "include/ui/utils/ConnectionsTreeModel.h"
@@ -179,7 +180,7 @@ namespace
     // Saved by name, so a reordered column enum doesn't hand one column's width to another.
     const std::array<QLatin1String, ConnectionsTreeModel::ColumnCount> kConnectionColumnKeys = {
         QLatin1String("target"), QLatin1String("source"), QLatin1String("protocol"),
-        QLatin1String("outbound"), QLatin1String("traffic"), QLatin1String("speed")};
+        QLatin1String("outbound"), QLatin1String("traffic"), QLatin1String("speed"), QLatin1String("close")};
 
     QHash<int, int> ParseConnectionColumnWidths(const QStringList& saved)
     {
@@ -231,6 +232,14 @@ void MainWindow::setupConnectionList()
         settings->Save();
     });
 
+    connectionCloseDelegate = new ConnectionCloseDelegate(this);
+    ui->connections->setItemDelegateForColumn(ConnectionsTreeModel::ColClose, connectionCloseDelegate);
+    connect(connectionCloseDelegate, &ConnectionCloseDelegate::closeRequested, this, &MainWindow::closeConnections);
+    // The default minimum follows the widest glyph of the font, more than the close column needs.
+    header->setMinimumSectionSize(ConnectionCloseDelegate::kColumnWidth);
+    header->resizeSection(ConnectionsTreeModel::ColClose, ConnectionCloseDelegate::kColumnWidth);
+    ui->connections->viewport()->setMouseTracking(true);
+
     header->setResizeContentsPrecision(20);
     ui->connections->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->connections->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -253,7 +262,7 @@ void MainWindow::setupConnectionList()
 
     connect(ui->connections, &QAbstractItemView::clicked, this, [this](const QModelIndex& index)
     {
-        if (!index.data(ConnectionsTreeModel::IsProcessRole).toBool()) return;
+        if (!index.data(ConnectionsTreeModel::IsProcessRole).toBool() || ConnectionCloseDelegate::hasButton(index)) return;
         // Expansion is keyed on column 0, so any other cell's index always reads as collapsed.
         const QModelIndex group = index.siblingAtColumn(0);
         ui->connections->setExpanded(group, !ui->connections->isExpanded(group));
@@ -510,6 +519,7 @@ void MainWindow::closeConnections(const QStringList& ids)
 void MainWindow::UpdateConnectionList(const QList<Stats::ConnectionMetadata>& connections)
 {
     if (connectionsModel == nullptr) return;
+    if (!connections.isEmpty() && connectionCloseDelegate->holdsList()) return;
     connectionsModel->setConnections(connections, Stats::connection_lister->getSort(), Stats::connection_lister->isSortAscending());
     syncConnectionExpansion();
     ui->connections->doItemsLayout();

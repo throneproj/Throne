@@ -157,6 +157,22 @@ Outbound: %4</source>
         <source>Closed %1 s ago</source>
         <translation>أُغلق قبل %1 ث</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>مدة الاتصال: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>أطول مدة اتصال: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>إغلاق الاتصال</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>إغلاق جميع الاتصالات (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>

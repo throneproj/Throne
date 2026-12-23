@@ -66,6 +66,22 @@
         <source>Closed %1 s ago</source>
         <translation>%1 ثانیه پیش بسته شد</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>مدت اتصال: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>طولانی‌ترین مدت اتصال: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>بستن اتصال</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>بستن همهٔ اتصال‌ها (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
