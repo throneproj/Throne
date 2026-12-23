@@ -146,7 +146,7 @@ namespace Configs {
         }
 
         QString XrayXHTTPMux(const QJsonObject &multiplex, const QString &network) {
-            if (NormalizeXrayNetwork(network.trimmed()) != "xhttp" || multiplex.value("concurrency").toInt() <= 0) return {};
+            if (NormalizeXrayNetwork(network.trimmed()) != "xhttp" || multiplex.value("maxInnerConns").toInt() <= 0) return {};
             return QCoreApplication::translate("Validation", "Most Xray servers refuse TCP sent through Multiplex over XHTTP, which pools connections itself.");
         }
     }

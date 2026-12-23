@@ -56,14 +56,14 @@ func Prepare[B probe.Box](request Request, egress func() (string, uint32),
 	}
 
 	if request.NeedXray {
-		instance, err := xray.StartProbe(request.XrayConfig, prepare)
+		instance, err := xray.StartInstance(request.XrayConfig, prepare)
 		if err != nil {
 			return nil, err
 		}
 		cleanups = append(cleanups, func() { _ = instance.Close() })
 	}
 
-	fullXray, fullErrs := xray.StartProbes(request.XrayFullConfigs, prepare)
+	fullXray, fullErrs := xray.StartInstances(request.XrayFullConfigs, prepare)
 	cleanups = append(cleanups, func() { xray.CloseInstances(fullXray) })
 	// A full config that did not start fails only the tags that dial through its bridge.
 	failed := make(map[netip.AddrPort]error)

@@ -43,8 +43,8 @@ namespace Configs {
     // Xray checks the peer against a pin or these names even with allowInsecure; it splits both on commas and skips blanks.
     bool XrayTlsPinsPeer(const QString& pinnedPeerCertSha256, const QString& verifyPeerCertByName);
 
-    // Rewrites what Xray now refuses or deprecates in an outbound of a custom config: the nested vnext/servers lists, the
-    // top-level mux of VLESS and VMess, and Freedom's finalRules, blockDelay and proxyProtocol; true when any changed.
+    // Rewrites what Xray now refuses, ignores or deprecates in an outbound of a custom config: the nested vnext/servers lists, the
+    // top-level mux and old settings.multiplex counts of VLESS and VMess, and Freedom's finalRules, blockDelay and proxyProtocol; true when any changed.
     bool UpgradeXrayOutbound(QJsonObject& outbound);
 
     // UpgradeXrayOutbound on every outbound of an Xray full config, whose blackholes also become Freedom; true when any changed.
@@ -297,7 +297,7 @@ namespace Configs {
         QString s3Region;
         QString s3Bucket;
         bool s3PathStyle = true;
-        // The stream's own address and port: a front the storage API is dialed through.
+        // The stream's own address and port: a front the storage API is dialed through. Without one Build() names the storage itself.
         QString frontAddress;
         int frontPort = 0;
         // 0 keeps Xray's default.
@@ -311,6 +311,9 @@ namespace Configs {
         qint64 holeTimeoutMs = 0;
         // Kept as written; the editor has no fields for it.
         QJsonObject xmux;
+
+        // The host Xray calls for the storage API; empty when the service names none (template, local).
+        [[nodiscard]] QString StorageHost() const;
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;

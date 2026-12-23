@@ -2,7 +2,6 @@ package xray
 
 import (
 	"bytes"
-	"context"
 
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf/serial"
@@ -24,47 +23,9 @@ func buildConfig(config string) (*core.Config, error) {
 	return conf.Build()
 }
 
-// Closing a probe closes this feature too, which ends the probe's lifetime: its pending dials abort and its sockets close.
-type probeLifetime context.CancelFunc
-
-func (probeLifetime) Type() interface{} { return (*probeLifetime)(nil) }
-func (probeLifetime) Start() error      { return nil }
-func (l probeLifetime) Close() error {
-	l()
-	return nil
-}
-
-func createProbe(config string) (*core.Instance, error) {
-	b, err := buildConfig(config)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	instance, err := core.NewProbe(ctx, b)
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	if err = instance.AddFeature(probeLifetime(cancel)); err != nil {
-		cancel()
-		_ = instance.Close()
-		return nil, err
-	}
-	return instance, nil
-}
-
 // prepare runs between core.New and Start; an instance that fails either is closed.
 func StartInstance(config string, prepare func(*core.Instance) error) (*core.Instance, error) {
-	return startWith(CreateXrayInstance, config, prepare)
-}
-
-// For tests only: closing the instance also stops whatever it is still dialing, unlike StartInstance.
-func StartProbe(config string, prepare func(*core.Instance) error) (*core.Instance, error) {
-	return startWith(createProbe, config, prepare)
-}
-
-func startWith(create func(string) (*core.Instance, error), config string, prepare func(*core.Instance) error) (*core.Instance, error) {
-	instance, err := create(config)
+	instance, err := CreateXrayInstance(config)
 	if err != nil {
 		return nil, err
 	}
@@ -79,12 +40,12 @@ func startWith(create func(string) (*core.Instance, error), config string, prepa
 	return instance, nil
 }
 
-// Probes, as StartProbe; errs[i] is why configs[i] did not start. The caller must close the instances that did.
-func StartProbes(configs []string, prepare func(*core.Instance) error) (instances []*core.Instance, errs []error) {
+// errs[i] is why configs[i] did not start. The caller must close the instances that did.
+func StartInstances(configs []string, prepare func(*core.Instance) error) (instances []*core.Instance, errs []error) {
 	instances = make([]*core.Instance, 0, len(configs))
 	errs = make([]error, len(configs))
 	for i, config := range configs {
-		instance, err := StartProbe(config, prepare)
+		instance, err := StartInstance(config, prepare)
 		if err != nil {
 			errs[i] = err
 			continue

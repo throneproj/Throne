@@ -75,7 +75,7 @@ namespace Configs {
         {
             static const QStringList names = {
                 "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq", "random", "randomized", "randomizednoalpn", "unsafe",
-                "hellofirefox_120", "hellofirefox_148", "hellochrome_120", "hellochrome_131", "hellochrome_133", "helloios_13",
+                "hellofirefox_120", "hellofirefox_148", "hellochrome_120", "hellochrome_131", "hellochrome_133", "hellochrome_155", "helloios_13",
                 "helloios_14", "helloedge_106", "hellosafari_26_3", "hello360_11_0", "helloqq_11_1",
                 "hellogolang", "hellorandomized", "hellorandomizedalpn", "hellorandomizednoalpn", "hellofirefox_auto",
                 "hellofirefox_55", "hellofirefox_56", "hellofirefox_63", "hellofirefox_65", "hellofirefox_99", "hellofirefox_102",
@@ -1442,6 +1442,22 @@ namespace Configs {
             return true;
         }
 
+        // Cores before 26.12.22 read the counts of settings.multiplex under names Xray now ignores, which would turn Mux off.
+        bool xrayRenameMultiplexCounts(QJsonObject& settings)
+        {
+            return xrayStreamEditNamed(settings, QStringLiteral("multiplex"), [](QJsonObject& multiplex) {
+                bool changed = false;
+                for (const auto& [older, name] : {std::pair{QStringLiteral("concurrency"), QStringLiteral("maxInnerConns")},
+                                                  std::pair{QStringLiteral("xudpConcurrency"), QStringLiteral("xudpMaxInnerConns")}}) {
+                    const auto value = xrayStreamValue(multiplex, older, false);
+                    if (!xrayStreamRemoveNamed(multiplex, older)) continue;
+                    if (!value.isUndefined() && xrayStreamKeysNamed(multiplex, name).isEmpty()) multiplex.insert(name, value);
+                    changed = true;
+                }
+                return changed;
+            });
+        }
+
         // Freedom's proxyProtocol 1 or 2 is now the proxy-protocol mask Xray appends to finalmask.tcp unless one is there.
         bool xrayUpgradeProxyProtocol(QJsonObject& outbound, QJsonObject& settings)
         {
@@ -1541,6 +1557,7 @@ namespace Configs {
         if (protocol == "vless" || protocol == "vmess") {
             changed = xrayFlattenServers(settings, QStringLiteral("vnext"), true);
             changed = xrayUpgradeLegacyMux(outbound, settings) || changed;
+            changed = xrayRenameMultiplexCounts(settings) || changed;
         } else if (protocol == "trojan" || protocol == "shadowsocks") {
             changed = xrayFlattenServers(settings, QStringLiteral("servers"), false);
         } else if (protocol == "socks" || protocol == "http") {
@@ -2229,6 +2246,13 @@ namespace Configs {
         return obj;
     }
 
+    QString xrayXDrive::StorageHost() const {
+        if (service == "google-drive") return QStringLiteral("www.googleapis.com");
+        if (service != "s3") return {};
+        const auto host = QUrl(s3Endpoint.trimmed()).host(QUrl::EncodeUnicode);
+        return s3PathStyle || host.isEmpty() ? host : s3Bucket + QLatin1Char('.') + host;
+    }
+
     BuildResult xrayXDrive::Build() {
         return {ExportToJson(), ""};
     }
@@ -2593,6 +2617,11 @@ namespace Configs {
                 xrayXdnsReplaceResolvers(mask, built.resolvers);
                 object["finalmask"] = mask;
             }
+        }
+        // Without a front Xray dials the storage at the VLESS address, which is nominal here.
+        if (network == "xdrive" && xdrive->frontAddress.isEmpty()) {
+            object.remove(QStringLiteral("port"));
+            if (const auto host = xdrive->StorageHost(); !host.isEmpty()) object["address"] = host;
         }
         if (security == "tls") object["tlsSettings"] = TLS->Build().object;
         else if (security == "reality") object["realitySettings"] = reality->Build().object;

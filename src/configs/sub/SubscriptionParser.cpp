@@ -450,6 +450,15 @@ namespace Subscription {
             return normalized;
         }
 
+        // Xray dials the storage at the VLESS address unless the stream names one; Throne keeps such a front in the stream only.
+        void adoptXrayXDriveFront(Configs::xrayVless &typed) {
+            auto &xdrive = *typed.streamSetting->xdrive;
+            const auto storage = xdrive.StorageHost();
+            if (typed.streamSetting->network != "xdrive" || !xdrive.frontAddress.isEmpty() || storage.isEmpty() || typed.server == storage) return;
+            xdrive.frontAddress = typed.server;
+            xdrive.frontPort = typed.server_port;
+        }
+
         enum class XrayValue { Flag, Text, TextOrList, Object };
 
         struct XrayKey {
@@ -1158,6 +1167,7 @@ namespace Subscription {
                 if (const auto normalized = normalizeXrayVlessForParse(out, issues); !normalized.isEmpty()) {
                     auto ent = Configs::ProfilesRepo::NewProfile("xrayvless");
                     if (scoped([&] { return ent->XrayVLESS()->ParseFromJson(normalized); }, issues)) {
+                        adoptXrayXDriveFront(*ent->XrayVLESS());
                         const auto unmodelled = xrayUnmodelledKeys(out);
                         Validation::Issues checked;
                         if (!unmodelled.isEmpty()) ent->outbound->Validate(checked);

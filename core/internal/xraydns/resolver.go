@@ -15,8 +15,8 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/service"
+	"github.com/xtls/xray-core/app/dns/types"
 	"github.com/xtls/xray-core/common/net"
-	dnsfeature "github.com/xtls/xray-core/features/dns"
 )
 
 // Matches tags::dnsDirect in the config builder (src/configs/generate.cpp).
@@ -34,26 +34,26 @@ type resolver struct {
 	transport adapter.DNSTransport
 }
 
-func New(provider BoxProvider) dnsfeature.Client {
+func New(provider BoxProvider) dns.Client {
 	return &resolver{provider: provider}
 }
 
-func (*resolver) Type() interface{} { return dnsfeature.ClientType() }
-func (*resolver) Start() error      { return nil }
-func (*resolver) Close() error      { return nil }
-
-func (r *resolver) LookupIP(domain string, option dnsfeature.IPOption) ([]net.IP, uint32, error) {
+func (r *resolver) LookupIP(dialCtx context.Context, domain string, option dns.IPOption) ([]net.IP, uint32, error) {
 	if !option.IPv4Enable && !option.IPv6Enable {
 		// Answering would defeat the dialer's own fallback pass.
-		return nil, 0, dnsfeature.ErrEmptyResponse
+		return nil, 0, dns.ErrEmptyResponse
 	}
 	ctx := r.provider()
 	if ctx == nil {
 		return nil, 0, E.New("throne-dns: sing-box instance is not up yet")
 	}
-	if err := ctx.Err(); err != nil {
+	if err := E.Errors(ctx.Err(), dialCtx.Err()); err != nil {
 		return nil, 0, err
 	}
+	// The dial ends with its Xray instance, and so must a query that is still out for it.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(dialCtx, cancel)()
 	router := service.FromContext[adapter.DNSRouter](ctx)
 	if router == nil {
 		return nil, 0, E.New("throne-dns: sing-box DNS router is not registered")
@@ -67,14 +67,14 @@ func (r *resolver) LookupIP(domain string, option dnsfeature.IPOption) ([]net.IP
 		return nil, 0, err
 	}
 	if len(addresses) == 0 {
-		return nil, 0, dnsfeature.ErrEmptyResponse
+		return nil, 0, dns.ErrEmptyResponse
 	}
 	ips := make([]net.IP, 0, len(addresses))
 	for _, address := range addresses {
 		// Unmap: net.IPAddress expects 4 bytes for a v4 answer.
 		ips = append(ips, net.IP(address.Unmap().AsSlice()))
 	}
-	// LookupForIPWithClient discards the TTL and sing-box owns the cache.
+	// The dialer discards the TTL and sing-box owns the cache.
 	return ips, 0, nil
 }
 
@@ -97,7 +97,7 @@ func (r *resolver) directTransport(ctx context.Context) adapter.DNSTransport {
 	return transport
 }
 
-func strategyFor(option dnsfeature.IPOption) C.DomainStrategy {
+func strategyFor(option dns.IPOption) C.DomainStrategy {
 	switch {
 	case option.IPv4Enable && option.IPv6Enable:
 		// Defers to route.default_domain_resolver.strategy.

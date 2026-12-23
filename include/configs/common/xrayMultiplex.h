@@ -45,6 +45,9 @@ namespace Configs {
         std::optional<int> maxConnections;
         std::optional<int> xudpConcurrency;
         QString xudpProxyUDP443;
+        // Kept as imported; the editor has no fields for them. Unset is Xray's default of 1024.
+        std::optional<int> maxReuseTimes;
+        std::optional<int> xudpMaxReuseTimes;
 
         // Explicitly enabled with settings of its own is "Custom"; On without them follows the preset.
         int getMuxState() const {
@@ -53,7 +56,7 @@ namespace Configs {
             return HasOwnSettings() ? kXrayMuxCustom : 1;
         }
 
-        // Every state but Custom drops the own settings; Custom takes them from SetCustomSettings().
+        // Every state but Custom drops the own settings; Custom takes all but the reuse limits from SetCustomSettings().
         void saveMuxState(int state) {
             useDefault = state == 0;
             enabled = state == 1 || state == kXrayMuxCustom;
