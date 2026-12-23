@@ -116,6 +116,8 @@ namespace Sys {
             const QJsonObject object{
                 {"allow_lan", !settings->disable_private_range_bypass},
                 {"tun_name", tunName()},
+                {"allow_cidrs", QJsonArray::fromStringList(settings->kill_switch_allow_cidrs)},
+                {"allow_interfaces", QJsonArray::fromStringList(settings->kill_switch_allow_interfaces)},
                 {"tun_cidrs", QJsonArray{settings->vpn_tun_ipv4_cidr, settings->vpn_tun_ipv6_cidr}},
                 {"extra_paths", QJsonArray::fromStringList(config.extraPaths)},
                 {"bridge_name", bridgeName()},

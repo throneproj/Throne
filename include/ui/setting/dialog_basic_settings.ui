@@ -1535,13 +1535,47 @@
           <string>Protection</string>
          </property>
          <layout class="QGridLayout" name="gridLayout_protection">
-          <item row="0" column="0">
+          <item row="0" column="0" colspan="2">
            <widget class="QCheckBox" name="kill_switch">
             <property name="toolTip">
              <string>Block all traffic outside Throne while it runs, even with no profile on.</string>
             </property>
             <property name="text">
              <string>Kill switch</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="kill_switch_allow_cidrs_l">
+            <property name="text">
+             <string>Allowed CIDRs</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLineEdit" name="kill_switch_allow_cidrs">
+            <property name="placeholderText">
+             <string>100.64.0.0/10, fd7a:115c:a1e0::/48</string>
+            </property>
+            <property name="toolTip">
+             <string>Comma-separated IP addresses or CIDRs exempted from the kill switch above the LAN DNS block. /0 prefixes are rejected.</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="kill_switch_allow_interfaces_l">
+            <property name="text">
+             <string>Allowed interfaces</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="kill_switch_allow_interfaces">
+            <property name="placeholderText">
+             <string>tailscale0, wg0</string>
+            </property>
+            <property name="toolTip">
+             <string>Comma-separated network interface names (or adapter aliases on Windows) exempted from the kill switch above the LAN DNS block.</string>
             </property>
            </widget>
           </item>

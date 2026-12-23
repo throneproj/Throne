@@ -52,6 +52,22 @@ func newRuleset(table *nftables.Table, cfg *config) (*nftRuleset, error) {
 		}
 		dnsPorts = r.addSet(&nftables.Set{ID: 3, Name: "lan_dns_ports", KeyType: nftables.TypeInetService}, ports)
 	}
+	allow4, allow6 := splitPrefixes(cfg.AllowPrefixes)
+	var allow []lanFamily
+	if len(allow4) > 0 {
+		elems, err := prefixElements(allow4)
+		if err != nil {
+			return nil, err
+		}
+		allow = append(allow, lanFamily{unix.NFPROTO_IPV4, 12, 16, 4, r.addSet(&nftables.Set{ID: 4, Name: "allow4", KeyType: nftables.TypeIPAddr, Interval: true}, elems)})
+	}
+	if len(allow6) > 0 {
+		elems, err := prefixElements(allow6)
+		if err != nil {
+			return nil, err
+		}
+		allow = append(allow, lanFamily{unix.NFPROTO_IPV6, 8, 24, 16, r.addSet(&nftables.Set{ID: 5, Name: "allow6", KeyType: nftables.TypeIP6Addr, Interval: true}, elems)})
+	}
 
 	v4 := matchMeta(expr.MetaKeyNFPROTO, []byte{unix.NFPROTO_IPV4})
 	v6 := matchMeta(expr.MetaKeyNFPROTO, []byte{unix.NFPROTO_IPV6})
@@ -76,10 +92,13 @@ func newRuleset(table *nftables.Table, cfg *config) (*nftRuleset, error) {
 		r.accept(post, matchMeta(expr.MetaKeyL4PROTO, []byte{unix.IPPROTO_TCP}), matchPort(0, cfg.APIPort), matchReply())
 	}
 	// The tun permits must precede this: the tun subnet lies inside 172.16.0.0/12.
+	// Allow CIDRs permit Tailscale and corporate VPN ranges even when the LAN stays blocked.
+	r.allowCIDRs(post, allow, false)
 	r.lan(post, lan, dnsPorts, false)
 
 	forward := r.addChain("forward", nftables.ChainHookForward)
 	r.interfaces(forward, cfg)
+	r.allowCIDRs(forward, allow, true)
 	r.lan(forward, lan, dnsPorts, true)
 	return r, nil
 }
@@ -148,6 +167,10 @@ func (r *nftRuleset) interfaces(chain *nftables.Chain, cfg *config) {
 		r.accept(chain, matchMeta(expr.MetaKeyIIFNAME, []byte(cfg.BridgeName)))
 		r.accept(chain, matchMeta(expr.MetaKeyOIFNAME, []byte(cfg.BridgeName)))
 	}
+	for _, iface := range cfg.AllowInterfaces {
+		r.accept(chain, matchIfname(expr.MetaKeyIIFNAME, iface))
+		r.accept(chain, matchIfname(expr.MetaKeyOIFNAME, iface))
+	}
 }
 
 func (r *nftRuleset) lan(chain *nftables.Chain, families []lanFamily, dnsPorts *nftables.Set, forwarded bool) {
@@ -160,6 +183,19 @@ func (r *nftRuleset) lan(chain *nftables.Chain, families []lanFamily, dnsPorts *
 				matchSet(expr.PayloadBaseNetworkHeader, family.daddr, family.addrLen, family.set))
 		}
 	}
+	for _, family := range families {
+		matches := [][]expr.Any{matchMeta(expr.MetaKeyNFPROTO, []byte{family.nfproto})}
+		if forwarded {
+			matches = append(matches, matchSet(expr.PayloadBaseNetworkHeader, family.saddr, family.addrLen, family.set))
+		}
+		matches = append(matches, matchSet(expr.PayloadBaseNetworkHeader, family.daddr, family.addrLen, family.set))
+		r.accept(chain, matches...)
+	}
+}
+
+// allowCIDRs accepts traffic that stays within the allowed CIDRs. Forwarded packets must match both endpoints (the
+// LAN no-leak invariant); postrouting matches the destination only.
+func (r *nftRuleset) allowCIDRs(chain *nftables.Chain, families []lanFamily, forwarded bool) {
 	for _, family := range families {
 		matches := [][]expr.Any{matchMeta(expr.MetaKeyNFPROTO, []byte{family.nfproto})}
 		if forwarded {

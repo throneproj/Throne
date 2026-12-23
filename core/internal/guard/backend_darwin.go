@@ -32,6 +32,7 @@ type pfBackend struct {
 	loaded   bool
 
 	tuns          []string
+	allowIfaces   []string
 	reloadFailing bool
 
 	stop     chan struct{}
@@ -93,8 +94,9 @@ func (b *pfBackend) arm() error {
 	}
 
 	b.tuns, _ = findTuns(b.cfg.TunPrefixes)
+	b.allowIfaces, _ = findAllowedInterfaces(b.cfg.AllowInterfaces, b.tuns)
 	b.loaded = true
-	if err = b.load(b.tuns); err != nil {
+	if err = b.load(b.tuns, b.allowIfaces); err != nil {
 		return newError(CodeInternal, "load the kill switch rules: %w", err)
 	}
 	if err = checkMainRuleset(); err != nil {
@@ -108,7 +110,7 @@ func (b *pfBackend) arm() error {
 		}
 	}
 	cleanupStale(b.id)
-	log.Printf("guard: pf anchor %s armed, tun %v", b.anchor, b.tuns)
+	log.Printf("guard: pf anchor %s armed, tun %v, allow interfaces %v", b.anchor, b.tuns, b.allowIfaces)
 	return nil
 }
 
@@ -149,31 +151,38 @@ func (b *pfBackend) teardown() {
 	b.lock = nil
 }
 
-func (b *pfBackend) load(tuns []string) error {
-	_, err := pfctl.Run([]byte(pfRuleset(b.cfg, tuns)), "-o", "none", "-a", b.anchor, "-f", "-")
+func (b *pfBackend) load(tuns []string, allowIfaces []string) error {
+	_, err := pfctl.Run([]byte(pfRuleset(b.cfg, tuns, allowIfaces)), "-o", "none", "-a", b.anchor, "-f", "-")
 	return err
 }
 
-// recheck runs on the interface watcher only, which therefore owns tuns and reloadFailing.
+// recheck runs on the interface watcher only, which therefore owns tuns, allowIfaces and reloadFailing.
 func (b *pfBackend) recheck() {
 	tuns, err := findTuns(b.cfg.TunPrefixes)
-	if err != nil || slices.Equal(tuns, b.tuns) {
+	if err != nil {
 		return
 	}
-	if err = b.load(tuns); err != nil {
-		log.Printf("guard: reload pf rules for tun %v: %v", tuns, err)
+	allowIfaces, err := findAllowedInterfaces(b.cfg.AllowInterfaces, tuns)
+	if err != nil {
+		return
+	}
+	if slices.Equal(tuns, b.tuns) && slices.Equal(allowIfaces, b.allowIfaces) {
+		return
+	}
+	if err = b.load(tuns, allowIfaces); err != nil {
+		log.Printf("guard: reload pf rules for tun %v and allow interfaces %v: %v", tuns, allowIfaces, err)
 		if !b.reloadFailing {
 			b.reloadFailing = true
 			select {
-			case b.events <- Event{Message: "the kill switch could not follow the tun interface: " + err.Error()}:
+			case b.events <- Event{Message: "the kill switch could not follow the tun and allow interfaces: " + err.Error()}:
 			default:
 			}
 		}
 		return
 	}
 	b.reloadFailing = false
-	b.tuns = tuns
-	log.Printf("guard: tun %v", tuns)
+	b.tuns, b.allowIfaces = tuns, allowIfaces
+	log.Printf("guard: tun %v, allow interfaces %v", tuns, allowIfaces)
 }
 
 func (b *pfBackend) watchdog() {
@@ -237,7 +246,7 @@ func checkMainRuleset() error {
 }
 
 // cfg.BridgeName is ignored: the bridge's forwarded packets carry no pf tag yet, so they stay blocked.
-func pfRuleset(cfg *config, tuns []string) string {
+func pfRuleset(cfg *config, tuns []string, allowIfaces []string) string {
 	var rules strings.Builder
 	add := func(format string, args ...any) {
 		_, _ = fmt.Fprintf(&rules, format+"\n", args...)
@@ -246,6 +255,18 @@ func pfRuleset(cfg *config, tuns []string) string {
 	// Ahead of the LAN DNS block: the tun's own DNS address may fall inside a LAN prefix.
 	for _, tun := range tuns {
 		add("pass out quick on %s all no state", tun)
+	}
+	// Allow interfaces and CIDRs permit traffic that must escape the kill switch (Tailscale, corporate VPN,
+	// external admin SSH); they sit above the LAN rules and never carry a group clause.
+	for _, iface := range allowIfaces {
+		add("pass out quick on %s all no state", iface)
+	}
+	allow4, allow6 := splitPrefixes(cfg.AllowPrefixes)
+	if len(allow4) > 0 {
+		add("pass out quick inet from any to { %s } no state", pfHosts(allow4))
+	}
+	if len(allow6) > 0 {
+		add("pass out quick inet6 from any to { %s } no state", pfHosts(allow6))
 	}
 	add("pass out quick inet proto udp from any port 68 to any port 67 no state")
 	add("pass out quick inet6 proto udp from any port 546 to any port 547 no state")
@@ -310,6 +331,37 @@ func findTuns(prefixes []netip.Prefix) ([]string, error) {
 	}
 	slices.Sort(names)
 	return names, nil
+}
+
+// findAllowedInterfaces keeps the configured allow_interfaces names that exist right now, excluding lo0 and the tun
+// interfaces; a missing transient utun or wg interface must not fail anchor loading.
+func findAllowedInterfaces(configured []string, tuns []string) ([]string, error) {
+	if len(configured) == 0 {
+		return nil, nil
+	}
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	existing := make(map[string]bool, len(interfaces))
+	for _, iface := range interfaces {
+		existing[iface.Name] = true
+	}
+	isTun := make(map[string]bool, len(tuns))
+	for _, tun := range tuns {
+		isTun[tun] = true
+	}
+	var found []string
+	seen := make(map[string]bool)
+	for _, name := range configured {
+		if name == "lo0" || !existing[name] || isTun[name] || seen[name] {
+			continue
+		}
+		seen[name] = true
+		found = append(found, name)
+	}
+	slices.Sort(found)
+	return found, nil
 }
 
 func carriesAny(addrs []net.Addr, prefixes []netip.Prefix) bool {

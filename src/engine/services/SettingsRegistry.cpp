@@ -1,6 +1,7 @@
 #include "include/engine/services/SettingsRegistry.h"
 
 #include <QHostAddress>
+#include <QJsonArray>
 #include <QJsonValue>
 #include <QList>
 #include <QSet>
@@ -115,7 +116,7 @@ namespace Engine::SettingsRegistryImpl {
         }
 
         const Settings &settings_;
-        std::tuple<QList<Write<bool>>, QList<Write<int>>, QList<Write<QString>>> writes_;
+        std::tuple<QList<Write<bool>>, QList<Write<int>>, QList<Write<QString>>, QList<Write<QStringList>>> writes_;
         QStringList keys_;
     };
 
@@ -233,6 +234,69 @@ namespace Engine::SettingsRegistryImpl {
                 }};
     }
 
+    // Coexistence with the kill switch: a trimmed CIDR that is valid and not /0; a bare IP passes.
+    QString killSwitchCidrProblem(const QString &text) {
+        const QString trimmed = text.trimmed();
+        if (trimmed.contains(QLatin1Char('%'))) return QStringLiteral("an IPv6 zone is refused");
+        if (trimmed.contains(QLatin1String("::ffff:"), Qt::CaseInsensitive)) return QStringLiteral("IPv4-in-IPv6 is refused");
+        if (const auto problem = Validation::Cidr(trimmed, Validation::Family::Any, true, Validation::Empty::Required); !problem.isEmpty()) {
+            return problem;
+        }
+        const int slash = trimmed.indexOf(QLatin1Char('/'));
+        if (slash >= 0 && trimmed.mid(slash + 1).toInt() == 0) return QStringLiteral("/0 is refused");
+        return {};
+    }
+
+    QString killSwitchInterfaceProblem(const QString &text) {
+        const QString trimmed = text.trimmed();
+        if (trimmed.isEmpty()) return QStringLiteral("an interface name is required");
+#ifdef Q_OS_WIN
+        if (trimmed.length() > 256) return QStringLiteral("an interface name of at most 256 characters is required");
+        for (const QChar ch : trimmed) {
+            if (ch.unicode() < 0x20 || ch.unicode() == 0x7f) return QStringLiteral("control characters are refused");
+        }
+#else
+        if (trimmed.length() > 15) return QStringLiteral("an interface name of at most 15 characters is required");
+        for (const QChar ch : trimmed) {
+            const ushort c = ch.unicode();
+            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            if (!ok) return QStringLiteral("only ASCII letters, digits, dot, underscore and hyphen are allowed");
+        }
+#endif
+        return {};
+    }
+
+    // A QStringList setting: items are trimmed and deduplicated in order, case-insensitively on Windows.
+    Key stringListKey(const QString &name, QStringList Settings::*member, std::function<QString(const QString &)> itemProblem) {
+        return {name,
+                [member](const Settings &settings) { return QJsonArray::fromStringList(settings.*member); },
+                [name, itemProblem = std::move(itemProblem)](const QJsonValue &value) {
+                    if (!value.isArray()) return QStringLiteral("\"%1\" must be an array of strings").arg(name);
+                    const auto array = value.toArray();
+                    for (int i = 0; i < array.size(); ++i) {
+                        if (!array.at(i).isString()) return QStringLiteral("\"%1\" item %2 must be a string").arg(name).arg(i);
+                        const QString trimmed = array.at(i).toString().trimmed();
+                        if (const auto problem = itemProblem(trimmed); !problem.isEmpty()) {
+                            return QStringLiteral("\"%1\" item %2: %3").arg(name).arg(i).arg(problem);
+                        }
+                    }
+                    return QString();
+                },
+                [name, member](const QJsonValue &value, Patch *patch) {
+                    QStringList list;
+#ifdef Q_OS_WIN
+                    constexpr auto cs = Qt::CaseInsensitive;
+#else
+                    constexpr auto cs = Qt::CaseSensitive;
+#endif
+                    for (const QJsonValue &item : value.toArray()) {
+                        const QString trimmed = item.toString().trimmed();
+                        if (!list.contains(trimmed, cs)) list << trimmed;
+                    }
+                    patch->set(name, member, list);
+                }};
+    }
+
     const QList<Key> &keys() {
         static const QList<Key> table = [] {
             const QStringList http = {QStringLiteral("http"), QStringLiteral("https")};
@@ -263,6 +327,8 @@ namespace Engine::SettingsRegistryImpl {
             list << boolKey(QStringLiteral("sub_respect_server_interval"), &Settings::sub_respect_server_interval);
             list << autoUpdateKey(QStringLiteral("route_auto_update"), &Settings::route_auto_update, 1440);
             list << boolKey(QStringLiteral("kill_switch"), &Settings::kill_switch);
+            list << stringListKey(QStringLiteral("kill_switch_allow_cidrs"), &Settings::kill_switch_allow_cidrs, killSwitchCidrProblem);
+            list << stringListKey(QStringLiteral("kill_switch_allow_interfaces"), &Settings::kill_switch_allow_interfaces, killSwitchInterfaceProblem);
             list << boolKey(QStringLiteral("tun_strict_route"), &Settings::vpn_strict_route);
 #ifdef Q_OS_LINUX
             list << boolKey(QStringLiteral("tun_auto_redirect"), &Settings::vpn_auto_redirect);

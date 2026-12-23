@@ -156,6 +156,8 @@ namespace Configs::SettingsSchema {
                 {"disable_win_admin", &SettingsValues::disable_run_admin, Host, AutoRun},
                 {"use_mozilla_certs", &SettingsValues::use_mozilla_certs, Portable, RestartProfile},
                 {"kill_switch", &SettingsValues::kill_switch, Host, RestartProfile | RestartTun | KillSwitch},
+                {"kill_switch_allow_cidrs", &SettingsValues::kill_switch_allow_cidrs, Host, KillSwitch},
+                {"kill_switch_allow_interfaces", &SettingsValues::kill_switch_allow_interfaces, Host, KillSwitch},
                 {"remote_api_enable", &SettingsValues::remote_api_enable, Host, RemoteApi},
                 {"remote_api_lan", &SettingsValues::remote_api_lan, Host, RemoteApi},
                 {"remote_api_admin_lan", &SettingsValues::remote_api_admin_lan, Host, RemoteApi},

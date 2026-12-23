@@ -47,7 +47,7 @@ func (b *nftBackend) Arm(cfg *config, events chan<- Event) error {
 		b.teardown()
 		return err
 	}
-	if resolvers := lanResolvers("/etc/resolv.conf"); len(resolvers) > 0 {
+	if resolvers := lanResolvers("/etc/resolv.conf", cfg.AllowPrefixes); len(resolvers) > 0 {
 		select {
 		case events <- Event{Message: fmt.Sprintf("the system DNS server %v is on the local network and the kill switch blocks DNS to it; in Tun mode use systemd-resolved (Throne points it at the tunnel) or a DNS server outside the LAN", resolvers)}:
 		default:
@@ -62,7 +62,7 @@ func (b *nftBackend) Arm(cfg *config, events chan<- Event) error {
 	return nil
 }
 
-func lanResolvers(path string) []netip.Addr {
+func lanResolvers(path string, allow []netip.Prefix) []netip.Addr {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil
@@ -78,6 +78,9 @@ func lanResolvers(path string) []netip.Addr {
 			continue
 		}
 		addr = addr.Unmap().WithZone("")
+		if slices.ContainsFunc(allow, func(prefix netip.Prefix) bool { return prefix.Contains(addr) }) {
+			continue
+		}
 		if slices.ContainsFunc(slices.Concat(lanPrefixes4, lanPrefixes6), func(prefix netip.Prefix) bool { return prefix.Contains(addr) }) {
 			resolvers = append(resolvers, addr)
 		}

@@ -24,10 +24,11 @@ const (
 	weightApp      = 15
 	weightTun      = 14
 	weightLoopback = 13
-	weightLANDNS   = 12
-	weightLAN      = 11
-	weightLink     = 10
-	weightAPI      = 9
+	weightAllow    = 12
+	weightLANDNS   = 11
+	weightLAN      = 10
+	weightLink     = 9
+	weightAPI      = 8
 	weightBlock    = 0
 )
 
@@ -64,19 +65,22 @@ type tunAdapter struct {
 }
 
 type wfpBackend struct {
-	tunName  string
-	stop     chan struct{}
-	stopOnce sync.Once
-	wg       sync.WaitGroup
+	tunName         string
+	allowInterfaces []string
+	stop            chan struct{}
+	stopOnce        sync.Once
+	wg              sync.WaitGroup
 
 	// access guards engine and every field below it.
-	access     sync.Mutex
-	engine     uintptr
-	provider   windows.GUID
-	sublayer   windows.GUID
-	blockAll   []uint64
-	tuns       []tunAdapter
-	tunFilters []uint64
+	access          sync.Mutex
+	engine          uintptr
+	provider        windows.GUID
+	sublayer        windows.GUID
+	blockAll        []uint64
+	tuns            []tunAdapter
+	tunFilters      []uint64
+	allowAdapters   []tunAdapter
+	allowFilters    []uint64
 }
 
 // Not GetCurrentProcessToken: that pseudo-handle needs Windows 8, and on Windows 7 every query through it fails.
@@ -107,13 +111,16 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 		return err
 	}
 	var tuns []tunAdapter
+	var allowAdapters []tunAdapter
 	b.tunName = cfg.TunName
-	if b.tunName != "" {
-		if tuns, err = findTuns(b.tunName); err != nil {
+	b.allowInterfaces = slices.Clone(cfg.AllowInterfaces)
+	if b.tunName != "" || len(b.allowInterfaces) > 0 {
+		tuns, allowAdapters, err = findAdapters(b.tunName, b.allowInterfaces)
+		if err != nil {
 			return err
 		}
 	}
-	if err = b.arm(cfg, tuns, appIDs); err != nil {
+	if err = b.arm(cfg, tuns, allowAdapters, appIDs); err != nil {
 		return err
 	}
 	if len(skipped) > 0 {
@@ -127,7 +134,7 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 		defer b.wg.Done()
 		b.watchdog(events)
 	})
-	if b.tunName != "" {
+	if b.tunName != "" || len(b.allowInterfaces) > 0 {
 		b.wg.Add(1)
 		goSafe(events, func() {
 			defer b.wg.Done()
@@ -137,7 +144,7 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 	return nil
 }
 
-func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, appIDs []*fwpByteBlob) error {
+func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, allowAdapters []tunAdapter, appIDs []*fwpByteBlob) error {
 	b.access.Lock()
 	defer b.access.Unlock()
 	session := fwpmSession0{
@@ -156,6 +163,7 @@ func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, appIDs []*fwpByteBlob) 
 		return fmt.Errorf("open the filtering engine: %w", err)
 	}
 	b.engine, b.tuns = engine, tuns
+	b.allowAdapters = allowAdapters
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	err := b.transaction(func() (err error) {
@@ -169,6 +177,10 @@ func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, appIDs []*fwpByteBlob) 
 			return err
 		}
 		b.tunFilters, err = b.install(tunRules(tuns, &pin))
+		if err != nil {
+			return err
+		}
+		b.allowFilters, err = b.install(allowInterfaceRules(allowAdapters, &pin))
 		return err
 	})
 	if err != nil {
@@ -177,6 +189,9 @@ func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, appIDs []*fwpByteBlob) 
 	}
 	if b.tunName != "" {
 		b.logTun()
+	}
+	for _, adapter := range b.allowAdapters {
+		log.Printf("guard: allow interface LUID %#x, index %d", adapter.luid, adapter.index)
 	}
 	return nil
 }
@@ -273,24 +288,32 @@ func (b *wfpBackend) addFilter(rule wfpRule, layer windows.GUID) (uint64, error)
 }
 
 func (b *wfpBackend) recheck() {
-	tuns, err := findTuns(b.tunName)
+	tuns, allowAdapters, err := findAdapters(b.tunName, b.allowInterfaces)
 	if err != nil {
 		log.Printf("guard: %v", err)
 		return
 	}
 	b.access.Lock()
 	defer b.access.Unlock()
-	if slices.Equal(tuns, b.tuns) {
+	if slices.Equal(tuns, b.tuns) && slices.Equal(allowAdapters, b.allowAdapters) {
 		return
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	var ids []uint64
+	var tunIDs, allowIDs []uint64
 	err = b.transaction(func() (err error) {
-		if ids, err = b.install(tunRules(tuns, &pin)); err != nil {
+		if tunIDs, err = b.install(tunRules(tuns, &pin)); err != nil {
+			return err
+		}
+		if allowIDs, err = b.install(allowInterfaceRules(allowAdapters, &pin)); err != nil {
 			return err
 		}
 		for _, id := range b.tunFilters {
+			if err = fwpmFilterDeleteById0(b.engine, id); err != nil {
+				return fmt.Errorf("delete filter %d: %w", id, err)
+			}
+		}
+		for _, id := range b.allowFilters {
 			if err = fwpmFilterDeleteById0(b.engine, id); err != nil {
 				return fmt.Errorf("delete filter %d: %w", id, err)
 			}
@@ -301,7 +324,8 @@ func (b *wfpBackend) recheck() {
 		log.Printf("guard: update the tun permits: %v", err)
 		return
 	}
-	b.tuns, b.tunFilters = tuns, ids
+	b.tuns, b.tunFilters = tuns, tunIDs
+	b.allowAdapters, b.allowFilters = allowAdapters, allowIDs
 	b.logTun()
 }
 
@@ -392,19 +416,34 @@ func appIDFromFile(path string) (*fwpByteBlob, error) {
 }
 
 // Matched by alias only: matching the tun's address would also permit a LAN that reuses its range.
-func findTuns(name string) ([]tunAdapter, error) {
+// Allow names use a case insensitive exact match against the adapter alias; an adapter that already carries the tun
+// is skipped, and both lists are sorted by LUID for stable comparison.
+func findAdapters(tunName string, allowNames []string) (tuns, allowed []tunAdapter, err error) {
 	rows, err := winipcfg.GetIfTable2Ex(winipcfg.MibIfEntryNormal)
 	if err != nil {
-		return nil, fmt.Errorf("list network interfaces: %w", err)
+		return nil, nil, fmt.Errorf("list network interfaces: %w", err)
 	}
-	var tuns []tunAdapter
+	seen := make(map[uint64]bool)
 	for i := range rows {
-		if isTunAlias(rows[i].Alias(), name) {
-			tuns = append(tuns, tunAdapter{luid: uint64(rows[i].InterfaceLUID), index: rows[i].InterfaceIndex})
+		alias := rows[i].Alias()
+		luid := uint64(rows[i].InterfaceLUID)
+		if tunName != "" && isTunAlias(alias, tunName) {
+			tuns = append(tuns, tunAdapter{luid: luid, index: rows[i].InterfaceIndex})
+			continue
+		}
+		for _, name := range allowNames {
+			if strings.EqualFold(alias, name) {
+				if !seen[luid] {
+					seen[luid] = true
+					allowed = append(allowed, tunAdapter{luid: luid, index: rows[i].InterfaceIndex})
+				}
+				break
+			}
 		}
 	}
 	slices.SortFunc(tuns, func(a, b tunAdapter) int { return cmp.Compare(a.luid, b.luid) })
-	return tuns, nil
+	slices.SortFunc(allowed, func(a, b tunAdapter) int { return cmp.Compare(a.luid, b.luid) })
+	return tuns, allowed, nil
 }
 
 // Windows names a new adapter "throne-tun 2" while a stale instance still holds the plain name.
@@ -431,6 +470,8 @@ func baseRules(cfg *config, appIDs []*fwpByteBlob, pin *runtime.Pinner) []wfpRul
 			condition(conditionFlags, fwpMatchFlagsAllSet, fwpUint32, fwpConditionFlagIsLoopback),
 		}},
 	}
+	// Allow CIDRs permit Tailscale and corporate VPN traffic; weightAllow outranks the LAN DNS block and the LAN permit.
+	rules = append(rules, allowCIDRRules(cfg, pin)...)
 	if cfg.APIPort != 0 {
 		// ALE authorizes the whole flow: an accepted connection's replies never reach the connect layer's block.
 		rules = append(rules, wfpRule{"permit the Throne API", []windows.GUID{layerALEAuthRecvAcceptV4, layerALEAuthRecvAcceptV6}, weightAPI, fwpActionPermit, []fwpmFilterCondition0{
@@ -461,6 +502,33 @@ func lanRules(pin *runtime.Pinner) []wfpRule {
 			wfpRule{"block DNS to the LAN", []windows.GUID{family.connect}, weightLANDNS, fwpActionBlock, slices.Concat(remote, dns)},
 			wfpRule{"permit LAN", []windows.GUID{family.connect, family.accept}, weightLAN, fwpActionPermit, remote},
 			wfpRule{"permit forwarding within the LAN", []windows.GUID{family.forward}, weightLAN, fwpActionPermit, slices.Concat(
+				inPrefixes(pin, conditionIPSourceAddress, family.prefixes),
+				inPrefixes(pin, conditionIPDestinationAddress, family.prefixes),
+			)},
+		)
+	}
+	return rules
+}
+
+// allowCIDRRules permits traffic that stays within the allowed CIDRs: Tailscale's 100.64.0.0/10 with MagicDNS, a
+// corporate VPN, external admin SSH. weightAllow outranks the LAN DNS block and the LAN permit.
+func allowCIDRRules(cfg *config, pin *runtime.Pinner) []wfpRule {
+	v4, v6 := splitPrefixes(cfg.AllowPrefixes)
+	var rules []wfpRule
+	for _, family := range []struct {
+		prefixes                 []netip.Prefix
+		connect, accept, forward windows.GUID
+	}{
+		{v4, layerALEAuthConnectV4, layerALEAuthRecvAcceptV4, layerIPForwardV4},
+		{v6, layerALEAuthConnectV6, layerALEAuthRecvAcceptV6, layerIPForwardV6},
+	} {
+		if len(family.prefixes) == 0 {
+			continue
+		}
+		remote := inPrefixes(pin, conditionIPRemoteAddress, family.prefixes)
+		rules = append(rules,
+			wfpRule{"permit allowed CIDRs", []windows.GUID{family.connect, family.accept}, weightAllow, fwpActionPermit, remote},
+			wfpRule{"permit forwarding within allowed CIDRs", []windows.GUID{family.forward}, weightAllow, fwpActionPermit, slices.Concat(
 				inPrefixes(pin, conditionIPSourceAddress, family.prefixes),
 				inPrefixes(pin, conditionIPDestinationAddress, family.prefixes),
 			)},
@@ -537,6 +605,25 @@ func tunRules(tuns []tunAdapter, pin *runtime.Pinner) []wfpRule {
 		{"permit tun", aleLayers, weightTun, fwpActionPermit, local},
 		{"permit forwarding from tun", forwardLayers, weightTun, fwpActionPermit, from},
 		{"permit forwarding to tun", forwardLayers, weightTun, fwpActionPermit, to},
+	}
+}
+
+// allowInterfaceRules permits every adapter the user listed in allow_interfaces, with the same three rule shapes
+// tunRules uses: local interface on the ALE layers, source and destination interface index on the forward layers.
+func allowInterfaceRules(adapters []tunAdapter, pin *runtime.Pinner) []wfpRule {
+	if len(adapters) == 0 {
+		return nil
+	}
+	var local, from, to []fwpmFilterCondition0
+	for _, adapter := range adapters {
+		local = append(local, condition(conditionIPLocalInterface, fwpMatchEqual, fwpUint64, pinned(pin, adapter.luid)))
+		from = append(from, equal32(conditionSourceInterfaceIndex, adapter.index))
+		to = append(to, equal32(conditionDestinationInterfaceIndex, adapter.index))
+	}
+	return []wfpRule{
+		{"permit allowed interfaces", aleLayers, weightAllow, fwpActionPermit, local},
+		{"permit forwarding from allowed interfaces", forwardLayers, weightAllow, fwpActionPermit, from},
+		{"permit forwarding to allowed interfaces", forwardLayers, weightAllow, fwpActionPermit, to},
 	}
 }
 

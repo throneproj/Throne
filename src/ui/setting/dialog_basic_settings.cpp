@@ -458,6 +458,8 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->mozilla_cert->setChecked(snapshot_.use_mozilla_certs);
     S_LOAD_BOOL(xray_use_system_ca)
     S_LOAD_BOOL(kill_switch)
+    ui->kill_switch_allow_cidrs->setText(snapshot_.kill_switch_allow_cidrs.join(QStringLiteral(", ")));
+    ui->kill_switch_allow_interfaces->setText(snapshot_.kill_switch_allow_interfaces.join(QStringLiteral(", ")));
 
     S_LOAD_BOOL(skip_cert)
     ui->tls_engine->addItem(QStringLiteral("Go"), QString());
@@ -562,6 +564,35 @@ void DialogBasicSettings::bindValidation() {
     form->bind(ui->ntp_server, Rules::Host(Empty::Allowed)).label(tr("NTP server"));
     // The core turns port 0 into 123.
     form->bind(ui->ntp_port, [](const QString &text) { return ToInt(text) == 0 ? QString() : Port(text, Empty::Allowed); }).label(tr("NTP port"));
+
+    const auto killSwitchCidrItem = [](const QString &text) -> QString {
+        if (text.contains(QLatin1Char('%'))) return QStringLiteral("an IPv6 zone is refused");
+        if (text.contains(QLatin1String("::ffff:"), Qt::CaseInsensitive)) return QStringLiteral("IPv4-in-IPv6 is refused");
+        if (const auto problem = Cidr(text, Family::Any, true, Empty::Required); !problem.isEmpty()) return problem;
+        const int slash = text.indexOf(QLatin1Char('/'));
+        if (slash >= 0 && text.mid(slash + 1).toInt() == 0) return QStringLiteral("/0 is refused");
+        return {};
+    };
+    const auto killSwitchInterfaceItem = [](const QString &text) -> QString {
+#ifdef Q_OS_WIN
+        if (text.length() > 256) return QStringLiteral("an interface name of at most 256 characters is required");
+        for (const QChar ch : text) {
+            if (ch.unicode() < 0x20 || ch.unicode() == 0x7f) return QStringLiteral("control characters are refused");
+        }
+#else
+        if (text.length() > 15) return QStringLiteral("an interface name of at most 15 characters is required");
+        for (const QChar ch : text) {
+            const ushort c = ch.unicode();
+            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            if (!ok) return QStringLiteral("only ASCII letters, digits, dot, underscore and hyphen are allowed");
+        }
+#endif
+        return {};
+    };
+    form->bind(ui->kill_switch_allow_cidrs, Rules::List(Split::Comma, killSwitchCidrItem, Empty::Allowed))
+        .label(ui->kill_switch_allow_cidrs_l->text());
+    form->bind(ui->kill_switch_allow_interfaces, Rules::List(Split::Comma, killSwitchInterfaceItem, Empty::Allowed))
+        .label(ui->kill_switch_allow_interfaces_l->text());
 
     form->bind(ui->xray_geoip_url, Rules::Url(http)).label(ui->label_xray_geoip_url->text());
     form->bind(ui->xray_geosite_url, Rules::Url(http)).label(ui->label_xray_geosite_url->text());
@@ -702,6 +733,22 @@ void DialogBasicSettings::accept() {
     proposed.use_mozilla_certs = ui->mozilla_cert->isChecked();
     S_SAVE_BOOL(xray_use_system_ca)
     S_SAVE_BOOL(kill_switch)
+    {
+#if defined(Q_OS_WIN)
+        constexpr auto cs = Qt::CaseInsensitive;
+#else
+        constexpr auto cs = Qt::CaseSensitive;
+#endif
+        const auto dedupe = [cs](const QStringList &items) {
+            QStringList list;
+            for (const QString &item : items) {
+                if (!list.contains(item, cs)) list << item;
+            }
+            return list;
+        };
+        proposed.kill_switch_allow_cidrs = dedupe(Validation::Items(ui->kill_switch_allow_cidrs->text(), Validation::Split::Comma));
+        proposed.kill_switch_allow_interfaces = dedupe(Validation::Items(ui->kill_switch_allow_interfaces->text(), Validation::Split::Comma));
+    }
 
     if (const auto error = Engine::SettingsService::ApplyEdit(snapshot_, proposed, {.interactive = true})) {
         MessageBoxWarning(windowTitle(), SettingsApplyErrorText(*error));

@@ -44,11 +44,13 @@ const (
 
 // Config is the single JSON line the GUI writes to the guard's stdin.
 type Config struct {
-	AllowLAN   bool     `json:"allow_lan"`
-	TunName    string   `json:"tun_name"`
-	TunCIDRs   []string `json:"tun_cidrs"`
-	ExtraPaths []string `json:"extra_paths"`
-	BridgeName string   `json:"bridge_name"`
+	AllowLAN        bool     `json:"allow_lan"`
+	TunName         string   `json:"tun_name"`
+	TunCIDRs        []string `json:"tun_cidrs"`
+	AllowCIDRs      []string `json:"allow_cidrs"`
+	AllowInterfaces []string `json:"allow_interfaces"`
+	ExtraPaths      []string `json:"extra_paths"`
+	BridgeName      string   `json:"bridge_name"`
 	// APIPort is the Throne API's TCP port, 0 when it does not listen; replies on connections peers open to it pass.
 	APIPort uint16 `json:"api_port"`
 	// KeepStates skips macOS's global pf state flush; set only when replacing a READY guard whose anchor stays loaded meanwhile.
@@ -56,13 +58,15 @@ type Config struct {
 }
 
 type config struct {
-	AllowLAN    bool
-	TunName     string
-	TunPrefixes []netip.Prefix
-	ExtraPaths  []string
-	BridgeName  string
-	APIPort     uint16
-	KeepStates  bool
+	AllowLAN        bool
+	TunName         string
+	TunPrefixes     []netip.Prefix
+	AllowPrefixes   []netip.Prefix
+	AllowInterfaces []string
+	ExtraPaths      []string
+	BridgeName      string
+	APIPort         uint16
+	KeepStates      bool
 }
 
 // Event is a runtime report from a backend; a Fatal one makes the guard disarm and exit.
@@ -141,6 +145,16 @@ func parseConfig(line string) (*config, error) {
 		}
 		cfg.TunPrefixes = append(cfg.TunPrefixes, prefix)
 	}
+	allowPrefixes, err := parseAllowCIDRs(raw.AllowCIDRs)
+	if err != nil {
+		return nil, err
+	}
+	cfg.AllowPrefixes = allowPrefixes
+	allowInterfaces, err := parseAllowInterfaces(raw.AllowInterfaces)
+	if err != nil {
+		return nil, err
+	}
+	cfg.AllowInterfaces = allowInterfaces
 	seen := make(map[string]bool)
 	for _, path := range raw.ExtraPaths {
 		path = filepath.Clean(strings.TrimSpace(path))
@@ -157,6 +171,108 @@ func parseConfig(line string) (*config, error) {
 		}
 	}
 	return cfg, nil
+}
+
+// parseAllowCIDRs trims, validates and deduplicates the raw allow_cidrs entries into masked prefixes.
+func parseAllowCIDRs(raw []string) ([]netip.Prefix, error) {
+	var prefixes []netip.Prefix
+	seen := make(map[string]bool)
+	for _, entry := range raw {
+		trimmed := strings.TrimSpace(entry)
+		if trimmed == "" {
+			return nil, newError(CodeConfig, "empty allow_cidrs entry")
+		}
+		var prefix netip.Prefix
+		if p, err := netip.ParsePrefix(trimmed); err == nil {
+			prefix = p
+		} else if addr, addrErr := netip.ParseAddr(trimmed); addrErr == nil {
+			if addr.Zone() != "" || addr.Is4In6() {
+				return nil, newError(CodeConfig, "invalid allow_cidrs entry %q", entry)
+			}
+			bits := 32
+			if addr.Is6() {
+				bits = 128
+			}
+			prefix = netip.PrefixFrom(addr, bits)
+		} else {
+			return nil, newError(CodeConfig, "invalid allow_cidrs entry %q", entry)
+		}
+		addr := prefix.Addr()
+		if addr.Zone() != "" {
+			return nil, newError(CodeConfig, "allow_cidrs entry %q carries an IPv6 zone", entry)
+		}
+		if addr.Is4In6() {
+			return nil, newError(CodeConfig, "allow_cidrs entry %q is an IPv4 mapped IPv6 address", entry)
+		}
+		if prefix.Bits() == 0 {
+			return nil, newError(CodeConfig, "allow_cidrs entry %q covers the whole address space", entry)
+		}
+		prefix = prefix.Masked()
+		key := prefix.String()
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		prefixes = append(prefixes, prefix)
+	}
+	return prefixes, nil
+}
+
+// parseAllowInterfaces trims, validates and deduplicates the raw allow_interfaces entries.
+func parseAllowInterfaces(raw []string) ([]string, error) {
+	var names []string
+	seen := make(map[string]bool)
+	for _, entry := range raw {
+		name := strings.TrimSpace(entry)
+		if err := validateAllowInterface(name, runtime.GOOS); err != nil {
+			return nil, err
+		}
+		key := name
+		if runtime.GOOS == "windows" {
+			key = strings.ToLower(key)
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		names = append(names, name)
+	}
+	return names, nil
+}
+
+// validateAllowInterface checks one allow_interfaces entry against the naming rules of the given GOOS.
+func validateAllowInterface(name, goos string) error {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return newError(CodeConfig, "empty allow_interfaces entry")
+	}
+	if goos == "windows" {
+		if len(trimmed) > 256 {
+			return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
+		}
+		for _, r := range trimmed {
+			if r < 0x20 || r == 0x7f {
+				return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
+			}
+		}
+		return nil
+	}
+	if len(trimmed) > 15 || !interfaceNamePattern.MatchString(trimmed) {
+		return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
+	}
+	return nil
+}
+
+// splitPrefixes separates the IPv4 and IPv6 halves of a prefix list.
+func splitPrefixes(prefixes []netip.Prefix) (v4, v6 []netip.Prefix) {
+	for _, prefix := range prefixes {
+		if prefix.Addr().Is4() {
+			v4 = append(v4, prefix)
+		} else {
+			v6 = append(v6, prefix)
+		}
+	}
+	return v4, v6
 }
 
 type reporter struct {

@@ -169,6 +169,8 @@ namespace Configs {
         bool disable_run_admin = false; // windows only
         bool use_mozilla_certs = false;
         bool kill_switch = false;
+        QStringList kill_switch_allow_cidrs = {};
+        QStringList kill_switch_allow_interfaces = {};
 
         // Remote API
         bool remote_api_enable = false;
