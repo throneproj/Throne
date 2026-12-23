@@ -3618,6 +3618,10 @@ Included: %2</source>
         <translation>خادم DNS الافتراضي</translation>
     </message>
     <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: مباشر (direct) لملف التعريف الذي يمرّر عبر الوكيل المواقع المدرجة فقط، وإلا فبعيد (remote).</translation>
+    </message>
+    <message>
         <source>Enable FakeIP</source>
         <translation>تفعيل FakeIP</translation>
     </message>
@@ -10856,6 +10860,10 @@ Deleted %5 Profiles:
         <translation>تعذّر تحليل ملف تعريف توجيه من الاستجابة.</translation>
     </message>
     <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>فشل التنزيل (%1). ستُستخدم النسخة المرفقة مع Throne حتى التحديث التالي.</translation>
+    </message>
+    <message>
         <source>the routing profile is not in the Happ format</source>
         <translation>ملف تعريف التوجيه ليس بتنسيق Happ.</translation>
     </message>
@@ -12523,6 +12531,10 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>Default DNS server</source>
         <translation>خادم DNS الافتراضي</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: مباشر (direct) لملف التعريف الذي يمرّر عبر الوكيل المواقع المدرجة فقط، وإلا فبعيد (remote).</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -15447,8 +15459,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>DNS مباشر &quot;%1&quot;: %2</translation>
     </message>
     <message>
-        <source>The default DNS server must be remote or direct, not &quot;%1&quot;.</source>
-        <translation>يجب أن يكون خادم DNS الافتراضي بعيدًا أو مباشرًا، لا &quot;%1&quot;.</translation>
+        <source>The default DNS server must be auto, remote or direct, not &quot;%1&quot;.</source>
+        <translation>يجب أن يكون خادم DNS الافتراضي auto أو remote أو direct، لا &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>The profile&apos;s own DNS settings were dropped, so it uses the global ones: %1</source>

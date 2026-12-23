@@ -80,17 +80,15 @@ namespace Configs {
         // ---------------------------------------------------------- build state
 
         struct DNSDeps {
-            bool needDirectDnsRules = false;
-            DomainSelectors direct;
-            bool needProxyDnsRules = false;
-            DomainSelectors proxy;
-            // The direct / proxy rules that hold only on some Wi-Fi networks, in rule order.
-            struct Conditional {
-                QString server;
+            // The routing profile's sites in rule order; neighbours with the same server and conditions share an entry.
+            struct Sites {
+                bool direct;
                 QJsonObject conditions;
                 DomainSelectors selectors;
             };
-            QList<Conditional> conditional;
+            QList<Sites> sites;
+            // The default DNS server "auto" stands for.
+            bool autoDirect = false;
         };
 
         struct TunDeps {

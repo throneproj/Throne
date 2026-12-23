@@ -394,20 +394,13 @@ namespace Configs {
             if (!ctx.error.isEmpty()) return;
 
             if (ctx.dns.enable_dns_routing) {
-                auto sets = routeChain->get_direct_sites();
-                parseSelectorList(sets, sinkFor(preReqs.dns.direct));
-                if (!sets.isEmpty()) preReqs.dns.needDirectDnsRules = true;
-
-                // With a direct final DNS these need an explicit remote-DNS carve-out.
-                auto proxySets = routeChain->get_proxy_sites();
-                parseSelectorList(proxySets, sinkFor(preReqs.dns.proxy));
-                if (!proxySets.isEmpty()) preReqs.dns.needProxyDnsRules = true;
-
-                for (const auto &entry : routeChain->get_conditional_sites()) {
-                    DNSDeps::Conditional conditional{entry.outboundID == directID ? tags::dnsDirect : tags::dnsRemote, entry.conditions, {}};
-                    parseSelectorList(entry.sites, sinkFor(conditional.selectors));
-                    preReqs.dns.conditional << conditional;
+                auto &sites = preReqs.dns.sites;
+                for (const auto &entry : routeChain->get_routed_sites()) {
+                    if (sites.isEmpty() || sites.last().direct != entry.direct || sites.last().conditions != entry.conditions)
+                        sites << DNSDeps::Sites{entry.direct, entry.conditions, {}};
+                    parseSelectorList(entry.sites, sinkFor(sites.last().selectors));
                 }
+                preReqs.dns.autoDirect = routeChain->ProxiesOnlyListedSites();
             }
             for (const auto &id : groupProxyIDs(ctx.ent->gid))
             {

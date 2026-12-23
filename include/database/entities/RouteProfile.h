@@ -16,7 +16,7 @@ namespace Configs {
         bool remote_dns_disable_ipv6 = false;
         QString direct_dns = "localhost";
         bool direct_dns_disable_ipv6 = false;
-        QString dns_final_out = "remote";
+        QString dns_final_out = "auto";
         bool enable_dns_routing = true;
         bool fake_dns = false;
         bool fakeip_disable_ipv6 = false;
@@ -136,22 +136,21 @@ namespace Configs {
         // A rule's name in messages: its own, else "#" and its 1-based place in Rules.
         [[nodiscard]] QString RuleLabel(qsizetype index) const;
 
-        // These three take only the rules that hold on every network for every app: not inverted, no app or local network condition.
-        QStringList get_direct_sites();
-
-        QStringList get_proxy_sites();
-
-        QStringList get_direct_ips();
-
-        // A direct or proxy route rule that holds only on some local networks: its Wi-Fi and gateway MAC keys and its sites.
-        struct ConditionalSites {
-            int outboundID;
+        // A route rule's sites and where they go; conditions holds its Wi-Fi and gateway MAC keys, which a DNS rule takes too.
+        struct RoutedSites {
+            bool direct;
             QJsonObject conditions;
             QStringList sites;
         };
 
-        // Those rules in rule order, for DNS rules narrowed by the same keys; they never become Tun exclusions.
-        QList<ConditionalSites> get_conditional_sites();
+        // In rule order. Inverted rules and rules limited to some apps are left out: a DNS rule cannot tell when they hold.
+        QList<RoutedSites> get_routed_sites() const;
+
+        // Everything but listed sites and addresses goes direct, and get_routed_sites() names every one of those sites.
+        [[nodiscard]] bool ProxiesOnlyListedSites() const;
+
+        // Only from rules that hold on every network for every app: not inverted, no app or local network condition.
+        QStringList get_direct_ips();
 
         // CIDRs pulled away from a direct exit, so Tun knows which ranges it must carry; rule-sets aren't resolvable at build time and are left out.
         QStringList get_hijacked_ips();

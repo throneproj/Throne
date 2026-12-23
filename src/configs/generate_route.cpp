@@ -7,7 +7,6 @@
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
-#include <QFileInfo>
 #include <QHostAddress>
 #include <QMutex>
 #include <QRegularExpression>
@@ -279,13 +278,7 @@ namespace Configs {
 
         // Release packages ship the presets' built-in rule-sets (script/fetch_rulesets.sh); the core loads one only while it has no cached copy.
         QString bundledRuleSet(const QString &tag) {
-            if (rule_set_list_url(tag).isEmpty()) return {};
-#ifdef Q_OS_MACOS
-            const QFileInfo file(QCoreApplication::applicationDirPath() + "/../Resources/rule-sets/" + tag + ".srs");
-#else
-            const QFileInfo file(QCoreApplication::applicationDirPath() + "/rule-sets/" + tag + ".srs");
-#endif
-            return file.isFile() ? file.absoluteFilePath() : QString();
+            return rule_set_list_url(tag).isEmpty() ? QString() : bundled_preset_file(tag + ".srs");
         }
 
         QJsonArray buildRuleSetArray(const BuildContext &ctx) {
@@ -319,8 +312,23 @@ namespace Configs {
             return ruleSetArray;
         }
 
-        // Names the client the core used implicitly before 1.14: remote rule-sets download through the default outbound.
-        void addDefaultHttpClient(BuildContext &ctx, QJsonObject &route, const QString &finalTag) {
+        // False for a tunnel to its own networks only, and for a direct outbound, to which the core refuses a detour.
+        bool proxyReachesInternet(const BuildContext &ctx, const HopNeeds &needs) {
+            if (needs.vpnGateTags.contains(tags::proxy)) return false;
+            for (const auto section : {QLatin1String("outbounds"), QLatin1String("endpoints")}) {
+                const auto items = ctx.result->coreConfig.value(section).toArray();
+                for (const auto &item : items) {
+                    const auto obj = item.toObject();
+                    if (obj.value("tag").toString() != tags::proxy) continue;
+                    const auto type = obj.value("type").toString();
+                    return type != "direct" && (type != "tailscale" || !obj.value("exit_node").toString().isEmpty());
+                }
+            }
+            return false;
+        }
+
+        // Remote rule-sets download through the default outbound, or the proxy when that is direct: the lists' hosts are often blocked themselves.
+        void addDefaultHttpClient(BuildContext &ctx, const HopNeeds &needs, QJsonObject &route, const QString &finalTag) {
             const auto ruleSets = route.value("rule_set").toArray();
             const bool needed = std::any_of(ruleSets.cbegin(), ruleSets.cend(), [](const QJsonValue &rs) {
                 const auto obj = rs.toObject();
@@ -332,8 +340,9 @@ namespace Configs {
                                               [](const QJsonValue &c) { return c.toObject().value("tag").toString() == tags::httpDefault; });
             if (!tagTaken) {
                 QJsonObject client{{"tag", tags::httpDefault}};
-                // The core refuses a detour to an empty direct outbound; without one it dials direct anyway.
+                // Without a detour the core dials direct.
                 if (finalTag != tags::direct) client["detour"] = finalTag;
+                else if (proxyReachesInternet(ctx, needs)) client["detour"] = tags::proxy;
                 clients.append(client);
                 ctx.result->coreConfig["http_clients"] = clients;
             }
@@ -532,7 +541,7 @@ namespace Configs {
             QJsonObject route = routeChain->isRaw ? rawRouteObj : QJsonObject{};
             route["rules"] = routeRules;
             route["rule_set"] = ruleSetArray;
-            addDefaultHttpClient(ctx, route, finalTag);
+            addDefaultHttpClient(ctx, needs, route, finalTag);
             if (routeChain->isRaw) {
                 if (!route.contains("final")) route["final"] = tags::proxy;
             } else {

@@ -221,7 +221,8 @@ namespace Configs {
         bool enable_dns_routing = true;
         bool use_dns_object = false;
         QString dns_object = "";
-        QString dns_final_out = "remote";
+        QString dns_final_out = "auto";
+        bool dns_final_out_auto_known = true; // its row marks a "remote" as chosen, not left over from when that was the default
         bool dns_optimistic = false;
         QString dns_optimistic_timeout = "";
         QString dns_query_timeout = "";

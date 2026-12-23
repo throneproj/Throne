@@ -177,7 +177,15 @@ void MainWindow::setupRoutingMenu() {
             action->setEnabled(false);
             action->setText(tr("%1 (downloading)").arg(label));
             runOnNewThread([this, guard = QPointer<QAction>(action), country, label] {
-                const auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link("https://raw.githubusercontent.com/throneproj/routeprofiles/profile/Profile_" + country));
+                const QString url = Configs::routeProfilesUrl + QStringLiteral("Profile_") + country;
+                auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link(url));
+                // A blocked network may also answer with a page of its own.
+                if (!resp.error.isEmpty() || !resp.data.trimmed().startsWith("throne://")) {
+                    if (const QString copy = Configs::bundled_route_profile(url); !copy.isEmpty()) {
+                        resp.error.clear();
+                        resp.data = copy.toUtf8();
+                    }
+                }
                 runOnUiThread([this, guard, label, resp] {
                     if (!guard) return;
                     guard->setText(label);

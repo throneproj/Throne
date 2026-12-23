@@ -510,23 +510,19 @@ namespace Configs {
                 };
             }
 
-            // Ahead of the site lists, so on its network a rule's DNS server wins the way its route does.
-            for (const auto &entry : dns.conditional) {
-                if (!ctx.policy.fullDns && entry.server == tags::dnsRemote) continue;
-                const bool direct = entry.server == tags::dnsDirect;
-                appendDnsRoutingRules(rules, entry.selectors, direct ? QString(tags::dnsDirect) : remoteDnsTag,
-                                      direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
-            }
-
-            if (dns.needDirectDnsRules) {
-                appendDnsRoutingRules(rules, dns.direct, tags::dnsDirect, ctx.dns.direct_dns_disable_ipv6, race);
-            }
-
             // A test box builds no dns-remote server at all, so its fall-through goes out direct.
-            const bool useDirectFinalDNS = !ctx.policy.fullDns || ctx.dns.dns_final_out == tags::direct;
+            // Strict tunnel DNS is meant to take every query, so "auto" never moves the rest away from it.
+            const bool useDirectFinalDNS = !ctx.policy.fullDns || ctx.dns.dns_final_out == tags::direct ||
+                                           (ctx.dns.dns_final_out == "auto" && dns.autoDirect && needs.vpnStrictTag.isEmpty());
 
-            if (ctx.policy.fullDns && dns.needProxyDnsRules && useDirectFinalDNS) {
-                appendDnsRoutingRules(rules, dns.proxy, remoteDnsTag, ctx.dns.remote_dns_disable_ipv6, race);
+            // Rule order, so the first route rule to name a site picks its DNS too. The final server answers the last ones anyway.
+            qsizetype siteRules = dns.sites.size();
+            while (siteRules > 0 && dns.sites[siteRules - 1].direct == useDirectFinalDNS) --siteRules;
+            for (qsizetype i = 0; i < siteRules; ++i) {
+                const auto &entry = dns.sites[i];
+                if (!ctx.policy.fullDns && !entry.direct) continue;
+                appendDnsRoutingRules(rules, entry.selectors, entry.direct ? QString(tags::dnsDirect) : remoteDnsTag,
+                                      entry.direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
             }
 
             appendDnsRoute(rules, QJsonObject{}, useDirectFinalDNS ? QString(tags::dnsDirect) : remoteDnsTag,

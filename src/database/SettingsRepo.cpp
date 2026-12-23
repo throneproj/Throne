@@ -109,6 +109,7 @@ namespace Configs {
                                          : legacyWarpApiRecordFragment ? QStringLiteral("record") : QString();
         }
         if (!stored.contains(QStringLiteral("fragment_default_method")) && legacyFragmentDefaultOn) fragment_default_method = QStringLiteral("segment");
+        if (!stored.contains(QStringLiteral("dns_final_out_auto_known")) && dns_final_out == QLatin1String("remote")) dns_final_out = QStringLiteral("auto");
         // An exit this version lacks reads as the selected profile, and the row is rewritten.
         exit_through = ExitValue(ExitOf(exit_through));
         // Builds before 1.2.1 saved the translated interval label ("5 мин.", "۱۰ دقیقه"), which the core rejects.

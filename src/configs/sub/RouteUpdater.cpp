@@ -352,21 +352,37 @@ namespace RouteUpdate {
         const QString url = profile->remoteURL.trimmed();
         if (url.isEmpty()) return QObject::tr("remote URL is empty");
 
-        auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link(url));
-        if (!resp.error.isEmpty()) return resp.error;
-
-        QString fatal, warn;
-        bool wasOldArray = false;
+        const auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link(url));
+        QString fatal = resp.error, warn;
+        std::shared_ptr<Configs::RouteProfile> fetched;
         // unmaterialized: a remote URL must never create server profiles here
-        auto fetched = Configs::RouteProfile::FromShareInput(QString::fromUtf8(resp.data), &fatal, &warn, &wasOldArray, false);
-        if (!fetched) return fatal.isEmpty() ? QObject::tr("could not parse a routing profile from the response") : fatal;
+        const auto parse = [](const QString& text, QString* error, QString* warned) {
+            bool wasOldArray = false;
+            return Configs::RouteProfile::FromShareInput(text, error, warned, &wasOldArray, false);
+        };
+        if (fatal.isEmpty()) {
+            fetched = parse(QString::fromUtf8(resp.data), &fatal, &warn);
+            if (!fetched && fatal.isEmpty()) fatal = QObject::tr("could not parse a routing profile from the response");
+        }
+        // Only before the first download: later the packaged copy may be older than the rules the profile has.
+        bool packaged = false;
+        if (!fetched && profile->remoteLastUpdate == 0) {
+            if (const QString copy = Configs::bundled_route_profile(url); !copy.isEmpty()) {
+                QString ignored;
+                warn.clear();
+                fetched = parse(copy, &ignored, &warn);
+                packaged = fetched != nullptr;
+                if (packaged) warn += QObject::tr("The download failed (%1). The copy that came with Throne is used until the next update.").arg(fatal);
+            }
+        }
+        if (!fetched) return fatal;
         if (fetched->isRaw) return QObject::tr("the remote content is a raw routing profile, which is not supported for remote profiles yet");
 
         replaceRules(*profile, *fetched);
         if (profile->name.trimmed().isEmpty() && !fetched->name.trimmed().isEmpty()) {
             profile->name = fetched->name;
         }
-        profile->remoteLastUpdate = QDateTime::currentSecsSinceEpoch();
+        if (!packaged) profile->remoteLastUpdate = QDateTime::currentSecsSinceEpoch();
         if (warnings) *warnings = warn;
         return {};
     }

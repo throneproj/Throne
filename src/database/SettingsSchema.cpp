@@ -195,6 +195,7 @@ namespace Configs::SettingsSchema {
                 {"use_dns_object", &SettingsValues::use_dns_object, Portable, RestartRouting},
                 {"dns_object", &SettingsValues::dns_object, Portable, RestartRouting},
                 {"dns_final_out", &SettingsValues::dns_final_out, Portable, RestartRouting},
+                {"dns_final_out_auto_known", &SettingsValues::dns_final_out_auto_known, Portable},
                 {"dns_optimistic", &SettingsValues::dns_optimistic, Portable, RestartRouting},
                 {"dns_optimistic_timeout", &SettingsValues::dns_optimistic_timeout, Portable, RestartRouting},
                 {"dns_query_timeout", &SettingsValues::dns_query_timeout, Portable, RestartRouting},

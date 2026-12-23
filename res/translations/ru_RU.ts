@@ -3562,6 +3562,10 @@ Throne will restart to complete the restore.</source>
         <translation>DNS-сервер по умолчанию</translation>
     </message>
     <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: direct для профиля, который направляет через прокси только сайты из списков, иначе remote.</translation>
+    </message>
+    <message>
         <source>Disable cache</source>
         <translation>Отключить кэш</translation>
     </message>
@@ -11426,6 +11430,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>не удалось разобрать профиль маршрутизации из ответа</translation>
     </message>
     <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>Не удалось скачать (%1). До следующего обновления используется копия из комплекта Throne.</translation>
+    </message>
+    <message>
         <source>the remote content is a raw routing profile, which is not supported for remote profiles yet</source>
         <translation>удаленное содержимое — Raw-профиль маршрутизации, а такие профили пока не поддерживаются как удаленные</translation>
     </message>
@@ -16721,8 +16729,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>TCP Brutal работает только при настраиваемом мультиплексировании. Установите для параметра «Мультиплексирование» значение «Настраиваемое».</translation>
     </message>
     <message>
-        <source>The default DNS server must be remote or direct, not &quot;%1&quot;.</source>
-        <translation>DNS-сервером по умолчанию должен быть «remote» или «direct», а не «%1».</translation>
+        <source>The default DNS server must be auto, remote or direct, not &quot;%1&quot;.</source>
+        <translation>DNS-сервером по умолчанию должен быть «auto», «remote» или «direct», а не «%1».</translation>
     </message>
     <message>
         <source>The profile&apos;s own DNS settings were dropped, so it uses the global ones: %1</source>
@@ -17500,6 +17508,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Default DNS server</source>
         <translation>DNS-сервер по умолчанию</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: direct для профиля, который направляет через прокси только сайты из списков, иначе remote.</translation>
     </message>
     <message>
         <source>Direct DNS</source>

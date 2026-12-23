@@ -229,16 +229,18 @@ namespace Configs {
     }
 
     QJsonObject RouteDns::ToJson() const {
-        return {
+        QJsonObject res{
             {"remote_dns", remote_dns},
             {"remote_dns_disable_ipv6", remote_dns_disable_ipv6},
             {"direct_dns", direct_dns},
             {"direct_dns_disable_ipv6", direct_dns_disable_ipv6},
-            {"dns_final_out", dns_final_out},
             {"enable_dns_routing", enable_dns_routing},
             {"fake_dns", fake_dns},
             {"fakeip_disable_ipv6", fakeip_disable_ipv6},
         };
+        // Older versions refuse "auto" but read a missing key as remote.
+        if (dns_final_out != "auto") res["dns_final_out"] = dns_final_out;
+        return res;
     }
 
     RouteDns RouteDns::FromJson(const QJsonObject& obj) {
@@ -259,8 +261,8 @@ namespace Configs {
             return QCoreApplication::translate("Validation", "Remote DNS \"%1\": %2").arg(remote_dns, why);
         if (const auto why = DnsAddressListProblem(direct_dns); !why.isEmpty())
             return QCoreApplication::translate("Validation", "Direct DNS \"%1\": %2").arg(direct_dns, why);
-        if (dns_final_out != "remote" && dns_final_out != "direct")
-            return QCoreApplication::translate("Validation", "The default DNS server must be remote or direct, not \"%1\".").arg(dns_final_out);
+        if (dns_final_out != "auto" && dns_final_out != "remote" && dns_final_out != "direct")
+            return QCoreApplication::translate("Validation", "The default DNS server must be auto, remote or direct, not \"%1\".").arg(dns_final_out);
         return {};
     }
 
@@ -1071,34 +1073,32 @@ namespace Configs {
         return !rule.invert && !routeRuleMatchesByApp(rule) && routeRuleNetworkConditions(rule).isEmpty();
     }
 
-    QStringList RouteProfile::get_direct_sites() {
-        auto res = QStringList();
+    QList<RouteProfile::RoutedSites> RouteProfile::get_routed_sites() const {
+        QList<RoutedSites> res;
         for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == directID && item->action == "route" && routeRuleUnconditional(*item))
-                res << routeRuleSites(*item);
+            if (item->disabled || item->type == endpointPreferredBy || item->effective_action() != "route") continue;
+            if (item->invert || routeRuleMatchesByApp(*item)) continue;
+            if (const auto sites = routeRuleSites(*item); !sites.isEmpty())
+                res << RoutedSites{item->outboundID == directID, routeRuleNetworkConditions(*item), sites};
         }
         return res;
     }
 
-    QStringList RouteProfile::get_proxy_sites() {
-        auto res = QStringList();
-        for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == proxyID && item->action == "route" && routeRuleUnconditional(*item))
-                res << routeRuleSites(*item);
-        }
-        return res;
-    }
-
-    QList<RouteProfile::ConditionalSites> RouteProfile::get_conditional_sites() {
-        QList<ConditionalSites> res;
-        for (const auto& item: Rules) {
-            if (item->disabled || (item->outboundID != directID && item->outboundID != proxyID)) continue;
-            if (item->action != "route" || item->invert || routeRuleMatchesByApp(*item)) continue;
-            const auto conditions = routeRuleNetworkConditions(*item);
-            if (conditions.isEmpty()) continue;
-            if (const auto sites = routeRuleSites(*item); !sites.isEmpty()) res << ConditionalSites{item->outboundID, conditions, sites};
-        }
-        return res;
+    bool RouteProfile::ProxiesOnlyListedSites() const {
+        if (isRaw || defaultOutboundID != directID) return false;
+        return std::all_of(Rules.cbegin(), Rules.cend(), [](const std::shared_ptr<RouteRule>& item) {
+            if (item->disabled || item->type == endpointPreferredBy) return true;
+            const auto action = item->effective_action();
+            if ((action != "route" && action != "bypass") || item->outboundID == directID) return true;
+            if (action != "route" || item->invert || routeRuleMatchesByApp(*item)) return false;
+            // A downloaded list may hold names the DNS rules never see.
+            const bool builtInSets = std::all_of(item->rule_set.cbegin(), item->rule_set.cend(), [](const QString& entry) {
+                const QString e = entry.trimmed();
+                return e.isEmpty() || e.startsWith("geosite-") || e.startsWith("geoip-");
+            });
+            if (!builtInSets) return false;
+            return !routeRuleSites(*item).isEmpty() || !item->rule_set.isEmpty() || !item->ip_cidr.isEmpty() || item->ip_is_private;
+        });
     }
 
     QStringList RouteProfile::get_direct_ips()

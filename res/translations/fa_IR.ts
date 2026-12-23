@@ -1152,6 +1152,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Record</source>
         <translation>رکورد</translation>
     </message>
+    <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>دانلود ناموفق بود (%1). تا به‌روزرسانی بعدی از نسخهٔ همراه Throne استفاده می‌شود.</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -2516,6 +2520,10 @@ Included: %2</source>
     <message>
         <source>Default DNS server</source>
         <translation>سرور دی‌ان‌اس پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: برای نمایه‌ای که فقط سایت‌های فهرست‌شده را از پروکسی می‌فرستد direct، وگرنه remote.</translation>
     </message>
     <message>
         <source>Routing Profiles</source>
@@ -8501,6 +8509,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Default DNS server</source>
         <translation>سرور دی‌ان‌اس پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: برای نمایه‌ای که فقط سایت‌های فهرست‌شده را از پروکسی می‌فرستد direct، وگرنه remote.</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>

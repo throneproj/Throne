@@ -3582,6 +3582,10 @@ Included: %2</source>
         <translation>默认 DNS 服务器</translation>
     </message>
     <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto：仅代理列表内网站的配置档使用 direct，否则使用 remote。</translation>
+    </message>
+    <message>
         <source>Enable FakeIP</source>
         <translation>启用 FakeIP</translation>
     </message>
@@ -11389,6 +11393,10 @@ Deleted %5 Profiles:
         <translation>无法解析响应中的路由配置档</translation>
     </message>
     <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>下载失败（%1）。在下次更新前使用 Throne 自带的副本。</translation>
+    </message>
+    <message>
         <source>the routing profile is not in the Happ format</source>
         <translation>该路由配置档不是 Happ 格式的</translation>
     </message>
@@ -13051,6 +13059,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>Default DNS server</source>
         <translation>默认 DNS 服务器</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto：仅代理列表内网站的配置档使用 direct，否则使用 remote。</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -15903,8 +15915,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>直连 DNS &quot;%1&quot;: %2</translation>
     </message>
     <message>
-        <source>The default DNS server must be remote or direct, not &quot;%1&quot;.</source>
-        <translation>默认 DNS 服务器必须为 remote (远程)或 direct (直连)，而不是 &quot;%1&quot;。</translation>
+        <source>The default DNS server must be auto, remote or direct, not &quot;%1&quot;.</source>
+        <translation>默认 DNS 服务器必须为 auto (自动)、remote (远程)或 direct (直连)，而不是 &quot;%1&quot;。</translation>
     </message>
     <message>
         <source>The profile&apos;s own DNS settings were dropped, so it uses the global ones: %1</source>

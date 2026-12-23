@@ -268,6 +268,7 @@ void MainWindow::handle_add_remote_routes(const QString &url) {
             const QString err = RouteUpdate::UpdateProfile(p, &warnings);
             if (err.isEmpty()) {
                 ok++;
+                if (!warnings.isEmpty()) MW_show_log(p->name + ": " + warnings);
                 runOnUiThread([p] { commitRemoteRouteUpdate(p); });
             } else {
                 MW_show_log(QObject::tr("Remote routing profile %1 failed: %2").arg(p->remoteURL, err));
