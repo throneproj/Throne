@@ -13,7 +13,7 @@ import (
 var routingErrnos = []syscall.Errno{
 	windows.WSAENETUNREACH, windows.WSAEHOSTUNREACH, windows.WSAEADDRNOTAVAIL, windows.WSAEAFNOSUPPORT, windows.WSAENETDOWN,
 	windows.ERROR_NETWORK_UNREACHABLE, windows.ERROR_HOST_UNREACHABLE,
-	// Go's invented errno, which wireguard-go's bind returns for a family whose socket never opened.
+	// Go's invented errno, which sing-wireguard returns for a family whose socket never opened.
 	syscall.EAFNOSUPPORT,
 }
 

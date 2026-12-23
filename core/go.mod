@@ -15,9 +15,9 @@ require (
 	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1
-	github.com/sagernet/sing v0.9.7-0.20261219001901-c2d2d0790875
-	github.com/sagernet/sing-box v1.15.0-beta.4
-	github.com/sagernet/sing-tun v0.9.7-0.20261217104837-1f4fbb5fdec8
+	github.com/sagernet/sing v0.9.7-0.20261221092956-36ef201ba833
+	github.com/sagernet/sing-box v1.15.0-beta.5
+	github.com/sagernet/sing-tun v0.9.7-0.20261222125858-302c4921e72c
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
 	github.com/xtls/xray-core v1.260327.1-0.20260908222543-52a412d9e2f5
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
@@ -30,11 +30,11 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261223140228-6347fce92e09
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261220013407-d6cb748e1f03
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261223143523-e6eca0ca404a
 
-replace github.com/sagernet/wireguard-go => github.com/throneproj/wireguard-go v0.0.0-20261216045236-4761b007e6a6
+replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261223141057-ee19110c75f3
 
-replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261219082720-26131f406615
+replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261223133013-3cbd95873781
 
 replace github.com/metacubex/utls => github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0
 
@@ -43,16 +43,13 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/RyuaNerin/go-krypto v1.3.0 // indirect
 	github.com/ajg/form v1.5.1 // indirect
-	github.com/akutz/memconn v0.1.0 // indirect
-	github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e // indirect
 	github.com/anchore/go-lzo v0.1.0 // indirect
 	github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be // indirect
 	github.com/apernet/quic-go v0.65.1-0.20261109005002-2895f039137a // indirect
-	github.com/axiomhq/hyperloglog v0.2.6 // indirect
 	github.com/caddyserver/certmagic v0.25.3-0.20260421143802-60d9d8b415d6 // indirect
 	github.com/caddyserver/zerossl v0.1.5 // indirect
+	github.com/cilium/ebpf v0.22.0 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
-	github.com/coreos/go-iptables v0.8.0 // indirect
 	github.com/coreos/go-oidc/v3 v3.17.0 // indirect
 	github.com/creack/pty v1.1.24 // indirect
 	github.com/cretz/bine v0.2.0 // indirect
@@ -60,7 +57,6 @@ require (
 	github.com/database64128/tfo-go/v2 v2.4.0 // indirect
 	github.com/dblohm7/wingoes v0.0.0-20260526185140-fb298caac7ca // indirect
 	github.com/dgryski/go-camellia v0.0.0-20191119043421-69a8a13fb23d // indirect
-	github.com/dgryski/go-metro v0.0.0-20250106013310-edb8663e5e33 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/enfein/mieru/v3 v3.41.0 // indirect
 	github.com/florianl/go-nfqueue/v2 v2.1.0 // indirect
@@ -72,17 +68,13 @@ require (
 	github.com/go-chi/chi/v5 v5.3.0 // indirect
 	github.com/go-chi/render v1.0.3 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
-	github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 // indirect
-	github.com/go4org/hashtriemap v0.0.0-20260925222741-44e5305f85d9 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
 	github.com/gobwas/pool v0.2.1 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
-	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/certificate-transparency-go v1.3.2 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/gopacket v1.1.19 // indirect
-	github.com/google/nftables v0.3.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
 	github.com/hashicorp/yamux v0.1.2 // indirect
@@ -92,12 +84,10 @@ require (
 	github.com/jackpal/go-nat-pmp v1.0.2 // indirect
 	github.com/jsimonetti/rtnetlink v1.4.2 // indirect
 	github.com/juju/ratelimit v1.0.2 // indirect
-	github.com/kamstrup/intmap v0.5.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/klauspost/reedsolomon v1.14.1 // indirect
 	github.com/koron/go-ssdp v0.0.4 // indirect
 	github.com/kr/fs v0.1.0 // indirect
-	github.com/kr/pretty v0.3.1 // indirect
 	github.com/libdns/acmedns v0.5.0 // indirect
 	github.com/libdns/alidns v1.0.6 // indirect
 	github.com/libdns/cloudflare v0.2.2 // indirect
@@ -109,7 +99,6 @@ require (
 	github.com/mdlayher/socket v0.7.0 // indirect
 	github.com/metacubex/utls v1.9.0-alpha.1 // indirect
 	github.com/mholt/acmez/v3 v3.1.6 // indirect
-	github.com/mitchellh/go-ps v1.0.0 // indirect
 	github.com/molecule-man/go-brrr v1.2.0 // indirect
 	github.com/pelletier/go-toml v1.9.5 // indirect
 	github.com/pierrec/lz4/v4 v4.1.26 // indirect
@@ -124,7 +113,7 @@ require (
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/refraction-networking/utls v1.8.3-0.20261108164504-a13c59ffe98b // indirect
 	github.com/robfig/cron/v3 v3.0.1 // indirect
-	github.com/safchain/ethtool v0.7.0 // indirect
+	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff // indirect
 	github.com/sagernet/cors v1.2.1 // indirect
 	github.com/sagernet/cronet-go v0.0.0-20261219121230-29b0a1b87e3e // indirect
@@ -159,32 +148,27 @@ require (
 	github.com/sagernet/cronet-go/lib/windows_amd64 v0.0.0-20261219120536-6931229edef8 // indirect
 	github.com/sagernet/cronet-go/lib/windows_arm64 v0.0.0-20261219120536-6931229edef8 // indirect
 	github.com/sagernet/fswatch v0.1.3-0.20261206004412-0f3da2cc8c36 // indirect
-	github.com/sagernet/gliderssh v0.3.4-0.20261023092853-e0cad6d28647 // indirect
+	github.com/sagernet/gliderssh v0.3.4-0.20261220033922-3c435f70482b // indirect
 	github.com/sagernet/gvisor v0.0.0-20260727.0-sing-box-mod.1 // indirect
 	github.com/sagernet/sing-anytls v0.0.0-20261130041010-3d7db6ab4eb1 // indirect
-	github.com/sagernet/sing-cloudflared v0.1.4-0.20261215151234-52a3a5dde868 // indirect
-	github.com/sagernet/sing-ikev2 v0.0.0-20261217042009-10b5bf01520b // indirect
-	github.com/sagernet/sing-mux v0.3.10-0.20261218213903-3bbfeb3d261e // indirect
-	github.com/sagernet/sing-openconnect v0.1.1-0.20261219010209-a3fcf367a93b // indirect
+	github.com/sagernet/sing-cloudflared v0.1.4-0.20261222102955-90d26f53df6a // indirect
+	github.com/sagernet/sing-ikev2 v0.0.0-20261222092754-9048c43ef92e // indirect
+	github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34 // indirect
+	github.com/sagernet/sing-openconnect v0.1.1-0.20261220134724-1a09e4663452 // indirect
 	github.com/sagernet/sing-openvpn v0.1.1-0.20261217042010-ab47cee6201b // indirect
-	github.com/sagernet/sing-quic v0.7.2-0.20261207120018-5d931954bd65 // indirect
-	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261213145502-4f499931b16e // indirect
-	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6 // indirect
+	github.com/sagernet/sing-quic v0.7.2-0.20261223024356-8f876198ea59 // indirect
+	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261222105445-c2a6315dad87 // indirect
+	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 // indirect
 	github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db // indirect
-	github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496 // indirect
-	github.com/sagernet/sing-sstp v0.0.0-20261219002605-1b06ff5a4363 // indirect
-	github.com/sagernet/sing-usbip v0.0.0-20261215065319-9b98aa2e5327 // indirect
-	github.com/sagernet/sing-vmess v0.2.9-0.20261215040148-b26a184b5b73 // indirect
+	github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb // indirect
+	github.com/sagernet/sing-sstp v0.0.0-20261222094048-e0309992b8c5 // indirect
+	github.com/sagernet/sing-tailscale v0.0.0-20261223125541-8ef88e000d82 // indirect
+	github.com/sagernet/sing-usbip v0.0.0-20261221003954-546702904739 // indirect
+	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47 // indirect
+	github.com/sagernet/sing-wireguard v0.0.0-20261222081551-31c33b456d95 // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
-	github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1 // indirect
-	github.com/sagernet/wireguard-go v0.0.8-0.20261213132850-1f513125c8ed // indirect
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854 // indirect
 	github.com/smallstep/pkcs7 v0.1.1 // indirect
-	github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d // indirect
-	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f // indirect
-	github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7 // indirect
-	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
-	github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea // indirect
 	github.com/tjfoc/gmsm v1.4.1 // indirect
 	github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 // indirect
 	github.com/vishvananda/netlink v1.3.1 // indirect
@@ -199,13 +183,11 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.1 // indirect
 	go.uber.org/zap/exp v0.3.0 // indirect
-	go4.org/mem v0.0.0-20240501181205-ae6ca9944745 // indirect
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261020153306-9f2b28d4331a // indirect
 	golang.org/x/exp v0.0.0-20261124000051-d6646c509b6d // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect

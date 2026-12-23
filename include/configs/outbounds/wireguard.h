@@ -9,15 +9,15 @@ namespace Configs
         QString WireguardReserved(const QString &text, QList<int> *bytes = nullptr);
         // Seconds, or an AmneziaWG range such as 22-30.
         QString WireguardKeepalive(const QString &text);
-        // wireguard-go UintRange: n or lo-hi, both uint32.
+        // n or lo-hi, both uint32.
         QString AmneziaRange(const QString &text);
-        // S1-S4 caps of wireguard-go (device/uapi.go): each padded handshake message stays within 1700 bytes.
+        // S1-S4 caps of sing-wireguard (amnezia/amnezia.go): each padded message stays within 1692 bytes.
         inline constexpr qint64 kAmneziaPaddingMax[] = {1544, 1600, 1628, 1660};
-        // H1-H4 in order; unset ones are 1, 2, 3 and 4 in wireguard-go.
+        // H1-H4 in order; unset ones are 1, 2, 3 and 4.
         QString AmneziaHeaders(const QStringList &headers);
         QString AmneziaHeaderProtection(const QString &key, const QList<qint64> &paddings);
         QString AmneziaJunkSizes(qint64 jmin, qint64 jmax);
-        // wireguard-go newObfChain: <b 0xHEX>, <r N>, <rc N>, <rd N>, <dz N>, <t>, <d>, <ds>; text outside tags is ignored.
+        // sing-wireguard parseSignature: <b 0xHEX>, <r N>, <rc N>, <rd N>, <dz N>, <t>, <d>, <ds>; text outside tags is ignored.
         QString AmneziaSignature(const QString &spec);
     }
 

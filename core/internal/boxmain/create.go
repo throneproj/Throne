@@ -115,7 +115,7 @@ func Create(configContent []byte, onCreated func(context.Context), adjust ...fun
 }
 
 func closeMonitor(ctx context.Context) {
-	time.Sleep(C.FatalStopTimeout)
+	time.Sleep(C.StopTimeout)
 	select {
 	case <-ctx.Done():
 		return
