@@ -16,6 +16,9 @@ namespace Configs
     // sing-box Listable values: one string or an array of strings; other JSON types are reported and skipped.
     QStringList JsonStringList(const QJsonValue& value, const QString& field);
 
+    // The tag of a sing-box outbound reference: a string, or an object with a tag and parameters.
+    QString OutboundReferenceTag(const QJsonValue& value);
+
     // Builds up to 1.3.2 saved translated combo labels ("BBR v2", "нативный", #1943); maps one back to its identifier, else returns it trimmed.
     QString LegacyComboValue(const QString& value, const QStringList& identifiers);
 

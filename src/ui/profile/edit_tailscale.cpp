@@ -1,10 +1,14 @@
 #include "include/ui/profile/edit_tailscale.h"
 
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/Disclosure.hpp"
 #include "include/ui/utils/ValidationForm.h"
 
 EditTailScale::EditTailScale(QWidget *parent) : QWidget(parent), ui(new Ui::EditTailScale) {
     ui->setupUi(this);
+    Disclosure::Setup(ui->advanced_toggle, ui->advanced_box, [this] {
+        if (editor_state_changed) editor_state_changed();
+    });
 }
 
 EditTailScale::~EditTailScale() {
@@ -25,6 +29,10 @@ void EditTailScale::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->advertise_routes->setText(outbound->advertise_routes.join(","));
     ui->advertise_exit_node->setChecked(outbound->advertise_exit_node);
     ui->global_dns->setChecked(outbound->globalDNS);
+    ui->derp_region->setText(outbound->derp_region > 0 ? QString::number(outbound->derp_region) : QString());
+    ui->derp_servers->setText(outbound->derp_servers.join(","));
+    ui->disable_control_derp_servers->setChecked(outbound->disable_control_derp_servers);
+    ui->advanced_toggle->setChecked(outbound->derp_region > 0 || !outbound->derp_servers.isEmpty() || outbound->disable_control_derp_servers);
 }
 
 bool EditTailScale::onEnd() {
@@ -40,6 +48,9 @@ bool EditTailScale::onEnd() {
     outbound->advertise_routes = SplitAndTrim(ui->advertise_routes->text(), ",", false);
     outbound->advertise_exit_node = ui->advertise_exit_node->isChecked();
     outbound->globalDNS = ui->global_dns->isChecked();
+    outbound->derp_region = ui->derp_region->text().trimmed().toInt();
+    outbound->derp_servers = SplitAndTrim(ui->derp_servers->text(), ",", false);
+    outbound->disable_control_derp_servers = ui->disable_control_derp_servers->isChecked();
 
     return true;
 }
@@ -51,4 +62,16 @@ void EditTailScale::bindValidation(Validation::Form &form) {
     form.addRule({ui->exit_node, ui->advertise_exit_node}, [this] {
         return Configs::Checks::TailscaleExitNode(ui->exit_node->text(), ui->advertise_exit_node->isChecked());
     }, this);
+
+    const auto servers = Rules::List(Split::Comma, Rules::HostPort(false));
+    const auto regionUse = [this] {
+        return Configs::Checks::TailscaleDerpRegionUse(ui->derp_region->text().trimmed().toInt(), !ui->derp_servers->text().trimmed().isEmpty(),
+                                                       ui->disable_control_derp_servers->isChecked());
+    };
+    form.bind(ui->derp_region, Configs::Checks::TailscaleDerpRegion, this);
+    form.bind(ui->derp_servers, servers, this);
+    form.addRule({ui->derp_region, ui->derp_servers, ui->disable_control_derp_servers}, regionUse, this);
+    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
+                               {Disclosure::FieldCheck(ui->derp_region, Configs::Checks::TailscaleDerpRegion),
+                                Disclosure::FieldCheck(ui->derp_servers, servers), {ui->derp_region, regionUse}}, this);
 }

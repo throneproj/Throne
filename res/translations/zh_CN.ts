@@ -8254,6 +8254,34 @@ Close without saving?</source>
         <source>Global DNS</source>
         <translation>全局 DNS</translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>要使用的中继区域 ID。空：最近的区域。</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>DERP 区域</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>你自己的中继服务器，格式为 host 或 host:port，以逗号分隔。</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>DERP 服务器</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>从不通过控制服务器列出的服务器中继。</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>忽略控制服务器的 DERP 服务器</translation>
+    </message>
 </context>
 <context>
     <name>EditTrojan</name>
@@ -17271,6 +17299,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>连接轮换需要 HTTP/2 或 HTTP/3。</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>这些 DERP 服务器选项不被支持，已被忽略：%1。</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>DERP 区域属于控制服务器；要使用自己的服务器，请清除该区域。</translation>
     </message>
 </context>
 <context>

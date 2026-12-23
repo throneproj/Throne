@@ -301,6 +301,7 @@ namespace Configs {
                 if (!nextTag.isEmpty() && opts.link) object["detour"] = nextTag;
                 if (tail) object["detour"] = opts.tailDetour;
                 if (opts.warpWrap && idx == 0) object["detour"] = tags::warpBypass;
+                if (const auto *ts = ent->Tailscale(); ts != nullptr && object.contains("detour")) ts->DetourTraffic(object);
                 // A detour gets the server hostname unresolved; endpoints look it up via DNS rules, which end at dns-remote over the proxy.
                 const bool detourResolvesViaDns = tail ? opts.tailResolvesViaDns
                                                        : !nextTag.isEmpty() && opts.link && resolvesHostnamesViaDnsRules(*ents[idx + 1]);

@@ -64,8 +64,8 @@ namespace Configs
             const auto type = target["type"].toString();
             if (type == "selector" || type == "urltest") {
                 auto subs = target["outbounds"].toArray();
-                QString next = target["default"].toString();
-                if (next.isEmpty() && !subs.isEmpty()) next = subs.first().toString();
+                QString next = OutboundReferenceTag(target["default"]);
+                if (next.isEmpty() && !subs.isEmpty()) next = OutboundReferenceTag(subs.first());
                 return resolveSingBoxEgress(outbounds, next, depth - 1);
             }
             if (type.isEmpty() || isSingBoxInfra(type)) return {};
@@ -709,7 +709,7 @@ namespace Configs
         if (type == CustomFullConfig) {
             const auto obj = QString2QJsonObject(config);
             const auto egress = resolveSingBoxEgress(obj["outbounds"].toArray(),
-                                                     obj["route"].toObject()["final"].toString(), 5);
+                                                     OutboundReferenceTag(obj["route"]["final"]), 5);
             return egress.isEmpty() ? SecurityInfo{} : analyzeSingBoxOutbound(egress);
         }
         if (type == CustomXrayOutbound) {
@@ -731,7 +731,7 @@ namespace Configs
         } else if (type == CustomFullConfig) {
             const auto obj = QString2QJsonObject(config);
             const auto egress = resolveSingBoxEgress(obj["outbounds"].toArray(),
-                                                     obj["route"].toObject()["final"].toString(), 5);
+                                                     OutboundReferenceTag(obj["route"]["final"]), 5);
             if (!egress.isEmpty()) ob = singBoxOutboundIdentity(egress);
         } else if (type == CustomXrayOutbound) {
             ob = xrayOutboundIdentity(QString2QJsonObject(config));

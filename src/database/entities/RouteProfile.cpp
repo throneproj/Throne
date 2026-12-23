@@ -42,11 +42,16 @@ namespace Configs {
         return INVALID_ID;
     }
 
+    // A numeric tag is a reference in object form, {"tag": 5, "exit_node": ...}; sing-box's own tags are strings.
+    static bool isRawOutboundId(const QString& key, const QJsonValue& value) {
+        return value.isDouble() && (key == "outbound" || key == "final" || key == "tag");
+    }
+
     static void collectRawOutboundIdsRec(const QJsonValue& node, QList<int>& out) {
         if (node.isObject()) {
             const QJsonObject o = node.toObject();
             for (auto it = o.begin(); it != o.end(); ++it) {
-                if ((it.key() == "outbound" || it.key() == "final") && it.value().isDouble()) {
+                if (isRawOutboundId(it.key(), it.value())) {
                     const int id = it.value().toInt();
                     if (!out.contains(id)) out.append(id);
                 } else {
@@ -69,7 +74,7 @@ namespace Configs {
             const QJsonObject o = node.toObject();
             QJsonObject res;
             for (auto it = o.begin(); it != o.end(); ++it) {
-                if ((it.key() == "outbound" || it.key() == "final") && it.value().isDouble()) {
+                if (isRawOutboundId(it.key(), it.value())) {
                     const int id = it.value().toInt();
                     auto found = outboundMap.find(id);
                     res[it.key()] = found != outboundMap.end() ? QJsonValue(found->second) : QJsonValue("proxy");
@@ -96,7 +101,7 @@ namespace Configs {
             const QJsonObject o = node.toObject();
             QJsonObject res;
             for (auto it = o.begin(); it != o.end(); ++it) {
-                if ((it.key() == "outbound" || it.key() == "final") && it.value().isDouble()) {
+                if (isRawOutboundId(it.key(), it.value())) {
                     const int id = it.value().toInt();
                     if (id < 0) { res[it.key()] = id; continue; }
                     const QString nm = names.value(QString::number(id)).toString();

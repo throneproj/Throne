@@ -7773,6 +7773,34 @@ Close without saving?</source>
         <source>Global DNS</source>
         <translation>DNS شامل</translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>معرّف منطقة الترحيل المستخدمة. فارغ: الأقرب.</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>منطقة DERP</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>خوادم الترحيل الخاصة بك بصيغة host أو host:port، مفصولة بفواصل.</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>خوادم DERP</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>عدم الترحيل عبر الخوادم التي يدرجها خادم التحكم.</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>تجاهل خوادم DERP الخاصة بخادم التحكم</translation>
+    </message>
 </context>
 <context>
     <name>EditTrojan</name>
@@ -16650,6 +16678,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>يتطلب تدوير الاتصال HTTP/2 أو HTTP/3.</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>خيارات خادم DERP هذه غير مدعومة وتم تجاهلها: %1.</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>منطقة DERP تابعة لخادم التحكم؛ امسحها لاستخدام خوادمك الخاصة.</translation>
     </message>
 </context>
 <context>

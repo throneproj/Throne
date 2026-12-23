@@ -464,7 +464,7 @@ namespace Configs {
 
             const int defOut = routeChain->defaultOutboundID;
             const QString finalTag = routeChain->isRaw
-                ? (rawRouteObj.contains("final") ? rawRouteObj.value("final").toString() : QString(tags::proxy))
+                ? (rawRouteObj.contains("final") ? OutboundReferenceTag(rawRouteObj.value("final")) : QString(tags::proxy))
                 : defOut == blockID       ? QString(tags::direct)
                 : defOut == warpBypassID  ? QString(exitWrapperOn() ? tags::warpBypass : tags::proxy)
                                           : outboundIDToString(defOut);

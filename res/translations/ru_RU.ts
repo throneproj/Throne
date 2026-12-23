@@ -8308,6 +8308,34 @@ Close without saving?</source>
         <source>Global DNS</source>
         <translation>Глобальный DNS</translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Доп. настройки</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>ID региона ретрансляции. Пусто: ближайший.</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>Регион DERP</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>Собственные серверы ретрансляции в виде host или host:port, через запятую.</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>Серверы DERP</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>Не использовать для ретрансляции серверы из списка управляющего сервера.</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>Игнорировать серверы DERP управляющего сервера</translation>
+    </message>
 </context>
 <context>
     <name>EditTrojan</name>
@@ -17391,6 +17419,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>Смена соединения требует HTTP/2 или HTTP/3.</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>Эти параметры сервера DERP не поддерживаются и были проигнорированы: %1.</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>Регион DERP относится к управляющему серверу; очистите его, чтобы использовать свои серверы.</translation>
     </message>
 </context>
 <context>

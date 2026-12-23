@@ -137,6 +137,7 @@ RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::Route
         // Throne writes profile ids where sing-box writes outbound tags; TranslateRawOutbounds swaps them at build time.
         validator->AllowExtraType(QStringLiteral("outbound"), JsonEdit::ValueType::Number);
         validator->AllowExtraType(QStringLiteral("final"), JsonEdit::ValueType::Number);
+        validator->AllowExtraType(QStringLiteral("tag"), JsonEdit::ValueType::Number);
         routeValidator = validator;
         jsonEdit->setValidator(validator);
     }

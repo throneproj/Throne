@@ -3809,6 +3809,34 @@ Close without saving?</source>
         <source>Global DNS</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>شناسهٔ منطقهٔ رله. خالی: نزدیک‌ترین منطقه.</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>منطقهٔ DERP</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>سرورهای رلهٔ خودتان به شکل host یا host:port، جداشده با ویرگول.</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>سرورهای DERP</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>هرگز از سرورهای فهرست سرور کنترل برای رله استفاده نشود.</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>نادیده گرفتن سرورهای DERP سرور کنترل</translation>
+    </message>
 </context>
 <context>
     <name>EditTrojan</name>
@@ -7343,6 +7371,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>چرخش اتصال به HTTP/2 یا HTTP/3 نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>این گزینه‌های سرور DERP پشتیبانی نمی‌شوند و نادیده گرفته شدند: %1.</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>منطقهٔ DERP متعلق به سرور کنترل است؛ برای استفاده از سرورهای خودتان آن را پاک کنید.</translation>
     </message>
 </context>
 <context>

@@ -47,6 +47,11 @@ namespace Configs
         return value.trimmed();
     }
 
+    QString OutboundReferenceTag(const QJsonValue& value)
+    {
+        return value.isObject() ? value["tag"].toString() : value.toString();
+    }
+
     QStringList JsonStringList(const QJsonValue& value, const QString& field)
     {
         if (value.isString()) return {value.toString()};
