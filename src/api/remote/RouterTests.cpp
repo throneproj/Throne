@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QJsonArray>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 
@@ -117,7 +118,7 @@ namespace RemoteApi {
                     respond(badRequest(QStringLiteral("\"services\" is on but no service id was given")));
                     return;
                 }
-            } else if (serviceIds && !serviceIds->isEmpty()) {
+            } else if (serviceIds) {
                 respond(badRequest(QStringLiteral("\"service_ids\" go with \"services\"")));
                 return;
             }
@@ -169,9 +170,20 @@ namespace RemoteApi {
             }
 
             // Current() blocks, so it runs off the UI thread and its answer comes back queued.
-            runOnNewThread([this, start, respond, plan] {
+            const QPointer<Router> self(this);
+            runOnNewThread([self, start, respond, plan] {
                 const auto definitions = Engine::ServiceChecks::Current();
-                QMetaObject::invokeMethod(this, [this, start, respond, plan, definitions] {
+                runOnUiThread([self, start, respond, plan, definitions] {
+                    if (self == nullptr) return;
+                    const auto &settings = Configs::dataManager->settingsRepo;
+                    if (self->restarting_ || (settings->noSave && !settings->prepare_exit)) {
+                        respond(Response::Error(503, QStringLiteral("restarting"), QStringLiteral("Throne is restarting")));
+                        return;
+                    }
+                    if (settings->prepare_exit) {
+                        respond(Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down")));
+                        return;
+                    }
                     if (!definitions.error.isEmpty()) {
                         respond(Response::Error(503, QStringLiteral("service_unavailable"), definitions.error));
                         return;
@@ -187,7 +199,7 @@ namespace RemoteApi {
                         return;
                     }
                     start();
-                }, Qt::QueuedConnection);
+                });
             });
             return;
         }
