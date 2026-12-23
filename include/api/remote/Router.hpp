@@ -195,7 +195,8 @@ namespace RemoteApi {
         // Starts the profile unattended; returns the response instead when no start is needed or possible.
         std::optional<Response> launch(int profileId, bool restart, const WaiterPtr &waiter);
         void startLowestLatency(const QJsonObject &body, bool restart, const WaitOptions &options, const Responder &respond);
-        void startBestCandidate(const QList<int> &candidates, qint64 requestedAt, qint64 maxAge, bool restart, const WaiterPtr &waiter);
+        void startBestCandidate(const QList<int> &candidates, qint64 requestedAt, qint64 maxAge, bool restart, bool excludeFailedSpeed,
+                                const WaiterPtr &waiter);
         void finishJob(int jobId, bool stopped);
         std::shared_ptr<Job> findJob(int jobId) const;
         // Runs then() on the main thread once the running profile is out of the way: at once unless stopRunning and a

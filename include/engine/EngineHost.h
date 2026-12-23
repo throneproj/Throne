@@ -116,6 +116,9 @@ namespace Engine {
 
         bool runTests(TestKind kind, const QList<int> &profileIds, const std::function<void()> &onFinished) override;
 
+        bool runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan,
+                              const std::function<void()> &onFinished) override;
+
         void queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) override;
 
         void stopTests() override;

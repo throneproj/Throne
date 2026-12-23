@@ -483,6 +483,18 @@ namespace Engine {
         return m_tests->runSpeedTests(profileIds, false, onFinished, false);
     }
 
+    bool EngineHost::runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan,
+                                      const std::function<void()> &onFinished) {
+        TestRunner::CompoundPlan compound;
+        compound.url = plan.url;
+        compound.services = plan.services;
+        compound.speed = plan.speed;
+        compound.serviceIds = plan.serviceIds;
+        // The API never exposes removeUnavailable.
+        compound.removeUnavailable = false;
+        return m_tests->runCompoundTests(profileIds, compound, onFinished, false);
+    }
+
     void EngineHost::queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) {
         m_tests->queueUrlTests(profileIds, onFinished, false);
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QFlags>
+#include <QStringList>
 #include <QtGlobal>
 
 namespace Engine {
@@ -85,6 +86,14 @@ namespace Engine {
         Ip,
         Speed,
         Service,
+    };
+
+    // Which steps a compound test runs, and the service ids it checks.
+    struct CompoundPlan {
+        bool url = true;
+        bool services = false;
+        bool speed = true;
+        QStringList serviceIds;
     };
 
     // The topics of the Throne API's GET /v1/events, in the order it lists them.
