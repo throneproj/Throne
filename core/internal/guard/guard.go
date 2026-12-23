@@ -20,9 +20,11 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	tun "github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/logger"
+	"go4.org/netipx"
 )
 
 // GID marks Throne's sockets on Linux and macOS; it sits outside systemd's nspawn range (524288–1879048191).
@@ -176,6 +178,7 @@ func parseConfig(line string) (*config, error) {
 // parseAllowCIDRs trims, validates and deduplicates the raw allow_cidrs entries into masked prefixes.
 func parseAllowCIDRs(raw []string) ([]netip.Prefix, error) {
 	var prefixes []netip.Prefix
+	var builder netipx.IPSetBuilder
 	seen := make(map[string]bool)
 	for _, entry := range raw {
 		trimmed := strings.TrimSpace(entry)
@@ -215,6 +218,19 @@ func parseAllowCIDRs(raw []string) ([]netip.Prefix, error) {
 		seen[key] = true
 		prefixes = append(prefixes, prefix)
 	}
+	if len(prefixes) > 0 {
+		for _, prefix := range prefixes {
+			builder.AddPrefix(prefix)
+		}
+		set, err := builder.IPSet()
+		if err != nil {
+			return nil, newError(CodeConfig, "invalid allow_cidrs set: %v", err)
+		}
+		if set.ContainsPrefix(netip.MustParsePrefix("0.0.0.0/0")) ||
+			set.ContainsPrefix(netip.MustParsePrefix("::/0")) {
+			return nil, newError(CodeConfig, "allow_cidrs covers the whole address space")
+		}
+	}
 	return prefixes, nil
 }
 
@@ -251,7 +267,7 @@ func validateAllowInterface(name, goos string) error {
 			return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
 		}
 		for _, r := range trimmed {
-			if r < 0x20 || r == 0x7f {
+			if unicode.IsControl(r) {
 				return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
 			}
 		}

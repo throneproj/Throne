@@ -326,7 +326,12 @@ func (b *wfpBackend) recheck() {
 	}
 	b.tuns, b.tunFilters = tuns, tunIDs
 	b.allowAdapters, b.allowFilters = allowAdapters, allowIDs
-	b.logTun()
+	if b.tunName != "" {
+		b.logTun()
+	}
+	for _, adapter := range b.allowAdapters {
+		log.Printf("guard: allow interface LUID %#x, index %d", adapter.luid, adapter.index)
+	}
 }
 
 func (b *wfpBackend) logTun() {

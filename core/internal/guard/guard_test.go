@@ -22,6 +22,27 @@ func TestParseAllowCIDRsValid(t *testing.T) {
 	}
 }
 
+func TestParseAllowCIDRsSplitDefaultSets(t *testing.T) {
+	bad := [][]string{
+		{"0.0.0.0/1", "128.0.0.0/1"},
+		{"::/1", "8000::/1"},
+		{"0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2"},
+	}
+	for _, entries := range bad {
+		if _, err := parseAllowCIDRs(entries); err == nil {
+			t.Errorf("parseAllowCIDRs accepted the split default set %v", entries)
+		}
+	}
+	good := [][]string{
+		{"fd7a:115c:a1e0::ffff:1", "2001:db8::ffff:1/128"},
+	}
+	for _, entries := range good {
+		if _, err := parseAllowCIDRs(entries); err != nil {
+			t.Errorf("parseAllowCIDRs rejected the valid set %v: %v", entries, err)
+		}
+	}
+}
+
 func TestParseAllowCIDRsRejections(t *testing.T) {
 	bad := []string{
 		"0.0.0.0/0",
@@ -32,6 +53,8 @@ func TestParseAllowCIDRsRejections(t *testing.T) {
 		"   ",
 		"fe80::1%eth0",
 		"::ffff:192.0.2.1/128",
+		"0:0:0:0:0:ffff:192.0.2.1",
+		"::0:ffff:192.0.2.1",
 	}
 	for _, entry := range bad {
 		if _, err := parseAllowCIDRs([]string{entry}); err == nil {
@@ -58,7 +81,7 @@ func TestValidateAllowInterface(t *testing.T) {
 			t.Errorf("validateAllowInterface(%q, windows) rejected %q: %v", name, name, err)
 		}
 	}
-	for _, name := range []string{"", "   ", "eth\n0", "a\x00b", "a\x7fb", strings.Repeat("a", 257)} {
+	for _, name := range []string{"", "   ", "eth\n0", "a\x00b", "a\x7fb", "a\u009bb", strings.Repeat("a", 257)} {
 		if err := validateAllowInterface(name, "windows"); err == nil {
 			t.Errorf("validateAllowInterface(%q, windows) accepted %q", name, name)
 		}

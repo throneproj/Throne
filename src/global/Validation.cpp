@@ -1,6 +1,8 @@
 #include "include/global/Validation.hpp"
 
+#include <QAbstractSocket>
 #include <QCoreApplication>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QRegularExpression>
@@ -9,6 +11,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <compare>
 #include <cstring>
 #include <limits>
 #include <string_view>
@@ -1395,5 +1398,204 @@ namespace Validation {
                 return QString();
             };
         }
+    }
+
+    namespace {
+        struct U128 {
+            quint64 hi = 0;
+            quint64 lo = 0;
+
+            friend auto operator<=>(const U128 &, const U128 &) = default;
+        };
+
+        U128 addOne(const U128 &v, bool *overflow) {
+            if (v.lo < std::numeric_limits<quint64>::max()) return {v.hi, v.lo + 1};
+            if (v.hi < std::numeric_limits<quint64>::max()) return {v.hi + 1, 0};
+            *overflow = true;
+            return v;
+        }
+    }
+
+    QString KillSwitchCidr(const QString &text) {
+        const QString trimmed = text.trimmed();
+        if (trimmed.isEmpty()) {
+            return QCoreApplication::translate("Validation", "A CIDR or IP address is required.");
+        }
+        if (trimmed.contains(QLatin1Char('%'))) {
+            return QCoreApplication::translate("Validation", "IPv6 zone identifiers are not allowed.");
+        }
+        if (const auto problem = Cidr(trimmed, Family::Any, true, Empty::Required); !problem.isEmpty()) {
+            return problem;
+        }
+        const int slash = trimmed.indexOf(QLatin1Char('/'));
+        if (slash >= 0 && trimmed.mid(slash + 1).toInt() == 0) {
+            return QCoreApplication::translate("Validation", "A /0 prefix is not allowed.");
+        }
+        const QString addrPart = slash >= 0 ? trimmed.left(slash) : trimmed;
+        if (addrPart.contains(QLatin1Char(':'))) {
+            const QHostAddress addr(addrPart);
+            if (addr.protocol() == QAbstractSocket::IPv6Protocol) {
+                const Q_IPV6ADDR v6 = addr.toIPv6Address();
+                bool mapped = true;
+                for (int i = 0; i < 10; ++i) {
+                    if (v6.c[i] != 0) {
+                        mapped = false;
+                        break;
+                    }
+                }
+                if (mapped && v6.c[10] == 0xff && v6.c[11] == 0xff) {
+                    return QCoreApplication::translate("Validation", "IPv4-mapped IPv6 addresses are not allowed.");
+                }
+            }
+        }
+        return {};
+    }
+
+    QString KillSwitchCidrsCoverage(const QStringList &items) {
+        struct Range4 {
+            quint32 lo = 0;
+            quint32 hi = 0;
+        };
+        struct Range6 {
+            U128 lo;
+            U128 hi;
+        };
+        std::vector<Range4> ranges4;
+        std::vector<Range6> ranges6;
+        for (const QString &item : items) {
+            const QString trimmed = item.trimmed();
+            if (trimmed.isEmpty()) continue;
+            const int slash = trimmed.indexOf(QLatin1Char('/'));
+            const QString addrPart = slash >= 0 ? trimmed.left(slash) : trimmed;
+            const bool isV6 = addrPart.contains(QLatin1Char(':'));
+            int bits = isV6 ? 128 : 32;
+            if (slash >= 0) {
+                bool ok = false;
+                const int parsed = trimmed.mid(slash + 1).toInt(&ok);
+                if (!ok) continue;
+                bits = parsed;
+            }
+            if (isV6) {
+                const QHostAddress addr(addrPart);
+                if (addr.protocol() != QAbstractSocket::IPv6Protocol) continue;
+                const Q_IPV6ADDR v6 = addr.toIPv6Address();
+                U128 value;
+                for (int i = 0; i < 8; ++i) value.hi = (value.hi << 8) | v6.c[i];
+                for (int i = 8; i < 16; ++i) value.lo = (value.lo << 8) | v6.c[i];
+                quint64 maskHi = 0;
+                quint64 maskLo = 0;
+                if (bits == 0) {
+                    maskHi = 0;
+                    maskLo = 0;
+                } else if (bits < 64) {
+                    maskHi = ~quint64(0) << (64 - bits);
+                    maskLo = 0;
+                } else if (bits == 64) {
+                    maskHi = ~quint64(0);
+                    maskLo = 0;
+                } else if (bits < 128) {
+                    maskHi = ~quint64(0);
+                    maskLo = ~quint64(0) << (128 - bits);
+                } else {
+                    maskHi = ~quint64(0);
+                    maskLo = ~quint64(0);
+                }
+                Range6 range;
+                range.lo.hi = value.hi & maskHi;
+                range.lo.lo = value.lo & maskLo;
+                range.hi.hi = range.lo.hi | ~maskHi;
+                range.hi.lo = range.lo.lo | ~maskLo;
+                ranges6.push_back(range);
+            } else {
+                const QHostAddress addr(addrPart);
+                if (addr.protocol() != QAbstractSocket::IPv4Protocol) continue;
+                const quint32 ip = addr.toIPv4Address();
+                quint32 mask = 0;
+                if (bits == 32) {
+                    mask = 0xFFFFFFFFu;
+                } else if (bits == 0) {
+                    mask = 0;
+                } else {
+                    mask = ~quint32(0) << (32 - bits);
+                }
+                Range4 range;
+                range.lo = ip & mask;
+                range.hi = range.lo | ~mask;
+                ranges4.push_back(range);
+            }
+        }
+        std::sort(ranges4.begin(), ranges4.end(), [](const Range4 &a, const Range4 &b) {
+            if (a.lo != b.lo) return a.lo < b.lo;
+            return a.hi < b.hi;
+        });
+        std::vector<Range4> merged4;
+        for (const auto &cur : ranges4) {
+            if (!merged4.empty()) {
+                Range4 &last = merged4.back();
+                if (cur.lo <= last.hi || (last.hi < 0xFFFFFFFFu && cur.lo == last.hi + 1)) {
+                    if (cur.hi > last.hi) last.hi = cur.hi;
+                    continue;
+                }
+            }
+            merged4.push_back(cur);
+        }
+        for (const auto &range : merged4) {
+            if (range.lo == 0 && range.hi == 0xFFFFFFFFu) {
+                return QCoreApplication::translate("Validation", "These addresses cover the whole address space.");
+            }
+        }
+        std::sort(ranges6.begin(), ranges6.end(), [](const Range6 &a, const Range6 &b) {
+            if (a.lo != b.lo) return a.lo < b.lo;
+            return a.hi < b.hi;
+        });
+        std::vector<Range6> merged6;
+        for (const auto &cur : ranges6) {
+            if (!merged6.empty()) {
+                Range6 &last = merged6.back();
+                bool overflow = false;
+                const U128 next = addOne(last.hi, &overflow);
+                if (cur.lo <= last.hi || (!overflow && cur.lo == next)) {
+                    if (cur.hi > last.hi) last.hi = cur.hi;
+                    continue;
+                }
+            }
+            merged6.push_back(cur);
+        }
+        for (const auto &range : merged6) {
+            if (range.lo.hi == 0 && range.lo.lo == 0 && range.hi.hi == std::numeric_limits<quint64>::max()
+                && range.hi.lo == std::numeric_limits<quint64>::max()) {
+                return QCoreApplication::translate("Validation", "These addresses cover the whole address space.");
+            }
+        }
+        return {};
+    }
+
+    QString KillSwitchInterface(const QString &text) {
+        const QString trimmed = text.trimmed();
+        if (trimmed.isEmpty()) {
+            return QCoreApplication::translate("Validation", "An interface name is required.");
+        }
+#ifdef Q_OS_WIN
+        if (trimmed.length() > 256) {
+            return QCoreApplication::translate("Validation", "An interface name of at most 256 characters is required.");
+        }
+        for (const QChar ch : trimmed) {
+            if (ch.category() == QChar::Other_Control) {
+                return QCoreApplication::translate("Validation", "Control characters are not allowed.");
+            }
+        }
+#else
+        if (trimmed.length() > 15) {
+            return QCoreApplication::translate("Validation", "An interface name of at most 15 characters is required.");
+        }
+        for (const QChar ch : trimmed) {
+            const ushort c = ch.unicode();
+            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            if (!ok) {
+                return QCoreApplication::translate("Validation", "Only ASCII letters, digits, dot, underscore and hyphen are allowed.");
+            }
+        }
+#endif
+        return {};
     }
 }

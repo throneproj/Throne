@@ -116,6 +116,13 @@ namespace Validation {
     // Trimmed, empty items dropped.
     QStringList Items(const QString &text, Split split);
 
+    // Kill switch coexistence helpers, shared by the settings engine and the dialogs.
+    QString KillSwitchCidr(const QString &text);
+
+    QString KillSwitchCidrsCoverage(const QStringList &items);
+
+    QString KillSwitchInterface(const QString &text);
+
     // The first bad item as "Item 2 ("x"): <message>", or "Item 2: <message>" without echoItem (for keys and other secrets).
     QString EachItem(const QString &text, Split split, const Rule &item, Empty empty = Empty::Allowed, bool echoItem = true);
 

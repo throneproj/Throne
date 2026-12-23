@@ -565,33 +565,17 @@ void DialogBasicSettings::bindValidation() {
     // The core turns port 0 into 123.
     form->bind(ui->ntp_port, [](const QString &text) { return ToInt(text) == 0 ? QString() : Port(text, Empty::Allowed); }).label(tr("NTP port"));
 
-    const auto killSwitchCidrItem = [](const QString &text) -> QString {
-        if (text.contains(QLatin1Char('%'))) return QStringLiteral("an IPv6 zone is refused");
-        if (text.contains(QLatin1String("::ffff:"), Qt::CaseInsensitive)) return QStringLiteral("IPv4-in-IPv6 is refused");
-        if (const auto problem = Cidr(text, Family::Any, true, Empty::Required); !problem.isEmpty()) return problem;
-        const int slash = text.indexOf(QLatin1Char('/'));
-        if (slash >= 0 && text.mid(slash + 1).toInt() == 0) return QStringLiteral("/0 is refused");
-        return {};
-    };
-    const auto killSwitchInterfaceItem = [](const QString &text) -> QString {
-#ifdef Q_OS_WIN
-        if (text.length() > 256) return QStringLiteral("an interface name of at most 256 characters is required");
-        for (const QChar ch : text) {
-            if (ch.unicode() < 0x20 || ch.unicode() == 0x7f) return QStringLiteral("control characters are refused");
-        }
-#else
-        if (text.length() > 15) return QStringLiteral("an interface name of at most 15 characters is required");
-        for (const QChar ch : text) {
-            const ushort c = ch.unicode();
-            const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
-            if (!ok) return QStringLiteral("only ASCII letters, digits, dot, underscore and hyphen are allowed");
-        }
-#endif
-        return {};
-    };
-    form->bind(ui->kill_switch_allow_cidrs, Rules::List(Split::Comma, killSwitchCidrItem, Empty::Allowed))
+    form->bind(ui->kill_switch_allow_cidrs,
+               Rules::AllOf({Rules::List(Split::Comma, Validation::KillSwitchCidr, Empty::Allowed),
+                             [](const QString &text) {
+                                 const auto items = Items(text, Split::Comma);
+                                 for (const auto &it : items) {
+                                     if (!Validation::KillSwitchCidr(it).isEmpty()) return QString();
+                                 }
+                                 return Validation::KillSwitchCidrsCoverage(items);
+                             }}))
         .label(ui->kill_switch_allow_cidrs_l->text());
-    form->bind(ui->kill_switch_allow_interfaces, Rules::List(Split::Comma, killSwitchInterfaceItem, Empty::Allowed))
+    form->bind(ui->kill_switch_allow_interfaces, Rules::List(Split::Comma, Validation::KillSwitchInterface, Empty::Allowed))
         .label(ui->kill_switch_allow_interfaces_l->text());
 
     form->bind(ui->xray_geoip_url, Rules::Url(http)).label(ui->label_xray_geoip_url->text());
