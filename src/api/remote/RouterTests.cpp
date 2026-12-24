@@ -1,6 +1,7 @@
 #include "include/api/remote/Router.hpp"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QPointer>
 #include <QSet>
@@ -111,6 +112,9 @@ namespace RemoteApi {
                 }
             }
 
+            // Saved ids may be stale; only the ids given by the request are strict about unknown ones.
+            const bool serviceIdsFromRequest = serviceIds.has_value();
+
             if (plan.services) {
                 if (serviceIds) plan.serviceIds = *serviceIds;
                 else plan.serviceIds = Configs::dataManager->settingsRepo->compound_test_service_ids;
@@ -132,7 +136,9 @@ namespace RemoteApi {
 
             const QString jobKind = *kind;
             // Creates the job and answers it; runs on the UI thread, now or after the service check below.
-            const auto start = [this, respond, jobKind, ids, options, plan] {
+            // The plan is shared so the service check below can drop stale saved ids from what the job runs with.
+            const auto sharedPlan = std::make_shared<Engine::CompoundPlan>(plan);
+            const auto start = [this, respond, jobKind, ids, options, plan = sharedPlan](qint64 elapsedMs = 0) {
                 const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
                 if (engine_->testsRunning()) {
                     respond(busy);
@@ -149,7 +155,7 @@ namespace RemoteApi {
                     const bool stopped = engine->testsStopRequested();
                     QMetaObject::invokeMethod(this, [this, jobId, stopped] { finishJob(jobId, stopped); }, Qt::QueuedConnection);
                 };
-                if (!engine_->runCompoundTests(ids, plan, onFinished)) {
+                if (!engine_->runCompoundTests(ids, *plan, onFinished)) {
                     respond(busy);
                     return;
                 }
@@ -161,7 +167,12 @@ namespace RemoteApi {
                     respond(Response::Ok(jobJson(*job, false), 202));
                     return;
                 }
-                job->waiters.append(makeWaiter(respond, options.timeoutMs, [this, job] { return jobResponse(*job); }));
+                // The service check may have used up the whole timeout; the job still runs, it just does not wait.
+                if (elapsedMs >= options.timeoutMs) {
+                    respond(Response::Ok(jobJson(*job, false), 202));
+                    return;
+                }
+                job->waiters.append(makeWaiter(respond, static_cast<int>(options.timeoutMs - elapsedMs), [this, job] { return jobResponse(*job); }));
             };
 
             if (!plan.services) {
@@ -169,12 +180,24 @@ namespace RemoteApi {
                 return;
             }
 
+            // A test may have started already; start() checks again on the UI thread after the load.
+            if (engine_->testsRunning()) {
+                respond(Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running")));
+                return;
+            }
+
+            QElapsedTimer elapsed;
+            elapsed.start();
+
             // Current() blocks, so it runs off the UI thread and its answer comes back queued.
             const QPointer<Router> self(this);
-            runOnNewThread([self, start, respond, plan] {
+            runOnNewThread([self, start, respond, plan = sharedPlan, serviceIdsFromRequest, elapsed] {
                 const auto definitions = Engine::ServiceChecks::Current();
-                runOnUiThread([self, start, respond, plan, definitions] {
-                    if (self == nullptr) return;
+                runOnUiThread([self, start, respond, plan, definitions, serviceIdsFromRequest, elapsed] {
+                    if (self == nullptr) {
+                        respond(Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down")));
+                        return;
+                    }
                     const auto &settings = Configs::dataManager->settingsRepo;
                     if (self->restarting_ || (settings->noSave && !settings->prepare_exit)) {
                         respond(Response::Error(503, QStringLiteral("restarting"), QStringLiteral("Throne is restarting")));
@@ -191,14 +214,22 @@ namespace RemoteApi {
                     QSet<QString> known;
                     for (const auto &check : definitions.checks) known.insert(check.id);
                     QStringList unknown;
-                    for (const auto &id : plan.serviceIds) {
+                    for (const auto &id : plan->serviceIds) {
                         if (!known.contains(id)) unknown.append(id);
                     }
                     if (!unknown.isEmpty()) {
-                        respond(badRequest(QStringLiteral("Unknown service ids: %1").arg(unknown.join(QStringLiteral(", ")))));
-                        return;
+                        if (serviceIdsFromRequest) {
+                            respond(badRequest(QStringLiteral("Unknown service ids: %1").arg(unknown.join(QStringLiteral(", ")))));
+                            return;
+                        }
+                        // The saved setting may hold ids no definition knows any more; drop them and keep going.
+                        for (const auto &id : unknown) plan->serviceIds.removeAll(id);
+                        if (plan->serviceIds.isEmpty()) {
+                            respond(badRequest(QStringLiteral("None of the saved compound_test_service_ids match the current definitions")));
+                            return;
+                        }
                     }
-                    start();
+                    start(elapsed.elapsed());
                 });
             });
             return;

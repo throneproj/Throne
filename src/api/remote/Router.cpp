@@ -937,14 +937,20 @@ namespace RemoteApi {
     void Router::startBestCandidate(const QList<int> &candidates, qint64 requestedAt, qint64 maxAge, bool restart, bool excludeFailedSpeed,
                                     const WaiterPtr &waiter) {
         std::shared_ptr<Configs::Profile> best;
+        bool droppedBySpeed = false;
         for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(candidates)) {
             if (profile->latency <= 0 || !RouterImpl::resultCounts(*profile, requestedAt, maxAge)) continue;
             // A speed test that finished while this request waited can disqualify the profile now.
-            if (excludeFailedSpeed && RouterImpl::speedTestFailed(*profile)) continue;
+            if (excludeFailedSpeed && RouterImpl::speedTestFailed(*profile)) {
+                droppedBySpeed = true;
+                continue;
+            }
             if (best == nullptr || profile->latency < best->latency) best = profile;
         }
         if (best == nullptr) {
-            fail(waiter, Response::Error(409, QStringLiteral("no_working_profile"), QStringLiteral("No candidate passed the latency test")));
+            const QString reason = droppedBySpeed ? QStringLiteral("No candidate passed the speed test")
+                                                  : QStringLiteral("No candidate passed the latency test");
+            fail(waiter, Response::Error(409, QStringLiteral("no_working_profile"), reason));
             return;
         }
         MW_show_log(tr("[API] Lowest latency: %1 (%2 ms)").arg(RouterImpl::profileDisplayName(*best)).arg(best->latency));
