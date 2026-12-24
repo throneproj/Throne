@@ -4,6 +4,7 @@
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
+#include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/outbounds/autoselector.h"
 #include "include/database/entities/Profile.h"
 #include "include/stats/StatsSink.hpp"
@@ -87,8 +88,13 @@ namespace Stats
             parts << QObject::tr("%1 working").arg(membersAlive);
             if (membersCooldown > 0) parts << QObject::tr("%1 cooling down").arg(membersCooldown);
             int suspect = 0;
-            for (const auto &member : members) suspect += member.isSuspect() ? 1 : 0;
+            int stalled = 0;
+            for (const auto &member : members) {
+                suspect += member.isSuspect() ? 1 : 0;
+                stalled += member.isStalled() ? 1 : 0;
+            }
             if (suspect > 0) parts << QObject::tr("%1 suspect").arg(suspect);
+            if (stalled > 0) parts << QObject::tr("%1 stalling").arg(stalled);
             const int untested = membersTotal - membersProbed;
             if (untested > 0) parts << QObject::tr("%1 not checked yet").arg(untested);
         }
@@ -153,11 +159,13 @@ namespace Stats
             lastHealthPersist = QDateTime::currentMSecsSinceEpoch();
         }
 
+        const auto now = QDateTime::currentSecsSinceEpoch();
         QList<std::shared_ptr<Configs::Profile>> dirty;
         for (const auto &member : members) {
             if (member.profileID < 0 || member.probes == 0) continue;
+            const bool carriesTraffic = member.selected || member.selectedUDP;
             int latency;
-            if (member.isUsable() && (member.selected || member.selectedUDP) && member.minMs > 0) {
+            if (member.isUsable() && carriesTraffic && member.minMs > 0) {
                 // The core ranks the member carrying traffic by its best time, since that traffic inflates its average.
                 latency = member.minMs;
             } else if (member.isUsable() && member.averageMs > 0) {
@@ -165,11 +173,18 @@ namespace Stats
             } else if (member.isDead()) {
                 // -1 means every sample failed; softer states are inconclusive and keep their existing result.
                 latency = -1;
+            } else if (member.isStalled()) {
+                latency = Configs::kLatencyStalled;
             } else {
                 continue;
             }
             auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
             if (profile == nullptr || profile->latency == latency) continue;
+            // A stalling server passes the core's small probes, so only the traffic it carries clears it early.
+            if (latency > 0 && !carriesTraffic && profile->latency == Configs::kLatencyStalled
+                && now - profile->latency_at <= Configs::AutoSelectorResultValiditySecs(*profile)) {
+                continue;
+            }
             profile->SetLatency(latency);
             dirty << profile;
         }
@@ -312,6 +327,7 @@ namespace Stats
         next.updatedAtMs = QDateTime::currentMSecsSinceEpoch();
 
         int usable = 0;
+        bool stalling = false;
         {
             QMutexLocker lock(&mutex);
             next.profileID = profileID;
@@ -358,6 +374,7 @@ namespace Stats
                 if (entry.pinned) next.pinnedName = entry.name;
                 // "untested" has not failed, only not been reached; "suspect" passes the probes a re-rank would repeat.
                 if (entry.isUsable() || entry.state == "untested" || entry.isSuspect()) usable++;
+                if (entry.isStalled()) stalling = true;
                 next.members.append(entry);
             }
         }
@@ -388,9 +405,11 @@ namespace Stats
                                              : std::min(rebuildBackoffSecs * 2, kRebuildBackoffMaxSecs);
                     exhaustedSince = 0;
                     fireExhausted = true;
+                    // After the rebuild they pass again until the core loads more through them.
+                    if (stalling) backoffHeldUntil = now + kRebuildBackoffMaxSecs * 1000;
                 }
             }
-            if (usable > 0) {
+            if (usable > 0 && now >= backoffHeldUntil) {
                 rebuildBackoffSecs = 0;
             }
             view = next;

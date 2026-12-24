@@ -1363,14 +1363,18 @@ namespace Subscription {
         std::shared_ptr<Configs::Profile> stoppedRunning;
         int updatedRunning = -1;
         QList<Configs::HopReference> clearedHops;
+        // A stall depends on the user's network, so it costs no server. The filters win over keep_working.
+        const auto staysAnyway = [&](const std::shared_ptr<Configs::Profile> &ent) {
+            return options.keep_working && (ent->IsWorking() || ent->latency == Configs::kLatencyStalled)
+                   && filter.judge(*ent, ent->test_country) == ImportFilter::Verdict::Keep;
+        };
         if (settings->sub_clear) {
             MW_show_log(QObject::tr("Clearing profiles..."));
             auto doomed = members();
             if (options.keep_working) {
                 QSet<int> working;
                 forEachProfile(doomed, [&](const std::shared_ptr<Configs::Profile> &ent) {
-                    // The filters win over keep_working.
-                    if (ent->IsWorking() && filter.judge(*ent, ent->test_country) == ImportFilter::Verdict::Keep) working.insert(ent->id);
+                    if (staysAnyway(ent)) working.insert(ent->id);
                 });
                 doomed.removeIf([&working](int id) { return working.contains(id); });
             }
@@ -1394,9 +1398,7 @@ namespace Subscription {
         if (!cleared) {
             forEachProfile(members(), [&](const std::shared_ptr<Configs::Profile> &ent) {
                 old.append({ent->id, {contentKeyOf(*ent), identityKeyOf(*ent)}, ent->outbound->DisplayTypeAndName(), ent->outbound->name});
-                if (options.keep_working && ent->IsWorking() && filter.judge(*ent, ent->test_country) == ImportFilter::Verdict::Keep) {
-                    working.insert(ent->id);
-                }
+                if (staysAnyway(ent)) working.insert(ent->id);
             });
         }
         ContentIndex index(old);

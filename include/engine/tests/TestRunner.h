@@ -31,14 +31,14 @@ namespace Engine {
         // Any thread; the running profile, or null.
         using RunningSnapshot = std::function<std::shared_ptr<Configs::Profile>()>;
 
-        // Main thread, once per profile after its URL result is applied, never for an inconclusive one; a late result poll
-        // can still call it after onFinished.
+        // Main thread, after a profile's URL result is applied and again if it then turns out to stall, never for an
+        // inconclusive one; a late result poll can still call it after onFinished.
         using ResultHook = std::function<void(const std::shared_ptr<Configs::Profile>&)>;
 
         struct ChainStepResult {
             int hop = -1;
             bool alone = false;
-            // Profile::latency semantics: ms, -1 failed, or kLatencyConnectOnly.
+            // Profile::latency semantics: ms, -1 failed, kLatencyConnectOnly or kLatencyStalled.
             int latency = 0;
             QString error;
         };

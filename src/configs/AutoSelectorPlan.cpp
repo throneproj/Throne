@@ -170,7 +170,7 @@ namespace Configs
         {
             if (latency > 0) return overCap(latency, selector) ? 2 : 0;
             if (latency == 0) return 1;
-            return 3;
+            return latency == kLatencyStalled ? 3 : 4;
         }
 
         int effectiveLatency(const std::shared_ptr<Profile> &member, qint64 now)
@@ -282,7 +282,7 @@ namespace Configs
             return members;
         }
 
-        // The persisted order is the core's ranking prior; newcomers follow by latency, over-cap then failed members last.
+        // The persisted order is the core's ranking prior; newcomers follow by latency, over-cap, stalled and failed members last.
         QList<int> orderMembers(const MemberSnapshot &members, const QList<int> &persistedPool, const autoSelector *selector)
         {
             const QSet<int> eligible(members.ids.begin(), members.ids.end());
@@ -304,7 +304,8 @@ namespace Configs
 
             const auto demotion = [&members, selector](int id) {
                 const int latency = members.latency.value(id);
-                return latency < 0 ? 2 : overCap(latency, selector) ? 1 : 0;
+                if (latency == kLatencyStalled) return 2;
+                return latency < 0 ? 3 : overCap(latency, selector) ? 1 : 0;
             };
             std::stable_sort(ordered.begin(), ordered.end(),
                              [&demotion](int left, int right) { return demotion(left) < demotion(right); });
@@ -431,7 +432,8 @@ namespace Configs
 
     qint64 AutoSelectorResultValiditySecs(const Profile &member)
     {
-        return member.IsUnavailable() ? autoSelector::kFailureValiditySecs : autoSelector::kSuccessValiditySecs;
+        const bool bad = member.IsUnavailable() || member.latency == kLatencyStalled;
+        return bad ? autoSelector::kFailureValiditySecs : autoSelector::kSuccessValiditySecs;
     }
 
     QString AutoSelectorSkipReason(AutoSelectorSkip skip)

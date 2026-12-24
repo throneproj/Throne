@@ -61,15 +61,16 @@ namespace Engine {
             return ent != nullptr && Configs::Protocols::Is(ent->type, Configs::Protocols::VpnEndpoint);
         }
 
-        // Mirror the core's URLTestTimeout, TunnelStartupTimeout, TunnelHandshakeTimeout and normalizeConcurrency.
+        // Mirror the core's URLTestTimeout, TunnelStartupTimeout, TunnelHandshakeTimeout, normalizeConcurrency and stallTimeout.
         constexpr int kTestRunnerCoreDefaultTimeoutMs = 5000;
         constexpr int kTestRunnerTunnelStartupMs = 5000;
         constexpr int kTestRunnerTunnelHandshakeMs = 10000;
         constexpr int kTestRunnerCoreMaxConcurrency = 100;
+        constexpr int kTestRunnerStallCheckMs = 15000;
         constexpr int kTestRunnerRpcSlackMs = 30000;
 
         // Test/IPTest answer only once the whole batch is done, so the deadline covers its worst case.
-        int testRunnerBatchRpcTimeoutMs(const auto& target, int requestsPerTag, int startupAllowanceMs) {
+        int testRunnerBatchRpcTimeoutMs(const auto& target, int requestsPerTag, int startupAllowanceMs, bool checkStall = false) {
             const auto& settings = Configs::dataManager->settingsRepo;
             int concurrency = settings->test_concurrent;
             if (concurrency <= 0 || concurrency >= 500) concurrency = kTestRunnerCoreMaxConcurrency;
@@ -77,7 +78,7 @@ namespace Engine {
             if (!target.xrayConfig.isEmpty() || !target.xrayFullConfigs.isEmpty()) timeoutMs = qMax<qint64>(timeoutMs, Configs::kFinalMaskTestMinTimeoutMs);
             const qint64 rounds = (qMax<qsizetype>(target.outboundTags.size(), 1) + concurrency - 1) / concurrency;
             const qint64 total = rounds * (kTestRunnerTunnelHandshakeMs + requestsPerTag * timeoutMs + kTestRunnerTunnelStartupMs + startupAllowanceMs) +
-                                 kTestRunnerRpcSlackMs;
+                                 (checkStall ? kTestRunnerStallCheckMs : 0) + kTestRunnerRpcSlackMs;
             return static_cast<int>(qMin<qint64>(total, std::numeric_limits<int>::max()));
         }
 
@@ -385,6 +386,7 @@ namespace Engine {
         req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
         req.max_concurrency = Configs::dataManager->settingsRepo->test_concurrent;
         req.test_timeout_ms = Configs::dataManager->settingsRepo->url_test_timeout_ms;
+        req.check_stall = Configs::dataManager->settingsRepo->url_test_check_stall;
 
         // The test box dies with the RPC, so the verdict has to be asked for up front.
         for (auto it = target.tag2entID.cbegin(); it != target.tag2entID.cend(); ++it) {
@@ -426,7 +428,8 @@ namespace Engine {
 
             result = API::defaultClient->Test(&rpcOK, req, &coreError,
                                               testRunnerBatchRpcTimeoutMs(target, 2,
-                                                                          testRunnerStartupAllowanceMs(target.tag2entID, target.entID)));
+                                                                          testRunnerStartupAllowanceMs(target.tag2entID, target.entID),
+                                                                          req.check_stall.value()));
         }
 
         if (!rpcOK) {
@@ -454,9 +457,14 @@ namespace Engine {
             }
             const auto tag = QString::fromStdString(res.outbound_tag.value());
             const auto error = QString::fromStdString(res.error.value());
-            if (testRunnerIsTestAborted(error) || !claimed->claim(tag)) continue;
+            const bool stalled = res.stalled.value();
+            // Only this reply tells a stall, after a poll has already applied the pass.
+            if (testRunnerIsTestAborted(error) || (!claimed->claim(tag) && !stalled)) continue;
             int latency = -1;
-            if (error.isEmpty()) {
+            if (stalled) {
+                latency = Configs::kLatencyStalled;
+                observer_->testProgressed({TestOutcome::Verdict::Stalled, res.latency_ms.value()});
+            } else if (error.isEmpty()) {
                 latency = res.latency_ms.value();
             } else if (testRunnerIsVpnProfile(ent) && vpnConnected.value(tag, false)) {
                 latency = Configs::kLatencyConnectOnly;
@@ -666,6 +674,7 @@ namespace Engine {
                 req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
                 req.max_concurrency = Configs::dataManager->settingsRepo->test_concurrent;
                 req.test_timeout_ms = Configs::dataManager->settingsRepo->url_test_timeout_ms;
+                req.check_stall = Configs::dataManager->settingsRepo->url_test_check_stall;
                 for (const auto& tag : build.vpnEndpointTags) req.vpn_endpoint_tags.push_back(tag.toStdString());
 
                 int allowance = 0;
@@ -675,7 +684,7 @@ namespace Engine {
                 bool rpcOK = false;
                 QString coreError;
                 const auto result = API::defaultClient->Test(&rpcOK, req, &coreError,
-                                                             testRunnerBatchRpcTimeoutMs(target, 2, allowance));
+                                                             testRunnerBatchRpcTimeoutMs(target, 2, allowance, req.check_stall.value()));
                 // Test also queues every result for QueryURLTest; drain them so a later run's poller never sees these tags.
                 bool drained = false;
                 API::defaultClient->QueryURLTest(&drained);
@@ -691,7 +700,9 @@ namespace Engine {
                         const auto probe = build.tag2probe.value(tag);
                         ChainStepResult step{probe.hop, probe.alone};
                         const auto error = QString::fromStdString(res.error.value());
-                        if (error.isEmpty()) {
+                        if (res.stalled.value()) {
+                            step.latency = Configs::kLatencyStalled;
+                        } else if (error.isEmpty()) {
                             step.latency = res.latency_ms.value();
                         } else if (testRunnerIsTestAborted(error)) {
                             report.aborted = true;

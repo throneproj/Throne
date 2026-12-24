@@ -86,16 +86,21 @@ namespace {
         return result.latency > 0 || result.latency == Configs::kLatencyConnectOnly;
     }
 
+    bool stepStalls(const StepResult &result) {
+        return result.latency == Configs::kLatencyStalled;
+    }
+
     QString stepLatencyText(const StepResult &result) {
         if (result.latency == Configs::kLatencyConnectOnly) return EditChain::tr("Connect OK");
+        if (stepStalls(result)) return EditChain::tr("Stalls");
         return EditChain::tr("%1 ms").arg(result.latency);
     }
 
     QString aloneNote(const QHash<int, StepResult> &alone, int hop) {
         if (!alone.contains(hop)) return {};
         const auto &result = alone[hop];
-        return stepWorks(result) ? EditChain::tr("On its own: %1").arg(stepLatencyText(result))
-                                 : EditChain::tr("On its own: unavailable");
+        return stepWorks(result) || stepStalls(result) ? EditChain::tr("On its own: %1").arg(stepLatencyText(result))
+                                                       : EditChain::tr("On its own: unavailable");
     }
 
     QString joinLines(const QStringList &lines) {
@@ -128,7 +133,10 @@ namespace {
                            "muted"};
                 } else {
                     breakAt = i;
-                    if (alone.contains(i) && stepWorks(alone[i])) {
+                    if (stepStalls(result)) {
+                        row = {stepLatencyText(result),
+                               joinLines({EditChain::tr("Passes the test, but freezes once data flows."), aloneNote(alone, i)}), "danger"};
+                    } else if (alone.contains(i) && stepWorks(alone[i])) {
                         row = {EditChain::tr("Fails through the hops above"),
                                joinLines({EditChain::tr("Works on its own (%1) but not through the hops above it.")
                                               .arg(stepLatencyText(alone[i])),
@@ -140,7 +148,7 @@ namespace {
                 }
             } else if (alone.contains(i)) {
                 const auto &result = alone[i];
-                row = {stepWorks(result) ? stepLatencyText(result) : EditChain::tr("Unavailable"),
+                row = {stepWorks(result) || stepStalls(result) ? stepLatencyText(result) : EditChain::tr("Unavailable"),
                        joinLines({EditChain::tr("Tested on its own only: a hop above is not valid."), result.error}), "muted"};
             } else {
                 row = {EditChain::tr("Not tested"), {}, "muted"};
@@ -162,6 +170,9 @@ namespace {
             if (through.contains(landing) && stepWorks(through[landing])) {
                 out.status = EditChain::tr("Every hop works, and so does the group's landing proxy after them (%1).").arg(stepLatencyText(through[landing]));
                 out.statusRole = "success";
+            } else if (through.contains(landing) && stepStalls(through[landing])) {
+                out.status = EditChain::tr("Every hop works, but the group's landing proxy stalls.");
+                out.statusRole = "danger";
             } else if (alone.contains(landing) && stepWorks(alone[landing])) {
                 out.status = EditChain::tr("Every hop works, but the group's landing proxy fails through them.");
                 out.statusRole = "danger";

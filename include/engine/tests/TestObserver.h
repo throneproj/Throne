@@ -10,9 +10,10 @@ namespace libcore { struct SpeedTestResult; }   // struct in the generated libco
 namespace Engine {
     // One profile's answer, as far as the progress view tells them apart.
     struct TestOutcome {
-        enum class Verdict { Passed, Failed, Skipped };
+        // Stalled takes back the Passed reported for the same profile before.
+        enum class Verdict { Passed, Failed, Skipped, Stalled };
         Verdict verdict = Verdict::Passed;
-        int latencyMs = 0; // URL tests: what a passed profile measured
+        int latencyMs = 0; // URL tests: what a passed or stalled profile measured
     };
 
     // View side of a test session. Synchronous, in session order, on the thread noted per method. Never queue the panel

@@ -80,7 +80,7 @@ namespace Configs
     QList<int> AutoSelectorUnmeasuredCandidates(const std::shared_ptr<Profile> &ent,
                                                 const QList<int> &stale = {}, int *working = nullptr);
 
-    // How long `member`'s stored result counts: a success for a day, a failure for an hour so it gets retested.
+    // How long `member`'s stored result counts: a success for a day, a failure or a stall for an hour so it gets retested.
     qint64 AutoSelectorResultValiditySecs(const Profile &member);
 
     // Whether the ranking counts `member` as working: a successful result inside the validity window and under the latency cap.

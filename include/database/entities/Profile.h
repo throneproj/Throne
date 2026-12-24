@@ -42,6 +42,8 @@ namespace Configs {
     constexpr int kLatencyConnectOnly = -2;
     // `latency` sentinel: the test failed while the local network was down, so it says nothing about the profile.
     constexpr int kLatencyInconclusive = -3;
+    // `latency` sentinel: passed the test, but freezes under load.
+    constexpr int kLatencyStalled = -4;
 
     // What a stored service check says about a set of services; Unchecked when it is silent on one and none is known to fail.
     enum class ServiceReach { Reached, Missed, Unchecked };
@@ -85,7 +87,7 @@ namespace Configs {
         [[nodiscard]] bool IsWorking() const { return latency > 0 || latency == kLatencyConnectOnly; }
 
         [[nodiscard]] static bool IsUnavailable(int ms) {
-            return ms < 0 && ms != kLatencyConnectOnly && ms != kLatencyInconclusive;
+            return ms < 0 && ms != kLatencyConnectOnly && ms != kLatencyInconclusive && ms != kLatencyStalled;
         }
 
         [[nodiscard]] bool IsUnavailable() const { return IsUnavailable(latency); }

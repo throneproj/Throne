@@ -33,6 +33,8 @@ namespace Configs {
         // Service Check ids turned off; checks that a newer definitions revision adds stay on.
         QStringList service_check_disabled = {};
         int url_test_timeout_ms = 5000;
+        // The key is shared with the Android app's settings table.
+        bool url_test_check_stall = true;
         bool disable_tray = false;
         int test_concurrent = 10;
         int current_group = 0;

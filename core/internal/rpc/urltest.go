@@ -38,7 +38,7 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 	// A muxed config needs a warm connection; the live instance already is one.
 	twice := !in.GetTestCurrent()
 	results := probe.BatchURLTest(testCtx, env.Box, env.Tags, in.GetUrl(),
-		int(in.GetMaxConcurrency()), twice, time.Duration(in.GetTestTimeoutMs())*time.Millisecond)
+		int(in.GetMaxConcurrency()), twice, time.Duration(in.GetTestTimeoutMs())*time.Millisecond, in.GetCheckStall())
 
 	res := make([]*gen.URLTestResp, 0, len(results))
 	failed := make(map[string]bool, len(results))
@@ -57,6 +57,9 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 		if errStr != "" && !errors.Is(data.Error, probe.ErrTestAborted) && !errors.Is(data.Error, context.Canceled) &&
 			outage.Overlaps(data.Started, data.Finished) {
 			result.Inconclusive = To(true)
+		}
+		if data.Stalled && !outage.Overlaps(data.Started, data.Finished) {
+			result.Stalled = To(true)
 		}
 	}
 

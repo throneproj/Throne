@@ -569,6 +569,14 @@ Outbound: %4</source>
         <translation>مهلة اختبار الرابط بالمللي ثانية؛ تحتاج ملفات التعريف التي تستخدم multiplex إلى وقت أطول.</translation>
     </message>
     <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>بعد اجتياز الاختبار، تُحمَّل 32 كيلوبايت: بعض الشبكات تُجمّد الاتصال بعد نحو 16 كيلوبايت.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>اكتشاف الخوادم التي تتجمّد</translation>
+    </message>
+    <message>
         <source>Register throne:// links at startup</source>
         <translation>تسجيل روابط throne:// عند بدء التشغيل</translation>
     </message>
@@ -5891,6 +5899,10 @@ Close without saving?</source>
         <translation>تم الاتصال</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -5917,6 +5929,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>يعمل عبر كل القفزات التي فوقها.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>يجتاز الاختبار، لكنه يتجمّد عند تدفق البيانات.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5965,6 +5981,10 @@ Close without saving?</source>
     <message>
         <source>Every hop works, but the group&apos;s landing proxy is unavailable.</source>
         <translation>تعمل كل القفزات، لكن وكيل الوجهة التابع للمجموعة غير متاح.</translation>
+    </message>
+    <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>تعمل كل القفزات، لكن وكيل الوجهة التابع للمجموعة يتجمّد.</translation>
     </message>
     <message>
         <source>Every hop works through the ones above it.</source>
@@ -9761,6 +9781,10 @@ Close without saving?</source>
         <translation>غير متاح</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>Failed to stop tests</source>
         <translation>تعذّر إيقاف الاختبارات</translation>
     </message>
@@ -10026,6 +10050,10 @@ Please try again.</source>
         <translation>جارٍ اختبار URL</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>جارٍ التحقق من التجمّد</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>جارٍ فحص الخدمات</translation>
     </message>
@@ -10050,12 +10078,20 @@ Please try again.</source>
         <translation>%1 تم بنجاح</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 تجمّد</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 فشل</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 أقل من 100 ms · %2 أقل من 300 ms · %3 أبطأ · %4 فشل</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 أقل من 100 ms · %2 أقل من 300 ms · %3 أبطأ · %4 تجمّد · %5 فشل</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -10479,6 +10515,10 @@ Error: %2</source>
     <message>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>كانت الشبكة غير متصلة أثناء الاختبار، لذلك لا تدل النتيجة على شيء بشأن ملف التعريف هذا.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>يجتاز الاختبار، لكنه يتجمّد عند تدفق البيانات.</translation>
     </message>
 </context>
 <context>
@@ -11584,6 +11624,10 @@ How to update?</source>
         <translation>غير معروف</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>The schema is empty</source>
         <translation>المخطط فارغ</translation>
     </message>
@@ -12172,6 +12216,10 @@ How to update?</source>
         <translation>مشتبه بها: %1</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>يتجمّد: %1</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>المحدّد التلقائي على %1، المستوى %2 (يعمل منها: %3 من %4)</translation>
     </message>
@@ -12250,6 +12298,10 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>real connections failing — retried soon</source>
         <translation>الاتصالات الفعلية تفشل — ستُعاد المحاولة قريبًا</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>تتجمّد الاتصالات عند تدفق البيانات</translation>
     </message>
     <message>
         <source>recovering</source>

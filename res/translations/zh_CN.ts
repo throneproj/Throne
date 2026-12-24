@@ -584,6 +584,14 @@ Outbound: %4</source>
         <translation>URL 测试超时（毫秒）；多路复用配置档需要更多时间。</translation>
     </message>
     <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>测试通过后再加载 32 KB：某些网络会在传输约 16 KB 后冻结连接。</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>检测断流的服务器</translation>
+    </message>
+    <message>
         <source>Register throne:// links at startup</source>
         <translation>启动时注册 throne:// 链接</translation>
     </message>
@@ -5812,6 +5820,10 @@ Close without saving?</source>
         <translation>连接通过</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 毫秒</translation>
     </message>
@@ -5838,6 +5850,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>通过它上方的每一跳有效。</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>能通过测试，但一旦传输数据就会断流。</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5886,6 +5902,10 @@ Close without saving?</source>
     <message>
         <source>Every hop works, but the group&apos;s landing proxy is unavailable.</source>
         <translation>每一跳都有效，但分组的落地代理不可用。</translation>
+    </message>
+    <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>每一跳都有效，但分组的落地代理会断流。</translation>
     </message>
     <message>
         <source>Every hop works through the ones above it.</source>
@@ -10232,6 +10252,10 @@ Close without saving?</source>
         <translation>不可用</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>Failed to stop tests</source>
         <translation>停止测试失败</translation>
     </message>
@@ -10492,6 +10516,10 @@ Please try again.</source>
         <translation>正在运行 URL 测试</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>正在检测断流</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>正在运行服务检查</translation>
     </message>
@@ -10516,12 +10544,20 @@ Please try again.</source>
         <translation>%1 成功</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 断流</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 失败</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 个低于 100 毫秒 · %2 个低于 300 毫秒 · %3 个更慢 · %4 个失败</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 个低于 100 毫秒 · %2 个低于 300 毫秒 · %3 个更慢 · %4 个断流 · %5 个失败</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -11012,6 +11048,10 @@ Error: %2</source>
     <message>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>测试期间网络不可用，因此无法判断此配置档的状态。</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>能通过测试，但一旦传输数据就会断流。</translation>
     </message>
 </context>
 <context>
@@ -12125,6 +12165,10 @@ How to update?</source>
         <translation>未知</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>The schema is empty</source>
         <translation>模式(Schema)为空</translation>
     </message>
@@ -12697,6 +12741,10 @@ How to update?</source>
         <translation>%1 个疑似异常项</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>%1 个断流</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>自动选择器在 %1 上，第 %2 层级(%3 / %4 正常使用)</translation>
     </message>
@@ -12775,6 +12823,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>real connections failing — retried soon</source>
         <translation>实际连接失败 - 即将重试</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>一旦传输数据，连接就会断流</translation>
     </message>
     <message>
         <source>recovering</source>

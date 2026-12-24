@@ -28,10 +28,16 @@ type URLTestResult struct {
 	Finished time.Time
 	// The Cloudflare data center that served the request, e.g. "FRA"; "" when unknown.
 	Colo string
+	// Passed, but freezes under load. Set after publish, and only with checkStall.
+	Stalled bool
+	cold    time.Duration
 }
 
-func BatchURLTest(ctx context.Context, i Box, outboundTags []string, url string, maxConcurrency int, twice bool, timeout time.Duration) []*URLTestResult {
+func BatchURLTest(ctx context.Context, i Box, outboundTags []string, url string, maxConcurrency int, twice bool, timeout time.Duration, checkStall bool) []*URLTestResult {
 	results := BatchURLTestTo(ctx, i, outboundTags, url, maxConcurrency, twice, timeout, false, URLReporter.AddResult)
+	if checkStall {
+		checkStalls(ctx, i, results)
+	}
 	URLReporter.Reclaim(results)
 	return results
 }
@@ -54,6 +60,7 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 			first, regular := requestTimeouts(i, tag, twice, timeout)
 			duration, colo, err := urlTest(ctx, client, url, first)
+			cold := duration
 			if err == nil && twice {
 				if again, againColo, againErr := urlTest(ctx, client, url, regular); againErr == nil {
 					duration, colo = min(duration, again), cmp.Or(colo, againColo)
@@ -62,7 +69,7 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 			if err == nil && colo == "" && traceColo {
 				colo = traceCloudflareColo(ctx, client, regular)
 			}
-			return &URLTestResult{Duration: duration, Tag: tag, Error: err, Started: started, Finished: time.Now(), Colo: colo}
+			return &URLTestResult{Duration: duration, Tag: tag, Error: err, Started: started, Finished: time.Now(), Colo: colo, cold: cold}
 		},
 		fail: func(tag string, err error) *URLTestResult {
 			now := time.Now()

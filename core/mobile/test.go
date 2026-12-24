@@ -31,6 +31,9 @@ type TestRequest struct {
 	UseDefaultOutbound      bool
 	TestCurrent             bool
 
+	// URL test: whether a server that passes also carries data (the desktop's TestReq.check_stall).
+	CheckStall bool
+
 	TestDownload       bool
 	TestUpload         bool
 	SimpleDownload     bool
@@ -71,6 +74,8 @@ type URLTestHandler interface {
 	// inconclusive: the default interface was gone or replaced while this test ran, so err says nothing about the server
 	// (the desktop's URLTestResp.inconclusive). Never set for a pass or an aborted test.
 	OnResult(tag string, latencyMs int32, err string, inconclusive bool)
+	// After the results, for a tag that passed but freezes under load (URLTestResp.stalled). Only with CheckStall.
+	OnStalled(tag string)
 	// After the results, once per AddVPNEndpointTag tag whose test failed: whether that tunnel is up anyway (the
 	// desktop's TestResp.vpn_status).
 	OnVPNStatus(tag string, connected bool, state string, err string)
@@ -283,6 +288,7 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 		defer env.Close()
 		defer stopWatch()
 		failed := make(map[string]bool, len(env.Tags))
+		var results []*probe.URLTestResult
 		newTestReporter(env.Tags, probe.URLReporter.Results,
 			func(result *probe.URLTestResult) string { return result.Tag },
 			func(result *probe.URLTestResult) {
@@ -291,8 +297,15 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 					inconclusiveFailure(result, outage))
 			},
 		).run(func() []*probe.URLTestResult {
-			return probe.BatchURLTest(testCtx, env.Box, env.Tags, request.URL, int(request.MaxConcurrency), twice, timeout)
+			results = probe.BatchURLTest(testCtx, env.Box, env.Tags, request.URL, int(request.MaxConcurrency), twice, timeout,
+				request.CheckStall)
+			return results
 		})
+		for _, result := range results {
+			if result.Stalled && !outage.Overlaps(result.Started, result.Finished) {
+				handler.OnStalled(result.Tag)
+			}
+		}
 		// A snapshot before the box closes: the probe already sat out the handshake.
 		for _, tag := range request.vpnEndpointTags {
 			if failed[tag] {

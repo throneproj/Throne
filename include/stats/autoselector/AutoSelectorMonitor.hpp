@@ -17,7 +17,7 @@ namespace Stats
         int profileID = -1;
         QString name;
         int rank = 0;
-        QString state; // ok | degraded | untested | dead | cooldown | suspect
+        QString state; // ok | degraded | untested | dead | cooldown | suspect | stalled
         bool selected = false;
         bool selectedUDP = false;
         bool pinned = false;
@@ -52,10 +52,12 @@ namespace Stats
         [[nodiscard]] bool isUsable() const { return state == "ok" || state == "degraded"; }
         // Passes its probes, but recent real connections mostly fail.
         [[nodiscard]] bool isSuspect() const { return state == "suspect"; }
+        // Passes its probes, but froze when the core loaded more through it.
+        [[nodiscard]] bool isStalled() const { return state == "stalled"; }
 
         [[nodiscard]] bool hasProblem() const
         {
-            return state == "dead" || state == "cooldown" || state == "degraded" || state == "suspect";
+            return state == "dead" || state == "cooldown" || state == "degraded" || state == "suspect" || state == "stalled";
         }
     };
 
@@ -160,6 +162,8 @@ namespace Stats
         qint64 exhaustedSince = 0;
         qint64 lastRebuildRequest = 0;
         int rebuildBackoffSecs = 0;
+        // Until then a usable member does not reset the backoff.
+        qint64 backoffHeldUntil = 0;
         qint64 lastHealthPersist = 0;
     };
 

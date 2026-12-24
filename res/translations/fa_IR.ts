@@ -925,6 +925,10 @@ How to update?</source>
         <translation>نامشخص</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>Failed</source>
         <translation>ناموفق</translation>
     </message>
@@ -991,6 +995,10 @@ How to update?</source>
     <message>
         <source>%1 suspect</source>
         <translation>%1 مشکوک</translation>
+    </message>
+    <message>
+        <source>%1 stalling</source>
+        <translation>%1 گیرکرده</translation>
     </message>
     <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
@@ -1071,6 +1079,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
     <message>
         <source>real connections failing — retried soon</source>
         <translation>اتصال‌های واقعی ناموفق‌اند — به‌زودی دوباره تلاش می‌شود</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>اتصال‌ها با شروع انتقال داده گیر می‌کنند</translation>
     </message>
     <message>
         <source>recovering</source>
@@ -1664,6 +1676,14 @@ Included: %2</source>
     <message>
         <source>Animations</source>
         <translation>پویانمایی‌ها</translation>
+    </message>
+    <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>پس از تست موفق، 32 کیلوبایت بار می‌شود: برخی شبکه‌ها اتصال را پس از حدود 16 کیلوبایت متوقف می‌کنند.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>شناسایی سرورهایی که گیر می‌کنند</translation>
     </message>
 </context>
 <context>
@@ -3212,6 +3232,10 @@ Close without saving?</source>
         <translation>اتصال موفق</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -3238,6 +3262,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>از طریق همهٔ هاپ‌های بالای خود کار می‌کند.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>تست را می‌گذراند، اما با شروع انتقال داده گیر می‌کند.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -3286,6 +3314,10 @@ Close without saving?</source>
     <message>
         <source>Every hop works, but the group&apos;s landing proxy is unavailable.</source>
         <translation>همهٔ هاپ‌ها کار می‌کنند، اما پروکسی خروجی گروه در دسترس نیست.</translation>
+    </message>
+    <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>همهٔ هاپ‌ها کار می‌کنند، اما پروکسی خروجی گروه گیر می‌کند.</translation>
     </message>
     <message>
         <source>Every hop works through the ones above it.</source>
@@ -4372,6 +4404,10 @@ Close without saving?</source>
         <translation>غیرقایل دسترسی</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>Starting profile %1</source>
         <translation>اغاز نمایه %1</translation>
     </message>
@@ -4900,6 +4936,10 @@ Please try again.</source>
         <translation>در حال اجرای تست نشانی</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>در حال بررسی گیر کردن سرورها</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>در حال بررسی سرویس‌ها</translation>
     </message>
@@ -4924,12 +4964,20 @@ Please try again.</source>
         <translation>%1 موفق</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 گیرکرده</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 ناموفق</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 زیر 100 میلی‌ثانیه · %2 زیر 300 میلی‌ثانیه · %3 کندتر · %4 ناموفق</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 زیر 100 میلی‌ثانیه · %2 زیر 300 میلی‌ثانیه · %3 کندتر · %4 گیرکرده · %5 ناموفق</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -5334,6 +5382,10 @@ Error: %2</source>
     <message>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>هنگام تست شبکه قطع بود، پس نتیجه چیزی درباره این نمایه نمی‌گوید.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>تست را می‌گذراند، اما با شروع انتقال داده گیر می‌کند.</translation>
     </message>
 </context>
 <context>

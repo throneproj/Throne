@@ -38,6 +38,7 @@ namespace Configs
     QString Profile::DisplayLatency() const {
         if (latency == kLatencyConnectOnly) return QObject::tr("Connect OK");
         if (latency == kLatencyInconclusive) return QObject::tr("Unknown");
+        if (latency == kLatencyStalled) return QObject::tr("Stalls");
         if (latency < 0) return QObject::tr("Unavailable");
         return latency > 0 ? QStringLiteral("%1 ms").arg(latency) : QString();
     }

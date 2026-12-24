@@ -1014,6 +1014,14 @@ Outbound: %4</translation>
         <translation>Таймаут теста задержки в мс; профилям с мультиплексированием нужно больше времени.</translation>
     </message>
     <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>После успешного теста загружать 32 КБ: некоторые сети замораживают соединение примерно после 16 КБ.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>Выявлять зависающие серверы</translation>
+    </message>
+    <message>
         <source>Select png icons</source>
         <translation>Выберите иконки в формате PNG</translation>
     </message>
@@ -5866,6 +5874,10 @@ Close without saving?</source>
         <translation>Подключено</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>Зависает</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 мс</translation>
     </message>
@@ -5892,6 +5904,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>Работает через все звенья выше.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>Проходит тест, но зависает при передаче данных.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5940,6 +5956,10 @@ Close without saving?</source>
     <message>
         <source>Every hop works, but the group&apos;s landing proxy is unavailable.</source>
         <translation>Все звенья работают, но выходной прокси группы недоступен.</translation>
+    </message>
+    <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>Все звенья работают, но выходной прокси группы зависает.</translation>
     </message>
     <message>
         <source>Every hop works through the ones above it.</source>
@@ -9618,6 +9638,10 @@ URL: %2</translation>
         <translation>Недоступен</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>Зависает</translation>
+    </message>
+    <message>
         <source>Exit IP test finished!</source>
         <translation>Тест выходного IP завершен!</translation>
     </message>
@@ -10614,6 +10638,10 @@ Start the core again, or restart Throne as administrator to use Tun mode and the
         <translation>Выполняется тест задержки</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>Проверка на зависание</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>Выполняется проверка сервисов</translation>
     </message>
@@ -10638,12 +10666,20 @@ Start the core again, or restart Throne as administrator to use Tun mode and the
         <translation>%1 ок</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 с зависанием</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 с ошибкой</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 до 100 мс · %2 до 300 мс · %3 медленнее · %4 с ошибкой</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 до 100 мс · %2 до 300 мс · %3 медленнее · %4 с зависанием · %5 с ошибкой</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -11041,6 +11077,10 @@ Error: %2</source>
     <message>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>Во время теста сеть была недоступна, поэтому о профиле ничего не известно.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>Проходит тест, но зависает при передаче данных.</translation>
     </message>
 </context>
 <context>
@@ -11836,6 +11876,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Unknown</source>
         <translation>Неизвестно</translation>
+    </message>
+    <message>
+        <source>Stalls</source>
+        <translation>Зависает</translation>
     </message>
     <message>
         <source>Too much data to fit in a QR code.</source>
@@ -12766,6 +12810,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>под подозрением %1</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>зависает %1</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>Автовыбор: %1, уровень %2 (работает %3 из %4)</translation>
     </message>
@@ -12816,6 +12864,10 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>real connections failing — retried soon</source>
         <translation>реальные подключения не проходят — скоро повтор</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>соединения зависают при передаче данных</translation>
     </message>
     <message>
         <source>recovering</source>

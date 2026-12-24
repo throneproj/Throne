@@ -32,6 +32,7 @@ public:
         int fair = 0;
         int slow = 0;
         int passed = 0;  // all passed, URL tests included (good + fair + slow there)
+        int stalled = 0; // URL tests: passed, but froze under load; not in passed
         int failed = 0;
         int skipped = 0;
     };

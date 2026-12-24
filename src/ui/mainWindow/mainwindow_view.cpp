@@ -215,6 +215,7 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
             case LatencyGrade::Fair:        ++counts.fair; ++counts.passed; break;
             case LatencyGrade::Slow:        ++counts.slow; ++counts.passed; break;
             case LatencyGrade::ConnectOnly: ++counts.passed; break;
+            case LatencyGrade::Stalled:     ++counts.stalled; break;
             case LatencyGrade::Failed:      ++counts.failed; break;
             case LatencyGrade::None:        ++counts.skipped; break;
         }
@@ -786,9 +787,11 @@ void MainWindow::url_test_current() {
         libcore::TestReq req;
         req.test_current = true;
         req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
+        req.check_stall = Configs::dataManager->settingsRepo->url_test_check_stall;
 
         bool rpcOK;
-        auto result = API::defaultClient->Test(&rpcOK, req);
+        // The channel's default 30 s, and up to 15 s more for the stall check.
+        auto result = API::defaultClient->Test(&rpcOK, req, nullptr, req.check_stall.value() ? 45000 : 0);
         if (!rpcOK || result.results.empty()) {
             runOnUiThread([this] { stopStatusSpinner(); });
             return;
@@ -796,6 +799,7 @@ void MainWindow::url_test_current() {
 
         auto latency = result.results[0].latency_ms.value();
         const bool inconclusive = result.results[0].inconclusive.value();
+        const bool stalled = result.results[0].stalled.value();
         last_test_time = QDateTime::currentSecsSinceEpoch();
         // Blocking RPC, so it has to resolve here rather than on the UI thread.
         const auto vpnText = latency <= 0 ? Stats::LiveVpnStateText() : QString();
@@ -808,6 +812,8 @@ void MainWindow::url_test_current() {
             if (latency <= 0) {
                 const auto failed = inconclusive ? tr("Unknown") : tr("Unavailable");
                 ui->label_running->setText(tr("Test Result") + ": " + (vpnText.isEmpty() ? failed : vpnText));
+            } else if (stalled) {
+                ui->label_running->setText(tr("Test Result") + ": " + tr("Stalls"));
             } else if (latency > 0) {
                 ui->label_running->setText(tr("Test Result") + ": " + QString("%1 ms").arg(latency));
             }

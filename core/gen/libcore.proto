@@ -104,6 +104,8 @@ message URLTestResp {
   optional bool inconclusive = 4 [default = false];
   // ScanURLTest only: the Cloudflare data center that served the request, e.g. "FRA"; empty when unknown.
   optional string colo = 5 [default = ""];
+  // Passed, but freezes under load. Only with TestReq.check_stall, and never in QueryURLTest: it comes after the latency.
+  optional bool stalled = 6 [default = false];
 }
 
 message TestReq {
@@ -127,6 +129,8 @@ message TestReq {
   reserved "xray_outbound_dns_address";
   // See LoadConfigReq; empty leaves the Xray on the OS resolver, which a running TUN owns.
   optional string xray_outbound_dns_strategy = 14 [default = ""];
+  // Whether a server that passes also carries data.
+  optional bool check_stall = 15 [default = false];
 }
 
 message TestResp {

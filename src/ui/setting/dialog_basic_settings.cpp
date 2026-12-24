@@ -234,6 +234,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->random_listen_port->setChecked(snapshot_.random_inbound_port);
     S_LOAD_INT(test_concurrent)
     S_LOAD_STRING(test_latency_url)
+    S_LOAD_BOOL(url_test_check_stall)
     S_LOAD_STRING(direct_test_url)
     S_LOAD_BOOL(exit_country_lookup)
     ui->exit_lookup_provider->addItem(tr("Automatic"), Configs_network::ExitLookupAutoId);
@@ -613,6 +614,7 @@ void DialogBasicSettings::accept() {
     proposed.random_inbound_port = ui->random_listen_port->isChecked();
     S_SAVE_INT(test_concurrent)
     proposed.test_latency_url = ui->test_latency_url->text().trimmed();
+    S_SAVE_BOOL(url_test_check_stall)
     proposed.direct_test_url = ui->direct_test_url->text().trimmed();
     S_SAVE_BOOL(exit_country_lookup)
     proposed.exit_lookup_provider = ui->exit_lookup_provider->currentData().toString();
