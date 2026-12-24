@@ -11088,6 +11088,10 @@ Error: %2</source>
         <translation>Загрузка не удалась: файл получен не полностью.</translation>
     </message>
     <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>Загрузка не удалась: контрольная сумма файла не совпадает с опубликованной вместе с выпуском.</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>Не удалось открыть файл.</translation>
     </message>

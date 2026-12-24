@@ -2,6 +2,7 @@
 #include "NkrVersion.h"
 
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
@@ -344,6 +345,15 @@ QString releaseNotes(const QString &changelog, const QString &target) {
     return sections.join(QStringLiteral("\n\n"));
 }
 
+// A GitHub asset digest is "sha256:<hex>"; an asset without one is not checked.
+bool archiveMatches(const QString &path, const QString &digest) {
+    if (!digest.startsWith(QLatin1String("sha256:"))) return true;
+    QFile file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return file.open(QIODevice::ReadOnly) && hash.addData(&file) &&
+           digest.mid(7).compare(QLatin1String(hash.result().toHex()), Qt::CaseInsensitive) == 0;
+}
+
 constexpr auto dashboardDownloadURL = "https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip";
 
 } // namespace
@@ -443,7 +453,7 @@ void MainWindow::CheckUpdate() {
         return;
     }
 
-    // Releases carry no checksum or signature, so TLS is all that vouches for the download URL and the archive.
+    // The archive's checksum comes with its download URL, so TLS is all that vouches for either.
     HttpGetOptions options;
     options.strictTls = true;
     auto resp = NetworkRequestHelper::HttpGet("https://api.github.com/repos/throneproj/Throne/releases", options);
@@ -454,7 +464,7 @@ void MainWindow::CheckUpdate() {
         return;
     }
 
-    QString release_tag, release_download_url, release_url;
+    QString release_tag, release_download_url, release_digest, release_url;
     bool pre_release = false;
     QJsonArray array = QString2QJsonArray(resp.data);
     for (const QJsonValue value : array) {
@@ -466,6 +476,7 @@ void MainWindow::CheckUpdate() {
                 release_url = release["html_url"].toString();
                 release_tag = release["tag_name"].toString();
                 release_download_url = asset["browser_download_url"].toString();
+                release_digest = asset["digest"].toString();
                 break;
             }
         }
@@ -509,9 +520,11 @@ void MainWindow::CheckUpdate() {
                 }
                 QString errors;
                 if (!release_download_url.isEmpty()) {
-                    auto res = NetworkRequestHelper::DownloadAsset(release_download_url, "Throne.zip", false, true);
-                    if (!res.isEmpty()) {
-                        errors += res;
+                    const auto archive = Configs::GetBasePath() + "/Throne.zip";
+                    errors = NetworkRequestHelper::DownloadAsset(release_download_url, "Throne.zip", false, true);
+                    if (errors.isEmpty() && !archiveMatches(archive, release_digest)) {
+                        QFile::remove(archive);
+                        errors = QObject::tr("Download failed: the file does not match the checksum published with the release.");
                     }
                 }
                 mu_download_update.unlock();

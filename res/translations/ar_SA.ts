@@ -12319,6 +12319,10 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <source>Record</source>
         <translation>سجل</translation>
     </message>
+    <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>تعذّر التنزيل: لا يطابق الملف المجموع الاختباري المنشور مع الإصدار.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>

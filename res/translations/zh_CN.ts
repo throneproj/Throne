@@ -11761,6 +11761,10 @@ Deleted %5 Profiles:
         <translation>下载失败： 文件接收不完整。</translation>
     </message>
     <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>下载失败： 文件与随版本发布的校验和不符。</translation>
+    </message>
+    <message>
         <source>Could not open file.</source>
         <translation>无法打开文件。</translation>
     </message>

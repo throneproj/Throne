@@ -1113,6 +1113,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <translation>دانلود ناموفق بود: فایل به‌طور کامل دریافت نشد.</translation>
     </message>
     <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>دانلود ناموفق بود: فایل با چک‌سام منتشرشده همراه این نسخه مطابقت ندارد.</translation>
+    </message>
+    <message>
         <source>Subscription traffic of %1 resets on %2</source>
         <translation>ترافیک اشتراک %1 در %2 بازنشانی می‌شود</translation>
     </message>
