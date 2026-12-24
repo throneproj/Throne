@@ -75,3 +75,13 @@ func TestPFRulesetAllowWithoutAllowLAN(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRouteGetInterface(t *testing.T) {
+	out := "   route to: default\ndestination: default\n       mask: default\n    gateway: 192.168.1.1\n  interface: en0\n      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING,GLOBAL>\n"
+	if got := parseRouteGetInterface(out); got != "en0" {
+		t.Fatalf("parseRouteGetInterface = %q, want en0", got)
+	}
+	if got := parseRouteGetInterface("   route to: default\n"); got != "" {
+		t.Fatalf("parseRouteGetInterface without an interface line = %q, want empty", got)
+	}
+}

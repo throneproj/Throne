@@ -159,3 +159,35 @@ func TestLanResolversSkipAllowed(t *testing.T) {
 		t.Fatalf("lanResolvers without the allow list = %v, want 2 resolvers", got)
 	}
 }
+
+func TestDefaultRouteInterfaces(t *testing.T) {
+	dir := t.TempDir()
+	routePath := filepath.Join(dir, "route")
+	routeContent := "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n" +
+		"eth0\t00000000\t0102A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n" +
+		"wlan0\t0012A8C0\t0102A8C0\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n" +
+		"tun0\t00000000\t0101A8C0\t0003\t0\t0\t50\t00000000\t0\t0\t0\n"
+	if err := os.WriteFile(routePath, []byte(routeContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v6Path := filepath.Join(dir, "ipv6_route")
+	v6Content := "00000000000000000000000000000000 00 000000000000000000000000000000 00000000 00000000 00000000 00010001 00000000 00000000 00000000 00000000 eth0\n" +
+		"20010db8000000000000000000000001 40 20010db8000000000000000000000000 00000000 00000000 00000000 00010001 00000000 00000000 00000000 00000000 wlan0\n" +
+		"00000000000000000000000000000000 00 000000000000000000000000000000 00000000 00000000 00000000 00010001 00000000 00000000 00000000 00000000 tun0\n"
+	if err := os.WriteFile(v6Path, []byte(v6Content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := defaultRouteInterfaces(routePath, v6Path)
+	for _, iface := range []string{"eth0", "tun0"} {
+		if !got[iface] {
+			t.Errorf("defaultRouteInterfaces missed %s: %v", iface, got)
+		}
+	}
+	if got["wlan0"] {
+		t.Errorf("wlan0 has no default route: %v", got)
+	}
+	empty := defaultRouteInterfaces(filepath.Join(dir, "missing-route"), filepath.Join(dir, "missing-ipv6-route"))
+	if len(empty) != 0 {
+		t.Errorf("missing route files must yield no interfaces: %v", empty)
+	}
+}

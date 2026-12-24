@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,6 +48,32 @@ func newBackend() (backend, error) {
 	return &pfBackend{}, nil
 }
 
+func parseRouteGetInterface(out string) string {
+	for line := range strings.Lines(out) {
+		if _, value, ok := strings.Cut(line, "interface:"); ok {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
+func defaultRouteInterfacesDarwin() map[string]bool {
+	ifaces := make(map[string]bool)
+	for _, args := range [][]string{
+		{"-n", "get", "default"},
+		{"-n", "get", "-inet6", "default"},
+	} {
+		out, err := exec.Command("/sbin/route", args...).Output()
+		if err != nil {
+			continue
+		}
+		if iface := parseRouteGetInterface(string(out)); iface != "" {
+			ifaces[iface] = true
+		}
+	}
+	return ifaces
+}
+
 func (b *pfBackend) Arm(cfg *config, events chan<- Event) error {
 	b.cfg = cfg
 	b.events = events
@@ -65,6 +92,23 @@ func (b *pfBackend) Arm(cfg *config, events chan<- Event) error {
 		select {
 		case events <- Event{Message: "the kill switch cannot find the allow interfaces " + strings.Join(absent, "; ") + "; pf matches them by name once their adapter appears"}:
 		default:
+		}
+	}
+	if len(b.allowIfaces) > 0 {
+		defaults := defaultRouteInterfacesDarwin()
+		if len(defaults) > 0 {
+			var carrying []string
+			for _, iface := range b.allowIfaces {
+				if defaults[iface] {
+					carrying = append(carrying, iface)
+				}
+			}
+			if len(carrying) > 0 {
+				select {
+				case events <- Event{Message: "the allow interfaces " + strings.Join(carrying, "; ") + " carry a default route; listing them lets all traffic leave through that uplink"}:
+				default:
+				}
+			}
 		}
 	}
 	b.stop = make(chan struct{})

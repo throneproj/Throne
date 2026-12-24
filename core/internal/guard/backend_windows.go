@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"net"
 	"net/netip"
 	"os"
 	"runtime"
@@ -103,6 +104,20 @@ func newBackend() (backend, error) {
 	return &wfpBackend{stop: make(chan struct{})}, nil
 }
 
+func defaultRouteLUIDs() map[uint64]bool {
+	luids := make(map[uint64]bool)
+	routes, err := winipcfg.GetIPForwardTable2(windows.AF_UNSPEC)
+	if err != nil {
+		return luids
+	}
+	for _, r := range routes {
+		if r.DestinationPrefix.PrefixLength == 0 {
+			luids[uint64(r.InterfaceLUID)] = true
+		}
+	}
+	return luids
+}
+
 func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 	appIDs, skipped, err := resolveAppIDs(cfg.ExtraPaths)
 	defer func() {
@@ -151,6 +166,26 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 			select {
 			case events <- Event{Message: "the kill switch cannot find the allow interfaces " + strings.Join(absent, "; ") + "; Windows matches them once their adapter appears"}:
 			default:
+			}
+		}
+		defaults := defaultRouteLUIDs()
+		if len(defaults) > 0 {
+			var carrying []string
+			for _, adapter := range allowAdapters {
+				if !defaults[uint64(adapter.luid)] {
+					continue
+				}
+				name := strconv.FormatUint(uint64(adapter.index), 10)
+				if iface, err := net.InterfaceByIndex(int(adapter.index)); err == nil {
+					name = iface.Name
+				}
+				carrying = append(carrying, name)
+			}
+			if len(carrying) > 0 {
+				select {
+				case events <- Event{Message: "the allow interfaces " + strings.Join(carrying, "; ") + " carry a default route; their traffic bypasses the kill switch on that uplink"}:
+				default:
+				}
 			}
 		}
 	}

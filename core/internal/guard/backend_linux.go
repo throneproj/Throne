@@ -61,6 +61,21 @@ func (b *nftBackend) Arm(cfg *config, events chan<- Event) error {
 			default:
 			}
 		}
+		defaults := defaultRouteInterfaces("/proc/net/route", "/proc/net/ipv6_route")
+		if len(defaults) > 0 {
+			var carrying []string
+			for _, iface := range cfg.AllowInterfaces {
+				if defaults[iface] {
+					carrying = append(carrying, iface)
+				}
+			}
+			if len(carrying) > 0 {
+				select {
+				case events <- Event{Message: "the allow interfaces " + strings.Join(carrying, "; ") + " carry a default route; listing them lets all traffic leave through that uplink"}:
+				default:
+				}
+			}
+		}
 	}
 	if resolvers := lanResolvers("/etc/resolv.conf", cfg.AllowPrefixes); len(resolvers) > 0 {
 		message := fmt.Sprintf("the system DNS server %v is on the local network and the kill switch blocks DNS to it; in Tun mode use systemd-resolved (Throne points it at the tunnel) or a DNS server outside the LAN", resolvers)
@@ -79,6 +94,32 @@ func (b *nftBackend) Arm(cfg *config, events chan<- Event) error {
 		b.watchdog(events)
 	})
 	return nil
+}
+
+func defaultRouteInterfaces(v4Path, v6Path string) map[string]bool {
+	ifaces := make(map[string]bool)
+	if content, err := os.ReadFile(v4Path); err == nil {
+		header := true
+		for line := range strings.Lines(string(content)) {
+			if header {
+				header = false
+				continue // the first line of /proc/net/route is the header
+			}
+			fields := strings.Fields(line)
+			if len(fields) >= 2 && fields[1] == "00000000" {
+				ifaces[fields[0]] = true
+			}
+		}
+	}
+	if content, err := os.ReadFile(v6Path); err == nil {
+		for line := range strings.Lines(string(content)) {
+			fields := strings.Fields(line)
+			if len(fields) >= 3 && fields[0] == "00000000000000000000000000000000" && fields[1] == "00" {
+				ifaces[fields[len(fields)-1]] = true
+			}
+		}
+	}
+	return ifaces
 }
 
 func lanResolvers(path string, allow []netip.Prefix) []netip.Addr {

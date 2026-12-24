@@ -737,8 +737,10 @@ void DialogBasicSettings::accept() {
             }
             return list;
         };
-        proposed.kill_switch_allow_cidrs = dedupe(Validation::Items(ui->kill_switch_allow_cidrs->text(), Validation::Split::Comma));
-        proposed.kill_switch_allow_interfaces = dedupe(Validation::Items(ui->kill_switch_allow_interfaces->text(), Validation::Split::Comma));
+        if (ui->kill_switch_allow_cidrs->text() != snapshot_.kill_switch_allow_cidrs.join(QStringLiteral(", ")))
+            proposed.kill_switch_allow_cidrs = dedupe(Validation::Items(ui->kill_switch_allow_cidrs->text(), Validation::Split::Comma));
+        if (ui->kill_switch_allow_interfaces->text() != snapshot_.kill_switch_allow_interfaces.join(QStringLiteral(", ")))
+            proposed.kill_switch_allow_interfaces = dedupe(Validation::Items(ui->kill_switch_allow_interfaces->text(), Validation::Split::Comma));
     }
 
     if (const auto error = Engine::SettingsService::ApplyEdit(snapshot_, proposed, {.interactive = true})) {
