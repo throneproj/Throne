@@ -94,12 +94,24 @@ func newRuleset(table *nftables.Table, cfg *config) (*nftRuleset, error) {
 	// The tun permits must precede this: the tun subnet lies inside 172.16.0.0/12.
 	// Allow CIDRs permit Tailscale and corporate VPN ranges even when the LAN stays blocked.
 	r.allowCIDRs(post, allow, false)
+	r.allowInterfaces(post, cfg, allow, false)
 	r.lan(post, lan, dnsPorts, false)
 
 	forward := r.addChain("forward", nftables.ChainHookForward)
 	r.interfaces(forward, cfg)
 	r.allowCIDRs(forward, allow, true)
+	r.allowInterfaces(forward, cfg, allow, true)
 	r.lan(forward, lan, dnsPorts, true)
+	// Forwarded from an allow interface to the LAN: after the LAN DNS drop, so LAN DNS 53/853 stays blocked unless
+	// the destination also sits inside the allow CIDRs.
+	for _, iface := range cfg.AllowInterfaces {
+		for _, family := range lan {
+			r.accept(forward,
+				matchIfname(expr.MetaKeyIIFNAME, iface),
+				matchMeta(expr.MetaKeyNFPROTO, []byte{family.nfproto}),
+				matchSet(expr.PayloadBaseNetworkHeader, family.daddr, family.addrLen, family.set))
+		}
+	}
 	return r, nil
 }
 
@@ -168,8 +180,27 @@ func (r *nftRuleset) interfaces(chain *nftables.Chain, cfg *config) {
 		r.accept(chain, matchMeta(expr.MetaKeyOIFNAME, []byte(cfg.BridgeName)))
 	}
 	for _, iface := range cfg.AllowInterfaces {
-		r.accept(chain, matchIfname(expr.MetaKeyIIFNAME, iface))
 		r.accept(chain, matchIfname(expr.MetaKeyOIFNAME, iface))
+	}
+}
+
+// allowInterfaces permits traffic that comes in through an allow_interfaces name: conntrack replies in both hooks,
+// and (forward only) new flows whose destination stays inside the allow CIDRs. The allow-interface-to-LAN accept
+// sits after the LAN DNS drop in newRuleset, so the DNS block keeps holding for LAN destinations.
+func (r *nftRuleset) allowInterfaces(chain *nftables.Chain, cfg *config, allow []lanFamily, forwarded bool) {
+	for _, iface := range cfg.AllowInterfaces {
+		r.accept(chain, matchIfname(expr.MetaKeyIIFNAME, iface), matchReply())
+	}
+	if !forwarded {
+		return
+	}
+	for _, iface := range cfg.AllowInterfaces {
+		for _, family := range allow {
+			r.accept(chain,
+				matchIfname(expr.MetaKeyIIFNAME, iface),
+				matchMeta(expr.MetaKeyNFPROTO, []byte{family.nfproto}),
+				matchSet(expr.PayloadBaseNetworkHeader, family.daddr, family.addrLen, family.set))
+		}
 	}
 }
 

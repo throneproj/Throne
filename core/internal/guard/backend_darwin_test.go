@@ -50,7 +50,7 @@ func TestPFRulesetCoexistence(t *testing.T) {
 			t.Errorf("an allow rule carries a group clause: %s", line)
 		}
 	}
-	if indexOf("group " + strconv.Itoa(GID)) < 0 {
+	if indexOf("group "+strconv.Itoa(GID)) < 0 {
 		t.Error("the GID group rules are missing")
 	}
 }

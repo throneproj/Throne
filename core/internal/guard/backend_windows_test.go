@@ -43,9 +43,9 @@ func TestAllowInterfaceRules(t *testing.T) {
 	adapters := []tunAdapter{{luid: 0x1000, index: 23}}
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	rules := allowInterfaceRules(adapters, &pin)
-	if len(rules) != 3 {
-		t.Fatalf("allowInterfaceRules emitted %d rules, want 3", len(rules))
+	rules := allowInterfaceRules(adapters, nil, false, &pin)
+	if len(rules) != 2 {
+		t.Fatalf("allowInterfaceRules emitted %d rules, want 2", len(rules))
 	}
 	for _, rule := range rules {
 		if rule.weight != weightAllow {
@@ -53,6 +53,44 @@ func TestAllowInterfaceRules(t *testing.T) {
 		}
 		if rule.action != fwpActionPermit {
 			t.Errorf("rule %q has the wrong action", rule.name)
+		}
+	}
+}
+
+func TestAllowInterfaceForwardFromNeedsDestination(t *testing.T) {
+	adapters := []tunAdapter{{luid: 0x1000, index: 23}}
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	for _, tc := range []struct {
+		name          string
+		allowPrefixes []netip.Prefix
+		allowLAN      bool
+		wantFrom      int
+	}{
+		{"no destinations", nil, false, 0},
+		{"allow CIDRs v4 and v6", []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fd7a:115c:a1e0::/48")}, false, 2},
+		{"allow CIDRs plus LAN", []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10")}, true, 2},
+		{"LAN only", nil, true, 2},
+	} {
+		rules := allowInterfaceRules(adapters, tc.allowPrefixes, tc.allowLAN, &pin)
+		from := 0
+		for _, rule := range rules {
+			if rule.name != "permit forwarding from allowed interfaces" {
+				continue
+			}
+			from++
+			hasDestination := false
+			for _, cond := range rule.conditions {
+				if cond.fieldKey == conditionIPDestinationAddress {
+					hasDestination = true
+				}
+			}
+			if !hasDestination {
+				t.Errorf("%s: the forward-from rule has no destination condition", tc.name)
+			}
+		}
+		if from != tc.wantFrom {
+			t.Errorf("%s: %d forward-from rules, want %d", tc.name, from, tc.wantFrom)
 		}
 	}
 }

@@ -67,20 +67,23 @@ type tunAdapter struct {
 type wfpBackend struct {
 	tunName         string
 	allowInterfaces []string
+	allowPrefixes   []netip.Prefix
+	allowLAN        bool
+	events          chan<- Event
 	stop            chan struct{}
 	stopOnce        sync.Once
 	wg              sync.WaitGroup
 
 	// access guards engine and every field below it.
-	access          sync.Mutex
-	engine          uintptr
-	provider        windows.GUID
-	sublayer        windows.GUID
-	blockAll        []uint64
-	tuns            []tunAdapter
-	tunFilters      []uint64
-	allowAdapters   []tunAdapter
-	allowFilters    []uint64
+	access        sync.Mutex
+	engine        uintptr
+	provider      windows.GUID
+	sublayer      windows.GUID
+	blockAll      []uint64
+	tuns          []tunAdapter
+	tunFilters    []uint64
+	allowAdapters []tunAdapter
+	allowFilters  []uint64
 }
 
 // Not GetCurrentProcessToken: that pseudo-handle needs Windows 8, and on Windows 7 every query through it fails.
@@ -112,10 +115,14 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 	}
 	var tuns []tunAdapter
 	var allowAdapters []tunAdapter
+	var matchedAllow []string
 	b.tunName = cfg.TunName
 	b.allowInterfaces = slices.Clone(cfg.AllowInterfaces)
+	b.allowPrefixes = slices.Clone(cfg.AllowPrefixes)
+	b.allowLAN = cfg.AllowLAN
+	b.events = events
 	if b.tunName != "" || len(b.allowInterfaces) > 0 {
-		tuns, allowAdapters, err = findAdapters(b.tunName, b.allowInterfaces)
+		tuns, allowAdapters, matchedAllow, err = findAdapters(b.tunName, b.allowInterfaces)
 		if err != nil {
 			return err
 		}
@@ -127,6 +134,24 @@ func (b *wfpBackend) Arm(cfg *config, events chan<- Event) error {
 		select {
 		case events <- Event{Message: "the kill switch cannot exempt " + strings.Join(skipped, "; ")}:
 		default:
+		}
+	}
+	if len(b.allowInterfaces) > 0 {
+		matched := make(map[string]bool, len(matchedAllow))
+		for _, name := range matchedAllow {
+			matched[strings.ToLower(name)] = true
+		}
+		var absent []string
+		for _, name := range b.allowInterfaces {
+			if !matched[strings.ToLower(name)] {
+				absent = append(absent, name)
+			}
+		}
+		if len(absent) > 0 {
+			select {
+			case events <- Event{Message: "the kill switch cannot find the allow interfaces " + strings.Join(absent, "; ") + "; Windows matches them once their adapter appears"}:
+			default:
+			}
 		}
 	}
 	b.wg.Add(1)
@@ -180,7 +205,7 @@ func (b *wfpBackend) arm(cfg *config, tuns []tunAdapter, allowAdapters []tunAdap
 		if err != nil {
 			return err
 		}
-		b.allowFilters, err = b.install(allowInterfaceRules(allowAdapters, &pin))
+		b.allowFilters, err = b.install(allowInterfaceRules(allowAdapters, b.allowPrefixes, b.allowLAN, &pin))
 		return err
 	})
 	if err != nil {
@@ -288,7 +313,7 @@ func (b *wfpBackend) addFilter(rule wfpRule, layer windows.GUID) (uint64, error)
 }
 
 func (b *wfpBackend) recheck() {
-	tuns, allowAdapters, err := findAdapters(b.tunName, b.allowInterfaces)
+	tuns, allowAdapters, _, err := findAdapters(b.tunName, b.allowInterfaces)
 	if err != nil {
 		log.Printf("guard: %v", err)
 		return
@@ -305,7 +330,7 @@ func (b *wfpBackend) recheck() {
 		if tunIDs, err = b.install(tunRules(tuns, &pin)); err != nil {
 			return err
 		}
-		if allowIDs, err = b.install(allowInterfaceRules(allowAdapters, &pin)); err != nil {
+		if allowIDs, err = b.install(allowInterfaceRules(allowAdapters, b.allowPrefixes, b.allowLAN, &pin)); err != nil {
 			return err
 		}
 		for _, id := range b.tunFilters {
@@ -322,6 +347,12 @@ func (b *wfpBackend) recheck() {
 	})
 	if err != nil {
 		log.Printf("guard: update the tun permits: %v", err)
+		if b.events != nil {
+			select {
+			case b.events <- Event{Message: "the kill switch could not follow the tun and allow interfaces: " + err.Error()}:
+			default:
+			}
+		}
 		return
 	}
 	b.tuns, b.tunFilters = tuns, tunIDs
@@ -423,12 +454,13 @@ func appIDFromFile(path string) (*fwpByteBlob, error) {
 // Matched by alias only: matching the tun's address would also permit a LAN that reuses its range.
 // Allow names use a case insensitive exact match against the adapter alias; an adapter that already carries the tun
 // is skipped, and both lists are sorted by LUID for stable comparison.
-func findAdapters(tunName string, allowNames []string) (tuns, allowed []tunAdapter, err error) {
+func findAdapters(tunName string, allowNames []string) (tuns, allowed []tunAdapter, matched []string, err error) {
 	rows, err := winipcfg.GetIfTable2Ex(winipcfg.MibIfEntryNormal)
 	if err != nil {
-		return nil, nil, fmt.Errorf("list network interfaces: %w", err)
+		return nil, nil, nil, fmt.Errorf("list network interfaces: %w", err)
 	}
 	seen := make(map[uint64]bool)
+	matchedSeen := make(map[string]bool)
 	for i := range rows {
 		alias := rows[i].Alias()
 		luid := uint64(rows[i].InterfaceLUID)
@@ -438,6 +470,10 @@ func findAdapters(tunName string, allowNames []string) (tuns, allowed []tunAdapt
 		}
 		for _, name := range allowNames {
 			if strings.EqualFold(alias, name) {
+				if !matchedSeen[strings.ToLower(name)] {
+					matchedSeen[strings.ToLower(name)] = true
+					matched = append(matched, name)
+				}
 				if !seen[luid] {
 					seen[luid] = true
 					allowed = append(allowed, tunAdapter{luid: luid, index: rows[i].InterfaceIndex})
@@ -448,7 +484,7 @@ func findAdapters(tunName string, allowNames []string) (tuns, allowed []tunAdapt
 	}
 	slices.SortFunc(tuns, func(a, b tunAdapter) int { return cmp.Compare(a.luid, b.luid) })
 	slices.SortFunc(allowed, func(a, b tunAdapter) int { return cmp.Compare(a.luid, b.luid) })
-	return tuns, allowed, nil
+	return tuns, allowed, matched, nil
 }
 
 // Windows names a new adapter "throne-tun 2" while a stale instance still holds the plain name.
@@ -615,7 +651,10 @@ func tunRules(tuns []tunAdapter, pin *runtime.Pinner) []wfpRule {
 
 // allowInterfaceRules permits every adapter the user listed in allow_interfaces, with the same three rule shapes
 // tunRules uses: local interface on the ALE layers, source and destination interface index on the forward layers.
-func allowInterfaceRules(adapters []tunAdapter, pin *runtime.Pinner) []wfpRule {
+// Forwarding from an allowed interface carries per-family destination conditions (the allow CIDRs plus, with
+// AllowLAN, the LAN prefixes), so it can no longer forward to the public internet; a family without any
+// destination is skipped entirely.
+func allowInterfaceRules(adapters []tunAdapter, allowPrefixes []netip.Prefix, allowLAN bool, pin *runtime.Pinner) []wfpRule {
 	if len(adapters) == 0 {
 		return nil
 	}
@@ -625,11 +664,32 @@ func allowInterfaceRules(adapters []tunAdapter, pin *runtime.Pinner) []wfpRule {
 		from = append(from, equal32(conditionSourceInterfaceIndex, adapter.index))
 		to = append(to, equal32(conditionDestinationInterfaceIndex, adapter.index))
 	}
-	return []wfpRule{
+	rules := []wfpRule{
 		{"permit allowed interfaces", aleLayers, weightAllow, fwpActionPermit, local},
-		{"permit forwarding from allowed interfaces", forwardLayers, weightAllow, fwpActionPermit, from},
 		{"permit forwarding to allowed interfaces", forwardLayers, weightAllow, fwpActionPermit, to},
 	}
+	allow4, allow6 := splitPrefixes(allowPrefixes)
+	for _, family := range []struct {
+		prefixes []netip.Prefix
+		lan      []netip.Prefix
+		forward  windows.GUID
+	}{
+		{allow4, lanPrefixes4, layerIPForwardV4},
+		{allow6, lanPrefixes6, layerIPForwardV6},
+	} {
+		destPrefixes := family.prefixes
+		if allowLAN {
+			destPrefixes = slices.Concat(destPrefixes, family.lan)
+		}
+		if len(destPrefixes) == 0 {
+			continue
+		}
+		rules = append(rules, wfpRule{"permit forwarding from allowed interfaces", []windows.GUID{family.forward}, weightAllow, fwpActionPermit, slices.Concat(
+			from,
+			inPrefixes(pin, conditionIPDestinationAddress, destPrefixes),
+		)})
+	}
+	return rules
 }
 
 func condition(field windows.GUID, match, typ uint32, value uintptr) fwpmFilterCondition0 {

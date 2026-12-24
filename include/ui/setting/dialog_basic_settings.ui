@@ -1558,7 +1558,7 @@
              <string>100.64.0.0/10, fd7a:115c:a1e0::/48</string>
             </property>
             <property name="toolTip">
-             <string>Comma-separated IP addresses or CIDRs exempted from the kill switch above the LAN DNS block. /0 prefixes are rejected.</string>
+             <string>Comma-separated IP addresses or CIDRs exempted from the kill switch above the LAN DNS block. /0 prefixes and sets that cover the whole IPv4 unicast space or 2000::/3 are rejected. For an external VPN, its outer transport endpoint (such as a fixed corporate gateway IP) must also be reachable, not just the inner overlay subnet.</string>
             </property>
            </widget>
           </item>
@@ -1575,7 +1575,7 @@
              <string>tailscale0, wg0</string>
             </property>
             <property name="toolTip">
-             <string>Comma-separated network interface names (or adapter aliases on Windows) exempted from the kill switch above the LAN DNS block.</string>
+             <string>Comma-separated network interface names (or adapter aliases on Windows) exempted from the kill switch above the LAN DNS block. Exempting a physical uplink interface allows all traffic over it; commas are not allowed in names.</string>
             </property>
            </widget>
           </item>

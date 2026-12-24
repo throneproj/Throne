@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/netip"
 	"os"
 	"slices"
@@ -47,9 +48,27 @@ func (b *nftBackend) Arm(cfg *config, events chan<- Event) error {
 		b.teardown()
 		return err
 	}
+	if len(cfg.AllowInterfaces) > 0 {
+		var absent []string
+		for _, iface := range cfg.AllowInterfaces {
+			if _, err := net.InterfaceByName(iface); err != nil {
+				absent = append(absent, iface)
+			}
+		}
+		if len(absent) > 0 {
+			select {
+			case events <- Event{Message: "the kill switch cannot find the allow interfaces " + strings.Join(absent, "; ") + "; Linux matches them by name once their adapter appears"}:
+			default:
+			}
+		}
+	}
 	if resolvers := lanResolvers("/etc/resolv.conf", cfg.AllowPrefixes); len(resolvers) > 0 {
+		message := fmt.Sprintf("the system DNS server %v is on the local network and the kill switch blocks DNS to it; in Tun mode use systemd-resolved (Throne points it at the tunnel) or a DNS server outside the LAN", resolvers)
+		if len(cfg.AllowInterfaces) > 0 {
+			message += " unless reached through an allowed interface"
+		}
 		select {
-		case events <- Event{Message: fmt.Sprintf("the system DNS server %v is on the local network and the kill switch blocks DNS to it; in Tun mode use systemd-resolved (Throne points it at the tunnel) or a DNS server outside the LAN", resolvers)}:
+		case events <- Event{Message: message}:
 		default:
 		}
 	}

@@ -1448,6 +1448,7 @@ namespace Validation {
                 }
             }
         }
+        if (const auto problem = KillSwitchCidrsCoverage(QStringList{trimmed}); !problem.isEmpty()) return problem;
         return {};
     }
 
@@ -1543,6 +1544,9 @@ namespace Validation {
             if (range.lo == 0 && range.hi == 0xFFFFFFFFu) {
                 return QCoreApplication::translate("Validation", "These addresses cover the whole address space.");
             }
+            if (range.lo == 0 && range.hi >= 0xDFFFFFFFu) {
+                return QCoreApplication::translate("Validation", "These addresses cover the whole IPv4 unicast space.");
+            }
         }
         std::sort(ranges6.begin(), ranges6.end(), [](const Range6 &a, const Range6 &b) {
             if (a.lo != b.lo) return a.lo < b.lo;
@@ -1566,6 +1570,10 @@ namespace Validation {
                 && range.hi.lo == std::numeric_limits<quint64>::max()) {
                 return QCoreApplication::translate("Validation", "These addresses cover the whole address space.");
             }
+            if (range.lo <= U128{0x2000000000000000ULL, 0}
+                && range.hi >= U128{0x3FFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFFFULL}) {
+                return QCoreApplication::translate("Validation", "These addresses cover the whole IPv6 global unicast space.");
+            }
         }
         return {};
     }
@@ -1575,6 +1583,7 @@ namespace Validation {
         if (trimmed.isEmpty()) {
             return QCoreApplication::translate("Validation", "An interface name is required.");
         }
+        if (trimmed.contains(QLatin1Char(','))) return QCoreApplication::translate("Validation", "Commas are not allowed.");
 #ifdef Q_OS_WIN
         if (trimmed.length() > 256) {
             return QCoreApplication::translate("Validation", "An interface name of at most 256 characters is required.");

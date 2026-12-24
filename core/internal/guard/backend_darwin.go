@@ -54,6 +54,19 @@ func (b *pfBackend) Arm(cfg *config, events chan<- Event) error {
 		b.teardown()
 		return err
 	}
+	var absent []string
+	for _, name := range cfg.AllowInterfaces {
+		if name == "lo0" || slices.Contains(b.allowIfaces, name) {
+			continue
+		}
+		absent = append(absent, name)
+	}
+	if len(absent) > 0 {
+		select {
+		case events <- Event{Message: "the kill switch cannot find the allow interfaces " + strings.Join(absent, "; ") + "; pf matches them by name once their adapter appears"}:
+		default:
+		}
+	}
 	b.stop = make(chan struct{})
 	b.workers.Add(2)
 	goSafe(events, func() {

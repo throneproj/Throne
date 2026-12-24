@@ -58,6 +58,15 @@ func ruleContains(rule *nftables.Rule, substr string) bool {
 	return false
 }
 
+func ruleHasIIFName(rule *nftables.Rule) bool {
+	for _, e := range rule.Exprs {
+		if meta, ok := e.(*expr.Meta); ok && meta.Key == expr.MetaKeyIIFNAME {
+			return true
+		}
+	}
+	return false
+}
+
 func TestNewRulesetAllowSetsAndOrder(t *testing.T) {
 	cfg := &config{
 		AllowLAN:        true,
@@ -82,6 +91,10 @@ func TestNewRulesetAllowSetsAndOrder(t *testing.T) {
 		}
 		firstDNSDrop, lastAllow := -1, -1
 		for i, rule := range chainRules {
+			if ruleHasIIFName(rule) && (ruleHasSet(rule, "lan4") || ruleHasSet(rule, "lan6")) {
+				// The allow-interface-to-LAN accept sits after the DNS drop on purpose.
+				continue
+			}
 			if ruleContains(rule, "tailscale0") || ruleHasSet(rule, "allow4") || ruleHasSet(rule, "allow6") {
 				lastAllow = i
 			}
@@ -97,6 +110,35 @@ func TestNewRulesetAllowSetsAndOrder(t *testing.T) {
 		}
 		if lastAllow > firstDNSDrop {
 			t.Errorf("%s: an allow rule (%d) sits after the LAN DNS drop (%d)", chainName, lastAllow, firstDNSDrop)
+		}
+	}
+}
+
+func TestAllowInterfaceIIFNameNeedsCtOrLookup(t *testing.T) {
+	cfg := &config{
+		AllowLAN:        true,
+		AllowInterfaces: []string{"tailscale0"},
+		AllowPrefixes:   []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10")},
+	}
+	r := newTestRuleset(t, cfg)
+	for _, rule := range r.rules {
+		if rule.Chain.Name != "postrouting" && rule.Chain.Name != "forward" {
+			continue
+		}
+		if !ruleHasIIFName(rule) || !ruleContains(rule, "tailscale0") {
+			continue
+		}
+		hasCt, hasLookup := false, false
+		for _, e := range rule.Exprs {
+			switch e.(type) {
+			case *expr.Ct:
+				hasCt = true
+			case *expr.Lookup:
+				hasLookup = true
+			}
+		}
+		if !hasCt && !hasLookup {
+			t.Errorf("%s: an allow interface rule matches IIFNAME tailscale0 with neither ct direction reply nor a destination set", rule.Chain.Name)
 		}
 	}
 }

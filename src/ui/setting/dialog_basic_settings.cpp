@@ -460,6 +460,13 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     S_LOAD_BOOL(kill_switch)
     ui->kill_switch_allow_cidrs->setText(snapshot_.kill_switch_allow_cidrs.join(QStringLiteral(", ")));
     ui->kill_switch_allow_interfaces->setText(snapshot_.kill_switch_allow_interfaces.join(QStringLiteral(", ")));
+#ifdef Q_OS_MACOS
+    ui->kill_switch_allow_interfaces->setPlaceholderText(QStringLiteral("utun8"));
+#elif defined(Q_OS_WIN)
+    ui->kill_switch_allow_interfaces->setPlaceholderText(QStringLiteral("WireGuard"));
+#else
+    ui->kill_switch_allow_interfaces->setPlaceholderText(QStringLiteral("wg0"));
+#endif
 
     S_LOAD_BOOL(skip_cert)
     ui->tls_engine->addItem(QStringLiteral("Go"), QString());

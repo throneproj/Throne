@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+	"unicode/utf16"
 
 	tun "github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common/logger"
@@ -227,7 +228,9 @@ func parseAllowCIDRs(raw []string) ([]netip.Prefix, error) {
 			return nil, newError(CodeConfig, "invalid allow_cidrs set: %v", err)
 		}
 		if set.ContainsPrefix(netip.MustParsePrefix("0.0.0.0/0")) ||
-			set.ContainsPrefix(netip.MustParsePrefix("::/0")) {
+			set.ContainsPrefix(netip.MustParsePrefix("::/0")) ||
+			set.ContainsRange(netipx.IPRangeFrom(netip.MustParseAddr("0.0.0.0"), netip.MustParseAddr("223.255.255.255"))) ||
+			set.ContainsPrefix(netip.MustParsePrefix("2000::/3")) {
 			return nil, newError(CodeConfig, "allow_cidrs covers the whole address space")
 		}
 	}
@@ -262,8 +265,12 @@ func validateAllowInterface(name, goos string) error {
 	if trimmed == "" {
 		return newError(CodeConfig, "empty allow_interfaces entry")
 	}
+	if strings.ContainsRune(trimmed, ',') {
+		return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
+	}
 	if goos == "windows" {
-		if len(trimmed) > 256 {
+		// QString::length() counts UTF-16 code units, not bytes.
+		if len(utf16.Encode([]rune(trimmed))) > 256 {
 			return newError(CodeConfig, "invalid allow_interfaces entry %q", name)
 		}
 		for _, r := range trimmed {

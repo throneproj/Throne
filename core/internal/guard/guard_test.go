@@ -27,6 +27,8 @@ func TestParseAllowCIDRsSplitDefaultSets(t *testing.T) {
 		{"0.0.0.0/1", "128.0.0.0/1"},
 		{"::/1", "8000::/1"},
 		{"0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2"},
+		{"2000::/3"},
+		{"0.0.0.0/1", "128.0.0.0/2", "192.0.0.0/3"},
 	}
 	for _, entries := range bad {
 		if _, err := parseAllowCIDRs(entries); err == nil {
@@ -70,7 +72,7 @@ func TestValidateAllowInterface(t *testing.T) {
 				t.Errorf("validateAllowInterface(%q, %s) rejected %q", name, goos, name)
 			}
 		}
-		for _, name := range []string{"", " ", "eth0;id", "eth 0", strings.Repeat("a", 16)} {
+		for _, name := range []string{"", " ", "eth0;id", "eth 0", "Corp, VPN", strings.Repeat("a", 16)} {
 			if err := validateAllowInterface(name, goos); err == nil {
 				t.Errorf("validateAllowInterface(%q, %s) accepted %q", name, goos, name)
 			}
@@ -81,10 +83,16 @@ func TestValidateAllowInterface(t *testing.T) {
 			t.Errorf("validateAllowInterface(%q, windows) rejected %q: %v", name, name, err)
 		}
 	}
-	for _, name := range []string{"", "   ", "eth\n0", "a\x00b", "a\x7fb", "a\u009bb", strings.Repeat("a", 257)} {
+	for _, name := range []string{"", "   ", "eth\n0", "a\x00b", "a\x7fb", "a\u009bb", "Corp, VPN", strings.Repeat("a", 257)} {
 		if err := validateAllowInterface(name, "windows"); err == nil {
 			t.Errorf("validateAllowInterface(%q, windows) accepted %q", name, name)
 		}
+	}
+	if err := validateAllowInterface(strings.Repeat("ы", 129), "windows"); err != nil {
+		t.Errorf("validateAllowInterface rejected 129 Cyrillic runes on windows: %v", err)
+	}
+	if err := validateAllowInterface(strings.Repeat("ы", 257), "windows"); err == nil {
+		t.Error("validateAllowInterface accepted 257 Cyrillic runes on windows")
 	}
 }
 
