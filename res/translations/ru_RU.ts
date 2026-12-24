@@ -19186,4 +19186,27 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Отключить</translation>
     </message>
 </context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>Выбрать файл</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>Сертификаты и ключи (*.pem *.crt *.cer *.der *.key);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>В этом файле нет сертификата.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>В этом файле нет закрытого ключа.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>В этом файле нет ключа OpenVPN.</translation>
+    </message>
+</context>
 </TS>

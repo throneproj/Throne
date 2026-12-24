@@ -1,10 +1,10 @@
 #include "include/ui/profile/edit_sstp.h"
 
 #include <QCoreApplication>
-#include <QInputDialog>
 
 #include "include/ui/profile/edit_sstp_advanced.h"
 #include "include/configs/common/utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 EditSSTP::EditSSTP(QWidget *parent) : QWidget(parent), ui(new Ui::EditSSTP) {
@@ -15,9 +15,9 @@ EditSSTP::EditSSTP(QWidget *parent) : QWidget(parent), ui(new Ui::EditSSTP) {
     ui->tunnel_dns->addItem(tr("Strict"), QString(Configs::kTunnelDnsStrict));
 
     connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), CACHE.clientCertificate); });
+            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate); });
     connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), CACHE.clientKey); });
+            [=, this] { editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey); });
     // The sign-in methods chosen in Advanced depend on which credentials are filled in.
     for (auto *edit: {ui->username, ui->password}) {
         connect(edit, &QLineEdit::textChanged, this, [this] {
@@ -41,11 +41,8 @@ EditSSTP::~EditSSTP() {
     delete ui;
 }
 
-void EditSSTP::editPem(QPushButton *button, const QString &title, QStringList &target) {
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, title, "", target.join("\n"), &ok);
-    if (!ok) return;
-    target = txt.split("\n", Qt::SkipEmptyParts);
+void EditSSTP::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
+    if (!EditPemText(this, title, kind, target)) return;
     if (editor_cache_updated) editor_cache_updated();
     else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
     revalidateInput();

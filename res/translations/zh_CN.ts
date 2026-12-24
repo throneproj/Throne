@@ -19036,4 +19036,27 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>不支持的协议版本</translation>
     </message>
 </context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>选择文件</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>证书和密钥 (*.pem *.crt *.cer *.der *.key);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>此文件不包含证书。</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>此文件不包含私钥。</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>此文件不包含 OpenVPN 密钥。</translation>
+    </message>
+</context>
 </TS>

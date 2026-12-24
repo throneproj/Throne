@@ -14,6 +14,7 @@
 #include "include/database/IpListsRepo.h"
 #include "include/ui/profile/dialog_edit_profile.h"
 #include "include/ui/profile/editor_table_utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <climits>
@@ -371,6 +372,12 @@ void EditAdvanced::editCachedList(QPushButton *button, const QString &title, QSt
     form->revalidate(button);
 }
 
+void EditAdvanced::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
+    if (!EditPemText(this, title, kind, target)) return;
+    setCacheButtonText(button, target);
+    form->revalidate(button);
+}
+
 void EditAdvanced::on_ech_config_clicked() {
     editCachedList(ui->ech_config, tr("ECH Config"), CACHE.echConfig);
     CACHE.echConfig = Configs::ECH::NormalizeConfig(CACHE.echConfig);
@@ -379,11 +386,11 @@ void EditAdvanced::on_ech_config_clicked() {
 }
 
 void EditAdvanced::on_client_cert_clicked() {
-    editCachedList(ui->client_cert, tr("Client Certificate"), CACHE.clientCert);
+    editPem(ui->client_cert, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCert);
 }
 
 void EditAdvanced::on_client_key_clicked() {
-    editCachedList(ui->client_key, tr("Client Key"), CACHE.clientKey);
+    editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey);
 }
 
 void EditAdvanced::on_cert_sha256_clicked() {

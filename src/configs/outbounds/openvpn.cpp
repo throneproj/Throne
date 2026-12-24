@@ -1206,6 +1206,9 @@ namespace Configs {
         report("address", Checks::OpenVPNStaticAddress(*this));
         report("tls.certificate", Checks::OpenVPNTlsVerification(*this));
         report("tls.client_certificate", Checks::OpenVPNClientPair(*this));
+        report("tls.certificate", Checks::PemCertificates(tls->certificate));
+        report("tls.client_certificate", Checks::PemCertificates(tls->client_certificate));
+        report("tls.client_key", Checks::PemPrivateKey(tls->client_key));
         report("tls.certificate", Checks::VpnMaterialConflict(tls->certificate, tls->certificate_path));
         report("tls.client_certificate", Checks::VpnMaterialConflict(tls->client_certificate, tls->client_certificate_path));
         report("tls.client_key", Checks::VpnMaterialConflict(tls->client_key, tls->client_key_path));

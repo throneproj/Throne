@@ -18396,4 +18396,27 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>إصدار البروتوكول غير مدعوم</translation>
     </message>
 </context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>اختيار ملف</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>الشهادات والمفاتيح (*.pem *.crt *.cer *.der *.key);;جميع الملفات (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>لا يحتوي هذا الملف على شهادة.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>لا يحتوي هذا الملف على مفتاح خاص.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>لا يحتوي هذا الملف على مفتاح OpenVPN.</translation>
+    </message>
+</context>
 </TS>

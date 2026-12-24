@@ -321,6 +321,8 @@ set(PROJECT_SOURCES
         include/ui/utils/MyPlainTextEdit.h
         include/ui/utils/GuiUtils.hpp
         src/ui/utils/GuiUtils.cpp
+        include/ui/utils/PemDialog.h
+        src/ui/utils/PemDialog.cpp
         include/ui/utils/Disclosure.hpp
         include/ui/utils/ValidationForm.h
         src/ui/utils/ValidationForm.cpp
@@ -628,6 +630,8 @@ set(PROJECT_SOURCES
         src/configs/common/ResolverSource.cpp
         include/configs/common/DnsTunnel.h
         src/configs/common/DnsTunnel.cpp
+        include/configs/common/Pem.h
+        src/configs/common/Pem.cpp
         include/configs/outbounds/socks.h
         include/configs/outbounds/http.h
         include/configs/outbounds/shadowsocks.h
@@ -964,7 +968,7 @@ set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 # Listed mid-way, they would regroup every MSVC unity batch after them.
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
-             src/api/DataStream.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

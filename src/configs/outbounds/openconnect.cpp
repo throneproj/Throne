@@ -542,6 +542,11 @@ namespace Configs {
             }
         }
 
+        report("tls.certificate_authority", Checks::PemCertificates(tls->certificate_authority));
+        report("tls.client_certificate", Checks::PemCertificates(tls->client_certificate));
+        report("tls.client_key", Checks::PemPrivateKey(tls->client_key));
+        report("tls.mca_certificate", Checks::PemCertificates(tls->mca_certificate));
+        report("tls.mca_key", Checks::PemPrivateKey(tls->mca_key));
         report("tls.certificate_authority", Checks::VpnMaterialConflict(tls->certificate_authority, tls->certificate_authority_path));
         report("tls.client_certificate", Checks::VpnMaterialConflict(tls->client_certificate, tls->client_certificate_path));
         report("tls.client_key", Checks::VpnMaterialConflict(tls->client_key, tls->client_key_path));
@@ -553,6 +558,7 @@ namespace Configs {
                                                                          tls->mca_key, tls->mca_key_path));
         for (qsizetype i = 0; i < tncc->certificates.size(); ++i) {
             const auto& certificate = *tncc->certificates[i];
+            report(QStringLiteral("tncc.certificates[%1]").arg(i), Checks::PemCertificates(certificate.certificate));
             report(QStringLiteral("tncc.certificates[%1]").arg(i), Checks::VpnMaterialConflict(certificate.certificate, certificate.certificate_path));
         }
         report("token", Checks::OpenConnectToken(*this), token->mode);

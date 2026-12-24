@@ -4,10 +4,10 @@
 #include "include/database/DatabaseManager.h"
 #include "include/global/Utils.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 #include "include/ui/widget/MuxSettingsWidget.h"
 
-#include <QInputDialog>
 #include <QStandardItemModel>
 
 #include <climits>
@@ -274,10 +274,7 @@ void DialogEditProfile::updateTlsControlsEnabled() {
 }
 
 void DialogEditProfile::on_certificate_edit_clicked() {
-    bool ok;
-    const auto txt = QInputDialog::getMultiLineText(this, tr("Certificate"), "", CACHE.certificate.join("\n"), &ok);
-    if (!ok) return;
-    CACHE.certificate = txt.split("\n", Qt::SkipEmptyParts);
+    if (!EditPemText(this, tr("Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate)) return;
     editor_cache_updated_impl();
     form->revalidate(ui->certificate_edit);
 }

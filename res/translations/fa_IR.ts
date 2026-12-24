@@ -9472,4 +9472,27 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>تعداد جریان‌های UDP در هر اتصال XUDP. 0: استفادهٔ مشترک از mux با TCP؛ -1: یک اتصال برای هر جریان.</translation>
     </message>
 </context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>انتخاب پرونده</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>گواهی‌ها و کلیدها (*.pem *.crt *.cer *.der *.key);;همهٔ فایل‌ها (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>این پرونده گواهی ندارد.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>این پرونده کلید خصوصی ندارد.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>این پرونده کلید OpenVPN ندارد.</translation>
+    </message>
+</context>
 </TS>

@@ -4,6 +4,7 @@
 #include <QWidget>
 #include "profile_editor.h"
 #include "ui_edit_sstp.h"
+#include "include/configs/common/Pem.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -28,7 +29,7 @@ public:
     QList<QPair<QPushButton *, QString>> get_editor_cached() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, QStringList &target);
+    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target);
 
     // Writes this page's input: into the live profile on save, into a copy when checking.
     void saveInto(Configs::sstp &outbound) const;

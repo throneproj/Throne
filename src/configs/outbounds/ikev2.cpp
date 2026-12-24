@@ -429,7 +429,11 @@ namespace Configs {
             const QString prefix = auth == kIKEv2AuthEapTls ? "eap_tls." : "";
             missing(prefix + "client_certificate", client_certificate.isEmpty(), QT_TRANSLATE_NOOP("Validation", "Add the client certificate."));
             missing(prefix + "client_key", client_key.isEmpty(), QT_TRANSLATE_NOOP("Validation", "Add the client key."));
+            report(prefix + "client_certificate", Checks::PemCertificates(client_certificate));
+            report(prefix + "client_key", Checks::PemPrivateKey(client_key));
+            if (auth == kIKEv2AuthEapTls) report("eap_tls.certificate", Checks::PemCertificates(eap_certificate));
         }
+        report("certificate", Checks::PemCertificates(certificate));
         report("eap_tls.server_name", Checks::ServerName(eap_server_name), eap_server_name);
         report("local_id", Checks::IKEv2Identity(local_id), local_id);
         report("remote_id", Checks::IKEv2Identity(remote_id), remote_id);

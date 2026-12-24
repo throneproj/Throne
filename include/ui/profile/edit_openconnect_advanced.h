@@ -4,6 +4,7 @@
 #include <QStringList>
 #include <functional>
 #include "ui_edit_openconnect_advanced.h"
+#include "include/configs/common/Pem.h"
 #include "include/database/entities/Profile.h"
 
 namespace Ui {
@@ -27,7 +28,9 @@ public slots:
     void accept() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, QStringList &target);
+    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target);
+
+    void editPeerFingerprint();
 
     void addTnccCertificateRow(const QStringList &certificate, const QString &path);
 
