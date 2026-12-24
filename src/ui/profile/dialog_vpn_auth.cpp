@@ -189,12 +189,12 @@ void DialogVpnAuth::buildCredentialFields() {
     passwordEdit->setEchoMode(QLineEdit::Password);
     addRow(tr("Password"), passwordEdit);
 
-    if (!localOnly) {
-        // The core packs this answer into SCRV1 alongside the password; omitting it fails the attempt.
+    // Only a static challenge has a message: the label of the answer the core packs into SCRV1 next to the password.
+    if (!localOnly && !challenge.message.isEmpty()) {
         secretEdit = new QLineEdit(ui->form_container);
         if (!challenge.echo) secretEdit->setEchoMode(QLineEdit::Password);
-        addRow(challenge.message.isEmpty() ? tr("Answer") : challenge.message, secretEdit);
-        if (!challenge.message.isEmpty()) vpnAuthSetLabel(ui->label_message, {});
+        addRow(challenge.message, secretEdit);
+        vpnAuthSetLabel(ui->label_message, {});
     }
 
     if (challenge.username.isEmpty()) usernameEdit->setFocus();

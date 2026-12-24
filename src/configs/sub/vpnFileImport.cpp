@@ -268,6 +268,7 @@ namespace Configs {
         QString fatal;
         QString clientCertSwitch;
         QString friendlyName;
+        bool needsLogin = false;
 
         // OpenVPN Connect keeps its display name in a comment, which the tokenizer drops.
         for (const auto& line : body.split('\n')) {
@@ -313,6 +314,7 @@ namespace Configs {
                     out.mode = "static_key";
                     out.static_key = item.inlineBody;
                 } else if (tag == "auth-user-pass") {
+                    needsLogin = true;
                     if (!item.inlineBody.isEmpty()) out.username = item.inlineBody[0];
                     if (item.inlineBody.size() > 1) out.password = item.inlineBody[1];
                 } else if (tag == "peer-fingerprint") {
@@ -392,6 +394,7 @@ namespace Configs {
                 continue;
             }
             if (key == "auth-user-pass") {
+                needsLogin = true;
                 if (!value.isEmpty() && value != "[inline]") {
                     notes << QObject::tr("Credentials live in %1; enter them in the profile editor.").arg(value);
                 }
@@ -774,6 +777,8 @@ namespace Configs {
             notes << QObject::tr("`remote-cert-eku` replaces `remote-cert-tls`; the latter was dropped.");
             out.tls->remote_certificate_tls.clear();
         }
+        // The core asks for a missing login only under `auth-retry interact`, whatever the file says about retries.
+        if (needsLogin && out.password.isEmpty() && out.mode != "static_key") out.auth_retry = "interact";
         // A redirect-gateway config is a full tunnel, not a management network.
         if (out.redirect_gateway && !out.route_no_pull) out.only_advertised_routes = false;
 
