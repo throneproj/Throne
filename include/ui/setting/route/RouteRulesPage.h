@@ -28,6 +28,9 @@ public:
     // After something else replaced or re-synced profile->Rules; keeps the selection when its rule survived.
     void reload();
 
+    // After undo or redo put back profile->Rules; changed lists the rules whose contents it wrote or that it brought back.
+    void restore(const QList<std::shared_ptr<Configs::RouteRule>>& changed);
+
     // The route the "Everything else" row shows.
     void setDefaultOutbound(int outboundID);
 

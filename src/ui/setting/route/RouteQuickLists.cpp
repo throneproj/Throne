@@ -971,6 +971,8 @@ struct QuickListEditor::Private {
     QPushButton* textButton = nullptr;
     EntryText* text = nullptr;
     bool textMode = false;
+    // The entry an edit moved into the field.
+    QString movedLine;
     // The first line the last apply rejected.
     Configs::RuleIssue textIssue;
 
@@ -1075,6 +1077,7 @@ void QuickListEditor::setRow(const RouteEditor::Row& row, const QList<RouteEdito
     if (!same) {
         closeText();
         d->input->clear();
+        d->movedLine.clear();
         d->addError->clear();
         d->addError->hide();
     }
@@ -1126,6 +1129,11 @@ void QuickListEditor::reload(int current, int scroll) {
 
     d->model->setEntries(QuickLists::Entries(*d->profile, d->row.first, d->row.count));
     d->view->keepPosition(current, scroll);
+    // Undo put the entry back in the list, so it leaves the field.
+    if (!d->movedLine.isEmpty() && entryRow(d->model->entries, d->movedLine) >= 0) {
+        if (d->input->text() == d->movedLine) d->input->setText({});
+        d->movedLine.clear();
+    }
 }
 
 void QuickListEditor::submit() {
@@ -1160,7 +1168,8 @@ void QuickListEditor::editEntry(int row) {
     const auto entry = d->model->entries.at(row);
     QuickLists::Remove(entry);
     reload(-1, d->view->verticalScrollBar()->value());
-    putLine(d->input, lineOf(entry));
+    d->movedLine = lineOf(entry);
+    putLine(d->input, d->movedLine);
     emit changed();
 }
 

@@ -9309,20 +9309,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>%1 (رونوشت)</translation>
     </message>
     <message>
-        <source>Delete rule</source>
-        <translation>حذف قانون</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>قانون «%1» حذف شود؟</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>همهٔ %n مورد از فهرست «%1» حذف شود؟</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Move to top</source>
         <translation>انتقال به ابتدا</translation>
     </message>

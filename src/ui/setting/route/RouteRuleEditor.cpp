@@ -695,6 +695,16 @@ void RouteRuleEditor::refresh() {
     refreshJson();
 }
 
+void RouteRuleEditor::restore(const QList<std::shared_ptr<Configs::RouteRule>>& rules) {
+    // What a Then change set aside is back in the rule, or belongs to a change that is gone.
+    for (const auto& rule : rules) stashes.remove(rule.get());
+    if (current == nullptr || !rules.contains(current)) return;
+    detachInline(false);
+    inlineState = Inline{};
+    pending.clear();
+    loadRule();
+}
+
 void RouteRuleEditor::loadRule() {
     loading = true;
     nameEdit->setText(current != nullptr ? current->name : QString());

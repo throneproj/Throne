@@ -126,6 +126,7 @@ namespace Configs {
 
         RouteRule(const RouteRule& other);
         RouteRule& operator=(const RouteRule& other) = default;
+        bool operator==(const RouteRule& other) const = default;
 
         QString name = "";
         int type = custom;

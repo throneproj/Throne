@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -23,6 +25,7 @@
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,6 +36,7 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QSet>
 #include <QSignalBlocker>
@@ -172,10 +176,12 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
         QuickLists::EnsureLists(*chain);
         quickListsPage->scheduleRefresh();
         refreshEndpointSubtitles();
+        recordStep();
     });
     connect(quickListsPage, &RouteQuickListsPage::changed, this, [this] {
         rulesPage->reload();
         refreshEndpointSubtitles();
+        recordStep();
     });
     connect(rulesPage, &RouteRulesPage::openEndpointsRequested, this, [this] { ui->tabWidget->setCurrentWidget(ui->endpointsTab); });
     // Deferred: both come from the page's own handlers, and syncing the endpoints reloads the page.
@@ -185,7 +191,10 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     connect(rulesPage, &RouteRulesPage::innerHopsOffRequested, this, [this](int ownerProfileId) {
         QTimer::singleShot(0, this, [this, ownerProfileId] { setEndpointRowInnerHops(ownerProfileId, false); });
     });
-    connect(ui->defaultCombo, &QComboBox::currentIndexChanged, this, [this] { rulesPage->setDefaultOutbound(defaultOutbound()); });
+    connect(ui->defaultCombo, &QComboBox::currentIndexChanged, this, [this] {
+        rulesPage->setDefaultOutbound(defaultOutbound());
+        recordStep();
+    });
     rulesPage->setDefaultOutbound(defaultOutbound());
     refreshEndpointSubtitles();
 
@@ -229,6 +238,12 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     resize(size);
 
     openedFingerprint = fingerprint();
+
+    present = captureState();
+    historyHeld = false;
+    connect(new QShortcut(QKeySequence::Undo, this), &QShortcut::activated, this, [this] { stepHistory(undoSteps, redoSteps); });
+    connect(new QShortcut(QKeySequence::Redo, this), &QShortcut::activated, this, [this] { stepHistory(redoSteps, undoSteps); });
+    qApp->installEventFilter(this);
 }
 
 RouteItem::~RouteItem() {
@@ -265,6 +280,7 @@ void RouteItem::setupRemoteSection() {
     routeItemTint(ui->remoteNote, false);
     ui->remoteUrlEdit->setText(chain->remoteURL);
     ui->autoUpdateCheck->setChecked(chain->autoUpdate);
+    connect(ui->autoUpdateCheck, &QCheckBox::toggled, this, &RouteItem::recordStep);
     connect(ui->remotePreviewBtn, &QPushButton::clicked, this, [this] { fetchRemote(false); });
     connect(ui->remoteFetchBtn, &QPushButton::clicked, this, [this] { fetchRemote(true); });
 }
@@ -314,6 +330,7 @@ void RouteItem::fetchRemote(bool applyToChain) {
             }
             const auto fetchedCount = std::count_if(target->Rules.cbegin(), target->Rules.cend(), [](const auto& rule) { return rule->remote; });
             if (applyToChain) {
+                historyHeld = true;
                 chain->Rules = target->Rules;
                 chain->defaultOutboundID = target->defaultOutboundID;
                 chain->remoteURL = target->remoteURL;
@@ -323,6 +340,8 @@ void RouteItem::fetchRemote(bool applyToChain) {
                 QuickLists::EnsureLists(*chain);
                 setDefaultOutbound(chain->defaultOutboundID);
                 syncEndpointRules();
+                historyHeld = false;
+                recordStep();
                 form->refresh();
                 const QString msg = tr("Loaded %1 rule(s) from the remote URL.").arg(fetchedCount);
                 if (warnings.isEmpty()) MessageBoxInfo(tr("Fetched"), msg);
@@ -529,6 +548,7 @@ void RouteItem::syncEndpointRules() {
 
     reloadRules();
     refreshEndpointSubtitles();
+    recordStep();
 }
 
 void RouteItem::refreshEndpointSubtitles() {
@@ -551,6 +571,109 @@ void RouteItem::refreshEndpointSubtitles() {
 void RouteItem::reloadRules() {
     if (rulesPage != nullptr) rulesPage->reload();
     if (quickListsPage != nullptr) quickListsPage->scheduleRefresh();
+}
+
+QList<QPair<int, bool>> RouteItem::endpointState() const {
+    QList<QPair<int, bool>> endpoints;
+    for (const auto& row : endpointRows) endpoints.append({row.profileId, row.innerHops});
+    return endpoints;
+}
+
+RouteItem::EditState RouteItem::captureState() const {
+    QHash<const Configs::RouteRule*, std::shared_ptr<const Configs::RouteRule>> known;
+    for (const auto& saved : present.rules) known.insert(saved.rule.get(), saved.contents);
+    EditState state;
+    state.rules.reserve(chain->Rules.size());
+    for (const auto& rule : chain->Rules) {
+        auto contents = known.value(rule.get());
+        if (contents == nullptr || *contents != *rule) contents = std::make_shared<const Configs::RouteRule>(*rule);
+        state.rules.append({rule, contents});
+    }
+    state.endpoints = endpointState();
+    state.defaultOutbound = defaultOutbound();
+    state.autoUpdate = ui->autoUpdateCheck->isChecked();
+    state.remoteLastUpdate = chain->remoteLastUpdate;
+    return state;
+}
+
+RouteItem::TypedField RouteItem::typedField(const EditState& before, const EditState& after) {
+    const auto [was, now] = std::mismatch(before.rules.cbegin(), before.rules.cend(), after.rules.cbegin(), after.rules.cend());
+    if (was == before.rules.cend() || now == after.rules.cend() || was->rule != now->rule) return {};
+    EditState probe = before;
+    probe.rules[was - before.rules.cbegin()] = *now;
+    if (probe != after) return {};
+    using Rule = Configs::RouteRule;
+    for (const auto field : {&Rule::name, &Rule::override_address, &Rule::override_port, &Rule::tls_fragment_fallback_delay, &Rule::tls_spoof}) {
+        Rule rule(*was->contents);
+        rule.*field = (*now->contents).*field;
+        if (rule == *now->contents) return {now->rule.get(), field};
+    }
+    return {};
+}
+
+void RouteItem::recordStep() {
+    if (historyHeld) return;
+    EditState now = captureState();
+    if (now == present) return;
+    const TypedField typed = typedField(present, now);
+    if (typed.rule != nullptr && typed == lastTyped && !undoSteps.isEmpty()) {
+        // Typed back to where the step began, it changes nothing.
+        if (undoSteps.last().state == now) {
+            undoSteps.removeLast();
+            lastTyped = {};
+        }
+    } else {
+        undoSteps.append({present, ui->tabWidget->currentWidget()});
+        if (undoSteps.size() > 100) undoSteps.removeFirst();
+        lastTyped = typed;
+    }
+    redoSteps.clear();
+    present = std::move(now);
+}
+
+void RouteItem::restoreState(const EditState& state) {
+    const QScopedValueRollback held(historyHeld, true);
+    QList<std::shared_ptr<Configs::RouteRule>> rules;
+    QList<std::shared_ptr<Configs::RouteRule>> changed;
+    for (const auto& saved : state.rules) {
+        const bool same = *saved.rule == *saved.contents;
+        if (!same) *saved.rule = *saved.contents;
+        if (!same || !chain->Rules.contains(saved.rule)) changed << saved.rule;
+        rules << saved.rule;
+    }
+    chain->Rules = rules;
+    chain->remoteLastUpdate = state.remoteLastUpdate;
+    if (state.endpoints != endpointState()) {
+        for (const auto& row : std::as_const(endpointRows)) {
+            row.widget->hide();
+            row.widget->deleteLater();
+        }
+        endpointRows.clear();
+        for (const auto& [profileId, innerHops] : state.endpoints) addEndpointRow(profileId, innerHops);
+        refreshEndpointCandidates();
+        chain->endpointProfileIDs = listedEndpointIDs();
+        chain->innerHopEndpointIDs = listedInnerHopEndpointIDs();
+    }
+    setDefaultOutbound(state.defaultOutbound);
+    ui->autoUpdateCheck->setChecked(state.autoUpdate);
+    present = state;
+    rulesPage->restore(changed);
+    quickListsPage->scheduleRefresh();
+    refreshEndpointSubtitles();
+}
+
+void RouteItem::stepHistory(QList<Step>& from, QList<Step>& to) {
+    // DNS edits are not steps: from there, this would undo something else on another tab.
+    if (dnsEditor->isAncestorOf(focusWidget())) return;
+    quickListsPage->flush();
+    recordStep();
+    if (from.isEmpty()) return;
+    const Step step = from.takeLast();
+    to.append({present, step.tab});
+    lastTyped = {};
+    // Made with the DNS tab open, it changed the header, which every tab shows.
+    if (step.tab != dnsEditor) ui->tabWidget->setCurrentWidget(step.tab);
+    restoreState(step.state);
 }
 
 QString RouteItem::fingerprint() const {
@@ -646,6 +769,20 @@ void RouteItem::closeEvent(QCloseEvent *event) {
     // QDialog::closeEvent calls reject(), which must not ask again.
     discardConfirmed = true;
     QDialog::closeEvent(event);
+}
+
+// A line edit keeps Ctrl+Z for itself even with no typing left to undo; the dialog's shortcut gets it then.
+bool RouteItem::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::ShortcutOverride) {
+        const auto *edit = qobject_cast<QLineEdit *>(watched);
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (edit != nullptr && edit->window() == this &&
+            ((key->matches(QKeySequence::Undo) && !edit->isUndoAvailable()) || (key->matches(QKeySequence::Redo) && !edit->isRedoAvailable()))) {
+            event->ignore();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void RouteItem::keyPressEvent(QKeyEvent *event) {

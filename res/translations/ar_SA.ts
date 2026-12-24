@@ -18257,25 +18257,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>نسخة من %1</translation>
     </message>
     <message>
-        <source>Delete rule</source>
-        <translation>حذف القاعدة</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>هل تريد حذف القاعدة &quot;%1&quot;؟</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>هل تريد إزالة كل %n مدخل من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة المدخل الوحيد من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة المدخلين من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخلات من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخلًا من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخل من قائمة %1؟</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Move to top</source>
         <translation>نقل إلى الأعلى</translation>
     </message>

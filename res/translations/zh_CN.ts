@@ -18902,20 +18902,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>%1 副本</translation>
     </message>
     <message>
-        <source>Delete rule</source>
-        <translation>删除规则</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>删除规则&quot;%1&quot; 吗?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>移除所有 %n 条自 %1 列表吗?</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Move to top</source>
         <translation>移到顶部</translation>
     </message>

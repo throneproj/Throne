@@ -501,7 +501,8 @@ void RouteRuleList::keyPressEvent(QKeyEvent* event) {
     const int row = selectedRow();
     const int key = event->key();
     if (key == Qt::Key_Delete && event->modifiers() == Qt::NoModifier) {
-        if (row >= 0) QMetaObject::invokeMethod(this, [this] { emit deleteRequested(); }, Qt::QueuedConnection);
+        // One rule per press: holding the key must not empty the list.
+        if (row >= 0 && !event->isAutoRepeat()) QMetaObject::invokeMethod(this, [this] { emit deleteRequested(); }, Qt::QueuedConnection);
         event->accept();
         return;
     }

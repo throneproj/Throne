@@ -24,6 +24,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -47,15 +48,12 @@ namespace {
         return button;
     }
 
-    // Plain text, as names come from profiles. An empty accept asks Yes or No.
-    bool rulesPageConfirm(QWidget* parent, const QString& title, const QString& text, const QString& accept) {
-        QMessageBox box(QMessageBox::Question, title, text, QMessageBox::NoButton, parent);
+    // Plain text, as names come from profiles.
+    bool rulesPageConfirm(QWidget* parent, const QString& title, const QString& text) {
+        QMessageBox box(QMessageBox::Question, title, text, QMessageBox::Yes | QMessageBox::No, parent);
         box.setTextFormat(Qt::PlainText);
-        QPushButton* yes = accept.isEmpty() ? box.addButton(QMessageBox::Yes) : box.addButton(accept, QMessageBox::DestructiveRole);
-        box.addButton(accept.isEmpty() ? QMessageBox::No : QMessageBox::Cancel);
-        box.setDefaultButton(yes);
-        box.exec();
-        return box.clickedButton() == yes;
+        box.setDefaultButton(QMessageBox::Yes);
+        return box.exec() == QMessageBox::Yes;
     }
 
     bool rulesPageRowEmpty(const Configs::RouteProfile& profile, const RouteEditor::Row& row) {
@@ -202,6 +200,18 @@ RouteRulesPage::~RouteRulesPage() = default;
 
 void RouteRulesPage::reload() {
     rebuild(selected, true);
+}
+
+void RouteRulesPage::restore(const QList<std::shared_ptr<Configs::RouteRule>>& changed) {
+    const int before = list->selectedRow();
+    ruleEditor->restore(changed);
+    rebuild(selected, true);
+    if (!isVisible()) return;
+    const auto shown = std::find_if(changed.cbegin(), changed.cend(), [this](const auto& rule) { return rowOf(rule) >= 0; });
+    if (shown != changed.cend()) selectRule(*shown);
+    else if (const int row = qMin(before, static_cast<int>(list->rows().size()) - 1); list->selectedRow() < 0 && list->isRowShown(row)) list->setSelectedRow(row);
+    // Out of a field that may be gone, and where the shortcut keeps working.
+    list->setFocus(Qt::OtherFocusReason);
 }
 
 void RouteRulesPage::setDefaultOutbound(int outboundID) {
@@ -444,11 +454,7 @@ void RouteRulesPage::deleteRow(int row) {
 void RouteRulesPage::deleteRule(int row) {
     const auto rule = firstRuleOf(row);
     if (rule == nullptr) return;
-    if (!rulesPageConfirm(this, tr("Delete rule"), tr("Delete the rule \"%1\"?").arg(rule->name), tr("Delete"))) return;
-    // The question ran its own event loop: look the rule up again.
-    const int at = rowOf(rule);
-    if (at < 0) return;
-    const auto next = neighbourOf(at);
+    const auto next = neighbourOf(row);
     profile->Rules.removeAll(rule);
     rebuild(next, false);
     emit changed();
@@ -459,21 +465,13 @@ void RouteRulesPage::clearQuickList(int row) {
     if (row < 0 || row >= rows.size()) return;
     const RouteEditor::Row current = rows.at(row);
     const auto first = firstRuleOf(row);
-    const int count = static_cast<int>(QuickLists::Entries(*profile, current.first, current.count).size());
-    if (first == nullptr || count == 0) return;
-    if (!rulesPageConfirm(this, tr("Remove all entries"), tr("Remove all %n entries from the %1 list?", nullptr, count).arg(RouteEditor::ListName(current.list)),
-                          tr("Remove all entries"))) {
-        return;
-    }
-    const int at = rowOf(first);
-    if (at < 0) return;
-    const RouteEditor::Row now = list->rows().at(at);
+    if (first == nullptr || QuickLists::Entries(*profile, current.first, current.count).isEmpty()) return;
     // The rules stay, empty: saving drops them.
-    for (int i = qMax(0, now.first); i < now.first + now.count && i < profile->Rules.size(); ++i) {
+    for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
         const auto& rule = profile->Rules.at(i);
         for (const QString& attr : RouteEditor::SetConditions(*rule)) rule->set_field_value(attr, {});
     }
-    rebuild(selected == first ? neighbourOf(at) : selected, false);
+    rebuild(selected == first ? neighbourOf(row) : selected, false);
     emit changed();
 }
 
@@ -488,14 +486,14 @@ void RouteRulesPage::removeEndpoint(int row) {
                                                          "This rule belongs to \"%1\", an inner hop of the endpoint \"%2\".\n\n"
                                                          "Stop routing to that endpoint's inner hops?")
                                  .arg(RouteEditor::ProfileName(endpointId), RouteEditor::ProfileName(owner));
-        if (rulesPageConfirm(this, title, text, {})) emit innerHopsOffRequested(owner);
+        if (rulesPageConfirm(this, title, text)) emit innerHopsOffRequested(owner);
         return;
     }
     const QString text = QCoreApplication::translate("RouteItem",
                                                      "This rule belongs to the endpoint \"%1\" and cannot be deleted on its own.\n\n"
                                                      "Remove that endpoint from this routing profile as well?")
                              .arg(RouteEditor::ProfileName(endpointId));
-    if (rulesPageConfirm(this, title, text, {})) emit endpointRemovalRequested(endpointId);
+    if (rulesPageConfirm(this, title, text)) emit endpointRemovalRequested(endpointId);
 }
 
 void RouteRulesPage::moveRow(int from, int to) {

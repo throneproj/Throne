@@ -19170,22 +19170,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>%1 (копия)</translation>
     </message>
     <message>
-        <source>Delete rule</source>
-        <translation>Удаление правила</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>Удалить правило «%1»?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>Удалить %n запись из списка «%1»?</numerusform>
-            <numerusform>Удалить все %n записи из списка «%1»?</numerusform>
-            <numerusform>Удалить все %n записей из списка «%1»?</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Move to top</source>
         <translation>Переместить в начало</translation>
     </message>
