@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QStringList>
 
+#include <functional>
 #include <utility>
 
 #include "include/database/ProfilesRepo.h"
@@ -56,6 +57,40 @@ namespace RemoteApi {
             respond(noProfiles());
             return;
         }
+
+        const auto launchJob = [this, respond, jobKind = *kind, options](const QList<int> &jobIds, qint64 elapsedMs,
+                                                                         const std::function<bool(const std::function<void()> &)> &launcher) {
+            const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
+            if (engine_->testsRunning()) {
+                respond(busy);
+                return;
+            }
+            auto job = std::make_shared<Job>();
+            job->id = ++lastJobId_;
+            job->kind = jobKind;
+            job->state = QStringLiteral("running");
+            job->profileIds = jobIds;
+            job->startedAt = QDateTime::currentSecsSinceEpoch();
+            // Runs on the runner's worker thread, or right away when the runner refuses.
+            const QPointer<Router> self(this);
+            const auto onFinished = [self, engine = engine_, jobId = job->id] {
+                const bool stopped = engine->testsStopRequested();
+                runOnUiThread([self, jobId, stopped] { if (self != nullptr) self->finishJob(jobId, stopped); });
+            };
+            if (!launcher(onFinished)) {
+                respond(busy);
+                return;
+            }
+
+            jobs_.prepend(job);
+            while (jobs_.size() > RouterJobs::kKeptJobs) jobs_.removeLast();
+            noteChanged(Engine::ChangeTopic::Tests);
+            if (!options.wait || elapsedMs >= options.timeoutMs) {
+                respond(Response::Ok(jobJson(*job, false), 202));
+                return;
+            }
+            job->waiters.append(makeWaiter(respond, static_cast<int>(options.timeoutMs - elapsedMs), [this, job] { return jobResponse(*job); }));
+        };
 
         if (compound) {
             std::optional<bool> urlStep;
@@ -134,49 +169,17 @@ namespace RemoteApi {
                 return;
             }
 
-            const QString jobKind = *kind;
-            // Creates the job and answers it; runs on the UI thread, now or after the service check below.
+            // Creates the job via launchJob; runs on the UI thread, now or after the service check below.
             // The plan is shared so the service check below can drop stale saved ids from what the job runs with.
             const auto sharedPlan = std::make_shared<Engine::CompoundPlan>(plan);
-            const auto start = [this, respond, jobKind, ids, options, plan = sharedPlan](qint64 elapsedMs = 0) {
-                const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
-                if (engine_->testsRunning()) {
-                    respond(busy);
-                    return;
-                }
-                auto job = std::make_shared<Job>();
-                job->id = ++lastJobId_;
-                job->kind = jobKind;
-                job->state = QStringLiteral("running");
-                job->profileIds = ids;
-                job->startedAt = QDateTime::currentSecsSinceEpoch();
-                // Runs on the runner's worker thread, or right away when the runner refuses.
-                const auto onFinished = [this, engine = engine_, jobId = job->id] {
-                    const bool stopped = engine->testsStopRequested();
-                    QMetaObject::invokeMethod(this, [this, jobId, stopped] { finishJob(jobId, stopped); }, Qt::QueuedConnection);
-                };
-                if (!engine_->runCompoundTests(ids, *plan, onFinished)) {
-                    respond(busy);
-                    return;
-                }
-
-                jobs_.prepend(job);
-                while (jobs_.size() > RouterJobs::kKeptJobs) jobs_.removeLast();
-                noteChanged(Engine::ChangeTopic::Tests);
-                if (!options.wait) {
-                    respond(Response::Ok(jobJson(*job, false), 202));
-                    return;
-                }
-                // The service check may have used up the whole timeout; the job still runs, it just does not wait.
-                if (elapsedMs >= options.timeoutMs) {
-                    respond(Response::Ok(jobJson(*job, false), 202));
-                    return;
-                }
-                job->waiters.append(makeWaiter(respond, static_cast<int>(options.timeoutMs - elapsedMs), [this, job] { return jobResponse(*job); }));
+            const auto start = [this, plan = sharedPlan, launchJob](qint64 elapsedMs, const QList<int> &jobIds) {
+                launchJob(jobIds, elapsedMs, [this, plan, jobIds](const std::function<void()> &onFinished) {
+                    return engine_->runCompoundTests(jobIds, *plan, onFinished);
+                });
             };
 
             if (!plan.services) {
-                start();
+                start(0, ids);
                 return;
             }
 
@@ -191,9 +194,9 @@ namespace RemoteApi {
 
             // Current() blocks, so it runs off the UI thread and its answer comes back queued.
             const QPointer<Router> self(this);
-            runOnNewThread([self, start, respond, plan = sharedPlan, serviceIdsFromRequest, elapsed] {
+            runOnNewThread([self, start, respond, plan = sharedPlan, serviceIdsFromRequest, elapsed, ids] {
                 const auto definitions = Engine::ServiceChecks::Current();
-                runOnUiThread([self, start, respond, plan, definitions, serviceIdsFromRequest, elapsed] {
+                runOnUiThread([self, start, respond, plan, definitions, serviceIdsFromRequest, elapsed, ids] {
                     if (self == nullptr) {
                         respond(Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down")));
                         return;
@@ -229,45 +232,33 @@ namespace RemoteApi {
                             return;
                         }
                     }
-                    start(elapsed.elapsed());
+                    // Profiles may be deleted while the definitions load; re-check and keep the caller order.
+                    QSet<int> existing;
+                    for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(ids)) {
+                        if (profile != nullptr && profile->type != QStringLiteral("autoselector")) existing.insert(profile->id);
+                    }
+                    QList<int> liveIds;
+                    liveIds.reserve(ids.size());
+                    for (const int id : ids) {
+                        if (existing.contains(id)) liveIds.append(id);
+                    }
+                    if (liveIds.isEmpty()) {
+                        respond(noProfiles());
+                        return;
+                    }
+                    start(elapsed.elapsed(), liveIds);
                 });
             });
             return;
         }
 
-        const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
-        if (engine_->testsRunning()) {
-            respond(busy);
-            return;
-        }
-        auto job = std::make_shared<Job>();
-        job->id = ++lastJobId_;
-        job->kind = *kind;
-        job->state = QStringLiteral("running");
-        job->profileIds = ids;
-        job->startedAt = QDateTime::currentSecsSinceEpoch();
-        // Runs on the runner's worker thread, or right away when the runner refuses.
-        const auto onFinished = [this, engine = engine_, jobId = job->id] {
-            const bool stopped = engine->testsStopRequested();
-            QMetaObject::invokeMethod(this, [this, jobId, stopped] { finishJob(jobId, stopped); }, Qt::QueuedConnection);
-        };
         Engine::TestKind testKind = Engine::TestKind::Speed;
         if (kind == QStringLiteral("latency")) testKind = Engine::TestKind::Latency;
         else if (kind == QStringLiteral("ip")) testKind = Engine::TestKind::Ip;
         else if (kind == QStringLiteral("services")) testKind = Engine::TestKind::Service;
-        if (!engine_->runTests(testKind, ids, onFinished)) {
-            respond(busy);
-            return;
-        }
-
-        jobs_.prepend(job);
-        while (jobs_.size() > RouterJobs::kKeptJobs) jobs_.removeLast();
-        noteChanged(Engine::ChangeTopic::Tests);
-        if (!options.wait) {
-            respond(Response::Ok(jobJson(*job, false), 202));
-            return;
-        }
-        job->waiters.append(makeWaiter(respond, options.timeoutMs, [this, job] { return jobResponse(*job); }));
+        launchJob(ids, 0, [this, testKind, ids](const std::function<void()> &onFinished) {
+            return engine_->runTests(testKind, ids, onFinished);
+        });
     }
 
     void Router::getTests(const Request &, const Responder &respond, int) {
