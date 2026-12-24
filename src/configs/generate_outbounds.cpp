@@ -294,6 +294,7 @@ namespace Configs {
             const auto connectivityURL = selector->connectivityURL.isEmpty() ? settings.direct_test_url
                                                                              : selector->connectivityURL;
             if (!connectivityURL.isEmpty()) groupObject["connectivity_url"] = connectivityURL;
+            if (settings.url_test_check_stall) groupObject["stall_check"] = true;
             if (viaUpstream) groupObject["upstream"] = req.upstreamTag;
             if (selector->balance)
             {

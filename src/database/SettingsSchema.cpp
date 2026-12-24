@@ -58,7 +58,7 @@ namespace Configs::SettingsSchema {
                 {"exit_lookup_provider", &SettingsValues::exit_lookup_provider},
                 {"service_check_disabled", &SettingsValues::service_check_disabled, Portable, UiProfileList},
                 {"url_test_timeout_ms", &SettingsValues::url_test_timeout_ms, Portable, NoEffect, IntRange{0, 60000}},
-                {"url_test_check_stall", &SettingsValues::url_test_check_stall},
+                {"url_test_check_stall", &SettingsValues::url_test_check_stall, Portable, RestartProfile},
                 {"disable_tray", &SettingsValues::disable_tray, Host, UiTray},
                 // 0 runs the core's own maximum.
                 {"test_concurrent", &SettingsValues::test_concurrent, Portable, NoEffect, IntRange{0, 499}},
