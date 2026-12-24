@@ -5490,6 +5490,14 @@ Close without saving?</source>
         <translation>الدول فقط</translation>
     </message>
     <message>
+        <source>Only reaching</source>
+        <translation>فقط ما يصل إلى</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>حسب آخر فحص للخدمات؛ تُتخطى ملفات التعريف غير المفحوصة.</translation>
+    </message>
+    <message>
         <source>Profiles from every checked group are pooled.</source>
         <translation>تُجمع ملفات التعريف من كل مجموعة محددة.</translation>
     </message>
@@ -10544,6 +10552,18 @@ Error: %2</source>
     <message>
         <source>filtered out by country</source>
         <translation>مستبعد حسب الدولة</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>مستبعد حسب الخدمة</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>لم تُفحص للخدمات المختارة</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>لا يحتوي المحدِّد التلقائي على ملفات تعريف صالحة للاستخدام</translation>
     </message>
     <message>
         <source>Xray full config cannot be combined with the group&apos;s proxies</source>

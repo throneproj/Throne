@@ -42,6 +42,7 @@ namespace Configs
         QList<int> gids; // tracked groups, in the user's order
         QString nameFilter;             // regex over the profile name, empty = all
         QString countryFilter;          // comma-separated ISO codes, "!XX" excludes one, empty = all
+        QStringList serviceFilter;      // service check ids a profile has to reach, empty = all
 
         int buildLimit = kDefaultBuildLimit; // how many of the ranked pool enter the config
 
@@ -119,6 +120,7 @@ namespace Configs
             }
             if (object.contains("name_filter")) nameFilter = object["name_filter"].toString();
             if (object.contains("country_filter")) countryFilter = object["country_filter"].toString();
+            if (object.contains("service_filter")) serviceFilter = QJsonArray2QListString(object["service_filter"].toArray());
             if (object.contains("build_limit")) buildLimit = object["build_limit"].toInt(kDefaultBuildLimit);
             if (object.contains("test_url")) testURL = object["test_url"].toString();
             if (object.contains("connectivity_url")) connectivityURL = object["connectivity_url"].toString();
@@ -158,6 +160,7 @@ namespace Configs
             object["gid"] = gids.value(0, -1);
             object["name_filter"] = nameFilter;
             object["country_filter"] = countryFilter;
+            object["service_filter"] = QListStr2QJsonArray(serviceFilter);
             object["build_limit"] = buildLimit;
             object["test_url"] = testURL;
             object["connectivity_url"] = connectivityURL;
@@ -196,6 +199,9 @@ namespace Configs
                 if (gid >= 0 && !tracked.contains(gid)) tracked << gid;
             }
             gids = tracked;
+            for (auto &id : serviceFilter) id = id.trimmed();
+            serviceFilter.removeAll(QString());
+            serviceFilter.removeDuplicates();
             if (buildLimit < 1) buildLimit = 1;
             if (buildLimit > kMaxBuildLimit) buildLimit = kMaxBuildLimit;
             if (intervalSec < 10) intervalSec = 10;

@@ -7,6 +7,7 @@
 #include "include/database/entities/Group.h"
 #include "include/database/entities/Profile.h"
 #include "include/stats/autoselector/AutoSelectorMonitor.hpp"
+#include "include/ui/setting/ServiceCheckSelector.h"
 #include "include/ui/utils/NoWheelComboBox.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -192,6 +193,17 @@ void EditAutoSelector::fillGroups(const QList<int> &tracked) {
     ui->groups->setFixedHeight(rows * rowHeight + 2 * ui->groups->frameWidth());
 }
 
+void EditAutoSelector::addServiceFilter(const QStringList &chosenIds) {
+    m_servicePicker = new ServiceCheckPicker(chosenIds, this);
+    auto *label = new QLabel(tr("Only reaching"), this);
+    label->setToolTip(tr("Judged by the last service check; unchecked profiles are skipped."));
+    label->setBuddy(m_servicePicker);
+    ui->membership_layout->insertRow(1, label, m_servicePicker);
+    setTabOrder(ui->country_filter, m_servicePicker);
+    setTabOrder(m_servicePicker, ui->build_limit);
+    connect(m_servicePicker, &ServiceCheckPicker::selectionChanged, this, [this] { refreshPlanSummary(); });
+}
+
 QList<int> EditAutoSelector::checkedGroupIDs() const {
     QList<int> ids;
     for (int i = 0; i < ui->groups->count(); i++) {
@@ -213,6 +225,7 @@ void EditAutoSelector::onStart(std::shared_ptr<Configs::Profile> _ent) {
 
     ui->name_filter->setText(outbound->nameFilter);
     ui->country_filter->setText(outbound->countryFilter);
+    addServiceFilter(outbound->serviceFilter);
     ui->build_limit->setMaximum(Configs::autoSelector::kMaxBuildLimit);
     ui->build_limit->setValue(outbound->buildLimit);
     ui->expected->setMaximum(ui->build_limit->value());
@@ -264,6 +277,7 @@ bool EditAutoSelector::onEnd() {
     outbound->gids = gids;
     outbound->nameFilter = ui->name_filter->text().trimmed();
     outbound->countryFilter = ui->country_filter->text().trimmed();
+    outbound->serviceFilter = m_servicePicker->chosenIds();
     outbound->buildLimit = ui->build_limit->value();
 
     outbound->testURL = ui->test_url->text().trimmed();
@@ -494,6 +508,7 @@ void EditAutoSelector::planNow() {
     preview->gids = checked.isEmpty() ? checked : checked + m_missingGids;
     preview->nameFilter = ui->name_filter->text().trimmed();
     preview->countryFilter = ui->country_filter->text().trimmed();
+    preview->serviceFilter = m_servicePicker->chosenIds();
     preview->buildLimit = ui->build_limit->value();
     preview->strategy = ui->strategy->currentData().toString();
     preview->tiers = tierRows();

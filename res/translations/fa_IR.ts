@@ -1160,6 +1160,18 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
         <translation>دانلود ناموفق بود (%1). تا به‌روزرسانی بعدی از نسخهٔ همراه Throne استفاده می‌شود.</translation>
     </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>کنار گذاشته‌شده بر اساس سرویس</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>بررسی‌نشده برای سرویس‌های انتخاب‌شده</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>انتخابگر خودکار هیچ عضو قابل استفاده‌ای ندارد</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -8280,6 +8292,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Advanced ▴</source>
         <translation>پیشرفته ▴</translation>
+    </message>
+    <message>
+        <source>Only reaching</source>
+        <translation>فقط با دسترسی به</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>بر اساس آخرین بررسی سرویس‌ها؛ نمایه‌های بررسی‌نشده کنار گذاشته می‌شوند.</translation>
     </message>
 </context>
 <context>

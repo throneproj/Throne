@@ -1119,7 +1119,7 @@ namespace Engine {
                     testRunnerAwaitResults();
                     for (const int id : passed) {
                         const auto ent = repo->GetProfile(id);
-                        if (ent != nullptr && ServiceChecks::Reaches(ent->service_checks, only, since)) reached << id;
+                        if (ent != nullptr && ent->ServiceCheckedAt() >= since && ent->ReachOf(only) == Configs::ServiceReach::Reached) reached << id;
                     }
                     MW_show_log(MainWindowTr::tr("Compound test: %1 of %2 profiles reach the chosen services.").arg(reached.size()).arg(passed.size()));
                 }

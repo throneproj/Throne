@@ -5479,6 +5479,14 @@ Close without saving?</source>
         <translation>Только страны</translation>
     </message>
     <message>
+        <source>Only reaching</source>
+        <translation>Только с доступом к</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>По последней проверке сервисов; непроверенные профили пропускаются.</translation>
+    </message>
+    <message>
         <source>Run the best</source>
         <translation>Запускать лучших</translation>
     </message>
@@ -11628,6 +11636,18 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>filtered out by country</source>
         <translation>отфильтрованы по стране</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>отфильтрованы по сервису</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>не проверены на выбранные сервисы</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>В автовыборе нет подходящих участников</translation>
     </message>
     <message>
         <source>Xray full config cannot be combined with the group&apos;s proxies</source>

@@ -23,6 +23,8 @@ namespace Configs
         ManagementEndpoint,
         NameFilter,
         CountryFilter,
+        ServiceFilter,
+        ServiceUnchecked,
         XrayFullChained,
     };
 

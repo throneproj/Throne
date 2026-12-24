@@ -1,5 +1,6 @@
 #include <include/database/entities/Profile.h>
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
@@ -76,6 +77,24 @@ namespace Configs
     qint64 Profile::ServiceCheckedAt() const {
         if (service_checks.isEmpty()) return 0;
         return QJsonDocument::fromJson(service_checks.toUtf8()).object()["at"].toInteger();
+    }
+
+    ServiceReach Profile::ReachOf(const QStringList &serviceIds) const {
+        const auto result = QJsonDocument::fromJson(service_checks.toUtf8()).object();
+        if (!result["error"].toString().isEmpty()) return ServiceReach::Unchecked;
+        QHash<QString, bool> reached;
+        for (const auto &value : result["checks"].toArray()) {
+            const auto check = value.toObject();
+            const auto status = check["status"].toString();
+            reached.insert(check["id"].toString(), status == QLatin1String("available") || status == QLatin1String("partial"));
+        }
+        auto reach = ServiceReach::Reached;
+        for (const auto &id : serviceIds) {
+            const auto it = reached.constFind(id);
+            if (it == reached.cend()) reach = ServiceReach::Unchecked;
+            else if (!*it) return ServiceReach::Missed;
+        }
+        return reach;
     }
 
     QString Profile::DisplayTraffic() const {

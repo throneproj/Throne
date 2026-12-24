@@ -43,6 +43,9 @@ namespace Configs {
     // `latency` sentinel: the test failed while the local network was down, so it says nothing about the profile.
     constexpr int kLatencyInconclusive = -3;
 
+    // What a stored service check says about a set of services; Unchecked when it is silent on one and none is known to fail.
+    enum class ServiceReach { Reached, Missed, Unchecked };
+
     class Profile {
     public:
         QString type;
@@ -100,6 +103,9 @@ namespace Configs {
 
         // Epoch seconds of the stored service check; 0 without one.
         [[nodiscard]] qint64 ServiceCheckedAt() const;
+
+        // Available and partly available both count as reached.
+        [[nodiscard]] ServiceReach ReachOf(const QStringList &serviceIds) const;
 
         [[nodiscard]] QString DisplayTraffic() const;
         void ResetTraffic();

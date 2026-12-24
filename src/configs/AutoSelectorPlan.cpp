@@ -35,6 +35,7 @@ namespace Configs
             QSet<QString> countries;
             // "!RU": removed whether or not includes are given.
             QSet<QString> excludedCountries;
+            QStringList services;
             // Priority strategy only, in tier order.
             QList<MemberTierFilter> tiers;
         };
@@ -54,6 +55,7 @@ namespace Configs
                 if (code.isEmpty()) continue;
                 (exclude ? filters.excludedCountries : filters.countries).insert(code.toUpper());
             }
+            filters.services = selector->serviceFilter;
             if (selector->Prioritized()) {
                 for (const auto &tier : selector->tiers) {
                     MemberTierFilter tierFilter;
@@ -117,6 +119,11 @@ namespace Configs
                     || (!filters.countries.isEmpty() && !filters.countries.contains(country))) {
                     return AutoSelectorSkip::CountryFilter;
                 }
+            }
+            if (!filters.services.isEmpty()) {
+                const auto reach = member->ReachOf(filters.services);
+                if (reach == ServiceReach::Missed) return AutoSelectorSkip::ServiceFilter;
+                if (reach == ServiceReach::Unchecked) return AutoSelectorSkip::ServiceUnchecked;
             }
             return AutoSelectorSkip::None;
         }
@@ -355,7 +362,12 @@ namespace Configs
         {
             plan.eligible = static_cast<int>(members.ids.size());
             if (members.ids.isEmpty()) {
-                plan.error = "Auto selector has no usable members";
+                plan.error = QObject::tr("Auto selector has no usable members");
+                QStringList reasons;
+                for (const auto &[skip, count] : std::as_const(plan.skipped)) {
+                    reasons << QStringLiteral("%1 %2").arg(count).arg(AutoSelectorSkipReason(skip));
+                }
+                if (!reasons.isEmpty()) plan.error += QStringLiteral(" (%1)").arg(reasons.join(QStringLiteral(", ")));
                 return;
             }
 
@@ -435,6 +447,8 @@ namespace Configs
             case AutoSelectorSkip::ManagementEndpoint: return QObject::tr("OpenVPN, OpenConnect, IKEv2 or SSTP profile");
             case AutoSelectorSkip::NameFilter: return QObject::tr("filtered out by name");
             case AutoSelectorSkip::CountryFilter: return QObject::tr("filtered out by country");
+            case AutoSelectorSkip::ServiceFilter: return QObject::tr("filtered out by service");
+            case AutoSelectorSkip::ServiceUnchecked: return QObject::tr("not checked for the chosen services");
             case AutoSelectorSkip::XrayFullChained:
                 return QObject::tr("Xray full config cannot be combined with the group's proxies");
             default: return {};
