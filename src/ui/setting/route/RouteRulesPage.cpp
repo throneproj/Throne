@@ -56,11 +56,13 @@ namespace {
         return box.exec() == QMessageBox::Yes;
     }
 
-    bool rulesPageRowEmpty(const Configs::RouteProfile& profile, const RouteEditor::Row& row) {
+    // An endpoint's rule only goes with its endpoint, which takes a question.
+    bool rulesPageDeletable(const Configs::RouteProfile& profile, const RouteEditor::Row& row) {
+        if (row.kind != RouteEditor::RowKind::QuickList) return row.kind == RouteEditor::RowKind::Rule;
         for (int i = qMax(0, row.first); i < row.first + row.count && i < profile.Rules.size(); ++i) {
-            if (!profile.Rules.at(i)->isEmpty()) return false;
+            if (!profile.Rules.at(i)->isEmpty()) return true;
         }
-        return true;
+        return false;
     }
 
     // QPushButton sizes an icon-only button by its icon alone; this one is square and as tall as a text button.
@@ -157,7 +159,7 @@ RouteRulesPage::RouteRulesPage(std::shared_ptr<Configs::RouteProfile> routeProfi
     detailLayout->addWidget(stack);
     placeholder = new QWidget(stack);
     auto* placeholderLayout = new QVBoxLayout(placeholder);
-    auto* placeholderText = rulesPageLabel(tr("Select a rule to edit it."), placeholder, true, 1.0);
+    placeholderText = rulesPageLabel({}, placeholder, true, 1.0);
     placeholderText->setAlignment(Qt::AlignCenter);
     placeholderLayout->addWidget(placeholderText);
     ruleEditor = new RouteRuleEditor(stack);
@@ -181,18 +183,18 @@ RouteRulesPage::RouteRulesPage(std::shared_ptr<Configs::RouteProfile> routeProfi
 
     connect(newButton, &QPushButton::clicked, this, &RouteRulesPage::addRule);
     connect(duplicateButton, &QPushButton::clicked, this, [this] { duplicateRow(list->selectedRow()); });
-    connect(deleteButton, &QPushButton::clicked, this, [this] { deleteRow(list->selectedRow()); });
+    connect(deleteButton, &QPushButton::clicked, this, &RouteRulesPage::deleteSelected);
     connect(filterEdit, &QLineEdit::textChanged, list, &RouteRuleList::setFilter);
-    connect(list, &RouteRuleList::selectedRowChanged, this, &RouteRulesPage::onRowSelected);
-    connect(list, &RouteRuleList::reorderRequested, this, &RouteRulesPage::moveRow);
-    connect(list, &RouteRuleList::toggleRequested, this, [this](int row) { setRowDisabled(row, !rowDisabled(row)); });
-    connect(list, &RouteRuleList::deleteRequested, this, [this] { deleteRow(list->selectedRow()); });
+    connect(list, &RouteRuleList::selectedRowsChanged, this, &RouteRulesPage::onSelectionChanged);
+    connect(list, &RouteRuleList::moveRequested, this, &RouteRulesPage::moveSelected);
+    connect(list, &RouteRuleList::toggleRequested, this, &RouteRulesPage::toggleRows);
+    connect(list, &RouteRuleList::deleteRequested, this, &RouteRulesPage::deleteSelected);
     connect(list, &RouteRuleList::menuRequested, this, &RouteRulesPage::showRowMenu);
     connect(ruleEditor, &RouteRuleEditor::changed, this, [this] { rowEdited(rowOf(ruleEditor->rule())); });
     connect(quickListEditor, &QuickListEditor::changed, this, &RouteRulesPage::scheduleQuickListRebuild);
     connect(endpointPanel, &EndpointRulePanel::openEndpointsRequested, this, &RouteRulesPage::openEndpointsRequested);
 
-    onRowSelected(-1);
+    onSelectionChanged();
     fitDetailWidth();
 }
 
@@ -203,13 +205,15 @@ void RouteRulesPage::reload() {
 }
 
 void RouteRulesPage::restore(const QList<std::shared_ptr<Configs::RouteRule>>& changed) {
-    const int before = list->selectedRow();
+    const int before = list->selectedRows().value(0, -1);
     ruleEditor->restore(changed);
     rebuild(selected, true);
     if (!isVisible()) return;
-    const auto shown = std::find_if(changed.cbegin(), changed.cend(), [this](const auto& rule) { return rowOf(rule) >= 0; });
-    if (shown != changed.cend()) selectRule(*shown);
-    else if (const int row = qMin(before, static_cast<int>(list->rows().size()) - 1); list->selectedRow() < 0 && list->isRowShown(row)) list->setSelectedRow(row);
+    const QList<int> kept = list->selectedRows();
+    // All of them, so undoing a deletion selects again what it deleted.
+    const QList<int> rows = rowsOf(changed);
+    if (!std::includes(kept.cbegin(), kept.cend(), rows.cbegin(), rows.cend())) selectRows(rows);
+    else if (const int row = qMin(before, static_cast<int>(list->rows().size()) - 1); kept.isEmpty() && list->isRowShown(row)) list->setSelectedRows({row});
     // Out of a field that may be gone, and where the shortcut keeps working.
     list->setFocus(Qt::OtherFocusReason);
 }
@@ -219,10 +223,7 @@ void RouteRulesPage::setDefaultOutbound(int outboundID) {
 }
 
 void RouteRulesPage::selectRule(const std::shared_ptr<Configs::RouteRule>& rule) {
-    const int row = rowOf(rule);
-    if (row < 0) return;
-    if (!list->isRowShown(row)) filterEdit->clear();
-    list->setSelectedRow(row);
+    if (const QList<int> rows = rowsOf({rule}); !rows.isEmpty()) selectRows(rows);
 }
 
 QList<Validation::FormIssue> RouteRulesPage::issues() {
@@ -258,7 +259,7 @@ QList<Validation::FormIssue> RouteRulesPage::issues() {
             }
         } else if (current.kind == RouteEditor::RowKind::QuickList) {
             // Text rejected in the editor's text box is not in the list yet, and saving would drop it.
-            if (const auto first = profile->Rules.at(current.first); first == selected && stack->currentWidget() == quickListEditor) {
+            if (const auto first = profile->Rules.at(current.first); first == selectedRule() && stack->currentWidget() == quickListEditor) {
                 if (const Configs::RuleIssue pending = quickListEditor->pendingIssue(); !pending.message.isEmpty()) {
                     Validation::FormIssue item;
                     item.severity = pending.severity;
@@ -305,25 +306,46 @@ int RouteRulesPage::rowOf(const std::shared_ptr<Configs::RouteRule>& rule) const
     return RouteEditor::RowOfRule(list->rows(), static_cast<int>(profile->Rules.indexOf(rule)));
 }
 
-void RouteRulesPage::rebuild(const std::shared_ptr<Configs::RouteRule>& keep, bool recompute, bool keepDraft) {
-    list->rebuild(recompute);
-    // The rebuilt list selects nothing and says nothing, so the page shows the row itself.
-    const int row = rowOf(keep);
-    if (row >= 0) list->setSelectedRow(row);
-    // Editing moves an entry into the input. Keep the editor open when that was its last entry.
-    else if (!keepDraft) onRowSelected(-1);
+QList<int> RouteRulesPage::rowsOf(const QList<std::shared_ptr<Configs::RouteRule>>& rules) const {
+    QList<int> rows;
+    for (const auto& rule : rules) {
+        if (const int row = rowOf(rule); row >= 0) rows << row;
+    }
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+    return rows;
 }
 
-void RouteRulesPage::onRowSelected(int row) {
+std::shared_ptr<Configs::RouteRule> RouteRulesPage::selectedRule() const {
+    return selected.size() == 1 ? selected.first() : nullptr;
+}
+
+void RouteRulesPage::selectRows(const QList<int>& rows) {
+    if (!std::all_of(rows.cbegin(), rows.cend(), [this](int row) { return list->isRowShown(row); })) filterEdit->clear();
+    list->setSelectedRows(rows);
+}
+
+void RouteRulesPage::rebuild(const QList<std::shared_ptr<Configs::RouteRule>>& keep, bool recompute, bool keepDraft) {
+    list->rebuild(recompute);
+    // The rebuilt list selects nothing and says nothing, so the page shows the rows itself.
+    if (const QList<int> rows = rowsOf(keep); !rows.isEmpty()) list->setSelectedRows(rows);
+    // Editing moves an entry into the input. Keep the editor open when that was its last entry.
+    else if (!keepDraft) onSelectionChanged();
+}
+
+void RouteRulesPage::onSelectionChanged() {
     const auto& rows = list->rows();
-    const auto rule = firstRuleOf(row);
-    const bool moved = rule != selected;
-    selected = rule;
+    const QList<int> picked = list->selectedRows();
+    const auto before = selectedRule();
+    selected.clear();
+    for (const int row : picked) selected << firstRuleOf(row);
+    const auto rule = selectedRule();
     if (rule == nullptr) {
         ruleEditor->setRule(nullptr);
+        placeholderText->setText(picked.isEmpty() ? tr("Select a rule to edit it.") : tr("%n rules selected", nullptr, static_cast<int>(picked.size())));
         showPage(placeholder);
     } else {
-        const RouteEditor::Row current = rows.at(row);
+        const RouteEditor::Row current = rows.at(picked.first());
         switch (current.kind) {
             case RouteEditor::RowKind::Rule:
                 ruleEditor->setRule(rule);
@@ -341,7 +363,7 @@ void RouteRulesPage::onRowSelected(int row) {
                 break;
         }
     }
-    if (moved) detailScroll->verticalScrollBar()->setValue(0);
+    if (rule != before) detailScroll->verticalScrollBar()->setValue(0);
     updateActions();
 }
 
@@ -370,7 +392,9 @@ void RouteRulesPage::updateActions() {
     const bool valid = row >= 0 && row < rows.size();
     const RouteEditor::RowKind kind = valid ? rows.at(row).kind : RouteEditor::RowKind::Rule;
     duplicateButton->setEnabled(valid && kind == RouteEditor::RowKind::Rule);
-    deleteButton->setEnabled(valid && !(kind == RouteEditor::RowKind::QuickList && rulesPageRowEmpty(*profile, rows.at(row))));
+    const QList<int> picked = list->selectedRows();
+    deleteButton->setEnabled((valid && kind == RouteEditor::RowKind::Endpoint) ||
+                             std::any_of(picked.cbegin(), picked.cend(), [&](int at) { return rulesPageDeletable(*profile, rows.at(at)); }));
     QString tip = tr("Delete");
     if (valid && kind == RouteEditor::RowKind::QuickList) tip = tr("Remove all entries");
     else if (valid && kind == RouteEditor::RowKind::Endpoint) tip = tr("Remove endpoint");
@@ -386,7 +410,7 @@ void RouteRulesPage::rowEdited(int row) {
 void RouteRulesPage::scheduleQuickListRebuild() {
     if (quickListRebuildQueued) return;
     quickListRebuildQueued = true;
-    quickListEdited = selected;
+    quickListEdited = selectedRule();
     // Later: the editor emits from its own handlers, and a rule it added after its row reshapes the rows.
     QTimer::singleShot(0, this, [this] { runQuickListRebuild(); });
 }
@@ -395,7 +419,7 @@ void RouteRulesPage::runQuickListRebuild() {
     if (!quickListRebuildQueued) return;
     quickListRebuildQueued = false;
     const auto edited = std::exchange(quickListEdited, nullptr);
-    const bool draft = edited && selected == edited && stack->currentWidget() == quickListEditor && quickListEditor->hasPendingEntry();
+    const bool draft = edited && selectedRule() == edited && stack->currentWidget() == quickListEditor && quickListEditor->hasPendingEntry();
     rebuild(selected, false, draft);
     if (const int row = rowOf(edited); row >= 0) list->refreshRow(row);
     updateActions();
@@ -411,13 +435,13 @@ void RouteRulesPage::addRule() {
     rule->name = tr("Rule %1").arg(number);
 
     const auto& rows = list->rows();
-    const int row = list->selectedRow();
+    const QList<int> picked = list->selectedRows();
     int at = static_cast<int>(profile->Rules.size());
-    if (row >= 0 && row < rows.size()) at = qBound(0, rows.at(row).first + rows.at(row).count, at);
+    if (!picked.isEmpty()) at = qBound(0, rows.at(picked.last()).first + rows.at(picked.last()).count, at);
     profile->Rules.insert(at, rule);
     // The new row must show, and a filter would hide it.
     if (!filterEdit->text().isEmpty()) filterEdit->clear();
-    rebuild(rule, false);
+    rebuild({rule}, false);
     ruleEditor->focusName();
     emit changed();
 }
@@ -437,41 +461,35 @@ void RouteRulesPage::duplicateRow(int row) {
     copy->name = name;
     copy->remote = false;
     profile->Rules.insert(at + 1, copy);
-    rebuild(copy, false);
+    rebuild({copy}, false);
     emit changed();
 }
 
-void RouteRulesPage::deleteRow(int row) {
+void RouteRulesPage::deleteSelected() {
     const auto& rows = list->rows();
-    if (row < 0 || row >= rows.size()) return;
-    switch (rows.at(row).kind) {
-        case RouteEditor::RowKind::Rule: deleteRule(row); break;
-        case RouteEditor::RowKind::QuickList: clearQuickList(row); break;
-        case RouteEditor::RowKind::Endpoint: removeEndpoint(row); break;
+    QList<int> picked = list->selectedRows();
+    if (picked.size() == 1 && rows.at(picked.first()).kind == RouteEditor::RowKind::Endpoint) {
+        removeEndpoint(picked.first());
+        return;
     }
-}
-
-void RouteRulesPage::deleteRule(int row) {
-    const auto rule = firstRuleOf(row);
-    if (rule == nullptr) return;
-    const auto next = neighbourOf(row);
-    profile->Rules.removeAll(rule);
-    rebuild(next, false);
-    emit changed();
-}
-
-void RouteRulesPage::clearQuickList(int row) {
-    const auto& rows = list->rows();
-    if (row < 0 || row >= rows.size()) return;
-    const RouteEditor::Row current = rows.at(row);
-    const auto first = firstRuleOf(row);
-    if (first == nullptr || QuickLists::Entries(*profile, current.first, current.count).isEmpty()) return;
-    // The rules stay, empty: saving drops them.
-    for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
-        const auto& rule = profile->Rules.at(i);
-        for (const QString& attr : RouteEditor::SetConditions(*rule)) rule->set_field_value(attr, {});
+    picked.removeIf([&](int row) { return !rulesPageDeletable(*profile, rows.at(row)); });
+    if (picked.isEmpty()) return;
+    const auto next = neighbourOf(picked);
+    QList<std::shared_ptr<Configs::RouteRule>> gone;
+    for (const int row : std::as_const(picked)) {
+        const RouteEditor::Row& current = rows.at(row);
+        if (current.kind == RouteEditor::RowKind::Rule) {
+            gone << firstRuleOf(row);
+            continue;
+        }
+        // A quick list's rules stay, empty: saving drops them.
+        for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
+            const auto& rule = profile->Rules.at(i);
+            for (const QString& attr : RouteEditor::SetConditions(*rule)) rule->set_field_value(attr, {});
+        }
     }
-    rebuild(selected == first ? neighbourOf(row) : selected, false);
+    profile->Rules.removeIf([&gone](const auto& rule) { return gone.contains(rule); });
+    rebuild({next}, false);
     emit changed();
 }
 
@@ -496,90 +514,83 @@ void RouteRulesPage::removeEndpoint(int row) {
     if (rulesPageConfirm(this, title, text)) emit endpointRemovalRequested(endpointId);
 }
 
-void RouteRulesPage::moveRow(int from, int to) {
-    const auto& rows = list->rows();
-    const int count = static_cast<int>(rows.size());
-    if (from < 0 || from >= count || to < 0 || to >= count || from == to) return;
-    RouteEditor::MoveRow(*profile, rows, from, to);
+void RouteRulesPage::moveSelected(int gap) {
+    if (!RouteEditor::MoveRows(*profile, list->rows(), list->selectedRows(), gap)) return;
     rebuild(selected, true);
     emit changed();
 }
 
-bool RouteRulesPage::rowDisabled(int row) const {
+bool RouteRulesPage::rowsDisabled(const QList<int>& picked) const {
     const auto& rows = list->rows();
-    if (row < 0 || row >= rows.size()) return false;
-    const RouteEditor::Row& current = rows.at(row);
-    for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
-        if (!profile->Rules.at(i)->disabled) return false;
+    for (const int row : picked) {
+        const RouteEditor::Row& current = rows.at(row);
+        if (current.kind == RouteEditor::RowKind::Endpoint) continue;
+        for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
+            if (!profile->Rules.at(i)->disabled) return false;
+        }
     }
     return true;
 }
 
-void RouteRulesPage::setRowDisabled(int row, bool disabled) {
+void RouteRulesPage::toggleRows(QList<int> picked) {
     const auto& rows = list->rows();
-    if (row < 0 || row >= rows.size() || rows.at(row).kind == RouteEditor::RowKind::Endpoint) return;
-    const RouteEditor::Row current = rows.at(row);
-    for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) profile->Rules.at(i)->disabled = disabled;
-    list->refreshRow(row);
-    if (firstRuleOf(row) == selected) {
-        if (current.kind == RouteEditor::RowKind::Rule) ruleEditor->refresh();
-        else quickListEditor->setRow(current, rows);
+    picked.removeIf([&rows](int row) { return row < 0 || row >= rows.size() || rows.at(row).kind == RouteEditor::RowKind::Endpoint; });
+    if (picked.isEmpty()) return;
+    const bool disabled = !rowsDisabled(picked);
+    for (const int row : std::as_const(picked)) {
+        const RouteEditor::Row current = rows.at(row);
+        for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) profile->Rules.at(i)->disabled = disabled;
+        list->refreshRow(row);
+        if (firstRuleOf(row) == selectedRule()) {
+            if (current.kind == RouteEditor::RowKind::Rule) ruleEditor->refresh();
+            else quickListEditor->setRow(current, rows);
+        }
     }
     emit changed();
 }
 
-void RouteRulesPage::showRowMenu(int row, const QPoint& globalPos) {
+void RouteRulesPage::showRowMenu(const QPoint& globalPos) {
     const auto& rows = list->rows();
-    if (row < 0 || row >= rows.size()) return;
-    const RouteEditor::Row current = rows.at(row);
-    const auto first = firstRuleOf(row);
-    if (first == nullptr) return;
+    const QList<int> picked = list->selectedRows();
+    if (picked.isEmpty()) return;
 
     QMenu menu(this);
     QAction* duplicate = nullptr;
-    if (current.kind == RouteEditor::RowKind::Rule) {
+    if (picked.size() == 1 && rows.at(picked.first()).kind == RouteEditor::RowKind::Rule) {
         duplicate = menu.addAction(tr("Duplicate"));
         menu.addSeparator();
     }
     QAction* top = menu.addAction(tr("Move to top"));
-    top->setEnabled(row > 0);
+    top->setEnabled(picked.last() >= picked.size());
     QAction* bottom = menu.addAction(tr("Move to bottom"));
-    bottom->setEnabled(row < rows.size() - 1);
+    bottom->setEnabled(picked.first() < rows.size() - picked.size());
     QAction* toggle = nullptr;
-    if (current.kind != RouteEditor::RowKind::Endpoint) {
+    if (std::any_of(picked.cbegin(), picked.cend(), [&rows](int row) { return rows.at(row).kind != RouteEditor::RowKind::Endpoint; })) {
         menu.addSeparator();
-        toggle = menu.addAction(rowDisabled(row) ? tr("Enable") : tr("Disable"));
+        toggle = menu.addAction(rowsDisabled(picked) ? tr("Enable") : tr("Disable"));
     }
     menu.addSeparator();
-    QAction* remove = nullptr;
-    switch (current.kind) {
-        case RouteEditor::RowKind::Rule: remove = menu.addAction(tr("Delete")); break;
-        case RouteEditor::RowKind::QuickList:
-            remove = menu.addAction(tr("Remove all entries"));
-            remove->setEnabled(!rulesPageRowEmpty(*profile, current));
-            break;
-        case RouteEditor::RowKind::Endpoint: remove = menu.addAction(tr("Remove endpoint")); break;
-    }
+    // Named and enabled like the toolbar's button, which stands for the same rows.
+    QAction* remove = menu.addAction(deleteButton->toolTip());
+    remove->setEnabled(deleteButton->isEnabled());
 
-    const QAction* picked = menu.exec(globalPos);
-    if (picked == nullptr) return;
-    // The menu ran its own event loop: look the row up again.
-    const int at = rowOf(first);
-    if (at < 0) return;
-    if (picked == duplicate) duplicateRow(at);
-    else if (picked == top) moveRow(at, 0);
-    else if (picked == bottom) moveRow(at, static_cast<int>(list->rows().size()) - 1);
-    else if (picked == toggle) setRowDisabled(at, !rowDisabled(at));
-    else if (picked == remove) deleteRow(at);
+    const QAction* action = menu.exec(globalPos);
+    if (action == nullptr) return;
+    // The menu ran its own event loop: read the selection again.
+    if (action == duplicate) duplicateRow(list->selectedRow());
+    else if (action == top) moveSelected(0);
+    else if (action == bottom) moveSelected(static_cast<int>(list->rows().size()));
+    else if (action == toggle) toggleRows(list->selectedRows());
+    else if (action == remove) deleteSelected();
 }
 
-std::shared_ptr<Configs::RouteRule> RouteRulesPage::neighbourOf(int row) const {
+std::shared_ptr<Configs::RouteRule> RouteRulesPage::neighbourOf(const QList<int>& picked) const {
     const int count = static_cast<int>(list->rows().size());
-    for (int i = row + 1; i < count; ++i) {
+    for (int i = picked.last() + 1; i < count; ++i) {
         if (list->isRowShown(i)) return firstRuleOf(i);
     }
-    for (int i = row - 1; i >= 0; --i) {
-        if (list->isRowShown(i)) return firstRuleOf(i);
+    for (int i = picked.last() - 1; i >= 0; --i) {
+        if (list->isRowShown(i) && !picked.contains(i)) return firstRuleOf(i);
     }
     return nullptr;
 }

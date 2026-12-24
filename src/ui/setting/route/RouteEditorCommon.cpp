@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
 #include <tuple>
 
@@ -187,18 +188,24 @@ namespace RouteEditor {
         return row < 0 ? 0 : row + 1;
     }
 
-    void MoveRow(Configs::RouteProfile& profile, const QList<Row>& rows, int from, int to) {
-        if (from < 0 || from >= rows.size()) return;
-        to = std::clamp(to, 0, static_cast<int>(rows.size()) - 1);
-        if (from == to) return;
-        const Row& source = rows.at(from);
-        const Row& target = rows.at(to);
-        if (source.first + source.count > profile.Rules.size() || target.first + target.count > profile.Rules.size()) return;
-        auto begin = profile.Rules.begin();
-        if (from < to)
-            std::rotate(begin + source.first, begin + source.first + source.count, begin + target.first + target.count);
-        else
-            std::rotate(begin + target.first, begin + source.first, begin + source.first + source.count);
+    bool MoveRows(Configs::RouteProfile& profile, const QList<Row>& rows, const QList<int>& moved, int gap) {
+        if (moved.isEmpty() || moved.first() < 0 || moved.last() >= rows.size()) return false;
+        if (rows.last().first + rows.last().count > profile.Rules.size()) return false;
+        gap = std::clamp(gap, 0, static_cast<int>(rows.size()));
+        const bool adjacent = moved.last() - moved.first() == moved.size() - 1;
+        if (adjacent && gap >= moved.first() && gap <= moved.last() + 1) return false;
+
+        // Empty quick lists sit between rows without being one: the block goes next to the row it passed.
+        const int at = moved.first() < gap ? rows.at(gap - 1).first + rows.at(gap - 1).count : rows.at(gap).first;
+        QSet<const Configs::RouteRule*> block;
+        for (const int row : moved) {
+            for (int i = 0; i < rows.at(row).count; ++i) block.insert(profile.Rules.at(rows.at(row).first + i).get());
+        }
+        const auto inBlock = [&block](const auto& rule) { return block.contains(rule.get()); };
+        const auto begin = profile.Rules.begin();
+        std::stable_partition(begin, begin + at, std::not_fn(inBlock));
+        std::stable_partition(begin + at, profile.Rules.end(), inBlock);
+        return true;
     }
 
     const QList<Configs::simpleAction>& QuickListOrder() {

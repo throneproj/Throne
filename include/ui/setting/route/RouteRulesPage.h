@@ -8,6 +8,7 @@
 #include "include/ui/utils/ValidationForm.h"
 
 class EndpointRulePanel;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
@@ -55,9 +56,15 @@ private:
     [[nodiscard]] std::shared_ptr<Configs::RouteRule> firstRuleOf(int row) const;
     // The row holding rule, which need not be its first one.
     [[nodiscard]] int rowOf(const std::shared_ptr<Configs::RouteRule>& rule) const;
-    // Rows from profile->Rules again, then the row holding keep is selected.
-    void rebuild(const std::shared_ptr<Configs::RouteRule>& keep, bool recompute, bool keepDraft = false);
-    void onRowSelected(int row);
+    // The rows holding rules, each once, in ascending order.
+    [[nodiscard]] QList<int> rowsOf(const QList<std::shared_ptr<Configs::RouteRule>>& rules) const;
+    // The only selected row's first rule, null for none or several.
+    [[nodiscard]] std::shared_ptr<Configs::RouteRule> selectedRule() const;
+    // Clears the filter when it hides one of them.
+    void selectRows(const QList<int>& rows);
+    // Rows from profile->Rules again, then the rows holding keep are selected.
+    void rebuild(const QList<std::shared_ptr<Configs::RouteRule>>& keep, bool recompute, bool keepDraft = false);
+    void onSelectionChanged();
     void showPage(QWidget* page);
     void fitDetailWidth();
     void updateActions();
@@ -67,20 +74,20 @@ private:
 
     void addRule();
     void duplicateRow(int row);
-    void deleteRow(int row);
-    void deleteRule(int row);
-    void clearQuickList(int row);
+    void deleteSelected();
     void removeEndpoint(int row);
-    void moveRow(int from, int to);
-    [[nodiscard]] bool rowDisabled(int row) const;
-    void setRowDisabled(int row, bool disabled);
-    void showRowMenu(int row, const QPoint& globalPos);
-    // The first rule of the nearest shown row after row, else before it.
-    [[nodiscard]] std::shared_ptr<Configs::RouteRule> neighbourOf(int row) const;
+    void moveSelected(int gap);
+    // Whether all of them that have a check box are off.
+    [[nodiscard]] bool rowsDisabled(const QList<int>& picked) const;
+    // Turns them off when any is on, else on.
+    void toggleRows(QList<int> picked);
+    void showRowMenu(const QPoint& globalPos);
+    // The first rule of the nearest shown row after the last of them, else before it.
+    [[nodiscard]] std::shared_ptr<Configs::RouteRule> neighbourOf(const QList<int>& picked) const;
 
     std::shared_ptr<Configs::RouteProfile> profile;
-    // The selected row's first rule: rows are rebuilt, rules keep their identity.
-    std::shared_ptr<Configs::RouteRule> selected;
+    // The selected rows' first rules: rows are rebuilt, rules keep their identity.
+    QList<std::shared_ptr<Configs::RouteRule>> selected;
 
     QPushButton* newButton = nullptr;
     QPushButton* duplicateButton = nullptr;
@@ -93,6 +100,7 @@ private:
     QuickListEditor* quickListEditor = nullptr;
     EndpointRulePanel* endpointPanel = nullptr;
     QWidget* placeholder = nullptr;
+    QLabel* placeholderText = nullptr;
     bool quickListRebuildQueued = false;
     std::shared_ptr<Configs::RouteRule> quickListEdited;
 };

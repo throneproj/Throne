@@ -19161,6 +19161,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>Выберите правило, чтобы изменить его.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>Выбрано %n правило</numerusform>
+            <numerusform>Выбрано %n правила</numerusform>
+            <numerusform>Выбрано %n правил</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>Правило %1 «%2»</translation>

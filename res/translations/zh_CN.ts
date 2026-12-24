@@ -18893,6 +18893,12 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>选择一条规则进行编辑。</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>已选择 %n 条规则</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>规则 %1 &quot;%2&quot;</translation>

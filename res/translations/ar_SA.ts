@@ -18248,6 +18248,17 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>حدّد قاعدة لتعديلها.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>لا توجد قواعد محددة (%n)</numerusform>
+            <numerusform>قاعدة واحدة محددة</numerusform>
+            <numerusform>قاعدتان محددتان</numerusform>
+            <numerusform>%n قواعد محددة</numerusform>
+            <numerusform>%n قاعدة محددة</numerusform>
+            <numerusform>%n قاعدة محددة</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>القاعدة %1 &quot;%2&quot;</translation>

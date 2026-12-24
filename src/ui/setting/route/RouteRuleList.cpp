@@ -18,6 +18,7 @@
 #include <QStyledItemDelegate>
 #include <QTextDocument>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -340,6 +341,11 @@ namespace {
             if (background.isValid()) painter->fillRect(option.rect, background);
             painter->setPen(QPen(RouteEditor::Mix(tokens.onSurface, tokens.surface, 0.1), 1));
             painter->drawLine(option.rect.bottomLeft(), option.rect.bottomRight());
+            // Ctrl+arrows move the current row without selecting it.
+            if ((option.state & QStyle::State_HasFocus) && !(option.state & QStyle::State_Selected)) {
+                painter->setPen(QPen(tokens.accent, 1));
+                painter->drawRect(QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -1.5));
+            }
 
             const QRect content = option.rect.adjusted(0, 0, 0, -1);
             const QFont smallFont = ruleListSmallFont(option.font);
@@ -412,7 +418,7 @@ RouteRuleList::RouteRuleList(std::shared_ptr<Configs::RouteProfile> profile, QWi
     setModel(rowModel);
     setItemDelegate(new RuleListDelegate(this));
     setUniformItemSizes(true);
-    setSelectionMode(QAbstractItemView::SingleSelection);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);
     setSelectionBehavior(QAbstractItemView::SelectRows);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -441,7 +447,7 @@ const QList<RouteEditor::Row>& RouteRuleList::rows() const {
 
 void RouteRuleList::refreshRow(int row) {
     rowModel->refreshRow(row);
-    applyFilter(row);
+    if (!selectedRows().contains(row)) applyFilter(row);
 }
 
 void RouteRuleList::setDefaultOutbound(int outboundID) {
@@ -451,8 +457,10 @@ void RouteRuleList::setDefaultOutbound(int outboundID) {
 void RouteRuleList::setFilter(const QString& text) {
     const QString trimmed = text.trimmed();
     if (trimmed == filter) return;
+    const auto before = selectedRows().size();
     filter = trimmed;
     for (int row = 0; row < rows().size(); ++row) applyFilter(row);
+    if (const QList<int> shown = selectedRows(); shown.size() != before) setSelectedRows(shown);
 }
 
 bool RouteRuleList::isRowShown(int row) const {
@@ -464,56 +472,86 @@ void RouteRuleList::applyFilter(int row) {
     setRowHidden(row, !filter.isEmpty() && !rowModel->matches(row, filter));
 }
 
-int RouteRuleList::selectedRow() const {
-    const QModelIndex index = currentIndex();
-    return index.isValid() && index.row() < rows().size() ? index.row() : -1;
+QList<int> RouteRuleList::selectedRows() const {
+    QList<int> selected;
+    // Leaves hidden rows out, unlike the selection model's.
+    const QModelIndexList indexes = selectedIndexes();
+    for (const QModelIndex& index : indexes) selected.append(index.row());
+    std::sort(selected.begin(), selected.end());
+    return selected;
 }
 
-void RouteRuleList::setSelectedRow(int row) {
-    if (row < 0 || row >= rows().size()) {
-        if (currentIndex().isValid()) selectionModel()->clear();
+int RouteRuleList::selectedRow() const {
+    const QList<int> selected = selectedRows();
+    return selected.size() == 1 ? selected.first() : -1;
+}
+
+void RouteRuleList::setSelectedRows(const QList<int>& picked) {
+    if (picked.isEmpty()) {
+        selectionModel()->clear();
         return;
     }
-    const QModelIndex index = rowModel->index(row);
-    selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
-    scrollTo(index);
+    QItemSelection selection;
+    for (const int row : picked) {
+        if (isRowHidden(row)) setRowHidden(row, false);
+        selection.select(rowModel->index(row), rowModel->index(row));
+    }
+    selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect);
+    // Select, not NoUpdate: the next Shift+arrow then adds to these rows instead of replacing them.
+    selectionModel()->setCurrentIndex(rowModel->index(picked.last()), QItemSelectionModel::Select);
+    scrollTo(rowModel->index(picked.last()));
+    scrollTo(rowModel->index(picked.first()));
 }
 
-void RouteRuleList::currentChanged(const QModelIndex& current, const QModelIndex& previous) {
-    QListView::currentChanged(current, previous);
-    const int row = current.isValid() && current.row() < rows().size() ? current.row() : -1;
-    // Focus can move the current row without selecting it; the page edits the current row, so show it selected.
-    if (row >= 0 && !selectionModel()->isSelected(current)) selectionModel()->select(current, QItemSelectionModel::ClearAndSelect);
-    emit selectedRowChanged(row);
+void RouteRuleList::selectionChanged(const QItemSelection& selected, const QItemSelection& deselected) {
+    QListView::selectionChanged(selected, deselected);
+    const QList<int> shown = selectedRows();
+    if (shown.size() == selectionModel()->selectedIndexes().size()) {
+        emit selectedRowsChanged();
+        return;
+    }
+    // Ctrl+A and typing a name reach hidden rows too; selecting the shown ones comes back here.
+    QItemSelection selection;
+    for (const int row : shown) selection.select(rowModel->index(row), rowModel->index(row));
+    selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect);
 }
 
 QModelIndex RouteRuleList::moveCursor(CursorAction cursorAction, Qt::KeyboardModifiers modifiers) {
     const QModelIndex next = QListView::moveCursor(cursorAction, modifiers);
+    if (!next.isValid() || isRowShown(next.row())) return next;
+    // Home goes to the first row even when it is hidden, End to "Everything else".
     const int count = static_cast<int>(rows().size());
-    if (!next.isValid() || next.row() < count) return next;
-    for (int row = count - 1; row >= 0; --row) {
-        if (!isRowHidden(row)) return rowModel->index(row);
+    const int step = next.row() < count ? 1 : -1;
+    for (int row = step > 0 ? 0 : count - 1; row >= 0 && row < count; row += step) {
+        if (isRowShown(row)) return rowModel->index(row);
     }
     return currentIndex();
 }
 
+void RouteRuleList::focusInEvent(QFocusEvent* event) {
+    QListView::focusInEvent(event);
+    // The base class makes a row current without selecting it.
+    if (event->reason() == Qt::MouseFocusReason || event->reason() == Qt::ActiveWindowFocusReason) return;
+    if (const int row = currentIndex().row(); selectedRows().isEmpty() && isRowShown(row)) setSelectedRows({row});
+}
+
 void RouteRuleList::keyPressEvent(QKeyEvent* event) {
-    const int row = selectedRow();
+    const QList<int> selected = selectedRows();
     const int key = event->key();
     if (key == Qt::Key_Delete && event->modifiers() == Qt::NoModifier) {
-        // One rule per press: holding the key must not empty the list.
-        if (row >= 0 && !event->isAutoRepeat()) QMetaObject::invokeMethod(this, [this] { emit deleteRequested(); }, Qt::QueuedConnection);
+        // One deletion per press: holding the key must not empty the list.
+        if (!selected.isEmpty() && !event->isAutoRepeat()) QMetaObject::invokeMethod(this, [this] { emit deleteRequested(); }, Qt::QueuedConnection);
         event->accept();
         return;
     }
-    if (key == Qt::Key_Space && event->modifiers() == Qt::NoModifier && row >= 0) {
-        if (rowModel->lookOf(row).checkable) QMetaObject::invokeMethod(this, [this, row] { emit toggleRequested(row); }, Qt::QueuedConnection);
+    if (key == Qt::Key_Space && event->modifiers() == Qt::NoModifier && !selected.isEmpty()) {
+        QMetaObject::invokeMethod(this, [this, selected] { emit toggleRequested(selected); }, Qt::QueuedConnection);
         event->accept();
         return;
     }
-    if ((key == Qt::Key_Up || key == Qt::Key_Down) && event->modifiers() == Qt::AltModifier) {
-        const int to = row + (key == Qt::Key_Up ? -1 : 1);
-        if (row >= 0 && filter.isEmpty() && to >= 0 && to < rows().size()) requestReorder(row, to);
+    // macOS counts the arrows as keypad keys.
+    if ((key == Qt::Key_Up || key == Qt::Key_Down) && (event->modifiers() & ~Qt::KeypadModifier) == Qt::AltModifier) {
+        if (!selected.isEmpty() && filter.isEmpty()) requestMove(key == Qt::Key_Up ? qMax(0, selected.first() - 1) : selected.last() + 2);
         event->accept();
         return;
     }
@@ -530,6 +568,7 @@ bool RouteRuleList::onCheckBox(int row, const QPoint& pos) const {
 
 void RouteRuleList::mousePressEvent(QMouseEvent* event) {
     pressRow = -1;
+    ownPress = true;
     const QPoint pos = event->position().toPoint();
     const QModelIndex index = indexAt(pos);
     // "Everything else" and the empty space below it neither select nor clear the selection.
@@ -541,21 +580,23 @@ void RouteRuleList::mousePressEvent(QMouseEvent* event) {
     const int row = index.row();
     if (event->button() == Qt::LeftButton && onCheckBox(row, pos)) {
         setFocus(Qt::MouseFocusReason);
-        QMetaObject::invokeMethod(this, [this, row] { emit toggleRequested(row); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, row] { emit toggleRequested({row}); }, Qt::QueuedConnection);
         event->accept();
         return;
     }
-    if (event->button() == Qt::LeftButton) {
+    ownPress = false;
+    QListView::mousePressEvent(event);
+    // Ctrl+click can have just deselected the row.
+    if (event->button() == Qt::LeftButton && selectedRows().contains(row)) {
         pressRow = row;
         pressPos = pos;
     }
-    QListView::mousePressEvent(event);
 }
 
 void RouteRuleList::mouseMoveEvent(QMouseEvent* event) {
-    if (pressRow >= 0 && (event->buttons() & Qt::LeftButton)) {
+    if (event->buttons() & Qt::LeftButton) {
         // Below the drag distance the press stays a click, so the selection does not follow the mouse.
-        if (filter.isEmpty() && (event->position().toPoint() - pressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        if (pressRow >= 0 && filter.isEmpty() && (event->position().toPoint() - pressPos).manhattanLength() >= QApplication::startDragDistance()) {
             const int row = pressRow;
             pressRow = -1;
             startRowDrag(row);
@@ -568,14 +609,16 @@ void RouteRuleList::mouseMoveEvent(QMouseEvent* event) {
 
 void RouteRuleList::mouseReleaseEvent(QMouseEvent* event) {
     pressRow = -1;
-    QListView::mouseReleaseEvent(event);
+    if (ownPress) event->accept();
+    else QListView::mouseReleaseEvent(event);
 }
 
 void RouteRuleList::contextMenuEvent(QContextMenuEvent* event) {
+    const QList<int> selected = selectedRows();
     int row = -1;
     QPoint global = event->globalPos();
     if (event->reason() == QContextMenuEvent::Keyboard) {
-        row = selectedRow();
+        row = selected.contains(currentIndex().row()) ? currentIndex().row() : selected.value(0, -1);
         if (row >= 0) global = viewport()->mapToGlobal(visualRect(rowModel->index(row)).center());
     } else {
         const QModelIndex index = indexAt(event->pos());
@@ -585,16 +628,20 @@ void RouteRuleList::contextMenuEvent(QContextMenuEvent* event) {
         event->ignore();
         return;
     }
-    if (row != selectedRow()) setSelectedRow(row);
-    QMetaObject::invokeMethod(this, [this, row, global] { emit menuRequested(row, global); }, Qt::QueuedConnection);
+    if (!selected.contains(row)) setSelectedRows({row});
+    QMetaObject::invokeMethod(this, [this, global] { emit menuRequested(global); }, Qt::QueuedConnection);
     event->accept();
 }
 
 QPixmap RouteRuleList::rowPixmap(int row) const {
     const QModelIndex index = rowModel->index(row);
     const QSize size = visualRect(index).size();
+    const QFont badgeFont = ruleListBoldSmallFont(font());
+    const QString count = QString::number(selectedRows().size());
+    const QRect badge(QPoint(size.width() + ruleListGap, 0), RouteEditor::PillSize(QFontMetrics(badgeFont), count));
+    const bool several = selectedRow() < 0;
     const qreal ratio = devicePixelRatioF();
-    QPixmap pixmap(size * ratio);
+    QPixmap pixmap((several ? size + QSize(ruleListGap + badge.width(), 0) : size) * ratio);
     pixmap.setDevicePixelRatio(ratio);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
@@ -606,6 +653,10 @@ QPixmap RouteRuleList::rowPixmap(int row) const {
     painter.setOpacity(0.9);
     painter.fillRect(option.rect, themeManager()->tokens.surface);
     itemDelegate()->paint(&painter, option, index);
+    if (several) {
+        painter.setFont(badgeFont);
+        RouteEditor::PaintPill(&painter, badge.translated(0, (size.height() - badge.height()) / 2), count, RouteEditor::Tone::Neutral);
+    }
     return pixmap;
 }
 
@@ -617,15 +668,15 @@ void RouteRuleList::startRowDrag(int row) {
     drag->setPixmap(rowPixmap(row));
     drag->setHotSpot(pressPos - visualRect(rowModel->index(row)).topLeft());
     dragRow = row;
-    droppedTo = -1;
+    droppedAt = -1;
     drag->exec(Qt::MoveAction, Qt::MoveAction);
     dragRow = -1;
     dropGap = -1;
     stopAutoScroll();
     setState(NoState);
     viewport()->update();
-    if (droppedTo >= 0) requestReorder(row, droppedTo);
-    droppedTo = -1;
+    if (droppedAt >= 0) requestMove(droppedAt);
+    droppedAt = -1;
 }
 
 // 0..rows: the gap above that row; rows is the gap above "Everything else", the lowest one.
@@ -689,8 +740,7 @@ void RouteRuleList::dropEvent(QDropEvent* event) {
         return;
     }
     // Not the base class: it would hand the drop to the model, and a move there deletes the source row.
-    const int to = gap > dragRow ? gap - 1 : gap;
-    droppedTo = to != dragRow ? to : -1;
+    droppedAt = gap;
     event->setDropAction(Qt::MoveAction);
     event->accept();
 }
@@ -710,6 +760,6 @@ void RouteRuleList::changeEvent(QEvent* event) {
     if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange) scheduleDelayedItemsLayout();
 }
 
-void RouteRuleList::requestReorder(int from, int to) {
-    QMetaObject::invokeMethod(this, [this, from, to] { emit reorderRequested(from, to); }, Qt::QueuedConnection);
+void RouteRuleList::requestMove(int gap) {
+    QMetaObject::invokeMethod(this, [this, gap] { emit moveRequested(gap); }, Qt::QueuedConnection);
 }
