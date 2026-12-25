@@ -154,7 +154,7 @@ func (s *session) roundTrip(ctx context.Context, method string, target *url.URL,
 	}
 	resp, err := s.send(ctx, req)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, contextError(ctx, err)
 	}
 	defer resp.Body.Close()
 	s.jar.SetCookies(target, resp.Cookies())
@@ -163,9 +163,17 @@ func (s *session) roundTrip(ctx context.Context, method string, target *url.URL,
 	}
 	body, err := readBody(resp, maxBody)
 	if err != nil {
-		return resp, body, fmt.Errorf("reading body: %w", err)
+		return resp, body, fmt.Errorf("reading body: %w", contextError(ctx, err))
 	}
 	return resp, body, nil
+}
+
+// A conn closed because ctx ended reports the close, not the reason for it.
+func contextError(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	return err
 }
 
 func (s *session) send(ctx context.Context, req *http.Request) (*http.Response, error) {
@@ -184,6 +192,8 @@ func (s *session) send(ctx context.Context, req *http.Request) (*http.Response, 
 		return nil, err
 	}
 	s.conns = append(s.conns, conn)
+	// WebSocket, gRPC and other transports refuse deadlines, so only a close ends a read nothing answers.
+	release := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	tlsContext := s.client.Context
 	if tlsContext == nil {
 		tlsContext = context.Background()
@@ -210,11 +220,10 @@ func (s *session) send(ctx context.Context, req *http.Request) (*http.Response, 
 		if err != nil {
 			return nil, err
 		}
+		// h2 watches ctx itself, and the conn outlives this request.
+		release()
 		s.h2[host] = cc
 		return cc.RoundTrip(req)
-	}
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = tlsConn.SetDeadline(deadline)
 	}
 	req.Close = true
 	if err := req.Write(tlsConn); err != nil {
