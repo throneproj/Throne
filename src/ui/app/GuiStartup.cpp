@@ -245,6 +245,8 @@ namespace GuiStartup {
                 return "ru_RU";
             case 5:
                 return "ar_SA";
+            case 6:
+                return "pt_BR";
             default:
                 break;
         }
@@ -261,6 +263,8 @@ namespace GuiStartup {
                 return "ru_RU";
             case QLocale::Arabic:
                 return "ar_SA";
+            case QLocale::Portuguese:
+                return "pt_BR";
             default:
                 return {};
         }

@@ -1001,6 +1001,7 @@ set(TS_FILES
         res/translations/fa_IR.ts
         res/translations/ru_RU.ts
         res/translations/ar_SA.ts
+        res/translations/pt_BR.ts
 )
 set(LUPDATE_OPTIONS
         -locations none -no-obsolete
