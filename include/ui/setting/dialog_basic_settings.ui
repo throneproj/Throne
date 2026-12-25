@@ -1520,6 +1520,103 @@
         </widget>
        </item>
        <item>
+        <widget class="QGroupBox" name="log_file_box">
+         <property name="title">
+          <string>Log Files</string>
+         </property>
+         <layout class="QGridLayout" name="gridLayout_log_file" columnstretch="0,1,0,1">
+          <item row="0" column="0">
+           <widget class="QLabel" name="label_log_file_total_mb">
+            <property name="toolTip">
+             <string>The oldest log files are deleted to stay within this size.</string>
+            </property>
+            <property name="text">
+             <string>Max total size</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QSpinBox" name="log_file_total_mb">
+            <property name="suffix">
+             <string notr="true"> MiB</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="2">
+           <widget class="QLabel" name="label_log_file_max_mb">
+            <property name="toolTip">
+             <string>A new log file is started when this size is reached.</string>
+            </property>
+            <property name="text">
+             <string>Max file size</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="3">
+           <widget class="QSpinBox" name="log_file_max_mb">
+            <property name="suffix">
+             <string notr="true"> MiB</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="label_log_file_count">
+            <property name="toolTip">
+             <string>The oldest log files are deleted to stay within this number.</string>
+            </property>
+            <property name="text">
+             <string>Max files</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSpinBox" name="log_file_count">
+           </widget>
+          </item>
+          <item row="1" column="2">
+           <widget class="QLabel" name="label_log_file_hours">
+            <property name="toolTip">
+             <string>A new log file is also started each time Throne starts.</string>
+            </property>
+            <property name="text">
+             <string>New file every</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="3">
+           <widget class="QSpinBox" name="log_file_hours">
+            <property name="specialValueText">
+             <string>Only when full</string>
+            </property>
+            <property name="suffix">
+             <string> h</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="label_log_file_keep_days">
+            <property name="toolTip">
+             <string>Log files, crash logs included, are deleted this long after their last line.</string>
+            </property>
+            <property name="text">
+             <string>Delete after</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QSpinBox" name="log_file_keep_days">
+            <property name="specialValueText">
+             <string>Never</string>
+            </property>
+            <property name="suffix">
+             <string> d</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer_logs">
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>

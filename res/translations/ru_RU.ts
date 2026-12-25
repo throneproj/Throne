@@ -1610,6 +1610,70 @@ Throne will restart to complete the restore.</source>
         <translation>Строки, совпадающие с этим регулярным выражением, отбрасываются до попадания в журнал.</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>Файлы логов</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>Макс. общий размер</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>Самые старые файлы логов удаляются, чтобы не превысить этот размер.</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>Макс. размер файла</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>По достижении этого размера начинается новый файл лога.</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>Макс. кол-во файлов</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>Самые старые файлы логов удаляются, чтобы не превысить это количество.</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>Новый файл каждые</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>Новый файл лога также начинается при каждом запуске Throne.</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>Только при заполнении</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> ч</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>Удалять через</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>Файлы логов, включая логи сбоев, удаляются по прошествии этого времени с последней записи.</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> д</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Никогда</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>Файл лога не может быть больше общего размера.</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Системный</translation>
     </message>

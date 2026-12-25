@@ -18,6 +18,7 @@
 #include "include/engine/EngineTr.h"
 #include "include/engine/Lifecycle.h"
 #include "include/engine/ThreadCheck.h"
+#include "include/engine/app/Bootstrap.h"
 #include "include/engine/app/ExitController.h"
 #include "include/engine/autoselector/AutoSelectorController.h"
 #include "include/engine/connection/ConnectionManager.h"
@@ -382,6 +383,7 @@ namespace Engine {
             m_connection->setSystemProxy(false, change);
             m_connection->setSystemProxy(true, change);
         }
+        if (has(Schema::LogFiles)) Bootstrap::ApplyLogFileLimits();
         if (has(Schema::AutoRun)) AutoRun_FixTaskIfNeeded();
         if (has(Schema::Periodic)) Throne::PeriodicRunner::instance()->CheckNow();
         if (has(Schema::KillSwitch)) Sys::KillSwitch::instance()->apply();

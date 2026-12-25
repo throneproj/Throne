@@ -41,6 +41,22 @@ namespace Logging {
     // Clears the running marker; anything that misses this is reported as a crash next start.
     void Shutdown();
 
+    struct FileLimits {
+        qint64 fileBytes = 4 * 1024 * 1024;
+        // throne.log and the older files together.
+        qint64 totalBytes = 16 * 1024 * 1024;
+        // throne.log included.
+        int files = 100;
+        // 0 starts a new file only when one is full.
+        int fileHours = 0;
+        // 0 keeps files whatever their age.
+        int keepDays = 0;
+    };
+
+    // Any thread; deletes what no longer fits. Until the first call nothing is deleted for its size or age, as headless opens the log
+    // before it can read the settings.
+    void SetFileLimits(const FileLimits &limits);
+
     void SetLevel(Level level);
 
     Level GetLevel();

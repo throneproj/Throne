@@ -1560,6 +1560,70 @@ Included: %2</source>
         <translation>تُستبعد أسطر السجل المطابقة لهذا التعبير النمطي قبل أن تصل إلى السجل.</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>ملفات السجل</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>الحد الأقصى للحجم الإجمالي</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>تُحذف أقدم ملفات السجل للبقاء ضمن هذا الحجم.</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>الحد الأقصى لحجم الملف</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>يبدأ ملف سجل جديد عند بلوغ هذا الحجم.</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>الحد الأقصى لعدد الملفات</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>تُحذف أقدم ملفات السجل للبقاء ضمن هذا العدد.</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>ملف جديد كل</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>يبدأ أيضًا ملف سجل جديد عند كل تشغيل لـ Throne.</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>عند الامتلاء فقط</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> ساعة</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>الحذف بعد</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>تُحذف ملفات السجل، بما فيها سجلات الأعطال، بعد هذه المدة من آخر سطر فيها.</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> يوم</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>لا يمكن أن يكون ملف السجل أكبر من الحجم الإجمالي.</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>النظام</translation>
     </message>

@@ -1702,6 +1702,70 @@ Included: %2</source>
         <translation>خطوطی که با این عبارت باقاعده مطابقت دارند، پیش از رسیدن به لاگ حذف می‌شوند.</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>فایل‌های لاگ</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>حداکثر حجم کل</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>قدیمی‌ترین فایل‌های لاگ حذف می‌شوند تا حجم کل از این مقدار بیشتر نشود.</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>حداکثر حجم هر فایل</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>با رسیدن به این حجم، فایل لاگ جدیدی شروع می‌شود.</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>حداکثر تعداد فایل‌ها</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>قدیمی‌ترین فایل‌های لاگ حذف می‌شوند تا تعداد از این مقدار بیشتر نشود.</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>فایل جدید هر</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>با هر بار اجرای Throne نیز فایل لاگ جدیدی شروع می‌شود.</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>فقط وقتی پر شود</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> ساعت</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>حذف پس از</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>فایل‌های لاگ، از جمله لاگ‌های کرش، این مدت پس از آخرین خط خود حذف می‌شوند.</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> روز</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>هرگز</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>حجم یک فایل لاگ نمی‌تواند از حجم کل بیشتر باشد.</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>سیستم</translation>
     </message>

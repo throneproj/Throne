@@ -1574,6 +1574,70 @@ Included: %2</source>
         <translation>匹配这个正则表达式的日志行将会在到达日志前被丢弃。</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>日志文件</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>总大小上限</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>删除最旧的日志文件，使总大小不超过此值。</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>单个文件上限</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>达到此大小后开始写入新的日志文件。</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>文件数量上限</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>删除最旧的日志文件，使数量不超过此值。</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>新建文件间隔</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>Throne 每次启动时也会新建日志文件。</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>仅在写满时</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> 小时</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>删除早于</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>日志文件（包括崩溃日志）在最后一行写入后经过此时间即被删除。</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> 天</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>从不</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>单个日志文件不能大于总大小。</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>系统</translation>
     </message>

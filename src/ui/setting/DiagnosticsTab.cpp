@@ -148,8 +148,11 @@ void DiagnosticsTab::saveLogs() {
         if (!ok) break;
         QFile in(file);
         if (!in.open(QIODevice::ReadOnly)) continue;
-        const QByteArray data = in.readAll();
-        ok = out.write(data) == data.size();
+        while (ok && !in.atEnd()) {
+            const QByteArray data = in.read(1024 * 1024);
+            if (data.isEmpty()) break;
+            ok = out.write(data) == data.size();
+        }
     }
     logsFailed_ = !(ok && out.commit());
     logsStatus_ = logsFailed_ ? tr("Cannot write to: %1").arg(QDir::toNativeSeparators(path))
