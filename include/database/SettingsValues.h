@@ -190,6 +190,8 @@ namespace Configs {
         // Generated on first use; an empty name means the host name.
         QString device_id = "";
         QString device_name = "";
+        // Folder of the backup file last created or restored; empty means the home folder.
+        QString backup_dir = "";
         // "gid=md5" of each subscription announcement already opened in the details dialog; device-local UI state.
         QStringList sub_announce_seen = {};
 

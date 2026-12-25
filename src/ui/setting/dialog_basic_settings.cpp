@@ -36,6 +36,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QFile>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QLocale>
@@ -152,6 +153,19 @@ namespace {
         const QStringList names = Engine::BackupArchive::PartNames(parts);
         if (settings.backup_parts == names) return;
         settings.backup_parts = names;
+        settings.Save();
+    }
+
+    QString basicSettingsBackupDir() {
+        const QString &saved = Configs::dataManager->settingsRepo->backup_dir;
+        return !saved.isEmpty() && QFileInfo(saved).isDir() ? saved : QDir::homePath();
+    }
+
+    void basicSettingsRememberBackupDir(const QString &filePath) {
+        auto &settings = *Configs::dataManager->settingsRepo;
+        const QString dir = QFileInfo(filePath).absolutePath();
+        if (settings.backup_dir == dir) return;
+        settings.backup_dir = dir;
         settings.Save();
     }
 
@@ -806,11 +820,12 @@ void DialogBasicSettings::on_backup_create_clicked() {
     QString filePath = NativeFileDialog::getSaveFileName(
         this,
         tr("Create backup"),
-        QDir::homePath() + "/Throne-backup.thrbackup",
+        QDir(basicSettingsBackupDir()).filePath("Throne-backup.thrbackup"),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
     basicSettingsRememberCheckedParts(parts);
+    basicSettingsRememberBackupDir(filePath);
 
     if (const auto error = Engine::BackupArchive::Build(parts, filePath); !error.isEmpty()) {
         QMessageBox::critical(this, tr("Backup failed"), basicSettingsBackupError(error));
@@ -835,10 +850,11 @@ void DialogBasicSettings::on_backup_restore_clicked() {
     QString filePath = NativeFileDialog::getOpenFileName(
         this,
         tr("Restore backup"),
-        QDir::homePath(),
+        basicSettingsBackupDir(),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
+    basicSettingsRememberBackupDir(filePath);
     restoreBackupFile(filePath, {});
 }
 
