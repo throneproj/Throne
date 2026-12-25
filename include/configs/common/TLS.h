@@ -218,12 +218,17 @@ namespace Configs
         // Under the System tls_engine setting, puts the OS engine on a built outbound it can serve; anything else stays on Go.
         void ApplyEngine(QJsonObject& outbound);
 
+        // LinkTlsName for these settings; empty unless TLS is on without REALITY and has no name.
+        QString NameFromLinkHost(const QString& server, const QString& host, bool ipServerOnly) const;
+
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
         // tlsOn false skips what mihomo reads only under TLS: the pin, client certificate, ech-opts and name-cert-verify.
         bool ParseFromClash(const clash::Proxies& object, bool tlsOn);
         QString ExportToLink() override;
+        // The keys the stored form and the core's config spell alike.
+        QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
         QJsonObject ExportIdentity() override;
         BuildResult Build() override;

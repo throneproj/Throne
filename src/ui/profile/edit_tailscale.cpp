@@ -39,7 +39,8 @@ bool EditTailScale::onEnd() {
     auto outbound = this->ent->Tailscale();
 
     outbound->auth_key = ui->auth_key->text();
-    outbound->control_url = ui->control_plane->text().trimmed();
+    const auto controlUrl = ui->control_plane->text().trimmed();
+    outbound->control_url = controlUrl.isEmpty() ? Configs::tailscale().control_url : controlUrl;
     outbound->ephemeral = ui->ephemeral->isChecked();
     outbound->hostname = ui->hostname->text().trimmed();
     outbound->accept_routes = ui->accept_route->isChecked();
@@ -63,15 +64,11 @@ void EditTailScale::bindValidation(Validation::Form &form) {
         return Configs::Checks::TailscaleExitNode(ui->exit_node->text(), ui->advertise_exit_node->isChecked());
     }, this);
 
-    const auto servers = Rules::List(Split::Comma, Rules::HostPort(false));
-    const auto regionUse = [this] {
+    form.bind(ui->derp_region, Configs::Checks::TailscaleDerpRegion, this);
+    form.bind(ui->derp_servers, Rules::List(Split::Comma, Rules::HostPort(false)), this);
+    form.addRule({ui->derp_region, ui->derp_servers, ui->disable_control_derp_servers}, [this] {
         return Configs::Checks::TailscaleDerpRegionUse(ui->derp_region->text().trimmed().toInt(), !ui->derp_servers->text().trimmed().isEmpty(),
                                                        ui->disable_control_derp_servers->isChecked());
-    };
-    form.bind(ui->derp_region, Configs::Checks::TailscaleDerpRegion, this);
-    form.bind(ui->derp_servers, servers, this);
-    form.addRule({ui->derp_region, ui->derp_servers, ui->disable_control_derp_servers}, regionUse, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->derp_region, Configs::Checks::TailscaleDerpRegion),
-                                Disclosure::FieldCheck(ui->derp_servers, servers), {ui->derp_region, regionUse}}, this);
+    }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

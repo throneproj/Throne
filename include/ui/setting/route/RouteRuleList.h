@@ -9,7 +9,7 @@
 class RouteRuleListModel;
 
 // The Rules tab's rows, one line each, painted by a delegate, with "Everything else" fixed last.
-// Any row but that one drags to a new place; the list only asks for changes, the page makes them.
+// Any rows but that one can be selected and dragged to a new place; the list only asks for changes, the page makes them.
 class RouteRuleList : public QListView {
     Q_OBJECT
 
@@ -23,34 +23,38 @@ public:
     [[nodiscard]] const QList<RouteEditor::Row>& rows() const;
 
     // Recomputes the row's cached title, summary, pill and issue after its rules changed.
+    // A selected row that stops matching the filter stays shown.
     void refreshRow(int row);
 
     // The route the "Everything else" row shows.
     void setDefaultOutbound(int outboundID);
 
-    // Hides the rows whose title, summary and values all miss text; dragging is off while it is set.
+    // Hides the rows whose title, summary and values all miss text, and deselects them; dragging is off while it is set.
     void setFilter(const QString& text);
     [[nodiscard]] bool isRowShown(int row) const;
 
-    // -1 for none.
+    // In ascending order; never "Everything else" or a hidden row.
+    [[nodiscard]] QList<int> selectedRows() const;
+    // The only selected row, -1 for none or several.
     [[nodiscard]] int selectedRow() const;
-    void setSelectedRow(int row);
+    // In ascending order; a row the filter hides is shown again.
+    void setSelectedRows(const QList<int>& picked);
 
 signals:
-    // -1 when nothing is selected.
-    void selectedRowChanged(int row);
-    // to is the row's index in the new order, never past the last row; sent after the event that caused it.
-    void reorderRequested(int from, int to);
-    // The row's check box, or Space; sent after the event.
-    void toggleRequested(int row);
+    void selectedRowsChanged();
+    // The selected rows go above row gap, or to the end when gap is the row count; sent after the event that caused it.
+    void moveRequested(int gap);
+    // A row's check box, or Space on the selected rows; sent after the event.
+    void toggleRequested(const QList<int>& picked);
     // The Delete key while the list has focus; sent after the event.
     void deleteRequested();
-    // Sent after the event, with the row already selected.
-    void menuRequested(int row, const QPoint& globalPos);
+    // Sent after the event, with the clicked row selected.
+    void menuRequested(const QPoint& globalPos);
 
 protected:
-    void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
+    void selectionChanged(const QItemSelection& selected, const QItemSelection& deselected) override;
     QModelIndex moveCursor(CursorAction cursorAction, Qt::KeyboardModifiers modifiers) override;
+    void focusInEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -70,7 +74,7 @@ private:
     [[nodiscard]] QPixmap rowPixmap(int row) const;
     [[nodiscard]] bool onCheckBox(int row, const QPoint& pos) const;
     void applyFilter(int row);
-    void requestReorder(int from, int to);
+    void requestMove(int gap);
 
     RouteRuleListModel* rowModel;
     QString filter;
@@ -78,5 +82,7 @@ private:
     int pressRow = -1;
     int dragRow = -1;
     int dropGap = -1;
-    int droppedTo = -1;
+    int droppedAt = -1;
+    // The last press did not go to the base class, so its release must not either.
+    bool ownPress = false;
 };

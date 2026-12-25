@@ -47,7 +47,6 @@
 #ifdef Q_OS_UNIX
 #include <cerrno>
 
-#include <grp.h>
 #include <pwd.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -185,39 +184,6 @@ namespace Engine::Preflight {
             return QString::number(uid);
         }
 
-        // HeadlessCli's rule: a user private group, with no one but the owner in it, may write to the data dir.
-        bool preflightPrivateGroup(uid_t uid, gid_t gid) {
-            QByteArray ownerName;
-            if (const passwd *owner = ::getpwuid(uid); owner != nullptr) {
-                if (owner->pw_gid != gid) return false;
-                ownerName = owner->pw_name;
-            } else if (uid != gid || uid == 0) {
-                return false;
-            }
-            if (const group *entry = ::getgrgid(gid); entry != nullptr) {
-                for (char **member = entry->gr_mem; member != nullptr && *member != nullptr; ++member) {
-                    if (ownerName.isEmpty() || ownerName != *member) return false;
-                }
-            }
-            bool shared = false;
-            ::setpwent();
-            while (const passwd *user = ::getpwent()) {
-                if (user->pw_gid == gid && user->pw_uid != uid) {
-                    shared = true;
-                    break;
-                }
-            }
-            ::endpwent();
-            return !shared;
-        }
-
-        QString preflightGroupName(gid_t gid) {
-            if (const group *entry = ::getgrgid(gid); entry != nullptr) {
-                return QStringLiteral("group %1 (gid %2)").arg(QString::fromLocal8Bit(entry->gr_name), QString::number(gid));
-            }
-            return QStringLiteral("group gid %1").arg(gid);
-        }
-
         // Who besides its owner can change the dir, as HeadlessCli judges it before a start; *owner gets the owner uid.
         QStringList preflightOpenToOthers(const QString &path, uid_t *owner) {
             const QByteArray encoded = QFile::encodeName(path);
@@ -225,16 +191,7 @@ namespace Engine::Preflight {
             struct stat st{};
             if (::lstat(encoded.constData(), &entry) != 0 || ::stat(encoded.constData(), &st) != 0) return {};
             *owner = st.st_uid;
-            const uid_t euid = ::geteuid();
-            QStringList reasons;
-            if (S_ISLNK(entry.st_mode) && entry.st_uid != euid && entry.st_uid != 0) {
-                reasons << QStringLiteral("it is a symbolic link owned by uid %1").arg(entry.st_uid);
-            }
-            if ((st.st_mode & S_IWOTH) != 0) reasons << QStringLiteral("every user can write to it");
-            if ((st.st_mode & S_IWGRP) != 0 && !preflightPrivateGroup(st.st_uid, st.st_gid)) {
-                reasons << preflightGroupName(st.st_gid) + QStringLiteral(" can write to it");
-            }
-            return reasons;
+            return HeadlessCli::OpenToOthers(entry, st);
         }
 #endif
 

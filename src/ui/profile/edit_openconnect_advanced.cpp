@@ -11,6 +11,7 @@
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/global/Utils.hpp"
 #include "include/ui/profile/editor_table_utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <climits>
@@ -111,11 +112,11 @@ EditOpenConnectAdvanced::EditOpenConnectAdvanced(QWidget *parent, const std::sha
     ui->tls_mca_key->setText(CACHE.mcaKey.isEmpty() ? tr("Not set") : tr("Already set"));
 
     connect(ui->tls_peer_fingerprint, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->tls_peer_fingerprint, tr("Peer Fingerprint"), CACHE.peerFingerprint); });
+            [=, this] { editPeerFingerprint(); });
     connect(ui->tls_mca_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->tls_mca_certificate, tr("MCA Certificate"), CACHE.mcaCertificate); });
+            [=, this] { editPem(ui->tls_mca_certificate, tr("MCA Certificate"), Configs::Pem::Kind::Certificate, CACHE.mcaCertificate, ui->tls_mca_certificate_path); });
     connect(ui->tls_mca_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->tls_mca_key, tr("MCA Key"), CACHE.mcaKey); });
+            [=, this] { editPem(ui->tls_mca_key, tr("MCA Key"), Configs::Pem::Kind::PrivateKey, CACHE.mcaKey, ui->tls_mca_key_path); });
 
     connect(ui->tncc_certificates_table_add, &QPushButton::clicked, this,
             [=, this] { addTnccCertificateRow({}, ""); });
@@ -159,13 +160,20 @@ EditOpenConnectAdvanced::~EditOpenConnectAdvanced()
     delete ui;
 }
 
-void EditOpenConnectAdvanced::editPem(QPushButton *button, const QString &title, QStringList &target) {
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, title, "", target.join("\n"), &ok);
-    if (!ok) return;
-    target = txt.split("\n", Qt::SkipEmptyParts);
+void EditOpenConnectAdvanced::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target, QLineEdit *path) {
+    if (!EditPemText(this, title, kind, target)) return;
+    if (!target.isEmpty()) path->clear();
     button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
     form->revalidate(button);
+}
+
+void EditOpenConnectAdvanced::editPeerFingerprint() {
+    bool ok;
+    const auto txt = QInputDialog::getMultiLineText(this, tr("Peer Fingerprint"), "", CACHE.peerFingerprint.join("\n"), &ok);
+    if (!ok) return;
+    CACHE.peerFingerprint = txt.split("\n", Qt::SkipEmptyParts);
+    ui->tls_peer_fingerprint->setText(CACHE.peerFingerprint.isEmpty() ? tr("Not set") : tr("Already set"));
+    form->revalidate(ui->tls_peer_fingerprint);
 }
 
 void EditOpenConnectAdvanced::addTnccCertificateRow(const QStringList &certificate, const QString &path) {
@@ -183,13 +191,11 @@ void EditOpenConnectAdvanced::editTnccCertificate() {
     if (row < 0) return;
     auto item = ui->tncc_certificates_table->item(row, 0);
     if (item == nullptr) return;
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, tr("TNCC machine certificate"), "",
-                                              item->data(kPemRole).toString(), &ok);
-    if (!ok) return;
-    auto lines = txt.split("\n", Qt::SkipEmptyParts);
+    auto lines = item->data(kPemRole).toString().split('\n', Qt::SkipEmptyParts);
+    if (!EditPemText(this, tr("TNCC machine certificate"), Configs::Pem::Kind::Certificate, lines)) return;
     item->setData(kPemRole, lines.join("\n"));
     item->setText(lines.isEmpty() ? tr("Not set") : tr("Already set"));
+    if (auto *path = ui->tncc_certificates_table->item(row, 1); path != nullptr && !lines.isEmpty()) path->setText({});
     form->revalidate(ui->tncc_certificates_table);
 }
 
@@ -349,8 +355,10 @@ void EditOpenConnectAdvanced::bindValidation() {
         const auto *table = ui->tncc_certificates_table;
         for (int row = 0; row < table->rowCount(); ++row) {
             const auto *item = table->item(row, 0);
-            const auto pem = item == nullptr ? QString() : item->data(kPemRole).toString();
-            if (auto message = VpnMaterialConflict(pem.split('\n', Qt::SkipEmptyParts), EditorCellText(table, row, 1)); !message.isEmpty()) {
+            const auto pem = (item == nullptr ? QString() : item->data(kPemRole).toString()).split('\n', Qt::SkipEmptyParts);
+            auto message = PemCertificates(pem);
+            if (message.isEmpty()) message = VpnMaterialConflict(pem, EditorCellText(table, row, 1));
+            if (!message.isEmpty()) {
                 return tr("Row %1: %2").arg(QString::number(row + 1), message);
             }
         }
@@ -377,6 +385,8 @@ void EditOpenConnectAdvanced::bindValidation() {
     }
     rule({ui->mobile_platform_version, ui->mobile_device_type, ui->mobile_device_unique_id}, OpenConnectMobile);
     rule({ui->compression_mode, ui->compression_disabled}, OpenConnectCompression);
+    rule({ui->tls_mca_certificate}, [](const Configs::openconnect &o) { return PemCertificates(o.tls->mca_certificate); });
+    rule({ui->tls_mca_key}, [](const Configs::openconnect &o) { return PemPrivateKey(o.tls->mca_key); });
     rule({ui->tls_mca_certificate, ui->tls_mca_certificate_path}, [](const Configs::openconnect &o) {
         return VpnMaterialConflict(o.tls->mca_certificate, o.tls->mca_certificate_path);
     });

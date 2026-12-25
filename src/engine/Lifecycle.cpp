@@ -26,7 +26,7 @@ namespace Engine::Lifecycle {
         lifecycleStopHandler = std::move(handler);
     }
 
-    void StopRunningProfile(bool crash, bool block, bool manual, bool interactive) {
+    void StopRunningProfile(bool crash, bool block, bool manual, bool interactive, const QList<int> &onlyIds) {
         StopHandler handler;
         {
             QMutexLocker locker(&lifecycleStopMutex);
@@ -36,7 +36,7 @@ namespace Engine::Lifecycle {
             LOG_WARN("StopRunningProfile ignored: no lifecycle handler");
             return;
         }
-        handler(crash, block, manual, interactive);
+        handler(crash, block, manual, interactive, onlyIds);
     }
 
     void SetStateHooks(StateHooks hooks) {
@@ -52,6 +52,20 @@ namespace Engine::Lifecycle {
     int RunningProfileId() {
         if (const auto get = lifecycleStateHook(&StateHooks::runningId)) return get();
         return Configs::NoProfileId;
+    }
+
+    int StartingProfileId() {
+        if (const auto get = lifecycleStateHook(&StateHooks::startingId)) return get();
+        return Configs::NoProfileId;
+    }
+
+    QList<int> HeldProfileIds() {
+        QList<int> ids;
+        // In this order: a start sets the resume target before it ends.
+        for (const int id : {StartingProfileId(), ResumeTargetId()}) {
+            if (id >= 0 && !ids.contains(id)) ids << id;
+        }
+        return ids;
     }
 
     void ClearResumeTarget() {

@@ -4,6 +4,9 @@
 
 namespace Configs
 {
+    // Xray outbounds that lead to no server.
+    bool IsXrayInfraProtocol(const QString& protocol);
+
     class Custom : public outbound
     {
     public:
@@ -74,6 +77,8 @@ namespace Configs
             return endpointTypes.contains(QString2QJsonObject(config)["type"].toString());
         }
 
+        bool IsDirect() const { return type == CustomOutbound && QString2QJsonObject(config)["type"].toString() == "direct"; }
+
         bool IsXray() override { return type == CustomXrayOutbound; }
 
         bool IsXrayFullConfig() override { return type == CustomXrayFullConfig; }
@@ -110,7 +115,10 @@ namespace Configs
                             {"server", "127.0.0.1"},
                         }, ""};
             }
-            return {QString2QJsonObject(config), ""};
+            auto object = QString2QJsonObject(config);
+            // As direct::Build() does.
+            if (IsDirect() && !object.contains("udp_fragment")) object["udp_fragment"] = true;
+            return {object, ""};
         }
 
         BuildResult BuildXray() override

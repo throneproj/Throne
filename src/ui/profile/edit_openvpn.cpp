@@ -2,13 +2,13 @@
 
 #include <QCoreApplication>
 #include <QHash>
-#include <QInputDialog>
 #include <QJsonArray>
 
 #include "include/database/DatabaseManager.h"
 #include "include/database/OtpProfilesRepo.h"
 #include "include/global/OtpPlaceholder.hpp"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 #include "include/ui/widget/json/JsonEditorDialog.h"
 
@@ -318,29 +318,28 @@ EditOpenVPN::EditOpenVPN(QWidget *parent) : QWidget(parent), ui(new Ui::EditOpen
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    connect(ui->certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate, tr("CA Certificate"), CACHE.certificate); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), CACHE.clientKey); });
-    connect(ui->control_wrap_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->control_wrap_key, tr("Control Channel Wrap Key"), CACHE.controlWrapKey); });
+    // Pasted text takes the place of the file the profile names.
+    const auto setupPem = [this](QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &lines,
+                                 QString &(*path)(Configs::OpenVPNTLS &)) {
+        SetupPemButton(button, title, kind, lines, [this, &lines, path] {
+            if (ent != nullptr && !lines.isEmpty()) path(*ent->OpenVPN()->tls).clear();
+            if (editor_cache_updated) editor_cache_updated();
+            revalidateInput();
+        });
+    };
+    setupPem(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.certificate_path; });
+    setupPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.client_certificate_path; });
+    setupPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.client_key_path; });
+    setupPem(ui->control_wrap_key, tr("Control Channel Wrap Key"), Configs::Pem::Kind::OpenVPNKey, CACHE.controlWrapKey,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.control_wrap->key_path; });
     connect(ui->advanced_button, &QPushButton::clicked, this, &EditOpenVPN::editAdvanced);
 }
 
 EditOpenVPN::~EditOpenVPN() {
     delete ui;
-}
-
-void EditOpenVPN::editPem(QPushButton *button, const QString &title, QStringList &target) {
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, title, "", target.join("\n"), &ok);
-    if (!ok) return;
-    target = txt.split("\n", Qt::SkipEmptyParts);
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 void EditOpenVPN::editAdvanced() {
@@ -358,7 +357,6 @@ void EditOpenVPN::editAdvanced() {
 
     outbound->ApplyAdvancedJson(advanced);
     if (editor_cache_updated) editor_cache_updated();
-    else ui->advanced_button->setText(outbound->ExportAdvancedJson().isEmpty() ? tr("Not set") : tr("Already set"));
     revalidateInput();
     // The server list decides whether the outer address and port are needed.
     if (editor_state_changed) editor_state_changed();
@@ -459,6 +457,9 @@ void EditOpenVPN::bindValidation(Validation::Form &form) {
     const auto wrapType = tr("Control Channel Wrap Type"), wrapKey = tr("Control Channel Wrap Key");
     rule({ui->certificate}, OpenVPNTlsVerification);
     rule({ui->client_certificate, ui->client_key}, OpenVPNClientPair);
+    rule({ui->certificate}, [](const Configs::openvpn &o) { return PemCertificates(o.tls->certificate); });
+    rule({ui->client_certificate}, [](const Configs::openvpn &o) { return PemCertificates(o.tls->client_certificate); });
+    rule({ui->client_key}, [](const Configs::openvpn &o) { return PemPrivateKey(o.tls->client_key); });
     rule({ui->certificate}, [](const Configs::openvpn &o) { return VpnMaterialConflict(o.tls->certificate, o.tls->certificate_path); });
     rule({ui->client_certificate}, [](const Configs::openvpn &o) {
         return VpnMaterialConflict(o.tls->client_certificate, o.tls->client_certificate_path);

@@ -49,7 +49,6 @@ namespace Configs {
         bool spmode_system_proxy = false;
         QString appdataDir = "";
         QStringList ignoreConnTag = {};
-        int imported_count = 0;
         bool refreshing_group_list = false;
         bool refreshing_group = false;
 

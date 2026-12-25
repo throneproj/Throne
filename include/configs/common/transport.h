@@ -1,4 +1,5 @@
 #pragma once
+#include <QUrlQuery>
 #include "include/configs/baseConfig.h"
 #include "include/global/Validation.hpp"
 
@@ -27,8 +28,8 @@ namespace Configs
     // sing-box's network restriction on VMess, VLESS and Trojan; empty carries both TCP and UDP.
     inline const QStringList outboundNetworks = {"", "tcp", "udp"};
 
-    // A sing-box network (tcp, udp, or a list of them) as an outboundNetworks item; an unknown one is reported.
-    QString ImportOutboundNetwork(const QJsonValue& value);
+    // A link that asks for Xray's raw TCP HTTP header, which sing-box can only imitate in plaintext.
+    bool IsRawHttpLink(const QUrlQuery& query);
 
     namespace Checks {
         QString TransportType(const QString& type);
@@ -65,6 +66,12 @@ namespace Configs
         // sing-box would send the item escaped inside the path, which an Xray server refuses.
         void TakeWsEarlyData();
 
+        // The host that ws, httpupgrade and http send; empty for the other types.
+        QString SentHost() const;
+
+        // The same for the link it was read from; for gRPC the authority, which sing-box cannot send.
+        QString LinkHost(const QUrlQuery& query) const;
+
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
@@ -77,4 +84,7 @@ namespace Configs
         // See Checks::QuicTransport for the flags.
         void Validate(Validation::Issues& issues, bool tls, bool utls, bool reality);
     };
+
+    // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
+    void ReportRawHttpOverTls(bool rawHttp, const Transport& transport, bool tls, const QString& protocol);
 }

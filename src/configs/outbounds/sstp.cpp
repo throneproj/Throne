@@ -9,24 +9,6 @@
 
 namespace Configs {
     namespace {
-        // sing-box listables accept a bare string as well as an array; the editors keep PEM as lines.
-        QStringList sstpPem(const QJsonValue& value, const QString& field)
-        {
-            QStringList lines;
-            for (const auto& item : JsonStringList(value, field)) {
-                for (const auto& line : item.split('\n', Qt::SkipEmptyParts)) {
-                    if (const auto trimmed = line.trimmed(); !trimmed.isEmpty()) lines << trimmed;
-                }
-            }
-            return lines;
-        }
-
-        // Import only: an optional value the core would refuse is dropped with a warning; DB loads and clones keep it.
-        bool sstpKeep(const QString& field, const QString& value, const Validation::Rule& rule)
-        {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
-
         bool sstpEmitsEapTls(const sstp& profile)
         {
             return !profile.client_certificate.isEmpty() || !profile.client_key.isEmpty() || !profile.eap_server_name.isEmpty() ||
@@ -98,36 +80,23 @@ namespace Configs {
         if (type != "sstp" && type != "sstp-client") return false;
         outbound::ParseFromJson(object);
 
-        if (object.contains("host")) {
-            const auto value = object["host"].toString().trimmed();
-            if (sstpKeep("host", value, [](const QString& text) { return Checks::HostHeader(text, false); })) host = value;
-        }
+        ReadChecked(object, "host", host, [](const QString& text) { return Checks::HostHeader(text, false); });
         if (object.contains("username")) username = object["username"].toString();
         if (object.contains("password")) password = object["password"].toString();
         if (object.contains("identity")) identity = object["identity"].toString();
         if (object.contains("auth_methods")) {
-            auth_methods.clear();
-            for (const auto& item : JsonStringList(object["auth_methods"], "auth_methods")) {
-                const auto method = item.trimmed();
-                if (sstpKeep("auth_methods", method, Validation::Rules::OneOf(kSSTPAuthMethods, Validation::Empty::Required))) auth_methods << method;
-            }
+            auth_methods = KeepItemsOnImport("auth_methods", JsonStringList(object["auth_methods"], "auth_methods"), Validation::Rules::OneOf(kSSTPAuthMethods));
         }
         if (object.contains("mppe")) mppe = object["mppe"].toBool();
-        if (object.contains("mtu")) {
-            const auto value = object["mtu"].toInt();
-            if (sstpKeep("mtu", QString::number(value), Checks::SSTPMtu)) mtu = value;
-        }
+        ReadChecked(object, "mtu", mtu, Checks::SSTPMtu);
 
         const auto eap = object["eap_tls"].toObject();
         if (object["eap_tls"].isObject()) {
-            if (eap.contains("server_name")) {
-                const auto value = eap["server_name"].toString().trimmed();
-                if (sstpKeep("eap_tls.server_name", value, Checks::ServerName)) eap_server_name = value;
-            }
+            ReadChecked(eap, "server_name", eap_server_name, Checks::ServerName, "eap_tls.");
             if (eap.contains("insecure")) eap_insecure = eap["insecure"].toBool();
-            if (eap.contains("certificate")) eap_certificate = sstpPem(eap["certificate"], "eap_tls.certificate");
-            if (eap.contains("client_certificate")) client_certificate = sstpPem(eap["client_certificate"], "eap_tls.client_certificate");
-            if (eap.contains("client_key")) client_key = sstpPem(eap["client_key"], "eap_tls.client_key");
+            if (eap.contains("certificate")) eap_certificate = JsonLines(eap["certificate"], "eap_tls.certificate");
+            if (eap.contains("client_certificate")) client_certificate = JsonLines(eap["client_certificate"], "eap_tls.client_certificate");
+            if (eap.contains("client_key")) client_key = JsonLines(eap["client_key"], "eap_tls.client_key");
         }
 
         const auto tlsObject = object["tls"].toObject();

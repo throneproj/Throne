@@ -31,7 +31,8 @@ namespace Configs {
     QString DatabaseManager::statsDbUnusableReason(const std::string& path) {
         try {
             SQLite::Database probe(path, SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
-            probe.exec("PRAGMA schema_version");
+            // Reads the schema too, so damage behind an intact header shows up here.
+            probe.exec("SELECT 1 FROM sqlite_master");
             // SQLite downgrades to read-only without complaint when the file is not writable.
             if (sqlite3_db_readonly(probe.getHandle(), "main") == 1) return "the file is not writable";
         } catch (const std::exception& e) {
@@ -77,48 +78,16 @@ namespace Configs {
         applyMigrations();
     }
 
-    bool DatabaseManager::entityIdsColumnExists(Database& db, const char* columnName) {
-        auto pragma = db.query("PRAGMA table_info(entity_ids)");
-        if (!pragma) return false;
-        while (pragma->executeStep()) {
-            if (pragma->getColumn(1).getText() == std::string(columnName)) return true;
-        }
-        return false;
-    }
-
     void DatabaseManager::createEntityIdsTable(Database& db) {
         // Single row, one column per entity type.
-        db.exec(R"(
-            CREATE TABLE IF NOT EXISTS entity_ids (
-                profile_last_id INTEGER NOT NULL DEFAULT 0,
-                group_last_id INTEGER NOT NULL DEFAULT 0,
-                route_profile_last_id INTEGER NOT NULL DEFAULT 0,
-                otp_profile_last_id INTEGER NOT NULL DEFAULT 0,
-                ip_list_last_id INTEGER NOT NULL DEFAULT 0,
-                ip_scan_last_id INTEGER NOT NULL DEFAULT 0
-            )
-        )");
+        std::vector<std::pair<std::string, std::string>> counters;
+        for (const char* name : {"profile_last_id", "group_last_id", "route_profile_last_id", "otp_profile_last_id", "ip_list_last_id",
+                                 "ip_scan_last_id"}) counters.emplace_back(name, "INTEGER NOT NULL DEFAULT 0");
+        db.createTable("entity_ids", counters);
 
-        // CREATE IF NOT EXISTS skips existing databases, so each added counter needs its own ALTER.
-        if (!entityIdsColumnExists(db, "otp_profile_last_id"))
-            db.exec("ALTER TABLE entity_ids ADD COLUMN otp_profile_last_id INTEGER NOT NULL DEFAULT 0");
-        if (!entityIdsColumnExists(db, "ip_list_last_id"))
-            db.exec("ALTER TABLE entity_ids ADD COLUMN ip_list_last_id INTEGER NOT NULL DEFAULT 0");
-        if (!entityIdsColumnExists(db, "ip_scan_last_id"))
-            db.exec("ALTER TABLE entity_ids ADD COLUMN ip_scan_last_id INTEGER NOT NULL DEFAULT 0");
-
-        auto checkQuery = db.query("SELECT COUNT(*) FROM entity_ids");
         int count = 0;
-        if (checkQuery && checkQuery->executeStep()) {
-            count = checkQuery->getColumn(0).getInt();
-        }
-
-        if (count == 0) {
-            db.exec(R"(
-                INSERT INTO entity_ids (profile_last_id, group_last_id, route_profile_last_id)
-                VALUES (0, 0, 0)
-            )");
-        }
+        db.read("SELECT COUNT(*) FROM entity_ids", [&count](SQLite::Statement& row) { count = row.getColumn(0).getInt(); });
+        if (count == 0) db.execThrow("INSERT INTO entity_ids DEFAULT VALUES");
     }
 
     void DatabaseManager::RunDeferredMaintenance() {
@@ -127,6 +96,20 @@ namespace Configs {
             db.RunMaintenance();
             statsDb.RunMaintenance();
         });
+    }
+
+    RestoreResult DatabaseManager::Restore(const std::string& srcPath, const BackupParts& parts,
+                                           const QStringList& preservedSettingKeys, bool otherDevice) {
+        RestoreResult result;
+        {
+            // Held until both are sealed, so no waiting writer gets in between.
+            std::scoped_lock lock(scanDb.WriteMutex(), db.WriteMutex());
+            result = db.restoreSelective(srcPath, parts, preservedSettingKeys, otherDevice);
+            db.Seal();
+            scanDb.Seal();
+        }
+        groupsRepo->NoteRestored();
+        return result;
     }
 
     void DatabaseManager::initializeRepos() {

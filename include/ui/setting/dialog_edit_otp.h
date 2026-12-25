@@ -41,6 +41,8 @@ private:
 
     Validation::Form *form = nullptr;
 
+    int shownCounter = 0;
+
     // Empty return means the form is usable.
     QString collect(Configs::OtpProfile &out) const;
 

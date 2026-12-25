@@ -2,6 +2,7 @@
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
+#include "include/configs/HopPath.h"
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
@@ -16,6 +17,7 @@
 #include <QThreadPool>
 
 
+#include "include/database/GroupsRepo.h"
 #include "include/database/IpListsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
@@ -111,6 +113,8 @@ namespace Configs {
                 if (const auto it = buildProfileOverrides->constFind(id); it != buildProfileOverrides->constEnd())
                     return it.value();
             }
+            // Ahead of the read, so that a change right after it is noticed.
+            NoteBuildReads(id);
             auto ent = dataManager->profilesRepo->GetProfile(id);
             if (ent == nullptr) return nullptr;
             if (buildProfileSink != nullptr) buildProfileSink->insert(id);
@@ -253,14 +257,10 @@ namespace Configs {
 
         std::shared_ptr<Profile> resolveExtraCoreProfile(const std::shared_ptr<Profile> &ent)
         {
-            if (ent->outbound != nullptr && ent->outbound->IsExtraCore()) return ent;
-            if (ent->type != "chain") return nullptr;
-            auto chain = ent->Chain();
-            if (chain == nullptr || chain->list.isEmpty()) return nullptr;
-            auto firstEnt = getProfile(chain->list[0]);
-            if (firstEnt != nullptr && firstEnt->outbound != nullptr && firstEnt->outbound->IsExtraCore())
-                return firstEnt;
-            return nullptr;
+            // Only the hop dialed directly can be one: the group's front, the top of a chain or the profile itself.
+            const auto path = WithGroupHops(OwnHops(ent), dataManager->groupsRepo->GetGroup(ent->gid));
+            const auto hop = path.isEmpty() ? nullptr : getProfile(path.last());
+            return HopKindOf(hop) == HopKind::ExtraCore ? hop : nullptr;
         }
 
         QString scanCloneBlocker(const std::shared_ptr<Profile> &profile) {
@@ -280,14 +280,10 @@ namespace Configs {
         }
 
         std::shared_ptr<Profile> scanDeepClone(const std::shared_ptr<Profile> &base) {
-            if (base == nullptr || base->outbound == nullptr) return nullptr;
-            auto clone = ProfilesRepo::NewProfile(base->type);
-            if (clone->outbound == nullptr || clone->outbound->invalid) return nullptr;
-            if (!clone->outbound->ParseFromJson(base->outbound->ExportToJson())) return nullptr;
-            clone->name = base->name;
-            clone->gid = base->gid;
-            // ResolveVpnCredentials finds the in-memory credential override by the original profile's id.
-            clone->outbound->profile_id = base->id >= 0 ? base->id : base->outbound->profile_id;
+            auto clone = base == nullptr ? nullptr : ProfilesRepo::CloneProfile(*base);
+            if (clone == nullptr) return nullptr;
+            clone->id = -1;
+            clone->endpoint = {};
             return clone;
         }
 
@@ -298,78 +294,81 @@ namespace Configs {
         if (!scanCloneBlocker(base).isEmpty()) return nullptr;
         auto clone = scanDeepClone(base);
         if (clone == nullptr) return nullptr;
-        auto *out = clone->outbound.get();
-
-        QString original = base->outbound->GetAddress().trimmed();
         if (auto *ovpn = clone->OpenVPN(); ovpn != nullptr) {
             // server/server_port and servers are mutually exclusive; the first remote supplies what the scan keeps.
             if (!ovpn->servers.isEmpty()) {
                 const auto &first = ovpn->servers.first();
-                if (original.isEmpty()) original = first->server.trimmed();
                 if (first->server_port > 0) ovpn->server_port = first->server_port;
                 if (!first->network.isEmpty()) ovpn->network = first->network;
             }
             ovpn->servers.clear();
             ovpn->remote_random = false;
         }
+        ReplaceServer(*clone, address, port);
+        return clone;
+    }
+
+    void ReplaceServer(Profile &profile, const QString &address, int port)
+    {
+        auto *out = profile.outbound.get();
+        const int originalPort = out->server_port;
+        QString original = out->GetAddress().trimmed();
         UnwrapIPV6Host(original);
 
         if (!original.isEmpty() && !IsIpAddress(original)) {
-            if (out->HasTLS()) {
-                if (auto tls = out->GetTLS(); tls != nullptr && tls->server_name.isEmpty()) tls->server_name = original;
-            }
-            if (out->HasTransport()) {
-                auto transport = out->GetTransport();
-                const auto tls = out->HasTLS() ? out->GetTLS() : nullptr;
-                const bool reality = tls != nullptr && (tls->reality->enabled || !tls->reality->public_key.isEmpty());
-                // Xray's host > SNI > address: Build sends a non-REALITY SNI as the ws Host, and the core's httpupgrade falls back to the SNI.
-                const bool sniHost = transport != nullptr && tls != nullptr && tls->enabled && !tls->server_name.isEmpty() &&
-                                     (transport->type == "httpupgrade" || (transport->type == "ws" && !reality));
-                if (transport != nullptr && transport->host.isEmpty() && !sniHost &&
-                    (transport->type == "ws" || transport->type == "httpupgrade" || transport->type == "http"))
-                    transport->host = original;
-            }
-            if (out->HasXrayStream()) {
-                if (auto stream = out->GetXrayStream(); stream != nullptr) {
-                    if (stream->security == "tls" && stream->TLS->serverName.isEmpty()) stream->TLS->serverName = original;
-                    if (stream->security == "reality" && stream->reality->serverName.isEmpty())
-                        stream->reality->serverName = original;
-                    // Xray's Host falls back to the SNI (for XHTTP the REALITY one too), set by now, before the address.
-                    const bool xrayTls = stream->security == "tls";
-                    if (!xrayTls && stream->network == "ws" && stream->ws->host.isEmpty()) stream->ws->host = original;
-                    if (!xrayTls && stream->network == "httpupgrade" && stream->httpupgrade->host.isEmpty())
-                        stream->httpupgrade->host = original;
-                    if (!xrayTls && stream->security != "reality" && stream->network == "xhttp" && stream->xhttp->host.isEmpty())
-                        stream->xhttp->host = original;
+            const auto tls = out->HasTLS() ? out->GetTLS() : nullptr;
+            if (tls != nullptr && tls->server_name.isEmpty()) tls->server_name = original;
+            // Over TLS the Host defaults to the TLS name, and for http to a fixed one.
+            if (out->HasTransport() && (tls == nullptr || !tls->enabled)) {
+                if (auto transport = out->GetTransport(); transport != nullptr) {
+                    if (transport->type == "ws") MoveHostHeader(transport->headers, transport->host);
+                    if (transport->host.isEmpty() && (transport->type == "ws" || transport->type == "httpupgrade" || transport->type == "http"))
+                        transport->host = original;
                 }
             }
-            if (auto *ocon = clone->OpenConnect(); ocon != nullptr && ocon->tls->server_name.isEmpty())
+            if (out->HasXrayStream()) {
+                // XDRIVE dials its storage, which its TLS name defaults to.
+                if (auto stream = out->GetXrayStream(); stream != nullptr && stream->network != "xdrive") {
+                    if (stream->network == "ws") MoveHostHeader(stream->ws->headers, stream->ws->host);
+                    // With TLS or REALITY the Host defaults to their server name.
+                    QString *name = nullptr;
+                    if (stream->security == "tls") name = &stream->TLS->serverName;
+                    else if (stream->security == "reality") name = &stream->reality->serverName;
+                    else if (stream->network == "ws") name = &stream->ws->host;
+                    else if (stream->network == "httpupgrade") name = &stream->httpupgrade->host;
+                    else if (stream->network == "xhttp") name = &stream->xhttp->host;
+                    else if (stream->network == "grpc") name = &stream->grpc->authority;
+                    if (name != nullptr && name->isEmpty()) *name = original;
+                }
+            }
+            if (auto *ocon = profile.OpenConnect(); ocon != nullptr && ocon->tls->server_name.isEmpty())
                 ocon->tls->server_name = original;
             // Without a remote ID the core checks the server certificate against the address it dials; a PSK has no certificate.
-            if (auto *ike = clone->IKEv2(); ike != nullptr && ike->remote_id.isEmpty() && ike->auth != kIKEv2AuthPsk)
+            if (auto *ike = profile.IKEv2(); ike != nullptr && ike->remote_id.isEmpty() && ike->auth != kIKEv2AuthPsk)
                 ike->remote_id = original;
-            // sing-sstp's default Host header is the dialed address, with the port unless it is 443.
-            if (auto *sst = clone->SSTP(); sst != nullptr && sst->host.isEmpty()) {
-                const int originalPort = base->outbound->server_port;
-                sst->host = originalPort > 0 && originalPort != 443 ? QStringLiteral("%1:%2").arg(original).arg(originalPort) : original;
-            }
-            // The core sends the dialed address as :authority unless a Host header names another.
-            if (auto *mc = clone->MasqueClient(); mc != nullptr) {
-                bool host = false;
-                for (qsizetype i = 0; i + 1 < mc->headers.size(); i += 2)
-                    host = host || mc->headers[i].compare(QLatin1String("host"), Qt::CaseInsensitive) == 0;
-                const int originalPort = base->outbound->server_port;
-                if (!host) mc->headers << QStringLiteral("Host") << (originalPort > 0 && originalPort != 443 ? QStringLiteral("%1:%2").arg(original).arg(originalPort) : original);
+            if (auto *ss = profile.ShadowSocks(); ss != nullptr) ss->NamePluginHost(original);
+            // sing-sstp and the MASQUE client default the Host to the TLS name, with the dialed port unless that is 443.
+            if (port > 0 && port != originalPort) {
+                const auto defaultHost = [originalPort](QString name) {
+                    return originalPort > 0 && originalPort != 443 ? DisplayAddress(name, originalPort) : WrapIPV6Host(name);
+                };
+                if (auto *sst = profile.SSTP(); sst != nullptr && sst->host.isEmpty()) sst->host = defaultHost(sst->tls->server_name);
+                if (auto *mc = profile.MasqueClient(); mc != nullptr) {
+                    bool host = false;
+                    for (qsizetype i = 0; i + 1 < mc->headers.size(); i += 2)
+                        host = host || mc->headers[i].compare(QLatin1String("host"), Qt::CaseInsensitive) == 0;
+                    if (!host) mc->headers << QStringLiteral("Host") << defaultHost(mc->tls->server_name);
+                }
             }
         }
 
         if (port > 0) {
-            if (auto *hy = clone->Hysteria(); hy != nullptr) {
+            if (auto *hy = profile.Hysteria(); hy != nullptr) {
                 hy->server_ports.clear();
                 hy->hop_interval.clear();
                 hy->hop_interval_max.clear();
             }
-            if (auto *mi = clone->Mieru(); mi != nullptr) {
+            if (auto *mi = profile.Mieru(); mi != nullptr) {
                 mi->server_ports.clear();
                 mi->port_bindings.clear();
             }
@@ -379,8 +378,6 @@ namespace Configs {
         UnwrapIPV6Host(host);
         out->SetAddress(host);
         if (port > 0) out->SetPort(port);
-        clone->id = -1;
-        return clone;
     }
 
     QString EndpointResolution::DisplayTarget() const

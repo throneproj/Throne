@@ -5,7 +5,6 @@
 
 #include "include/configs/common/utils.h"
 #include "include/configs/outbounds/http.h"
-#include "include/configs/outbounds/masque.h"
 #include "include/configs/outbounds/naive.h"
 #include "include/ui/utils/Disclosure.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
@@ -74,7 +73,7 @@ bool EditMasqueClient::onEnd() {
     outbound->http2_connect_mode = ui->http2_connect_mode->currentIndex() == kEditMasqueClientPlain ? QStringLiteral("plain") : QString();
     outbound->capsule_include_context_id = ui->capsule_include_context_id->isChecked();
     outbound->protocol = ui->protocol->text().trimmed();
-    outbound->address = Configs::masque::HostPrefixed(ui->address->text().remove(' ').split(",", Qt::SkipEmptyParts));
+    outbound->address = Configs::HostPrefixed(ui->address->text().remove(' ').split(",", Qt::SkipEmptyParts));
     outbound->mtu = ui->mtu->text().trimmed().toInt();
     outbound->headers = Configs::parseHeaderPairs(ui->headers->text().trimmed());
     return true;
@@ -87,32 +86,25 @@ bool EditMasqueClient::usesQuic() {
 
 void EditMasqueClient::bindValidation(Validation::Form &form) {
     using namespace Validation;
-    const Rule protocol = Rules::HttpToken();
     // Same normalisation as the save path; bare addresses are saved with /32 or /128.
     const Rule address = [](const QString &text) {
         return EachItem(QString(text).remove(' '), Split::Comma, Rules::Cidr(Family::Any, true));
     };
-    const Rule mtu = Configs::Checks::MasqueClientMtu;
     const Rule headers = [](const QString &text) {
         if (auto message = Configs::Checks::NaiveExtraHeaders(text); !message.isEmpty()) return message;
         return Configs::Checks::NaiveExtraHeaderNames(Configs::parseHeaderPairs(text));
     };
     form.bind(ui->path, Configs::Checks::MasqueClientPath, this);
-    form.bind(ui->protocol, protocol, this);
+    form.bind(ui->protocol, Rules::HttpToken(), this);
     form.bind(ui->address, address, this);
-    form.bind(ui->mtu, mtu, this);
+    form.bind(ui->mtu, Configs::Checks::MasqueClientMtu, this);
     form.bind(ui->headers, headers, this);
     form.bind(ui->connection_rotation_interval, Rules::Duration(), this);
-    const auto rotationIssue = [this] {
+    form.addRule({ui->connection_rotation_interval, ui->http_version}, [this] {
         return Configs::Checks::HttpRotationVersion(version(), ui->connection_rotation_interval->text().trimmed());
-    };
-    form.addRule({ui->connection_rotation_interval, ui->http_version}, rotationIssue, this);
+    }, this);
     form.addRule({ui->password, ui->username}, [this] {
         return Configs::Checks::HttpAuth(ui->username->text().trimmed(), ui->password->text());
     }, this, Severity::Warning);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->protocol, protocol), Disclosure::FieldCheck(ui->address, address),
-                                Disclosure::FieldCheck(ui->mtu, mtu), Disclosure::FieldCheck(ui->headers, headers),
-                                Disclosure::FieldCheck(ui->connection_rotation_interval, Rules::Duration()),
-                                {ui->connection_rotation_interval, rotationIssue}}, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

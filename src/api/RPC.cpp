@@ -20,6 +20,23 @@
 
 namespace API {
 
+    namespace {
+        // spb throws on malformed input; uncaught on a worker QThread that would terminate the process.
+        template <typename T>
+        bool tryDeserialize(const std::vector<uint8_t> &resp, T &out) {
+            try {
+                out = spb::pb::deserialize<T>(resp);
+                return true;
+            } catch (const std::exception &e) {
+                MW_show_log(QString("[RPC] dropped malformed response: ") + e.what());
+                return false;
+            } catch (...) {
+                MW_show_log("[RPC] dropped malformed response");
+                return false;
+            }
+        }
+    }
+
     // Wire format (LE): req = [u32 id][u16 nameLen][name][u32 dataLen][data]; rsp = [u32 id][u8 status 0=OK][u32 dataLen][data]
     // `sock`/`read_buf` are io_thread-only: every socket access is queued to `io_anchor`, so Reconnect's swap cannot race a write.
     // PendingCall is shared_ptr-owned by both Call() and `pending`, so a timed-out Call() cannot destroy it while io_thread notifies.
@@ -59,8 +76,8 @@ namespace API {
         }
 
         void wakeAllWithError() {
-            connected_.store(false, std::memory_order_release);
             std::lock_guard<std::mutex> lock(pending_mu);
+            connected_.store(false, std::memory_order_release);
             for (auto &call : pending) {
                 std::lock_guard<std::mutex> cg(call->mu);
                 call->done = true;
@@ -160,8 +177,6 @@ namespace API {
 
         int Call(const QString &methodName, const std::string &req,
                  std::vector<uint8_t> &rsp, int timeout_ms = 0) {
-            if (!connected_.load(std::memory_order_acquire)) return CallNotConnected;
-
             const int ms = (timeout_ms > 0) ? timeout_ms : kIOTimeoutMs;
 
             quint32 reqId = static_cast<quint32>(next_id.fetchAndAddOrdered(1));
@@ -184,6 +199,8 @@ namespace API {
             auto call = std::make_shared<PendingCall>();
             {
                 std::lock_guard<std::mutex> lock(pending_mu);
+                // Under the lock: nothing wakes a call that registers after wakeAllWithError().
+                if (!connected_.load(std::memory_order_acquire)) return CallNotConnected;
                 pending[reqId] = call;
             }
 
@@ -225,24 +242,22 @@ namespace API {
             rsp.assign(call->data.begin(), call->data.end());
             return 0;
         }
-    };
 
-    namespace {
-        // spb throws on malformed input; uncaught on a worker QThread that would terminate the process.
-        template <typename T>
-        bool tryDeserialize(const std::vector<uint8_t> &resp, T &out) {
-            try {
-                out = spb::pb::deserialize<T>(resp);
-                return true;
-            } catch (const std::exception &e) {
-                MW_show_log(QString("[RPC] dropped malformed response: ") + e.what());
-                return false;
-            } catch (...) {
-                MW_show_log("[RPC] dropped malformed response");
-                return false;
-            }
+        // On failure the reply is a default one and coreError receives the core's own message, if it sent one.
+        template <typename Resp, typename Req>
+        Resp request(const char *method, const Req &req, bool *rpcOK, QString *coreError = nullptr, int timeoutMs = 0) {
+            std::vector<uint8_t> resp;
+            const int status = Call(QLatin1String(method), spb::pb::serialize<std::string>(req), resp, timeoutMs);
+            Resp reply;
+            *rpcOK = status == CallOK && tryDeserialize(resp, reply);
+            if (*rpcOK) return reply;
+            if (coreError && status != CallOK && !resp.empty())
+                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
+            MW_show_log(status == CallNotConnected ? QString("IPC call %1 failed: the core is not connected\n").arg(QLatin1String(method))
+                                                   : QString("IPC call %1 failed (code %2)\n").arg(QLatin1String(method)).arg(status));
+            return {};
         }
-    }
+    };
 
     Client::~Client() = default;
 
@@ -258,205 +273,72 @@ namespace API {
         return channel->IsConnected();
     }
 
-#define NOT_OK      \
-    *rpcOK = false; \
-    MW_show_log(status == LocalSocketChannel::CallNotConnected \
-                    ? QString("IPC call %1 failed: the core is not connected\n").arg(QLatin1String(__func__)) \
-                    : QString("IPC call %1 failed (code %2)\n").arg(QLatin1String(__func__)).arg(status));
+    namespace {
+        // Never empty for a failed call: an empty text means success.
+        QString errorText(bool rpcOK, const auto &reply) {
+            return rpcOK ? QString::fromStdString(reply.error.value()) : QStringLiteral("IPC error");
+        }
+    }
 
     QString Client::Start(bool *rpcOK, const libcore::LoadConfigReq &request) {
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("Start", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "";
-        }
+        // The core first downloads the remote rule sets it has no copy of.
+        const auto reply = channel->request<libcore::ErrorResp>("Start", request, rpcOK, nullptr, 90000);
+        return QString::fromStdString(reply.error.value());
     }
 
-    QString Client::Stop(bool *rpcOK, int timeoutMs) {
-        libcore::EmptyReq request;
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("Stop", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "";
-        }
+    void Client::Stop(bool *rpcOK, int timeoutMs) {
+        channel->request<libcore::ErrorResp>("Stop", libcore::EmptyReq{}, rpcOK, nullptr, timeoutMs);
     }
 
+    // Polled twice a second with a short deadline, so a miss is not logged.
     libcore::QueryStatsResp Client::QueryStats() {
-        libcore::EmptyReq request;
         libcore::QueryStatsResp reply;
         std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryStats", spb::pb::serialize<std::string>(request), resp, 500);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            return reply;
-        }
-        return {};
+        const auto status = channel->Call("QueryStats", spb::pb::serialize<std::string>(libcore::EmptyReq{}), resp, 500);
+        if (status == LocalSocketChannel::CallOK) tryDeserialize(resp, reply);
+        return reply;
     }
 
     libcore::TestResp Client::Test(bool *rpcOK, const libcore::TestReq &request, QString *coreError, int timeoutMs) {
-        libcore::TestResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("Test", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::TestResp>("Test", request, rpcOK, coreError, timeoutMs);
     }
 
     void Client::StopTests(bool *rpcOK) {
-        const libcore::EmptyReq request;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("StopTest", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK) {
-            *rpcOK = true;
-        } else {
-            NOT_OK
-        }
+        channel->request<libcore::EmptyResp>("StopTest", libcore::EmptyReq{}, rpcOK);
     }
 
-    libcore::QueryURLTestResponse Client::QueryURLTest(bool *rpcOK)
-    {
-        libcore::EmptyReq request;
-        libcore::QueryURLTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryURLTest", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+    libcore::QueryURLTestResponse Client::QueryURLTest(bool *rpcOK) {
+        return channel->request<libcore::QueryURLTestResponse>("QueryURLTest", libcore::EmptyReq{}, rpcOK);
     }
 
     libcore::IPTestResp Client::IPTest(bool *rpcOK, const libcore::IPTestRequest &request, QString *coreError, int timeoutMs) {
-        libcore::IPTestResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("IPTest", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::IPTestResp>("IPTest", request, rpcOK, coreError, timeoutMs);
     }
 
     libcore::QueryIPTestResponse Client::QueryIPTest(bool *rpcOK) {
-        libcore::EmptyReq request;
-        libcore::QueryIPTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryIPTest", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::QueryIPTestResponse>("QueryIPTest", libcore::EmptyReq{}, rpcOK);
     }
 
     libcore::ServiceTestResponse Client::ServiceTest(bool *rpcOK, const libcore::ServiceTestRequest &request, QString *coreError, int timeoutMs) {
-        libcore::ServiceTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ServiceTest", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::ServiceTestResponse>("ServiceTest", request, rpcOK, coreError, timeoutMs);
     }
 
     libcore::QueryServiceTestResponse Client::QueryServiceTest(bool *rpcOK) {
-        libcore::EmptyReq request;
-        libcore::QueryServiceTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryServiceTest", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::QueryServiceTestResponse>("QueryServiceTest", libcore::EmptyReq{}, rpcOK);
     }
 
     libcore::ParseServiceChecksResponse Client::ParseServiceChecks(bool *rpcOK, const QByteArray &checks, QString *coreError) {
         libcore::ParseServiceChecksRequest request;
         request.checks = checks.toStdString();
-        libcore::ParseServiceChecksResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ParseServiceChecks", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::ParseServiceChecksResponse>("ParseServiceChecks", request, rpcOK, coreError);
     }
 
     libcore::GetDefaultInterfaceResponse Client::GetDefaultInterface(bool *rpcOK) const {
-        libcore::EmptyReq request;
-        libcore::GetDefaultInterfaceResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("GetDefaultInterface", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::GetDefaultInterfaceResponse>("GetDefaultInterface", libcore::EmptyReq{}, rpcOK);
     }
 
     libcore::QueryAutoSelectorsResponse Client::QueryAutoSelectors(bool *rpcOK) const {
-        libcore::EmptyReq request;
-        libcore::QueryAutoSelectorsResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryAutoSelectors", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::QueryAutoSelectorsResponse>("QueryAutoSelectors", libcore::EmptyReq{}, rpcOK);
     }
 
     QString Client::AutoSelectorAction(bool *rpcOK, const QString &tag, const QString &action,
@@ -465,17 +347,8 @@ namespace API {
         request.tag = tag.toStdString();
         request.action = action.toStdString();
         request.member = member.toStdString();
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("AutoSelectorAction", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::ErrorResp>("AutoSelectorAction", request, rpcOK);
+        return errorText(*rpcOK, reply);
     }
 
     libcore::VPNStatusResponse Client::QueryVPNStatus(bool *rpcOK, const QStringList &endpointTags,
@@ -483,17 +356,7 @@ namespace API {
         libcore::VPNStatusRequest request;
         for (const auto &tag : endpointTags) request.endpoint_tags.push_back(tag.toStdString());
         request.timeout_ms = timeoutMs;
-        libcore::VPNStatusResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryVPNStatus", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::VPNStatusResponse>("QueryVPNStatus", request, rpcOK);
     }
 
     QString Client::SubmitVPNChallenge(bool *rpcOK, const QString &endpointTag, const QString &challengeId,
@@ -507,484 +370,187 @@ namespace API {
         request.secret = secret.toStdString();
         for (auto it = formValues.constBegin(); it != formValues.constEnd(); ++it)
             request.form_values[it.key().toStdString()] = it.value().toStdString();
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("SubmitVPNChallenge", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::ErrorResp>("SubmitVPNChallenge", request, rpcOK);
+        return errorText(*rpcOK, reply);
     }
 
     QString Client::CancelVPNChallenge(bool *rpcOK, const QString &endpointTag, const QString &challengeId) const {
         libcore::SubmitVPNChallengeRequest request;
         request.endpoint_tag = endpointTag.toStdString();
         request.challenge_id = challengeId.toStdString();
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("CancelVPNChallenge", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::ErrorResp>("CancelVPNChallenge", request, rpcOK);
+        return errorText(*rpcOK, reply);
     }
 
-    libcore::QueryConnectionsResp Client::QueryConnections(const quint64 closedAfter) const
-    {
+    libcore::QueryConnectionsResp Client::QueryConnections(const quint64 closedAfter) const {
         libcore::QueryConnectionsReq request;
         request.closed_after = closedAfter;
-        libcore::QueryConnectionsResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryConnections", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            return reply;
-        }
-        if (status != LocalSocketChannel::CallOK) MW_show_log("Failed to query connections: IPC error");
-        return {};
+        bool ok = false;
+        return channel->request<libcore::QueryConnectionsResp>("QueryConnections", request, &ok);
     }
 
-    libcore::QueryConnectionCountResp Client::QueryConnectionCount(bool *rpcOK) const
-    {
-        libcore::EmptyReq request;
-        libcore::QueryConnectionCountResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryConnectionCount", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        }
-        NOT_OK
-        return {};
+    libcore::QueryConnectionCountResp Client::QueryConnectionCount(bool *rpcOK) const {
+        return channel->request<libcore::QueryConnectionCountResp>("QueryConnectionCount", libcore::EmptyReq{}, rpcOK);
     }
 
-    QString Client::CloseConnections(bool *rpcOK, const QStringList &ids, int *closedCount) const
-    {
-        if (closedCount != nullptr) *closedCount = 0;
+    QString Client::CloseConnections(bool *rpcOK, const QStringList &ids, int *closedCount) const {
         libcore::CloseConnectionsRequest request;
         for (const auto &id : ids) request.ids.push_back(id.toStdString());
-        libcore::CloseConnectionsResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("CloseConnections", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            if (closedCount != nullptr) *closedCount = reply.closed.value();
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::CloseConnectionsResponse>("CloseConnections", request, rpcOK);
+        if (closedCount != nullptr) *closedCount = reply.closed.value();
+        return errorText(*rpcOK, reply);
     }
 
-    libcore::ListProcessesResponse Client::ListProcesses(bool *rpcOK) const
-    {
-        libcore::EmptyReq request;
-        libcore::ListProcessesResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ListProcesses", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        }
-        NOT_OK
-        return {};
+    libcore::ListProcessesResponse Client::ListProcesses(bool *rpcOK) const {
+        return channel->request<libcore::ListProcessesResponse>("ListProcesses", libcore::EmptyReq{}, rpcOK);
     }
 
-    QString Client::UpdateRuleSets(bool *rpcOK, int *updatedCount) const
-    {
-        if (updatedCount != nullptr) *updatedCount = 0;
-        libcore::EmptyReq request;
-        libcore::UpdateRuleSetsResponse reply;
-        std::vector<uint8_t> resp;
+    QString Client::UpdateRuleSets(bool *rpcOK, int *updatedCount) const {
         // Must outlast the core's 60 s deadline in rulesets.go.
-        const int timeoutMs = 75000;
-        auto status = channel->Call("UpdateRuleSets", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            if (updatedCount != nullptr) *updatedCount = reply.updated.value();
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::UpdateRuleSetsResponse>("UpdateRuleSets", libcore::EmptyReq{}, rpcOK, nullptr, 75000);
+        if (updatedCount != nullptr) *updatedCount = reply.updated.value();
+        return errorText(*rpcOK, reply);
     }
 
-    QString Client::CheckConfig(bool* rpcOK, const QString& config, bool isXray) const
-    {
+    QString Client::CheckConfig(bool *rpcOK, const QString &config, bool isXray) const {
         libcore::LoadConfigReq request;
-        if (isXray)
-        {
+        if (isXray) {
             request.need_xray = true;
             request.xray_config = config.toStdString();
-        } else
-        {
+        } else {
             request.core_config = config.toStdString();
         }
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("CheckConfig", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply))
-        {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else
-        {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::ErrorResp>("CheckConfig", request, rpcOK);
+        return errorText(*rpcOK, reply);
     }
 
-    bool Client::IsPrivileged(bool* rpcOK, int timeoutMs) const
-    {
+    bool Client::IsPrivileged(bool *rpcOK, int timeoutMs) const {
         return Privileges(rpcOK, timeoutMs).privileged;
     }
 
-    PrivilegeInfo Client::Privileges(bool* rpcOK, int timeoutMs) const
-    {
-        libcore::EmptyReq request;
-        libcore::IsPrivilegedResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("IsPrivileged", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply))
-        {
-            *rpcOK = true;
-            PrivilegeInfo info;
-            info.privileged = reply.has_privilege.value_or(false);
-            info.tunDevice = reply.tun_device;
-            info.netAdmin = reply.net_admin;
-            info.killSwitch = reply.kill_switch_privilege;
-            if (reply.detail) info.detail = QString::fromStdString(*reply.detail);
-            info.corePid = reply.core_pid.value_or(0);
-            return info;
-        } else
-        {
-            NOT_OK
-            return {};
-        }
+    PrivilegeInfo Client::Privileges(bool *rpcOK, int timeoutMs) const {
+        const auto reply = channel->request<libcore::IsPrivilegedResponse>("IsPrivileged", libcore::EmptyReq{}, rpcOK, nullptr, timeoutMs);
+        PrivilegeInfo info;
+        info.privileged = reply.has_privilege.value_or(false);
+        info.tunDevice = reply.tun_device;
+        info.netAdmin = reply.net_admin;
+        info.killSwitch = reply.kill_switch_privilege;
+        if (reply.detail) info.detail = QString::fromStdString(*reply.detail);
+        info.corePid = reply.core_pid.value_or(0);
+        return info;
     }
 
-    libcore::SpeedTestResponse Client::SpeedTest(bool *rpcOK, const libcore::SpeedTestRequest &request, QString *coreError, int timeoutMs)
-    {
-        libcore::SpeedTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("SpeedTest", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+    libcore::SpeedTestResponse Client::SpeedTest(bool *rpcOK, const libcore::SpeedTestRequest &request, QString *coreError, int timeoutMs) {
+        return channel->request<libcore::SpeedTestResponse>("SpeedTest", request, rpcOK, coreError, timeoutMs);
     }
 
-    libcore::QuerySpeedTestResponse Client::QueryCurrentSpeedTests(bool *rpcOK)
-    {
-        const libcore::EmptyReq request;
-        libcore::QuerySpeedTestResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QuerySpeedTest", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+    libcore::QuerySpeedTestResponse Client::QueryCurrentSpeedTests(bool *rpcOK) {
+        return channel->request<libcore::QuerySpeedTestResponse>("QuerySpeedTest", libcore::EmptyReq{}, rpcOK);
     }
 
-    libcore::GenWgKeyPairResponse Client::GenWgKeyPair(bool *rpcOK)
-    {
-        const libcore::EmptyReq request;
-        libcore::GenWgKeyPairResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("GenWgKeyPair", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+    libcore::GenWgKeyPairResponse Client::GenWgKeyPair(bool *rpcOK) {
+        return channel->request<libcore::GenWgKeyPairResponse>("GenWgKeyPair", libcore::EmptyReq{}, rpcOK);
     }
 
     libcore::WarpRegisterResponse Client::WarpRegister(bool *rpcOK, const QString &tunnelType, const QString &proxy,
                                                        const QStringList &apiHosts, const QString &tlsFragment,
-                                                       const QString &tlsFragmentFallbackDelay)
-    {
+                                                       const QString &tlsFragmentFallbackDelay) {
         libcore::WarpRegisterRequest request;
         request.tunnel_type = tunnelType.toStdString();
         request.proxy = proxy.toStdString();
         for (const auto &host : apiHosts) request.api_hosts.push_back(host.toStdString());
         request.tls_fragment = tlsFragment.toStdString();
         request.tls_fragment_fallback_delay = tlsFragmentFallbackDelay.toStdString();
-        libcore::WarpRegisterResponse reply;
-        std::vector<uint8_t> resp;
         // Must outlast the core's per-host budget in rpc/warp.go; empty means the core's two default hosts.
         const int timeoutMs = qMax(60000, 30000 + 25000 * static_cast<int>(qMax<qsizetype>(apiHosts.size(), 2)));
-        auto status = channel->Call("WarpRegister", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::WarpRegisterResponse>("WarpRegister", request, rpcOK, nullptr, timeoutMs);
     }
 
-    libcore::GenQuicSignatureResponse Client::GenQuicSignature(bool *rpcOK, const QString &domain)
-    {
+    libcore::GenQuicSignatureResponse Client::GenQuicSignature(bool *rpcOK, const QString &domain) {
         libcore::GenQuicSignatureRequest request;
         request.domain = domain.toStdString();
-        libcore::GenQuicSignatureResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("GenQuicSignature", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::GenQuicSignatureResponse>("GenQuicSignature", request, rpcOK);
     }
 
-    libcore::HttpFetchResponse Client::HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const
-    {
-        libcore::HttpFetchResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("HttpFetch", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+    libcore::HttpFetchResponse Client::HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const {
+        return channel->request<libcore::HttpFetchResponse>("HttpFetch", request, rpcOK, nullptr, timeoutMs);
     }
 
-    QString Client::InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const
-    {
+    QString Client::InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const {
         libcore::InstallDashboardRequest request;
         request.archive_path = archivePath.toStdString();
         request.target_dir = targetDir.toStdString();
-        libcore::ErrorResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("InstallDashboard", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return QString::fromStdString(reply.error.value());
-        } else {
-            NOT_OK
-            return "IPC error";
-        }
+        const auto reply = channel->request<libcore::ErrorResp>("InstallDashboard", request, rpcOK);
+        return errorText(*rpcOK, reply);
     }
 
-    libcore::DiagnosticsResponse Client::CaptureDiagnostics(bool *rpcOK, const libcore::DiagnosticsRequest &request, int timeoutMs)
-    {
-        libcore::DiagnosticsResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("CaptureDiagnostics", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+    libcore::DiagnosticsResponse Client::CaptureDiagnostics(bool *rpcOK, const libcore::DiagnosticsRequest &request, int timeoutMs) {
+        return channel->request<libcore::DiagnosticsResponse>("CaptureDiagnostics", request, rpcOK, nullptr, timeoutMs);
     }
 
-    void Client::StopDiagnostics(bool *rpcOK)
-    {
-        const libcore::EmptyReq request;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("StopDiagnostics", spb::pb::serialize<std::string>(request), resp);
-
-        if (status == LocalSocketChannel::CallOK) {
-            *rpcOK = true;
-        } else {
-            NOT_OK
-        }
+    void Client::StopDiagnostics(bool *rpcOK) {
+        channel->request<libcore::EmptyResp>("StopDiagnostics", libcore::EmptyReq{}, rpcOK);
     }
 
-    libcore::ScanProbeResponse Client::ScanProbe(bool *rpcOK, const libcore::ScanProbeRequest &request, QString *coreError, int timeoutMs)
-    {
-        libcore::ScanProbeResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ScanProbe", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+    libcore::ScanProbeResponse Client::ScanProbe(bool *rpcOK, const libcore::ScanProbeRequest &request, QString *coreError, int timeoutMs) {
+        return channel->request<libcore::ScanProbeResponse>("ScanProbe", request, rpcOK, coreError, timeoutMs);
     }
 
-    libcore::QueryScanResponse Client::QueryScan(bool *rpcOK, const QString &sessionId, qint64 afterSeq) const
-    {
+    libcore::QueryScanResponse Client::QueryScan(bool *rpcOK, const QString &sessionId, qint64 afterSeq) const {
         libcore::QueryScanRequest request;
         request.session_id = sessionId.toStdString();
         request.after_seq = afterSeq;
-        libcore::QueryScanResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("QueryScan", spb::pb::serialize<std::string>(request), resp, 5000);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::QueryScanResponse>("QueryScan", request, rpcOK, nullptr, 5000);
     }
 
-    void Client::StopScan(bool *rpcOK, const QString &sessionId) const
-    {
+    void Client::StopScan(bool *rpcOK, const QString &sessionId) const {
         libcore::StopScanRequest request;
         request.session_id = sessionId.toStdString();
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("StopScan", spb::pb::serialize<std::string>(request), resp, 5000);
-
-        if (status == LocalSocketChannel::CallOK) {
-            *rpcOK = true;
-        } else {
-            NOT_OK
-        }
+        channel->request<libcore::EmptyResp>("StopScan", request, rpcOK, nullptr, 5000);
     }
 
-    libcore::TestResp Client::ScanURLTest(bool *rpcOK, const libcore::ScanURLTestRequest &request, QString *coreError, int timeoutMs)
-    {
-        libcore::TestResp reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ScanURLTest", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+    libcore::TestResp Client::ScanURLTest(bool *rpcOK, const libcore::ScanURLTestRequest &request, QString *coreError, int timeoutMs) {
+        return channel->request<libcore::TestResp>("ScanURLTest", request, rpcOK, coreError, timeoutMs);
     }
 
-    bool Client::ScanCheckNetwork(bool *rpcOK, const QStringList &targets, int timeoutMs, QString *error) const
-    {
+    bool Client::ScanCheckNetwork(bool *rpcOK, const QStringList &targets, int timeoutMs, QString *error) const {
         libcore::ScanCheckNetworkRequest request;
         for (const auto &target : targets) request.targets.push_back(target.toStdString());
         request.timeout_ms = timeoutMs;
-        libcore::ScanCheckNetworkResponse reply;
-        std::vector<uint8_t> resp;
+        QString coreError;
         // Must outlast the core's own dial deadline.
-        auto status = channel->Call("ScanCheckNetwork", spb::pb::serialize<std::string>(request), resp, timeoutMs + 5000);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            if (error != nullptr) *error = QString::fromStdString(reply.error.value());
-            return reply.up.value();
-        } else {
-            if (error != nullptr)
-                *error = status == LocalSocketChannel::CallOK || resp.empty()
-                             ? QStringLiteral("IPC error")
-                             : QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return false;
-        }
+        const auto reply = channel->request<libcore::ScanCheckNetworkResponse>("ScanCheckNetwork", request, rpcOK, &coreError, timeoutMs + 5000);
+        if (error != nullptr) *error = coreError.isEmpty() ? errorText(*rpcOK, reply) : coreError;
+        return reply.up.value();
     }
 
-    bool Client::ScanCheckNetworkDns(bool *rpcOK, int timeoutMs, QStringList *systemResolvers, QString *error) const
-    {
-        if (systemResolvers != nullptr) systemResolvers->clear();
+    bool Client::ScanCheckNetworkDns(bool *rpcOK, int timeoutMs, QStringList *systemResolvers, QString *error) const {
         libcore::ScanCheckNetworkRequest request;
         request.timeout_ms = timeoutMs;
         request.dns = true;
-        libcore::ScanCheckNetworkResponse reply;
-        std::vector<uint8_t> resp;
-        auto status = channel->Call("ScanCheckNetwork", spb::pb::serialize<std::string>(request), resp, timeoutMs + 5000);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            if (error != nullptr) *error = QString::fromStdString(reply.error.value());
-            if (systemResolvers != nullptr) {
-                for (const auto &resolver : reply.system_resolvers) systemResolvers->append(QString::fromStdString(resolver));
-            }
-            return reply.up.value();
-        } else {
-            if (error != nullptr)
-                *error = status == LocalSocketChannel::CallOK || resp.empty()
-                             ? QStringLiteral("IPC error")
-                             : QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return false;
+        QString coreError;
+        const auto reply = channel->request<libcore::ScanCheckNetworkResponse>("ScanCheckNetwork", request, rpcOK, &coreError, timeoutMs + 5000);
+        if (error != nullptr) *error = coreError.isEmpty() ? errorText(*rpcOK, reply) : coreError;
+        if (systemResolvers != nullptr) {
+            systemResolvers->clear();
+            for (const auto &resolver : reply.system_resolvers) systemResolvers->append(QString::fromStdString(resolver));
         }
+        return reply.up.value();
     }
 
     libcore::ResolveDomainsResponse Client::ResolveDomains(bool *rpcOK, const QStringList &domains, const QString &config,
-                                                           QString *coreError) const
-    {
+                                                           QString *coreError) const {
         libcore::ResolveDomainsRequest request;
         for (const auto &domain : domains) request.domains.push_back(domain.toStdString());
         request.config = config.toStdString();
-        libcore::ResolveDomainsResponse reply;
-        std::vector<uint8_t> resp;
         // The core may start a probe box first, then runs 16 lookups at a time with 5 s each.
         const int timeoutMs = 30000 + static_cast<int>((domains.size() + 15) / 16) * 5000;
-        auto status = channel->Call("ResolveDomains", spb::pb::serialize<std::string>(request), resp, timeoutMs);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::ResolveDomainsResponse>("ResolveDomains", request, rpcOK, coreError, timeoutMs);
     }
 
-    libcore::TestRouteResponse Client::TestRoute(bool *rpcOK, const libcore::TestRouteRequest &request, QString *coreError) const
-    {
-        libcore::TestRouteResponse reply;
-        std::vector<uint8_t> resp;
+    libcore::TestRouteResponse Client::TestRoute(bool *rpcOK, const libcore::TestRouteRequest &request, QString *coreError) const {
         // A stripped config may download its remote rule sets first.
-        auto status = channel->Call("TestRoute", spb::pb::serialize<std::string>(request), resp, 90000);
-
-        if (status == LocalSocketChannel::CallOK && tryDeserialize(resp, reply)) {
-            *rpcOK = true;
-            return reply;
-        } else {
-            if (coreError && !resp.empty())
-                *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
-            NOT_OK
-            return {};
-        }
+        return channel->request<libcore::TestRouteResponse>("TestRoute", request, rpcOK, coreError, 90000);
     }
 
 } // namespace API

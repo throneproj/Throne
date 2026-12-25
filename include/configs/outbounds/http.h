@@ -35,6 +35,10 @@ namespace Configs
             return tls;
         }
 
+        bool DropsReality() override {
+            return version == 3;
+        }
+
         bool HasHostHeader() const;
 
         bool DialsTcp() const { return version != 3 || !disable_version_fallback; }

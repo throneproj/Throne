@@ -34,7 +34,7 @@ namespace Engine::GroupService {
     std::optional<ServiceError> Add(const std::shared_ptr<Configs::Group> &group);
 
     // Main thread. Commits the window's edit of a live group (its editor holds the lock): saves it, notes a Group restart when
-    // restartNeeded, and emits GroupsChanged. not_found when it was deleted meanwhile.
+    // restartNeeded, and emits GroupsChanged. not_found when it was deleted meanwhile, internal when it could not be stored.
     std::optional<ServiceError> Save(const std::shared_ptr<Configs::Group> &group, bool restartNeeded = false);
 
     using UpdateDone = std::function<void(const Subscription::UpdateOutcome &outcome)>;

@@ -5,8 +5,10 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <functional>
 #include <memory>
 
+#include "include/configs/HopPath.h"
 #include "include/configs/generate.h"
 
 namespace Stats
@@ -17,7 +19,7 @@ namespace Stats
         int profileID = -1;
         QString name;
         int rank = 0;
-        QString state; // ok | degraded | untested | dead | cooldown | suspect
+        QString state; // ok | degraded | untested | dead | cooldown | suspect | stalled
         bool selected = false;
         bool selectedUDP = false;
         bool pinned = false;
@@ -47,15 +49,19 @@ namespace Stats
         int recentAnswered = 0;
         int recentFailed = 0;
         qint64 suspectUntilMs = 0;
+        // When a poll first found it stalled; the core does not say when it checked.
+        qint64 stalledSinceMs = 0;
 
         [[nodiscard]] bool isDead() const { return state == "dead"; }
         [[nodiscard]] bool isUsable() const { return state == "ok" || state == "degraded"; }
         // Passes its probes, but recent real connections mostly fail.
         [[nodiscard]] bool isSuspect() const { return state == "suspect"; }
+        // Passes its probes, but froze when the core loaded more through it.
+        [[nodiscard]] bool isStalled() const { return state == "stalled"; }
 
         [[nodiscard]] bool hasProblem() const
         {
-            return state == "dead" || state == "cooldown" || state == "degraded" || state == "suspect";
+            return state == "dead" || state == "cooldown" || state == "degraded" || state == "suspect" || state == "stalled";
         }
     };
 
@@ -131,10 +137,11 @@ namespace Stats
 
         [[nodiscard]] bool Active() const;
 
-        void RequestRecheck() const;
+        // UI thread. Both return at once; done runs there with the error, empty on success.
+        void RequestRecheck(const std::function<void(const QString &error)> &done) const;
 
-        // An empty `tag` restores automatic selection; returns the core's error, empty on success.
-        [[nodiscard]] QString RequestSelect(const QString &tag);
+        // An empty `tag` restores automatic selection.
+        void RequestSelect(const QString &tag, const std::function<void(const QString &error)> &done = {});
 
         void PersistHealth();
 
@@ -150,6 +157,9 @@ namespace Stats
         AutoSelectorView view;
         QHash<QString, int> tagToProfile;
         QHash<QString, QString> tagToName;
+        // See AutoSelectorBuildInfo.
+        Configs::PathKeys pathKeys;
+        QSet<int> warmed;
         // Taken from the profile at build time: every poll starts its view from scratch.
         QStringList tierLabels;
         QString groupTag;
@@ -160,6 +170,8 @@ namespace Stats
         qint64 exhaustedSince = 0;
         qint64 lastRebuildRequest = 0;
         int rebuildBackoffSecs = 0;
+        // Until then a usable member does not reset the backoff.
+        qint64 backoffHeldUntil = 0;
         qint64 lastHealthPersist = 0;
     };
 

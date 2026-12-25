@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
-
 	"ThroneCore/internal/servicecheck"
 )
 
@@ -37,19 +35,18 @@ func BatchIPTest(ctx context.Context, i Box, outboundTags []string, maxConcurren
 	chain := ipLookupChain(provider)
 
 	results := runBatch(ctx, i, outboundTags, maxConcurrency, batchProbe[IPTestResult]{
-		run: func(ctx context.Context, tag string, outbound adapter.Outbound) *IPTestResult {
-			if err := awaitTunnels(ctx, i, tag); err != nil {
-				return &IPTestResult{Tag: tag, Error: err}
-			}
-			client, closeClient := outboundHTTPClient(ctx, i, tag, outbound)
+		timeout: timeout,
+		cold:    cold,
+		run: func(ctx context.Context, tag string, via *route) *IPTestResult {
+			client, closeClient := via.httpClient()
 			defer closeClient()
-			first, regular := requestTimeouts(i, tag, cold, timeout)
-			info, err := ipTest(ctx, client, chain, first, regular)
+			info, err := ipTest(ctx, client, chain, via.first, via.regular)
 			return &IPTestResult{Result: info, Tag: tag, Error: err}
 		},
-		fail: func(tag string, err error) *IPTestResult {
+		fail: func(tag string, err error, _ time.Time) *IPTestResult {
 			return &IPTestResult{Tag: tag, Error: err}
 		},
+		failure: func(r *IPTestResult) *error { return &r.Error },
 		publish: IPReporter.AddResult,
 	})
 	IPReporter.Reclaim(results)

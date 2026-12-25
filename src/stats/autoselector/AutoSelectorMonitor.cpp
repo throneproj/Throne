@@ -4,6 +4,7 @@
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
+#include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/outbounds/autoselector.h"
 #include "include/database/entities/Profile.h"
 #include "include/stats/StatsSink.hpp"
@@ -26,6 +27,18 @@ namespace Stats
             if (secs < 60) return QObject::tr("%1s ago").arg(secs);
             if (secs < 3600) return QObject::tr("%1m ago").arg(secs / 60);
             return QObject::tr("%1h ago").arg(secs / 3600);
+        }
+
+        // On a worker: a stuck core holds the call for its whole timeout. done runs on the UI thread, with no error on success.
+        void autoSelectorAction(const QString &tag, const QString &action, const QString &member,
+                                const std::function<void(const QString &error)> &done)
+        {
+            runOnNewThread([=] {
+                bool ok = false;
+                auto error = API::defaultClient->AutoSelectorAction(&ok, tag, action, member);
+                if (!ok) error = QObject::tr("Could not reach the core.");
+                runOnUiThread([=] { done(error); });
+            });
         }
     }
 
@@ -87,8 +100,13 @@ namespace Stats
             parts << QObject::tr("%1 working").arg(membersAlive);
             if (membersCooldown > 0) parts << QObject::tr("%1 cooling down").arg(membersCooldown);
             int suspect = 0;
-            for (const auto &member : members) suspect += member.isSuspect() ? 1 : 0;
+            int stalled = 0;
+            for (const auto &member : members) {
+                suspect += member.isSuspect() ? 1 : 0;
+                stalled += member.isStalled() ? 1 : 0;
+            }
             if (suspect > 0) parts << QObject::tr("%1 suspect").arg(suspect);
+            if (stalled > 0) parts << QObject::tr("%1 stalling").arg(stalled);
             const int untested = membersTotal - membersProbed;
             if (untested > 0) parts << QObject::tr("%1 not checked yet").arg(untested);
         }
@@ -110,6 +128,8 @@ namespace Stats
         QMutexLocker lock(&mutex);
         tagToProfile.clear();
         tagToName.clear();
+        pathKeys.clear();
+        warmed.clear();
         tierLabels = labels;
         view = AutoSelectorView{};
         exhaustedSince = 0;
@@ -124,6 +144,8 @@ namespace Stats
         groupTag = info.groupTag;
         profileID = info.profile ? info.profile->id : -1;
         upstream = info.upstream;
+        pathKeys = info.pathKeys;
+        warmed = info.warmed;
         for (const auto &[tag, member] : info.members) {
             if (member == nullptr) continue;
             tagToProfile.insert(tag, member->id);
@@ -143,6 +165,8 @@ namespace Stats
     void AutoSelectorMonitor::PersistHealth()
     {
         QList<AutoSelectorMemberView> members;
+        Configs::PathKeys keys;
+        QSet<int> replayed;
         {
             QMutexLocker lock(&mutex);
             if (!active || !view.valid) return;
@@ -150,14 +174,27 @@ namespace Stats
             // Measured through hops in front, a result says nothing about the profile on its own.
             if (view.suspended || view.upstream) return;
             members = view.members;
+            keys = pathKeys;
+            replayed = warmed;
             lastHealthPersist = QDateTime::currentMSecsSinceEpoch();
         }
 
-        QList<std::shared_ptr<Configs::Profile>> dirty;
+        struct Result {
+            std::shared_ptr<Configs::Profile> profile;
+            int latency;
+            qint64 measuredAt;
+            bool carriesTraffic;
+        };
+        QList<Result> results;
         for (const auto &member : members) {
             if (member.profileID < 0 || member.probes == 0) continue;
+            // Not checked yet: this is the stored result, and the core was told of a stall only as a failure.
+            if (member.probes == 1 && replayed.contains(member.profileID) && !member.isStalled()) continue;
+            // Its newest check or dial failed, and how old the pass before that is cannot be told.
+            if (member.isUsable() && member.streak == 0) continue;
+            const bool carriesTraffic = member.selected || member.selectedUDP;
             int latency;
-            if (member.isUsable() && (member.selected || member.selectedUDP) && member.minMs > 0) {
+            if (member.isUsable() && carriesTraffic && member.minMs > 0) {
                 // The core ranks the member carrying traffic by its best time, since that traffic inflates its average.
                 latency = member.minMs;
             } else if (member.isUsable() && member.averageMs > 0) {
@@ -165,20 +202,42 @@ namespace Stats
             } else if (member.isDead()) {
                 // -1 means every sample failed; softer states are inconclusive and keep their existing result.
                 latency = -1;
+            } else if (member.isStalled()) {
+                latency = Configs::kLatencyStalled;
             } else {
                 continue;
             }
-            auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
-            if (profile == nullptr || profile->latency == latency) continue;
-            profile->SetLatency(latency);
-            dirty << profile;
+            // Dials move the last pass and failure as well, and a check that is taken back after an outage stays the last probe.
+            const qint64 measuredMs = member.isStalled() ? member.stalledSinceMs
+                                                         : std::min(member.lastProbeMs, latency > 0 ? member.lastOKms : member.lastFailureMs);
+            const auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
+            if (profile != nullptr) results.append({profile, latency, measuredMs / 1000, carriesTraffic});
         }
-        if (dirty.isEmpty()) return;
-        Configs::dataManager->profilesRepo->SaveColumns(dirty, Configs::ProfileColumn::Latency);
-        Configs::RepositionLater(dirty, Configs::SortInput::TestResult);
-        QList<int> ids;
-        for (const auto &profile : dirty) ids << profile->id;
-        runOnUiThread([ids] {
+        if (results.isEmpty()) return;
+
+        runOnUiThread([results, keys] {
+            const auto now = QDateTime::currentSecsSinceEpoch();
+            QHash<int, QByteArray> otherHops;
+            QList<std::shared_ptr<Configs::Profile>> dirty;
+            QList<int> ids;
+            for (const auto &[profile, latency, measuredAt, carriesTraffic] : results) {
+                if (profile->latency == latency) continue;
+                // A time in the future comes from a clock that was wrong, and would hold every result back.
+                if (profile->HasLatencyResult() && measuredAt <= profile->latency_at && profile->latency_at <= now) continue;
+                // Changed since the start, so the core measures the settings it had before.
+                if (Configs::PathKey(profile, &otherHops) != keys.value(profile->id)) continue;
+                // A stalling server passes the core's small probes, so only the traffic it carries clears it early.
+                if (latency > 0 && !carriesTraffic && profile->latency == Configs::kLatencyStalled
+                    && now - profile->latency_at <= Configs::AutoSelectorResultValiditySecs(*profile)) {
+                    continue;
+                }
+                profile->SetLatency(latency, measuredAt);
+                dirty << profile;
+                ids << profile->id;
+            }
+            if (dirty.isEmpty()) return;
+            Configs::dataManager->profilesRepo->SaveColumns(dirty, Configs::ProfileColumn::Latency);
+            Configs::RepositionLater(dirty, Configs::SortInput::TestResult);
             if (auto *sink = CurrentStatsSink()) sink->onProfileRowsChanged(ids);
         });
     }
@@ -191,6 +250,8 @@ namespace Stats
         view = AutoSelectorView{};
         tagToProfile.clear();
         tagToName.clear();
+        pathKeys.clear();
+        warmed.clear();
         tierLabels.clear();
         exhaustedSince = 0;
         groupTag.clear();
@@ -210,46 +271,42 @@ namespace Stats
         return view;
     }
 
-    void AutoSelectorMonitor::RequestRecheck() const
+    void AutoSelectorMonitor::RequestRecheck(const std::function<void(const QString &error)> &done) const
     {
-        QString tag;
-        {
-            QMutexLocker lock(&mutex);
-            if (!active) return;
-            tag = groupTag;
-        }
-        bool ok = false;
-        API::defaultClient->AutoSelectorAction(&ok, tag, "recheck");
+        const auto running = Snapshot();
+        if (running.valid) autoSelectorAction(running.groupTag, "recheck", {}, done);
+        else done(QObject::tr("No auto selector is running."));
     }
 
-    QString AutoSelectorMonitor::RequestSelect(const QString &member)
+    void AutoSelectorMonitor::RequestSelect(const QString &member, const std::function<void(const QString &error)> &done)
     {
         QString tag;
+        QString refusal;
         int selectorID = -1;
         int memberID = -1;
         {
             QMutexLocker lock(&mutex);
-            if (!active) return QObject::tr("No auto selector is running.");
             tag = groupTag;
             selectorID = profileID;
-            if (!member.isEmpty()) {
-                memberID = tagToProfile.value(member, -1);
-                if (memberID < 0) return QObject::tr("That profile is not in the running pool.");
-            }
+            if (!member.isEmpty()) memberID = tagToProfile.value(member, -1);
+            if (!active) refusal = QObject::tr("No auto selector is running.");
+            else if (!member.isEmpty() && memberID < 0) refusal = QObject::tr("That profile is not in the running pool.");
         }
-        bool ok = false;
-        const auto error = API::defaultClient->AutoSelectorAction(&ok, tag, "select", member);
-        if (!ok) return QObject::tr("Could not reach the core.");
-        if (!error.isEmpty()) return error;
+        if (!refusal.isEmpty()) {
+            if (done) done(refusal);
+            return;
+        }
 
-        // Stored as a profile id, not a tag: tags are positional within one build and mean nothing to the next.
-        if (auto selector = Configs::dataManager->profilesRepo->GetProfile(selectorID); selector != nullptr) {
-            if (auto bean = selector->AutoSelector(); bean != nullptr && bean->pinnedID != memberID) {
+        autoSelectorAction(tag, "select", member, [=](const QString &error) {
+            const auto selector = error.isEmpty() ? Configs::dataManager->profilesRepo->GetProfile(selectorID) : nullptr;
+            const auto bean = selector != nullptr ? selector->AutoSelector() : nullptr;
+            // Stored as a profile id, not a tag: tags are positional within one build and mean nothing to the next.
+            if (bean != nullptr && bean->pinnedID != memberID) {
                 bean->pinnedID = memberID;
                 Configs::dataManager->profilesRepo->Save(selector);
             }
-        }
-        return {};
+            if (done) done(error);
+        });
     }
 
     void AutoSelectorMonitor::Loop()
@@ -312,11 +369,16 @@ namespace Stats
         next.updatedAtMs = QDateTime::currentMSecsSinceEpoch();
 
         int usable = 0;
+        bool stalling = false;
         {
             QMutexLocker lock(&mutex);
             next.profileID = profileID;
             next.upstream = upstream;
             next.tierLabels = tierLabels;
+            QHash<QString, qint64> stalledSince;
+            for (const auto &member : std::as_const(view.members)) {
+                if (member.isStalled()) stalledSince.insert(member.tag, member.stalledSinceMs);
+            }
             for (const auto &member : status->members) {
                 AutoSelectorMemberView entry;
                 entry.tag = QString::fromStdString(member.tag.value());
@@ -358,6 +420,10 @@ namespace Stats
                 if (entry.pinned) next.pinnedName = entry.name;
                 // "untested" has not failed, only not been reached; "suspect" passes the probes a re-rank would repeat.
                 if (entry.isUsable() || entry.state == "untested" || entry.isSuspect()) usable++;
+                if (entry.isStalled()) {
+                    stalling = true;
+                    entry.stalledSinceMs = stalledSince.value(entry.tag, next.updatedAtMs);
+                }
                 next.members.append(entry);
             }
         }
@@ -388,9 +454,11 @@ namespace Stats
                                              : std::min(rebuildBackoffSecs * 2, kRebuildBackoffMaxSecs);
                     exhaustedSince = 0;
                     fireExhausted = true;
+                    // After the rebuild they pass again until the core loads more through them.
+                    if (stalling) backoffHeldUntil = now + kRebuildBackoffMaxSecs * 1000;
                 }
             }
-            if (usable > 0) {
+            if (usable > 0 && now >= backoffHeldUntil) {
                 rebuildBackoffSecs = 0;
             }
             view = next;

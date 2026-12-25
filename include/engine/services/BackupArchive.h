@@ -42,6 +42,8 @@ namespace Engine::BackupArchive {
     struct ApplyResult {
         Configs::BackupParts restored;
         int skippedRules = 0;
+        bool outboundsReset = false;
+        bool linksReset = false;
         // The archive was refused as a whole (see untrusted), not a failure of Throne.
         bool refused = false;
     };

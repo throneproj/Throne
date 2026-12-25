@@ -6,7 +6,7 @@ namespace Configs {
     }
 
     void MarkersRepo::createTables() const {
-        db.exec(R"(
+        db.execThrow(R"(
             CREATE TABLE IF NOT EXISTS markers (
                 key TEXT PRIMARY KEY,
                 marked_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
@@ -15,8 +15,9 @@ namespace Configs {
     }
 
     bool MarkersRepo::IsMarked(const QString &key) const {
-        auto query = db.query("SELECT 1 FROM markers WHERE key = ?", key.toStdString());
-        return query && query->executeStep();
+        bool marked = false;
+        db.read("SELECT 1 FROM markers WHERE key = ?", [&marked](SQLite::Statement &) { marked = true; }, key.toStdString());
+        return marked;
     }
 
     void MarkersRepo::Mark(const QString &key) {

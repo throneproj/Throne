@@ -1,10 +1,10 @@
 #include "include/ui/profile/edit_ikev2.h"
 
 #include <QCoreApplication>
-#include <QInputDialog>
 
 #include "include/ui/profile/edit_ikev2_advanced.h"
 #include "include/configs/common/utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 EditIKEv2::EditIKEv2(QWidget *parent) : QWidget(parent), ui(new Ui::EditIKEv2) {
@@ -21,14 +21,14 @@ EditIKEv2::EditIKEv2(QWidget *parent) : QWidget(parent), ui(new Ui::EditIKEv2) {
     ui->tunnel_dns->addItem(tr("Prefer"), QString(Configs::kTunnelDnsPrefer));
     ui->tunnel_dns->addItem(tr("Strict"), QString(Configs::kTunnelDnsStrict));
 
-    connect(ui->certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate, tr("CA Certificate"), CACHE.certificate); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), CACHE.clientKey); });
-    connect(ui->eap_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->eap_certificate, tr("EAP CA Certificate"), CACHE.eapCertificate); });
+    const auto pemChanged = [this] {
+        if (editor_cache_updated) editor_cache_updated();
+        revalidateInput();
+    };
+    SetupPemButton(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate, pemChanged);
+    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
+    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
+    SetupPemButton(ui->eap_certificate, tr("EAP CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.eapCertificate, pemChanged);
 
     connect(ui->auth, &QComboBox::currentIndexChanged, this, [this] {
         updateControls();
@@ -59,16 +59,6 @@ EditIKEv2::EditIKEv2(QWidget *parent) : QWidget(parent), ui(new Ui::EditIKEv2) {
 
 EditIKEv2::~EditIKEv2() {
     delete ui;
-}
-
-void EditIKEv2::editPem(QPushButton *button, const QString &title, QStringList &target) {
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, title, "", target.join("\n"), &ok);
-    if (!ok) return;
-    target = txt.split("\n", Qt::SkipEmptyParts);
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 QList<QPair<QPushButton *, QString>> EditIKEv2::get_editor_cached() {
@@ -196,12 +186,14 @@ void EditIKEv2::bindValidation(Validation::Form &form) {
             if (!checkedWidgets.contains(widget)) checkedWidgets << widget;
         }
     };
+    rule({ui->certificate}, [](const Configs::ikev2 &o) { return PemCertificates(o.certificate); });
     rule({ui->client_certificate}, [](const Configs::ikev2 &o) {
-        return o.client_certificate.isEmpty() ? QCoreApplication::translate("Validation", "Add the client certificate.") : QString();
+        return o.client_certificate.isEmpty() ? QCoreApplication::translate("Validation", "Add the client certificate.") : PemCertificates(o.client_certificate);
     });
     rule({ui->client_key}, [](const Configs::ikev2 &o) {
-        return o.client_key.isEmpty() ? QCoreApplication::translate("Validation", "Add the client key.") : QString();
+        return o.client_key.isEmpty() ? QCoreApplication::translate("Validation", "Add the client key.") : PemPrivateKey(o.client_key);
     });
+    rule({ui->eap_certificate}, [](const Configs::ikev2 &o) { return PemCertificates(o.eap_certificate); });
     // The Advanced dialog's values are already applied to the profile, so an imported conflict surfaces here.
     form.addRule({ui->advanced_button}, [this] {
         static const QStringList advanced = {"nat_traversal_port", "tcp_fallback_port", "ike_proposals", "esp_proposals",

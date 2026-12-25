@@ -1,6 +1,7 @@
 #include "include/ui/profile/ProxyItem.h"
 
 #include <QMessageBox>
+#include <QPointer>
 #include <QStyle>
 
 #include "include/configs/generate.h"
@@ -41,7 +42,8 @@ void ProxyItem::refresh_data() {
     setColorRole(ui->test_result, {});
 
     runOnThread(
-        [=,this] {
+        [self = QPointer<ProxyItem>(this), this] {
+            if (self == nullptr) return;
             adjustSize();
             item->setSizeHint(sizeHint());
             dynamic_cast<QWidget *>(parent())->adjustSize();

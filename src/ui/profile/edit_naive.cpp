@@ -80,9 +80,5 @@ void EditNaive::bindValidation(Validation::Form &form) {
     form.bind(ui->stream_receive_window, Validation::Rules::MemoryBytes(true), this);
     form.bind(ui->connection_receive_window, Validation::Rules::MemoryBytes(true), this);
     form.bind(ui->connection_rotation_interval, Validation::Rules::Duration(), this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->extra_headers, Configs::Checks::NaiveExtraHeaders),
-                                Disclosure::FieldCheck(ui->stream_receive_window, Validation::Rules::MemoryBytes(true)),
-                                Disclosure::FieldCheck(ui->connection_receive_window, Validation::Rules::MemoryBytes(true)),
-                                Disclosure::FieldCheck(ui->connection_rotation_interval, Validation::Rules::Duration())}, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

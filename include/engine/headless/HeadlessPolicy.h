@@ -26,8 +26,6 @@ namespace Engine {
 
         void offerLeftoverTunAdapterRetry(const QString &error, std::function<void(bool retry)> answered) override;
 
-        void stopFailed(const QString &error) override;
-
         SlowOperation slowOperation(SlowOperationKind kind, int delayMs) override;
 
         bool requestCorePrivileges(bool confirmed) override;

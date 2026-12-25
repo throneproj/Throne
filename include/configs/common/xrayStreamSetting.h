@@ -10,7 +10,6 @@ namespace Configs {
     inline QStringList XrayXHTTPModes = {"auto", "packet-up", "stream-up", "stream-one"};
     inline QStringList XrayXHTTPMetaPlacements = {"", "path", "cookie", "header", "query"};
     inline QStringList XrayXHTTPUplinkDataPlacements = {"", "auto", "body", "cookie", "header"};
-    inline QStringList XrayXHTTPUplinkMethods = {"", "POST", "PUT", "PATCH", "GET"};
 
     // Folds the aliases Xray itself accepts (tcp, splithttp, websocket, mkcp), case-insensitively, onto the XrayNetworks names.
     QString NormalizeXrayNetwork(const QString& network);
@@ -30,15 +29,18 @@ namespace Configs {
     // Go's strings.ToLower, for comparing against ASCII names: Qt lowercases U+0130 to two characters, Go to 'i'.
     QString XrayLower(const QString& text);
 
-    // An XHTTP extra object with every key in Xray's spelling, xmux ones included, as the link importer folds them.
+    // An XHTTP extra object with every key in Xray's current spelling, xmux ones included, as the link importer folds them.
     QJsonObject CanonicalXHTTPExtra(const QJsonObject& extra);
 
     // The spellings Go merges into the one XHTTP download leg Xray dials for an outbound (the object holding streamSettings), in decode order.
     QList<QJsonObject> XrayDownloadLeg(const QJsonObject& outbound);
 
-    enum class XrayLegProtection { Verified, Unverified, Plain };
-    // How Xray protects a download leg made of these spellings, and the server it dials.
-    XrayLegProtection XrayDownloadLegProtection(const QList<QJsonObject>& leg, QString& server);
+    enum class XrayProtection { Verified, Unverified, Plain };
+    // How Xray protects a stream, an outbound's own or its download leg, made of these spellings.
+    XrayProtection XrayStreamProtection(const QList<QJsonObject>& stream);
+
+    // The server a download leg made of these spellings dials.
+    QString XrayDownloadLegServer(const QList<QJsonObject>& leg);
 
     // Xray checks the peer against a pin or these names even with allowInsecure; it splits both on commas and skips blanks.
     bool XrayTlsPinsPeer(const QString& pinnedPeerCertSha256, const QString& verifyPeerCertByName);
@@ -100,11 +102,12 @@ namespace Configs {
         QString XrayPaddingMethod(const QString& method);
         QString XrayPaddingPlacement(const QString& placement);
         QString XrayMetaPlacement(const QString& placement);
-        QString XrayUplinkDataPlacement(const QString& placement, const QString& mode);
+        QString XrayUplinkDataPlacement(const QString& placement);
+        QString XrayUplinkDataMode(const QString& placement, const QString& mode);
         QString XrayUplinkMethod(const QString& method, const QString& mode);
         QString XraySessionId(const QString& table, const QString& length);
         QString XrayXmuxExclusive(const QString& maxConnections, const QString& maxConcurrency);
-        // The stream editor's rules over an XHTTP extra object as xrayXHTTP::SetExtra reads it; stream-one drops downloadSettings unchecked.
+        // The rules for an XHTTP extra object as xrayXHTTP::SetExtra reads it; stream-one drops downloadSettings unchecked.
         void XrayXHTTPExtra(Validation::Issues& issues, const QString& at, const QJsonObject& extra, const QString& mode);
         // Errors for an outbound's XHTTP download leg that would crash the core: no address, no port 1-65535, or another network.
         void XrayXHTTPDownloadLeg(Validation::Issues& issues, const QString& at, const QJsonObject& outbound);
@@ -188,64 +191,13 @@ namespace Configs {
         QString host;
         QString path;
         QString mode = "auto";
-        // extra
-        QJsonObject rawExtra;
         QStringList headers;
-        QString xPaddingBytes;
-        bool xPaddingObfsMode = false;
-        QString xPaddingKey;
-        QString xPaddingHeader;
-        QString xPaddingPlacement;
-        QString xPaddingMethod;
-        QString uplinkHTTPMethod;
-        QString sessionIDPlacement;
-        QString sessionIDKey;
-        QString sessionIDTable;
-        QString sessionIDLength;
-        QString seqPlacement;
-        QString seqKey;
-        QString uplinkDataPlacement;
-        QString uplinkDataKey;
-        QString uplinkChunkSize;
-        bool noGRPCHeader = false;
-        bool noSSEHeader = false;
-        QString scMaxEachPostBytes;
-        QString scMinPostsIntervalMs;
-        long long scMaxBufferedPosts = 0;
-        QString scStreamUpServerSecs;
-        int serverMaxHeaderBytes = 0;
-        // extra/xmux
-        QJsonObject rawXmux;
-        QString maxConcurrency;
-        QString maxConnections;
-        QString cMaxReuseTimes;
-        QString hMaxRequestTimes;
-        QString hMaxReusableSecs;
-        long long hKeepAlivePeriod = 0;
-        // extra/downloadSettings
-        QString downloadSettings;
+        // The extra object in Xray's spelling, minus headers, which have their own field; downloadSettings stays in stream-one mode too.
+        QJsonObject extra;
 
-        // The extra object as links carry it, minus headers, which have their own field; downloadSettings stays in stream-one mode too.
-        QJsonObject ExportExtra() const;
-        // Replaces every extra field but headers with what extra holds, read as a link's extra is.
-        void SetExtra(const QJsonObject& extra);
+        // Replaces extra with what source holds, read as a link's extra is; headers in it are ignored.
+        void SetExtra(const QJsonObject& source);
         bool ParseExtraJson(const QString &str);
-        bool ParseFromLink(const QString& link) override;
-        bool ParseFromJson(const QJsonObject& object) override;
-        bool ParseFromClash(const clash::Proxies& object) override;
-        QString ExportToLink() override;
-        QJsonObject ExportToJson() override;
-        BuildResult Build() override;
-    };
-
-    class xrayWS : public baseConfig {
-    public:
-        QString path;
-        QString host;
-        int ed = 0;
-        QStringList headers;
-        int heartbeatPeriod = 0;
-
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
@@ -267,6 +219,17 @@ namespace Configs {
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
+    };
+
+    class xrayWS : public xrayHttpUpgrade {
+    public:
+        int heartbeatPeriod = 0;
+
+        bool ParseFromLink(const QString& link) override;
+        bool ParseFromJson(const QJsonObject& object) override;
+        bool ParseFromClash(const clash::Proxies& object) override;
+        QString ExportToLink() override;
+        QJsonObject ExportToJson() override;
     };
 
     class xrayGRPC : public baseConfig {
@@ -376,6 +339,9 @@ namespace Configs {
 
         // XDNS is network "kcp" with an "xdns" mask in finalmask.udp; imports and the editor store exactly these spellings.
         [[nodiscard]] bool IsXdns() const;
+
+        // LinkTlsName for a VLESS link; empty unless TLS is on without REALITY and has no name.
+        [[nodiscard]] QString NameFromLinkHost(const QString& server) const;
 
         void Validate(Validation::Issues& issues, const QString& serverAddress);
     };

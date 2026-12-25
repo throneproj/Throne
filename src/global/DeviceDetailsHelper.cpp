@@ -215,7 +215,7 @@ DeviceDetails GetDeviceDetails() {
         auto wm = winModel();
         auto wbb = winBaseBoard();
         d.model = (wm == wbb) ? wm : wm + "/" + wbb;
-        if (d.hwid.isEmpty()) d.model = QSysInfo::prettyProductName();
+        if (d.model.isEmpty()) d.model = QSysInfo::prettyProductName();
     #elif defined(Q_OS_LINUX)
         QString mid = deviceDetailsMachineId(QStringLiteral("/etc/machine-id"));
         if (mid.isEmpty()) mid = deviceDetailsMachineId(QStringLiteral("/var/lib/dbus/machine-id"));

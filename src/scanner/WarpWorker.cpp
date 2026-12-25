@@ -139,18 +139,8 @@ namespace Scanner {
             return bytes;
         }
 
-        std::shared_ptr<Configs::Profile> warpWorkerCopy(const std::shared_ptr<Configs::Profile> &base) {
-            auto copy = Configs::ProfilesRepo::NewProfile(base->type);
-            if (copy->outbound == nullptr || !copy->outbound->ParseFromJson(base->outbound->ExportToJson())) return nullptr;
-            copy->id = base->id;
-            copy->gid = base->gid;
-            copy->name = base->name;
-            copy->outbound->profile_id = base->outbound->profile_id;
-            return copy;
-        }
-
         std::shared_ptr<Configs::Profile> warpWorkerJunkCopy(const std::shared_ptr<Configs::Profile> &base) {
-            auto copy = warpWorkerCopy(base);
+            auto copy = Configs::ProfilesRepo::CloneProfile(*base);
             auto *wireguard = copy != nullptr ? copy->Wireguard() : nullptr;
             if (wireguard == nullptr) return nullptr;
             ApplyWarpJunk(*wireguard);
@@ -159,7 +149,7 @@ namespace Scanner {
 
         // MASQUE with http_version set to version; only 3 turns the HTTP/2 fallback off.
         std::shared_ptr<Configs::Profile> warpWorkerHttpCopy(const std::shared_ptr<Configs::Profile> &base, int version) {
-            auto copy = warpWorkerCopy(base);
+            auto copy = Configs::ProfilesRepo::CloneProfile(*base);
             auto *masque = copy != nullptr ? copy->Masque() : nullptr;
             if (masque == nullptr) return nullptr;
             masque->http_version = version;

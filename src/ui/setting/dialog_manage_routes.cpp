@@ -82,20 +82,14 @@ namespace {
         box.exec();
     }
 
-    // Shown before import: those servers would see every query made while the profile is in use.
-    QString manageRoutesDnsNote(const Configs::RouteDns &dns) {
-        return DialogManageRoutes::tr("It uses its own DNS servers: remote %1, direct %2.").arg(dns.remote_dns, dns.direct_dns);
-    }
-
-    // ProfilesRepo::AddProfile files them under the group the main window shows.
-    QString manageRoutesEndpointsNote(int count) {
-        const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
+    QString manageRoutesEndpointsNote(int count, int gid) {
+        const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
         return DialogManageRoutes::tr("Its endpoints will be added as %n new profile(s) to the group \"%1\".", nullptr, count)
             .arg(group != nullptr ? group->name : QString());
     }
 
-    bool manageRoutesEndpointTargetAccepted(const QString &title) {
-        const auto refusal = Engine::ImportService::CheckTarget(Configs::dataManager->settingsRepo->current_group);
+    bool manageRoutesEndpointTargetAccepted(const QString &title, int gid) {
+        const auto refusal = Engine::ImportService::CheckTarget(gid);
         if (refusal) MessageBoxWarning(title, ImportTargetRefusalText(*refusal));
         return !refusal;
     }
@@ -956,7 +950,7 @@ void DialogManageRoutes::accept() {
         if (route->id < 0 || editedIds.contains(route->id)) changed << route;
     }
     if (const auto error = Engine::RouteService::Commit(changed, removedIds, chainList)) {
-        MessageBoxWarning(windowTitle(), error->message);
+        MessageBoxWarning(windowTitle(), SaveRefusalText(*error));
         return;
     }
     editedIds.clear();
@@ -983,7 +977,7 @@ void DialogManageRoutes::on_new_route_clicked() {
     auto onCreated = [=, this](const std::shared_ptr<Configs::RouteProfile>& chain) {
         chainList << chain;
         // Saved at once: Cancel here must not undo the editor's Save.
-        if (const auto error = Engine::RouteService::Commit({chain}, {})) MessageBoxWarning(windowTitle(), error->message);
+        if (const auto error = Engine::RouteService::Commit({chain}, {})) MessageBoxWarning(windowTitle(), SaveRefusalText(*error));
         reloadProfileItems();
     };
     if (chosen == rawAct) {
@@ -1021,6 +1015,11 @@ void DialogManageRoutes::on_export_route_clicked()
     });
 }
 
+QString DialogManageRoutes::DnsNote(const Configs::RouteDns& dns)
+{
+    return tr("It uses its own DNS servers: remote %1, direct %2.").arg(dns.remote_dns, dns.direct_dns);
+}
+
 void DialogManageRoutes::applyImportedProfile(const std::shared_ptr<Configs::RouteProfile>& profile, bool wasOldArray)
 {
     if (wasOldArray) {
@@ -1034,7 +1033,7 @@ void DialogManageRoutes::applyImportedProfile(const std::shared_ptr<Configs::Rou
         connect(routeChainWidget, &RouteItem::settingsChanged, this, [=, this](const std::shared_ptr<Configs::RouteProfile>& chain) {
             chainList << chain;
             // Saved at once: Cancel here must not undo the editor's Save.
-            if (const auto error = Engine::RouteService::Commit({chain}, {})) MessageBoxWarning(windowTitle(), error->message);
+            if (const auto error = Engine::RouteService::Commit({chain}, {})) MessageBoxWarning(windowTitle(), SaveRefusalText(*error));
             reloadProfileItems();
         });
     } else {
@@ -1077,26 +1076,29 @@ bool DialogManageRoutes::tryImportRemoteRoutesLink(const QString& text)
 
 void DialogManageRoutes::on_import_route_clicked()
 {
+    // Read once: a subscription added in the background opens its own tab.
+    const int gid = Configs::dataManager->settingsRepo->current_group;
     const QString clip = QApplication::clipboard()->text().trimmed();
     if (tryImportRemoteRoutesLink(clip)) return;
     if (!clip.isEmpty()) {
         QString fatal, warnings;
         bool wasOldArray = false;
         int newEndpoints = 0;
-        if (auto profile = Configs::RouteProfile::FromShareInput(clip, &fatal, &warnings, &wasOldArray, false, &newEndpoints)) {
-            if (newEndpoints > 0 && !manageRoutesEndpointTargetAccepted(tr("Import from clipboard"))) return;
+        if (auto profile = Configs::RouteProfile::FromShareInput(clip, &fatal, &warnings, &wasOldArray, -1, &newEndpoints)) {
+            if (newEndpoints > 0 && !manageRoutesEndpointTargetAccepted(tr("Import from clipboard"), gid)) return;
             const QString what = wasOldArray ? tr("a routing rule list")
                                              : tr("routing profile \"%1\"").arg(profile->name);
             QString prompt = tr("Import %1 from the clipboard?").arg(what);
-            if (const auto dns = profile->ActiveDns()) prompt += "\n\n" + manageRoutesDnsNote(*dns);
-            if (newEndpoints > 0) prompt += "\n\n" + manageRoutesEndpointsNote(newEndpoints);
+            if (const auto dns = profile->ActiveDns()) prompt += "\n\n" + DnsNote(*dns);
+            if (newEndpoints > 0) prompt += "\n\n" + manageRoutesEndpointsNote(newEndpoints, gid);
             if (!warnings.isEmpty()) prompt += "\n\n" + tr("Note:") + "\n" + warnings.trimmed();
             QMessageBox box(QMessageBox::Question, tr("Import from clipboard"), prompt,
                             QMessageBox::Yes | QMessageBox::No, this);
             box.setTextFormat(Qt::PlainText);
             if (box.exec() == QMessageBox::Yes) {
                 if (newEndpoints > 0) {
-                    profile = Configs::RouteProfile::FromShareInput(clip, &fatal, &warnings, &wasOldArray);
+                    if (!manageRoutesEndpointTargetAccepted(tr("Import from clipboard"), gid)) return;
+                    profile = Configs::RouteProfile::FromShareInput(clip, &fatal, &warnings, &wasOldArray, gid);
                     manageRoutesRefreshProxyList();
                 }
                 if (profile != nullptr) applyImportedProfile(profile, wasOldArray);
@@ -1122,19 +1124,19 @@ void DialogManageRoutes::on_import_route_clicked()
         QString fatal, warnings;
         bool wasOldArray = false;
         int newEndpoints = 0;
-        auto profile = Configs::RouteProfile::FromShareInput(tEdit->toPlainText(), &fatal, &warnings, &wasOldArray, false, &newEndpoints);
+        auto profile = Configs::RouteProfile::FromShareInput(tEdit->toPlainText(), &fatal, &warnings, &wasOldArray, -1, &newEndpoints);
         if (!profile) {
             MessageBoxWarning(tr("Invalid input"), tr("Could not import this routing profile:\n") + fatal);
             return;
         }
         if (newEndpoints > 0) {
-            if (!manageRoutesEndpointTargetAccepted(tr("Import routing profile"))) return;
+            if (!manageRoutesEndpointTargetAccepted(tr("Import routing profile"), gid)) return;
             warnings.clear();
-            profile = Configs::RouteProfile::FromShareInput(tEdit->toPlainText(), &fatal, &warnings, &wasOldArray);
+            profile = Configs::RouteProfile::FromShareInput(tEdit->toPlainText(), &fatal, &warnings, &wasOldArray, gid);
             manageRoutesRefreshProxyList();
             if (profile == nullptr) return;
         }
-        if (const auto dns = profile->ActiveDns()) warnings.prepend(manageRoutesDnsNote(*dns) + "\n");
+        if (const auto dns = profile->ActiveDns()) warnings.prepend(DnsNote(*dns) + "\n");
         if (!warnings.isEmpty()) manageRoutesPlainBox(w, QMessageBox::Information, tr("Imported with warnings"), warnings.trimmed());
         applyImportedProfile(profile, wasOldArray);
         w->accept();
@@ -1168,7 +1170,7 @@ void DialogManageRoutes::on_edit_route_clicked() {
         // Saved at once: Cancel here must not undo the editor's Save.
         if (const auto error = Engine::RouteService::Commit({chain}, {})) {
             editedIds.insert(chain->id);
-            MessageBoxWarning(windowTitle(), error->message);
+            MessageBoxWarning(windowTitle(), SaveRefusalText(*error));
         } else {
             editedIds.remove(chain->id);
         }

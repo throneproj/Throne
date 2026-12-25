@@ -22,7 +22,6 @@ service LibcoreService {
   //
   rpc SpeedTest(SpeedTestRequest) returns(SpeedTestResponse);
   rpc QuerySpeedTest(EmptyReq) returns(QuerySpeedTestResponse);
-  rpc QueryCountryTest(EmptyReq) returns(QueryCountryTestResponse);
   rpc IPTest(IPTestRequest) returns (IPTestResp);
   rpc QueryIPTest(EmptyReq) returns (QueryIPTestResponse);
   //
@@ -104,6 +103,8 @@ message URLTestResp {
   optional bool inconclusive = 4 [default = false];
   // ScanURLTest only: the Cloudflare data center that served the request, e.g. "FRA"; empty when unknown.
   optional string colo = 5 [default = ""];
+  // Passed, but freezes under load. Only with TestReq.check_stall, and never in QueryURLTest: it comes after the latency.
+  optional bool stalled = 6 [default = false];
 }
 
 message TestReq {
@@ -127,6 +128,8 @@ message TestReq {
   reserved "xray_outbound_dns_address";
   // See LoadConfigReq; empty leaves the Xray on the OS resolver, which a running TUN owns.
   optional string xray_outbound_dns_strategy = 14 [default = ""];
+  // Whether a server that passes also carries data.
+  optional bool check_stall = 15 [default = false];
 }
 
 message TestResp {
@@ -320,8 +323,8 @@ message SpeedTestRequest {
   optional bool simple_download = 7 [default = false];
   optional string simple_download_addr = 8 [default = ""];
   optional int32 timeout_ms = 9 [default = 0];
-  optional bool only_country = 10 [default = false];
-  optional int32 country_concurrency = 11 [default = 0];
+  reserved 10, 11;
+  reserved "only_country", "country_concurrency";
   optional bool need_xray = 12 [default = false];
   optional string xray_config = 13 [default = ""];
   // See TestReq.xray_full_configs.
@@ -352,10 +355,6 @@ message SpeedTestResponse {
 message QuerySpeedTestResponse {
   optional SpeedTestResult result = 1;
   optional bool is_running = 2 [default = false];
-}
-
-message QueryCountryTestResponse {
-  repeated SpeedTestResult results = 1;
 }
 
 message QueryURLTestResponse {

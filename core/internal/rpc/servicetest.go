@@ -32,6 +32,10 @@ func (s *server) ServiceTest(ctx context.Context, in *gen.ServiceTestRequest) (*
 	}
 
 	current := in.GetTestCurrent()
+	testCtx := probe.TestContext()
+	if current {
+		testCtx = probe.LiveInstance(testCtx)
+	}
 	env, err := prepareTestEnv(current, in.GetNeedXray(), in.GetXrayConfig(),
 		in.XrayFullConfigs, in.GetConfig(), in.OutboundTags, in.GetUseDefaultOutbound(),
 		in.GetXrayOutboundDnsStrategy())
@@ -40,10 +44,6 @@ func (s *server) ServiceTest(ctx context.Context, in *gen.ServiceTestRequest) (*
 	}
 	defer env.Close()
 
-	testCtx := probe.TestContext()
-	if current {
-		testCtx = probe.LiveInstance(testCtx)
-	}
 	timeout := time.Duration(in.GetTestTimeoutMs()) * time.Millisecond
 	results := probe.BatchServiceTest(testCtx, env.Box, env.Tags,
 		int(in.GetMaxConcurrency()), !current, defs, timeout, options)

@@ -1,3 +1,3 @@
 #!/bin/bash
 
-exec /usr/lib/throne/Throne -appdata "$@"
+exec /usr/lib/throne/Throne "$@"

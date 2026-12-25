@@ -16,16 +16,6 @@ namespace Configs {
             return value == "none" ? QString() : value;
         }
 
-        // Throne's own links write none for the empty encoding.
-        QString vlessImportPacketEncoding(const QString &raw)
-        {
-            const QString value = raw.trimmed();
-            if (value == "none") return {};
-            if (vPacketEncoding.contains(value)) return value;
-            ParseDiag::Warn("packet_encoding", QCoreApplication::translate("Validation", "Unknown packet encoding, so none was used. Use packetaddr or xudp."), value);
-            return {};
-        }
-
         // No flow is the core's default; an unknown one stops it and a misplaced Vision fails every connection.
         void dropUnusableVlessFlow(vless &v)
         {
@@ -62,9 +52,10 @@ namespace Configs {
         transport->ParseFromLink(link);
 
         tls->ParseFromLink(link);
+        if (const auto host = tls->NameFromLinkHost(server, transport->LinkHost(query), true); !host.isEmpty()) tls->server_name = host;
 
         const auto packetEncoding = query.queryItemValue("packetEncoding", QUrl::FullyDecoded);
-        packet_encoding = packetEncoding.isEmpty() ? QStringLiteral("xudp") : vlessImportPacketEncoding(packetEncoding);
+        packet_encoding = packetEncoding.isEmpty() ? QStringLiteral("xudp") : ImportPacketEncoding(packetEncoding);
 
         multiplex->ParseFromLink(link);
         dropUnusableVlessFlow(*this);
@@ -79,13 +70,13 @@ namespace Configs {
         if (object.contains("uuid")) uuid = object["uuid"].toString();
         if (object.contains("flow")) flow = object["flow"].toString();
         if (object.contains("packet_encoding")) packet_encoding = object["packet_encoding"].toString();
-        if (object.contains("network")) network = ParseDiag::Active() ? ImportOutboundNetwork(object["network"]) : object["network"].toString();
+        if (object.contains("network")) network = ImportOutboundNetwork(object["network"]);
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (object.contains("transport")) transport->ParseFromJson(object["transport"].toObject());
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
         if (ParseDiag::Active()) {
             flow = vlessImportFlow(flow);
-            packet_encoding = vlessImportPacketEncoding(packet_encoding);
+            packet_encoding = ImportPacketEncoding(packet_encoding);
             dropUnusableVlessFlow(*this);
         }
         return true;
@@ -101,8 +92,7 @@ namespace Configs {
         const auto encoding = QString::fromStdString(object.packet_encoding).trimmed();
         const bool packetAddr = encoding == "packetaddr" || encoding == "packet" || (object.packet_addr && !object.xudp);
         packet_encoding = packetAddr ? QStringLiteral("packetaddr") : QStringLiteral("xudp");
-        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
-        if (!object.udp && object.has_udp) network = "tcp";
+        if (object.TcpOnly()) network = "tcp";
 
         tls->ParseFromClash(object, object.tls);
         transport->ParseFromClash(object);
@@ -125,6 +115,8 @@ namespace Configs {
         if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, tls->ExportToLink());
+        // Without a name ParseFromLink would take the host, while this profile uses the server address.
+        if (!tls->NameFromLinkHost(server, transport->SentHost(), true).isEmpty()) query.addQueryItem("sni", queryText(server));
         mergeUrlQuery(query, transport->ExportToLink(tls->enabled));
         mergeUrlQuery(query, multiplex->ExportToLink());
         

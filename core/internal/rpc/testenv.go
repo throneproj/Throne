@@ -33,10 +33,12 @@ func prepareTestEnv(current bool, needXray bool, xrayConfig string, xrayFullConf
 		XrayDNSStrategy:    xrayDNSStrategy,
 		Tags:               tags,
 		UseDefaultOutbound: useDefaultOutbound,
+		BoxRunning:         currentBox() != nil,
 	}
-	return testenv.Prepare(request, currentEgress, func(publish func(context.Context)) (*boxmain.Box, func(), error) {
+	return testenv.Prepare(request, currentEgress, func(publish func(context.Context), isolate func(*option.Options)) (*boxmain.Box, func(), error) {
 		var probeRoutes probe.XrayProbeRoutes
 		box, cancel, err := boxmain.Create([]byte(coreConfig), publish, func(options *option.Options) {
+			isolate(options)
 			applyAutoRedirectMark(options, autoRedirectMark.Load())
 			probe.LimitWireGuardWorkers(options)
 			probeRoutes = probe.CollectXrayProbeRoutes(options, xrayConfig, xrayFullConfigs)

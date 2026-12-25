@@ -57,6 +57,11 @@ namespace RemoteApi {
             respond(noProfiles());
             return;
         }
+        constexpr int limit = Engine::TestRunner::kMaxServiceCheckProfiles;
+        if (kind == QStringLiteral("services") && ids.size() > limit) {
+            respond(badRequest(QStringLiteral("A service check can test up to %1 profiles at a time").arg(limit)));
+            return;
+        }
 
         const auto launchJob = [this, respond, jobKind = *kind, options](const QList<int> &jobIds, qint64 elapsedMs,
                                                                          const std::function<bool(const std::function<void()> &)> &launcher) {

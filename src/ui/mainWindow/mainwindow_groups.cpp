@@ -32,11 +32,11 @@
 
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/database/GroupsRepo.h"
-#include "include/engine/services/GroupService.h"
 #include "include/ui/group/dialog_edit_group.h"
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/tests/TestRunner.h"
 #include "include/ui/stats/dialog_endpoint_details.h"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/global/Utils.hpp"
 
@@ -520,14 +520,14 @@ void MainWindow::refresh_groups() {
     for (const auto &gid: Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
         const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
         if (index == 0) {
-            ui->tabWidget->setTabText(0, group->name);
+            ui->tabWidget->setTabText(0, EscapeMnemonic(group->name));
         } else {
             auto widget2 = new QWidget();
             auto layout2 = new QVBoxLayout();
             layout2->setContentsMargins(QMargins());
             layout2->setSpacing(0);
             widget2->setLayout(layout2);
-            ui->tabWidget->addTab(widget2, group->name);
+            ui->tabWidget->addTab(widget2, EscapeMnemonic(group->name));
         }
         ui->tabWidget->tabBar()->setTabData(index, gid);
         index++;
@@ -584,14 +584,4 @@ void MainWindow::show_group_tab_menu(const QPoint &p) {
     // Every Groups menu action works on the current group, so the clicked tab becomes current first.
     ui->tabWidget->setCurrentIndex(clickedIndex);
     ui->menuTesting->exec(globalPos);
-}
-
-void MainWindow::delete_group(int gid, const QString &title) {
-    // Checked before the stop, so a refused delete leaves the running profile alone.
-    if (const auto refusal = Engine::GroupService::CheckDelete(gid)) {
-        MessageBoxWarning(title, GroupDeleteRefusalText(*refusal));
-        return;
-    }
-    if (const auto running = runningSnapshot(); running != nullptr && running->gid == gid) profile_stop(false, true, false);
-    if (const auto refusal = Engine::GroupService::Delete(gid)) MessageBoxWarning(title, GroupDeleteRefusalText(*refusal));
 }

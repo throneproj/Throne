@@ -38,6 +38,10 @@ namespace Configs {
             if (auto message = Validation::OneOf(v.flow, flows); !message.isEmpty()) return message;
             const auto &stream = *v.streamSetting;
             if (auto message = Checks::XrayVlessVision(v.flow, v.encryption, stream.network, stream.security); !message.isEmpty()) return message;
+            const auto header = stream.rawSettings.value("header").toObject().value("type").toString();
+            if (v.flow.startsWith("xtls-rprx-vision") && !IsVlessEncrypted(v.encryption) && header.compare("http", Qt::CaseInsensitive) == 0) {
+                return QCoreApplication::translate("Validation", "XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.");
+            }
             return Checks::XrayXDriveFlow(v.flow, stream.network);
         }
 
@@ -158,9 +162,11 @@ namespace Configs {
 
         outbound::ParseFromLink(link);
         uuid = url.userName();
+        if (server_port == 0) server_port = 443;
         encryption = xrayVlessImportEncryption(GetQueryValue(query, "encryption", "none"));
         flow = xrayVlessImportFlow(query.queryItemValue("flow", QUrl::FullyDecoded));
         if (!streamSetting->ParseFromLink(link)) return false;
+        if (const auto host = streamSetting->NameFromLinkHost(server); !host.isEmpty()) streamSetting->TLS->serverName = host;
         multiplex->ParseFromLink(link);
         dropUnusableXrayVlessFlow(*this);
         return !(uuid.isEmpty() || server.isEmpty());
@@ -170,7 +176,7 @@ namespace Configs {
         if (object.isEmpty() || object["protocol"].toString() != "vless") return false;
         if (object.contains("tag")) name = object["tag"].toString();
         if (auto settingsObj = object["settings"].toObject(); !settingsObj.isEmpty()) {
-            if (settingsObj.contains("address")) server = settingsObj["address"].toString();
+            if (settingsObj.contains("address")) server = toAceHost(settingsObj["address"].toString());
             if (settingsObj.contains("port")) server_port = settingsObj["port"].toInt();
             if (settingsObj.contains("flow")) flow = settingsObj["flow"].toString();
             if (settingsObj.contains("id")) uuid = settingsObj["id"].toString();
@@ -227,6 +233,8 @@ namespace Configs {
         if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, streamSetting->ExportToLink());
+        // Without a name ParseFromLink would take the host, while this profile uses the server address.
+        if (!streamSetting->NameFromLinkHost(server).isEmpty()) query.addQueryItem("sni", queryText(server));
         mergeUrlQuery(query, multiplex->ExportToLink());
         // The one dial field Xray takes (withBindInterface); ParseFromLink reads it back through outbound::ParseFromLink.
         if (!dialFields->bind_interface.isEmpty()) query.addQueryItem("bind_interface", queryText(dialFields->bind_interface));
@@ -317,20 +325,11 @@ namespace Configs {
 
     // The XHTTP download leg is a whole Xray stream kept as written, so it can carry a TLS key log and the source's dialer settings.
     void xrayVless::StripForeignState(Validation::Issues &issues) {
-        auto &x = *streamSetting->xhttp;
-        const QString at = QStringLiteral("streamSettings.xhttpSettings.extra.");
-        const auto strip = [&](QJsonObject &download, const QString &downloadAt) {
-            const bool keyLog = StripXrayStreamKeyLog(download, downloadAt, issues);
-            return StripXrayDialerState(download) || keyLog;
-        };
-        if (auto download = QString2QJsonObject(x.downloadSettings);
-            !download.isEmpty() && strip(download, at + QStringLiteral("downloadSettings."))) {
-            x.downloadSettings = QJsonObject2QString(download, true);
-        }
-        for (const auto &key : x.rawExtra.keys()) {
-            if (key.compare(QLatin1String("downloadSettings"), Qt::CaseInsensitive) != 0) continue;
-            auto download = x.rawExtra.value(key).toObject();
-            if (strip(download, at + key + QLatin1Char('.'))) x.rawExtra[key] = download;
+        auto &extra = streamSetting->xhttp->extra;
+        if (auto download = extra.value("downloadSettings").toObject(); !download.isEmpty()) {
+            StripXrayStreamKeyLog(download, QStringLiteral("streamSettings.xhttpSettings.extra.downloadSettings."), issues);
+            StripXrayDialerState(download);
+            extra["downloadSettings"] = download;
         }
         StripXrayFinalmaskKeyLog(streamSetting->finalmask, QStringLiteral("streamSettings.finalmask."), issues);
     }

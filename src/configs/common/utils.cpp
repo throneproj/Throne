@@ -8,6 +8,8 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
+#include "include/configs/common/Outbound.h"
+#include "include/configs/common/transport.h"
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/ParseDiagnostics.h"
 #include "include/global/Configs.hpp"
@@ -22,12 +24,113 @@ namespace Configs
         return false;
     }
 
+    bool KeepOnImport(const QString& field, const QString& value, const Validation::Rule& rule)
+    {
+        return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
+    }
+
+    QStringList KeepItemsOnImport(const QString& field, const QStringList& items, const Validation::Rule& rule)
+    {
+        QStringList kept;
+        for (const auto& raw : items) {
+            if (const auto item = raw.trimmed(); !item.isEmpty() && KeepOnImport(field, item, rule)) kept << item;
+        }
+        return kept;
+    }
+
+    void ReadChecked(const QUrlQuery& query, const QString& key, QString& target, const Validation::Rule& rule)
+    {
+        if (!query.hasQueryItem(key)) return;
+        if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); KeepOnImport(key, value, rule)) target = value;
+    }
+
+    void ReadChecked(const QJsonObject& object, const QString& key, QString& target, const Validation::Rule& rule, const QString& parent)
+    {
+        if (!object.contains(key)) return;
+        if (const auto value = object[key].toString().trimmed(); KeepOnImport(parent + key, value, rule)) target = value;
+    }
+
+    void ReadChecked(const QJsonObject& object, const QString& key, int& target, const Validation::Rule& rule, const QString& parent)
+    {
+        if (!object.contains(key)) return;
+        if (const int value = object[key].toInt(); KeepOnImport(parent + key, QString::number(value), rule)) target = value;
+    }
+
     void ReadQueryInt(const QUrlQuery& query, const QString& key, int& target, int min, int max)
     {
         if (!query.hasQueryItem(key)) return;
         const auto text = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
         if (!AcceptOptional(key, Validation::Int(text, min, max), text)) return;
         if (const auto value = Validation::ToInt(text)) target = static_cast<int>(*value);
+    }
+
+    std::optional<bool> LinkSwitch(const QString& value)
+    {
+        static const QStringList on = {"1", "true", "yes", "on"};
+        static const QStringList off = {"0", "false", "no", "off"};
+        const auto text = value.trimmed().toLower();
+        if (on.contains(text)) return true;
+        if (off.contains(text)) return false;
+        return std::nullopt;
+    }
+
+    bool IsLinkFlagOn(const QString& value)
+    {
+        return LinkSwitch(value).value_or(false);
+    }
+
+    bool ReadQueryFlag(const QUrlQuery& query, const QString& key, bool& target)
+    {
+        if (!query.hasQueryItem(key)) return false;
+        target = IsLinkFlagOn(query.queryItemValue(key, QUrl::FullyDecoded));
+        return true;
+    }
+
+    void ReadLinkUdpOverTcp(const QUrlQuery& query, bool& enabled)
+    {
+        if (!query.hasQueryItem("uot")) return;
+        const auto text = query.queryItemValue("uot", QUrl::FullyDecoded);
+        enabled = IsLinkFlagOn(text) || text.toInt() > 0;
+    }
+
+    LinkSecurity ReadLinkSecurity(const QUrlQuery& query)
+    {
+        const auto text = [&](const QString& key) { return query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); };
+        LinkSecurity link{text("security").toLower(), text(query.hasQueryItem("peer") ? "peer" : "sni")};
+        if (const auto on = LinkSwitch(link.security)) link.security = *on ? "tls" : "none";
+        else if (link.security.isEmpty() && !link.serverName.isEmpty()) link.security = text("pbk").isEmpty() ? "tls" : "reality";
+        return link;
+    }
+
+    QStringList ReadLinkHeaders(const QUrlQuery& query)
+    {
+        const auto raw = query.queryItemValue("headers", QUrl::FullyDecoded);
+        if (raw.isEmpty()) return {};
+        auto headers = raw.split('|');
+        if (headers.size() % 2 == 0) return headers;
+        ParseDiag::Warn("headers", QCoreApplication::translate("Validation", "The headers must alternate names and values separated by |, for example User-Agent|curl, so they were ignored."));
+        return {};
+    }
+
+    QJsonObject ReadLinkFinalmask(const QUrlQuery& query)
+    {
+        const QString key = query.hasQueryItem("fm") ? QStringLiteral("fm") : QStringLiteral("finalmask");
+        if (!query.hasQueryItem(key)) return {};
+        // Mask values are mostly base64 and hex, where a bare '+' is more likely literal than a space.
+        QJsonParseError err;
+        QJsonDocument doc;
+        for (const auto& text : queryValueDecodings(query, key, false)) {
+            doc = QJsonDocument::fromJson(text.toUtf8(), &err);
+            if (err.error == QJsonParseError::NoError) break;
+        }
+        if (err.error != QJsonParseError::NoError) {
+            ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value is not valid JSON (%1), so it was ignored.").arg(err.errorString()));
+        } else if (!doc.isObject()) {
+            ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value must be a JSON object, so it was ignored."));
+        }
+        auto finalmask = doc.object();
+        UpgradeXrayFinalmask(finalmask);
+        return finalmask;
     }
 
     QString LegacyComboValue(const QString& value, const QStringList& identifiers)
@@ -52,22 +155,75 @@ namespace Configs
         return value.isObject() ? value["tag"].toString() : value.toString();
     }
 
-    QStringList JsonStringList(const QJsonValue& value, const QString& field)
+    QStringList JsonStringList(const QJsonValue& value, const QString& field, bool keepBlank)
     {
-        if (value.isString()) return {value.toString()};
         if (value.isNull() || value.isUndefined()) return {};
-        if (!value.isArray()) {
+        if (!value.isString() && !value.isArray()) {
             ParseDiag::Warn(field, QCoreApplication::translate("Validation", "Expected text or a list of text, so the value was ignored."));
             return {};
         }
         QStringList items;
         bool skipped = false;
-        for (const auto& item : value.toArray()) {
-            if (item.isString()) items << item.toString();
-            else skipped = true;
+        for (const auto& item : value.isArray() ? value.toArray() : QJsonArray{value}) {
+            if (!item.isString()) skipped = true;
+            else if (keepBlank || !item.toString().trimmed().isEmpty()) items << item.toString();
         }
         if (skipped) ParseDiag::Warn(field, QCoreApplication::translate("Validation", "List items that are not text were ignored."));
         return items;
+    }
+
+    QStringList JsonLines(const QJsonValue& value, const QString& field)
+    {
+        return Validation::Items(JsonStringList(value, field).join('\n'), Validation::Split::Newline);
+    }
+
+    QString ImportOutboundNetwork(const QJsonValue& value)
+    {
+        QStringList items;
+        if (value.isArray()) {
+            for (const auto& item : value.toArray()) items << item.toString();
+        } else {
+            items << value.toString();
+        }
+        items = Validation::Items(items.join(',').toLower(), Validation::Split::Comma);
+        if (std::all_of(items.cbegin(), items.cend(), [](const QString& item) { return item == "tcp" || item == "udp"; }))
+            return items.contains("tcp") && items.contains("udp") ? QString() : items.value(0);
+        ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so both TCP and UDP are used. Use tcp or udp."), items.join(','));
+        return {};
+    }
+
+    void ReadUdpOverTcp(const QJsonValue& value, bool& enabled, int& version)
+    {
+        if (value.isBool()) enabled = value.toBool();
+        if (!value.isObject()) return;
+        const auto object = value.toObject();
+        enabled = object["enabled"].toBool();
+        version = object["version"].toInt();
+        if (version < 0 || version > 2) {
+            ParseDiag::Warn("udp_over_tcp.version", QCoreApplication::translate("Validation", "Unknown UDP over TCP version, so version 2 was used. Use 1 or 2."), QString::number(version));
+            version = 0;
+        }
+    }
+
+    QString ImportPacketEncoding(const QString& raw)
+    {
+        const QString value = raw.trimmed();
+        if (value == "none") return {};
+        if (vPacketEncoding.contains(value)) return value;
+        ParseDiag::Warn("packet_encoding", QCoreApplication::translate("Validation", "Unknown packet encoding, so none was used. Use packetaddr or xudp."), value);
+        return {};
+    }
+
+    QStringList HostPrefixed(const QStringList& addresses)
+    {
+        QStringList result;
+        for (const auto& raw : addresses) {
+            auto address = raw.trimmed();
+            if (address.isEmpty()) continue;
+            if (!address.contains('/')) address += address.contains(':') ? "/128" : "/32";
+            if (KeepOnImport("address", address, Validation::Rules::Cidr())) result << address;
+        }
+        return result;
     }
 
     namespace Checks {
@@ -97,6 +253,73 @@ namespace Configs
             if (Validation::HostPort(text, true).isEmpty()) return QCoreApplication::translate("Validation", "Enter only the domain name, without a port.");
             return message;
         }
+    }
+
+    bool TakePathEarlyData(QString& path, int& length)
+    {
+        const auto mark = path.indexOf('?');
+        if (mark < 0) return false;
+        // Older rows hold ed behind a second '?', as in /ws?x=y?ed=2048.
+        const auto items = path.mid(mark + 1).replace(QLatin1String("?ed="), QLatin1String("&ed=")).split('&', Qt::SkipEmptyParts);
+        QStringList kept;
+        std::optional<QString> value;
+        for (const auto& item : items) {
+            if (QUrl::fromPercentEncoding(item.section('=', 0, 0).toUtf8()) != QLatin1String("ed")) {
+                kept << item;
+            } else if (!value) {
+                value = QUrl::fromPercentEncoding(item.section('=', 1).toUtf8());
+            }
+        }
+        if (!value || value->isEmpty()) return false;
+        path = kept.isEmpty() ? path.left(mark) : path.left(mark + 1) + kept.join('&');
+        length = qMax(0, value->toInt());
+        return true;
+    }
+
+    void MoveHostHeader(QStringList& headers, QString& host)
+    {
+        // Older versions stored the host field as Host, even beside a header in other letter case.
+        for (const auto letterCase : {Qt::CaseSensitive, Qt::CaseInsensitive}) {
+            for (qsizetype i = 0; i + 1 < headers.size();) {
+                if (headers[i].trimmed().compare(QLatin1String("Host"), letterCase) != 0) {
+                    i += 2;
+                    continue;
+                }
+                if (host.isEmpty()) host = toAceHost(headers[i + 1].trimmed());
+                headers.remove(i, 2);
+            }
+        }
+    }
+
+    void ReadClashWsHeaders(const clash::Proxies& object, QStringList& headers, QString& host)
+    {
+        for (const auto& [key, value] : object.ws_opts.headers) headers << QString::fromStdString(key) << QString::fromStdString(value);
+        // mihomo sends the ws-opts Host header as the HTTP Host and uses servername only for the SNI.
+        MoveHostHeader(headers, host);
+        if (host.isEmpty()) host = QString::fromStdString(object.servername).trimmed();
+    }
+
+    QString ClashNetwork(const clash::Proxies& object)
+    {
+        if (!object.network.empty()) return QString::fromStdString(object.network);
+        if (!object.ws_opts.path.empty()) return QStringLiteral("ws");
+        if (!object.grpc_opts.grpc_service_name.empty()) return QStringLiteral("grpc");
+        if (!object.h2_opts.path.empty()) return QStringLiteral("h2");
+        if (!object.http_opts.method.empty()) return QStringLiteral("http");
+        return QStringLiteral("tcp");
+    }
+
+    QString ClashTlsName(const clash::Proxies& object, bool ws)
+    {
+        if (const auto name = QString::fromStdString(object.servername).trimmed(); !name.isEmpty()) return name;
+        if (const auto name = QString::fromStdString(object.sni).trimmed(); !name.isEmpty()) return name;
+        if (ws && object.reality_opts.public_key.empty() && (object.type == "vmess" || object.type == "vless")) {
+            QStringList headers;
+            QString host;
+            ReadClashWsHeaders(object, headers, host);
+            if (const auto name = TlsNameFromHost(host); !name.isEmpty()) return name;
+        }
+        return QString::fromStdString(object.server).trimmed();
     }
 
     void mergeUrlQuery(QUrlQuery& baseQuery, const QString& strQuery)
@@ -249,7 +472,9 @@ namespace Configs
         auto result = QStringList();
         for (const auto& key : obj.keys())
         {
-            result << key << obj[key].toString();
+            // sing-box also takes a list of values for a header.
+            const auto value = obj[key];
+            result << key << (value.isArray() ? value.toArray().first() : value).toString();
         }
         return result;
     }
@@ -267,18 +492,6 @@ namespace Configs
             result[list[i]] = list[i+1];
         }
         return result;
-    }
-
-    namespace {
-        // The TLS::ParseFromLink rule: a known security value, else an sni/peer unless security is explicitly off.
-        bool linkEnablesTls(const QUrlQuery& query) {
-            const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
-            if (security == "tls" || security == "true" || security == "1" || security == "reality") return true;
-            if (security == "none" || security == "false" || security == "0") return false;
-            // ParseFromLink reads sni first and lets peer overwrite it.
-            const auto serverName = query.queryItemValue(query.hasQueryItem("peer") ? "peer" : "sni", QUrl::FullyDecoded).trimmed();
-            return !serverName.isEmpty();
-        }
     }
 
     // TODO add setting items and use them here
@@ -307,7 +520,8 @@ namespace Configs
         const auto encryption = query.queryItemValue("encryption", QUrl::FullyDecoded);
         VlessTraits traits;
         traits.transport = NormalizeXrayNetwork(query.queryItemValue("type", QUrl::FullyDecoded).trimmed());
-        traits.reality = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower() == "reality";
+        const auto tls = ReadLinkSecurity(query);
+        traits.reality = tls.security == "reality";
         traits.xrayOnly = query.hasQueryItem("fm")
                           || query.hasQueryItem("finalmask")
                           // sing-box has no counterpart to verifyPeerCertByName
@@ -323,9 +537,7 @@ namespace Configs
                           // sing-box's gRPC escapes a custom path (a service name starting with '/'), which Xray dials
                           || (traits.transport == "grpc" && query.queryItemValue("serviceName", QUrl::FullyDecoded).startsWith('/'));
         // sing-box's http transport speaks the raw HTTP header only in plaintext; TLS (which a bare sni also enables) turns it into h2
-        traits.rawHttpOverTls = (traits.transport.isEmpty() || traits.transport == "raw")
-                                && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http"
-                                && linkEnablesTls(query);
+        traits.rawHttpOverTls = IsRawHttpLink(query) && tls.EnablesTls();
         return useXrayVless(traits);
     }
 
@@ -352,24 +564,7 @@ namespace Configs
     {
         bool usable = true;
         const QString key = query.hasQueryItem("fm") ? QStringLiteral("fm") : QStringLiteral("finalmask");
-        QJsonObject finalmask;
-        if (query.hasQueryItem(key)) {
-            // Mask values are mostly base64 and hex, where a bare '+' is more likely literal than a space.
-            QJsonParseError err;
-            QJsonDocument doc;
-            for (const auto& text : queryValueDecodings(query, key, false)) {
-                doc = QJsonDocument::fromJson(text.toUtf8(), &err);
-                if (err.error == QJsonParseError::NoError) break;
-            }
-            if (err.error != QJsonParseError::NoError) {
-                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value is not valid JSON (%1), so it was ignored.").arg(err.errorString()));
-            } else if (!doc.isObject()) {
-                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value must be a JSON object, so it was ignored."));
-            } else {
-                finalmask = doc.object();
-                UpgradeXrayFinalmask(finalmask);
-            }
-        }
+        const auto finalmask = ReadLinkFinalmask(query);
         if (parsed != nullptr) *parsed = finalmask;
 
         // Xray leaves the other layer's masks unused on this traffic, so they are not reported.
@@ -422,12 +617,13 @@ namespace Configs
         return usable;
     }
 
-    QString toAceHost(const QString& host)
+    QString toAceHost(const QString& text)
     {
+        const auto host = text.trimmed();
         // the http transport and Xray's raw header carry a comma list of hosts
         if (host.contains(',')) {
             auto parts = host.split(',');
-            for (auto& part : parts) part = toAceHost(part.trimmed());
+            for (auto& part : parts) part = toAceHost(part);
             return parts.join(',');
         }
         bool ascii = true;
@@ -441,6 +637,20 @@ namespace Configs
         // toAce is empty for IP literals and for names it rejects
         const auto ace = QString::fromLatin1(QUrl::toAce(host));
         return ace.isEmpty() ? host : ace;
+    }
+
+    QString TlsNameFromHost(const QString& host)
+    {
+        const auto first = Validation::Items(host, Validation::Split::Comma).value(0);
+        const auto name = first.count(':') == 1 && !first.contains('/') ? first.section(':', 0, 0) : first;
+        return IsIpAddress(name) || !Validation::Host(name).isEmpty() ? QString() : toAceHost(name);
+    }
+
+    QString LinkTlsName(const QString& server, const QString& host, bool ipServerOnly)
+    {
+        if (ipServerOnly && !IsIpAddress(server)) return {};
+        const auto name = TlsNameFromHost(host);
+        return name.compare(server, Qt::CaseInsensitive) == 0 ? QString() : name;
     }
 
     bool IsPrivateHost(const QString& host)

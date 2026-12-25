@@ -146,6 +146,9 @@ namespace Configs
 
         virtual bool LimitedTLS() { return false; }
 
+        // Build sends plain TLS even when the profile holds a REALITY key.
+        virtual bool DropsReality() { return false; }
+
         virtual bool HasQUIC() { return false; }
 
         virtual std::shared_ptr<TLS> GetTLS() { return std::make_shared<TLS>(); }

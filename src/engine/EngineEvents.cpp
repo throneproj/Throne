@@ -20,8 +20,8 @@ namespace Engine {
         emit instance()->subscriptionNewGroup(groupId);
     }
 
-    void EngineEvents::SubscriptionFinished(int importedCount, bool quiet) {
-        emit instance()->subscriptionFinished(importedCount, quiet);
+    void EngineEvents::SubscriptionFinished() {
+        emit instance()->subscriptionFinished();
     }
 
     void EngineEvents::SubscriptionGroupChanged(int groupId, const QList<int> &disturbedProfileIds) {
@@ -38,6 +38,10 @@ namespace Engine {
 
     void EngineEvents::RoutingRestartNeeded() {
         emit instance()->routingRestartNeeded();
+    }
+
+    void EngineEvents::ProfileRestartNeeded() {
+        emit instance()->profileRestartNeeded();
     }
 
     void EngineEvents::GroupOrderChanged(const QList<int> &groupIds) {

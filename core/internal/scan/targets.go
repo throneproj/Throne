@@ -2,6 +2,7 @@ package scan
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"math/bits"
 	"net/netip"
 	"sort"
@@ -9,18 +10,30 @@ import (
 )
 
 type Entry struct {
-	CIDR string
+	CIDR string `json:"cidr"`
 	// 0 = none; Spec.PortMode decides how it combines with Spec.DefaultPorts.
-	Port int32
+	Port int32 `json:"port"`
 }
 
 type Spec struct {
-	Entries          []Entry
-	DefaultPorts     []int32
-	PortMode         string
-	MaxHostsPerEntry int64
-	Shuffle          bool
-	Seed             uint64
+	Entries          []Entry `json:"entries"`
+	DefaultPorts     []int32 `json:"default_ports"`
+	PortMode         string  `json:"port_mode"`
+	MaxHostsPerEntry int64   `json:"max_hosts_per_entry"`
+	Shuffle          bool    `json:"shuffle"`
+	Seed             Seed    `json:"seed"`
+}
+
+// A Kotlin Long has no unsigned form, so a seed past 2^63 arrives negative; its bits are the seed.
+type Seed uint64
+
+func (s *Seed) UnmarshalJSON(data []byte) error {
+	var signed int64
+	if json.Unmarshal(data, &signed) == nil {
+		*s = Seed(signed)
+		return nil
+	}
+	return json.Unmarshal(data, (*uint64)(s))
 }
 
 const (
@@ -109,7 +122,7 @@ func NewTargets(spec Spec) *Targets {
 		}
 		if sampled {
 			t.SampledEntries++
-			key := spec.Seed ^ prefixHash(prefix)
+			key := uint64(spec.Seed) ^ prefixHash(prefix)
 			r.sampler = newMixer(min(hostBits, 64), key)
 			r.highKey = splitmix64(&key)
 		}
@@ -117,7 +130,7 @@ func NewTargets(spec Spec) *Targets {
 		t.total += count
 	}
 	if t.total > 1 {
-		t.order = newMixer(bits.Len64(t.total-1), spec.Seed)
+		t.order = newMixer(bits.Len64(t.total-1), uint64(spec.Seed))
 	}
 	return t
 }

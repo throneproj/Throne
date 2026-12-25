@@ -74,7 +74,7 @@ static bool autoRunElevated() {
         && Sys::CoreElevation::CurrentStatus() != Sys::CoreElevation::Status::Granted;
 }
 
-static QString autoRunTaskXml(bool elevated, const QString &exePath = QCoreApplication::applicationFilePath()) {
+static QString autoRunTaskXml(bool elevated, const QString &arguments, const QString &exePath = QCoreApplication::applicationFilePath()) {
     const QString runLevel = elevated ? QStringLiteral("HighestAvailable") : QStringLiteral("LeastPrivilege");
     const QString command = QDir::toNativeSeparators(exePath);
     return QString(
@@ -82,6 +82,7 @@ static QString autoRunTaskXml(bool elevated, const QString &exePath = QCoreAppli
         "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n"
         "  <RegistrationInfo>\n"
         "    <Author>%1</Author>\n"
+        "    <Version>2</Version>\n"
         "  </RegistrationInfo>\n"
         "  <Triggers>\n"
         "    <LogonTrigger>\n"
@@ -119,10 +120,43 @@ static QString autoRunTaskXml(bool elevated, const QString &exePath = QCoreAppli
         "  <Actions Context=\"Author\">\n"
         "    <Exec>\n"
         "      <Command>\"%4\"</Command>\n"
+        "      <Arguments>%5</Arguments>\n"
         "    </Exec>\n"
         "  </Actions>\n"
         "</Task>"
-    ).arg(autoRunUserName().toHtmlEscaped(), autoRunUserSid(), runLevel, command.toHtmlEscaped());
+    ).arg(autoRunUserName().toHtmlEscaped(), autoRunUserSid(), runLevel, command.toHtmlEscaped(), arguments.toHtmlEscaped());
+}
+
+template <typename T>
+static QString taskText(T *part, HRESULT (STDMETHODCALLTYPE T::*get)(BSTR *)) {
+    BSTR text = nullptr;
+    if (FAILED((part->*get)(&text))) return {};
+    const QString result = QString::fromWCharArray(text, SysStringLen(text));
+    SysFreeString(text);
+    return result;
+}
+
+// Empty when the user pointed the task at another program, whose arguments are not ours.
+static TaskPtr<IExecAction> ownTaskAction(ITaskDefinition *definition, const QString &exePath) {
+    TaskPtr<IActionCollection> actions;
+    TaskPtr<IAction> action;
+    TaskPtr<IExecAction> exec;
+    if (FAILED(definition->get_Actions(actions.put())) || FAILED(actions->get_Item(1, action.put()))
+        || FAILED(action->QueryInterface(IID_PPV_ARGS(exec.put())))
+        || autoRunExeKey(taskText(exec.get(), &IExecAction::get_Path).remove('"')) != autoRunExeKey(exePath)) return {};
+    return exec;
+}
+
+static QString withTray(const QString &arguments) {
+    return arguments.split(' ').contains("-tray") ? arguments : ("-tray " + arguments).trimmed();
+}
+
+// The task's own arguments: one start with another data folder must not redirect autostart.
+static QString keptArguments(IRegisteredTask *task, const QString &exePath = QCoreApplication::applicationFilePath()) {
+    TaskPtr<ITaskDefinition> definition;
+    if (FAILED(task->get_Definition(definition.put()))) return withTray({});
+    const auto action = ownTaskAction(definition.get(), exePath);
+    return withTray(action ? taskText(action.get(), &IExecAction::get_Arguments) : QString());
 }
 
 static bool taskStartsAtLogon(IRegisteredTask *task) {
@@ -142,28 +176,41 @@ static bool taskStartsAtLogon(IRegisteredTask *task) {
     return false;
 }
 
-// Older tasks carry priority 7, and a missing element means the same; a deliberate bump to a higher priority is left alone.
-static bool taskIsStale(IRegisteredTask *task, bool elevated) {
+// Changes only what is outdated: a delay, a condition or another program set in Task Scheduler stays.
+static HRESULT refreshTask(const TaskRoot &root, const QString &name, IRegisteredTask *task, bool elevated,
+                           const QString &exePath = QCoreApplication::applicationFilePath()) {
     TaskPtr<ITaskDefinition> definition;
+    TaskPtr<IRegistrationInfo> info;
     TaskPtr<IPrincipal> principal;
     TaskPtr<ITaskSettings> settings;
     TASK_RUNLEVEL_TYPE runLevel = TASK_RUNLEVEL_LUA;
     int priority = 7;
-    if (FAILED(task->get_Definition(definition.put())) || FAILED(definition->get_Principal(principal.put()))
-        || FAILED(definition->get_Settings(settings.put())) || FAILED(principal->get_RunLevel(&runLevel))
-        || FAILED(settings->get_Priority(&priority))) return false;
-    return (runLevel == TASK_RUNLEVEL_HIGHEST) != elevated || priority > 6;
+    if (FAILED(task->get_Definition(definition.put())) || FAILED(definition->get_RegistrationInfo(info.put()))
+        || FAILED(definition->get_Principal(principal.put())) || FAILED(definition->get_Settings(settings.put()))
+        || FAILED(principal->get_RunLevel(&runLevel)) || FAILED(settings->get_Priority(&priority))) return S_OK;
+
+    const auto wantedLevel = elevated ? TASK_RUNLEVEL_HIGHEST : TASK_RUNLEVEL_LUA;
+    // Older tasks carry priority 7, and a missing element means the same; a deliberate bump to a higher priority is left alone.
+    const bool lowPriority = priority > 6;
+    // Builds that passed no -tray wrote no version either; from then on a -tray taken out by hand is respected.
+    const bool marked = !taskText(info.get(), &IRegistrationInfo::get_Version).isEmpty();
+    const auto action = ownTaskAction(definition.get(), exePath);
+    const QString arguments = action ? taskText(action.get(), &IExecAction::get_Arguments) : QString();
+    const bool opensWindow = !marked && action && withTray(arguments) != arguments;
+    if (runLevel == wantedLevel && !lowPriority && !opensWindow) return S_OK;
+
+    principal->put_RunLevel(wantedLevel);
+    if (lowPriority) settings->put_Priority(5);
+    if (opensWindow) action->put_Arguments(TaskBstr(withTray(arguments)));
+    info->put_Version(TaskBstr("2"));
+    return root.put(name, definition.get());
 }
 
 static QString taskAuthor(IRegisteredTask *task) {
     TaskPtr<ITaskDefinition> definition;
     TaskPtr<IRegistrationInfo> info;
-    BSTR author = nullptr;
-    if (FAILED(task->get_Definition(definition.put())) || FAILED(definition->get_RegistrationInfo(info.put()))
-        || FAILED(info->get_Author(&author))) return {};
-    const QString result = QString::fromWCharArray(author, SysStringLen(author));
-    SysFreeString(author);
-    return result;
+    if (FAILED(task->get_Definition(definition.put())) || FAILED(definition->get_RegistrationInfo(info.put()))) return {};
+    return taskText(info.get(), &IRegistrationInfo::get_Author);
 }
 
 // A task registered from an elevated process may refuse a plain user; only an explicit disable is worth a UAC prompt.
@@ -188,7 +235,8 @@ bool AutoRun_SetEnabled(bool enable, QString *error) {
     if (FAILED(root.status())) {
         failure = hresultText(root.status());
     } else if (enable) {
-        if (const HRESULT hr = root.put(userTaskName(), autoRunTaskXml(autoRunElevated())); FAILED(hr)) failure = hresultText(hr);
+        const QString arguments = Windows_JoinArguments(QStringList{"-tray"} + Configs::DataDirArguments());
+        if (const HRESULT hr = root.put(userTaskName(), autoRunTaskXml(autoRunElevated(), arguments)); FAILED(hr)) failure = hresultText(hr);
     } else {
         failure = removeTask(root, userTaskName());
         if (failure.isEmpty()) failure = removeTask(root, legacyTaskName());
@@ -218,15 +266,15 @@ void AutoRun_FixTaskIfNeeded() {
     // Both tasks would fire at logon, so the per-user replacement is dropped again when the old one refuses deletion.
     const auto legacy = root.find(legacyTaskName());
     if (legacy && taskStartsAtLogon(legacy.get()) && taskAuthor(legacy.get()).compare(autoRunUserName(), Qt::CaseInsensitive) == 0) {
-        HRESULT hr = root.put(name, autoRunTaskXml(elevated));
+        HRESULT hr = root.put(name, autoRunTaskXml(elevated, keptArguments(legacy.get())));
         if (SUCCEEDED(hr) && FAILED(hr = root.remove(legacyTaskName()))) root.remove(name);
         if (FAILED(hr)) LOG_WARN(QString("autorun: keeping any-user task %1: %2").arg(legacyTaskName(), hresultText(hr)));
         return;
     }
 
     const auto task = root.find(name);
-    if (!task || !taskIsStale(task.get(), elevated)) return;
-    if (const HRESULT hr = root.put(name, autoRunTaskXml(elevated)); FAILED(hr)) {
+    if (!task || !taskStartsAtLogon(task.get())) return;
+    if (const HRESULT hr = refreshTask(root, name, task.get(), elevated); FAILED(hr)) {
         LOG_WARN(QString("autorun: refreshing %1 failed: %2").arg(name, hresultText(hr)));
     }
 }
@@ -235,22 +283,35 @@ void AutoRun_SetLeastPrivilege(const QString &exePath) {
     const TaskRoot root;
     if (FAILED(root.status())) return;
     const QString name = userTaskName(exePath);
-    const QString xml = autoRunTaskXml(false, exePath);
     if (const auto task = root.find(name)) {
-        if (taskStartsAtLogon(task.get()) && taskIsStale(task.get(), false)) root.put(name, xml);
+        if (taskStartsAtLogon(task.get())) refreshTask(root, name, task.get(), false, exePath);
         return;
     }
     const QString legacyName = legacyTaskName(exePath);
     const auto legacy = root.find(legacyName);
     if (legacy && taskStartsAtLogon(legacy.get()) && taskAuthor(legacy.get()).compare(autoRunUserName(), Qt::CaseInsensitive) == 0
-        && SUCCEEDED(root.put(name, xml)) && FAILED(root.remove(legacyName))) {
+        && SUCCEEDED(root.put(name, autoRunTaskXml(false, keptArguments(legacy.get(), exePath), exePath))) && FAILED(root.remove(legacyName))) {
         root.remove(name);
     }
+}
+
+bool AutoRun_RemoveTask(const QString &exePath) {
+    const TaskRoot root;
+    if (FAILED(root.status())) return true;
+    bool removed = true;
+    for (const QString &name : {userTaskName(exePath), legacyTaskName(exePath)}) {
+        if (root.find(name) && FAILED(root.remove(name))) removed = false;
+    }
+    return removed;
 }
 
 void AutoRun_MigrateIfNeeded() {
     QSettings run("HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
     const QString name = QFileInfo(QCoreApplication::applicationFilePath()).baseName();
     const QString command = "\"" + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + "\" -tray";
-    if (run.value(name).toString() == command && AutoRun_SetEnabled(true)) run.remove(name);
+    if (run.value(name).toString() != command) return;
+    const TaskRoot root;
+    const HRESULT hr = FAILED(root.status()) ? root.status() : root.put(userTaskName(), autoRunTaskXml(autoRunElevated(), "-tray"));
+    if (SUCCEEDED(hr)) run.remove(name);
+    else LOG_WARN(QString("autorun: replacing the Run key entry failed: %1").arg(hresultText(hr)));
 }

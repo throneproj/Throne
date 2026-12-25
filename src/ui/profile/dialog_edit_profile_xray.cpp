@@ -156,16 +156,12 @@ void DialogEditProfile::loadXrayNetwork(const QString &network) {
         ui->xray_host->setText(stream->grpc->authority);
         ui->xray_path->setText(stream->grpc->serviceName);
         ui->xray_multi_mode->setChecked(stream->grpc->multiMode);
-    } else if (network == "ws") {
-        ui->xray_host->setText(stream->ws->host);
-        ui->xray_path->setText(stream->ws->path);
-        ui->xray_ed_length->setText(QString::number(stream->ws->ed));
-        ui->xray_headers->setText(Configs::getHeadersString(stream->ws->headers));
-    } else if (network == "httpupgrade") {
-        ui->xray_host->setText(stream->httpupgrade->host);
-        ui->xray_path->setText(stream->httpupgrade->path);
-        ui->xray_ed_length->setText(QString::number(stream->httpupgrade->ed));
-        ui->xray_headers->setText(Configs::getHeadersString(stream->httpupgrade->headers));
+    } else if (network == "ws" || network == "httpupgrade") {
+        const Configs::xrayHttpUpgrade &upgrade = network == "ws" ? *stream->ws : *stream->httpupgrade;
+        ui->xray_host->setText(upgrade.host);
+        ui->xray_path->setText(upgrade.path);
+        ui->xray_ed_length->setText(QString::number(upgrade.ed));
+        ui->xray_headers->setText(Configs::getHeadersString(upgrade.headers));
     }
 }
 
@@ -213,16 +209,12 @@ void DialogEditProfile::saveXrayStream() {
         stream->grpc->authority = host;
         stream->grpc->serviceName = path;
         stream->grpc->multiMode = ui->xray_multi_mode->isChecked();
-    } else if (stream->network == "ws") {
-        stream->ws->host = host;
-        stream->ws->path = path;
-        stream->ws->ed = ui->xray_ed_length->text().trimmed().toInt();
-        stream->ws->headers = Configs::parseHeaderPairs(ui->xray_headers->text());
-    } else if (stream->network == "httpupgrade") {
-        stream->httpupgrade->host = host;
-        stream->httpupgrade->path = path;
-        stream->httpupgrade->ed = ui->xray_ed_length->text().trimmed().toInt();
-        stream->httpupgrade->headers = Configs::parseHeaderPairs(ui->xray_headers->text());
+    } else if (stream->network == "ws" || stream->network == "httpupgrade") {
+        Configs::xrayHttpUpgrade &upgrade = stream->network == "ws" ? *stream->ws : *stream->httpupgrade;
+        upgrade.host = host;
+        upgrade.path = path;
+        upgrade.ed = ui->xray_ed_length->text().trimmed().toInt();
+        upgrade.headers = Configs::parseHeaderPairs(ui->xray_headers->text());
     } else if (stream->network == "xdrive") {
         saveXrayXDrive(*stream->xdrive);
     } else if (stream->network == "kcp") {

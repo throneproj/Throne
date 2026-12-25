@@ -569,6 +569,14 @@ Outbound: %4</source>
         <translation>مهلة اختبار الرابط بالمللي ثانية؛ تحتاج ملفات التعريف التي تستخدم multiplex إلى وقت أطول.</translation>
     </message>
     <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>بعد اجتياز الاختبار، تُحمَّل 32 كيلوبايت: بعض الشبكات تُجمّد الاتصال بعد نحو 16 كيلوبايت.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>اكتشاف الخوادم التي تتجمّد</translation>
+    </message>
+    <message>
         <source>Register throne:// links at startup</source>
         <translation>تسجيل روابط throne:// عند بدء التشغيل</translation>
     </message>
@@ -1563,6 +1571,14 @@ Included: %2</source>
         <source>TLS engine</source>
         <translation>محرك TLS</translation>
     </message>
+    <message>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>بعض ملفات تعريف التوجيه كانت تستخدم ملف تعريف لم يُعثر عليه على هذا الجهاز. يُستخدم الوكيل بدلًا منه، وأُزيلت نقاط النهاية هذه.</translation>
+    </message>
+    <message>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>بعض ملفات التعريف كانت تستخدم قائمة IP أو مدخل OTP لم يُعثر عليهما على هذا الجهاز. اخترهما مجددًا في إعدادات ملفات التعريف.</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -2027,6 +2043,10 @@ Included: %2</source>
     <message>
         <source>WireGuard / AmneziaWG</source>
         <translation>WireGuard / AmneziaWG</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -5490,6 +5510,14 @@ Close without saving?</source>
         <translation>الدول فقط</translation>
     </message>
     <message>
+        <source>Only reaching</source>
+        <translation>فقط ما يصل إلى</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>حسب آخر فحص للخدمات؛ تُتخطى ملفات التعريف غير المفحوصة.</translation>
+    </message>
+    <message>
         <source>Profiles from every checked group are pooled.</source>
         <translation>تُجمع ملفات التعريف من كل مجموعة محددة.</translation>
     </message>
@@ -5883,6 +5911,10 @@ Close without saving?</source>
         <translation>تم الاتصال</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -5909,6 +5941,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>يعمل عبر كل القفزات التي فوقها.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>يجتاز الاختبار، لكنه يتجمّد عند تدفق البيانات.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5959,6 +5995,10 @@ Close without saving?</source>
         <translation>تعمل كل القفزات، لكن وكيل الوجهة التابع للمجموعة غير متاح.</translation>
     </message>
     <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>تعمل كل القفزات، لكن وكيل الوجهة التابع للمجموعة يتجمّد.</translation>
+    </message>
+    <message>
         <source>Every hop works through the ones above it.</source>
         <translation>تعمل كل القفزات عبر القفزات التي فوقها.</translation>
     </message>
@@ -5977,6 +6017,18 @@ Close without saving?</source>
     <message>
         <source>Another test is running; try again when it finishes.</source>
         <translation>اختبار آخر قيد التشغيل؛ أعد المحاولة بعد انتهائه.</translation>
+    </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>لا يمكن أن تكون السلسلة قفزةً في سلسلة أخرى.</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>لا يمكن استخدام المحدِّد التلقائي كقفزة؛ فهو ليس خادمًا ثابتًا.</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>لا يمكن أن يكون ملف التعريف المباشر إلا القفزة الأخيرة؛ انقله إلى أعلى القائمة.</translation>
     </message>
 </context>
 <context>
@@ -6858,10 +6910,6 @@ Close without saving?</source>
         <translation>يُستبدل %1 عند الاتصال</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>مضبوط بالفعل</translation>
-    </message>
-    <message>
         <source>This protocol does not accept the reported OS &quot;%1&quot; set under Advanced.</source>
         <translation>هذا البروتوكول لا يقبل نظام التشغيل المُبلَّغ عنه &quot;%1&quot; المضبوط ضمن الإعدادات المتقدمة.</translation>
     </message>
@@ -7526,10 +7574,6 @@ Close without saving?</source>
     <message>
         <source>Control Channel Wrap Key</source>
         <translation>مفتاح تغليف قناة التحكم</translation>
-    </message>
-    <message>
-        <source>Already set</source>
-        <translation>مضبوط بالفعل</translation>
     </message>
     <message>
         <source>Control Channel Wrap Type</source>
@@ -8292,6 +8336,18 @@ Close without saving?</source>
         <source>Registration failed: %1</source>
         <translation>تعذّر التسجيل: %1</translation>
     </message>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>انقطع الاتصال بمُركِّب Wayland.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>لا يسمح سطح المكتب باستخدام هذا المفتاح.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>لا يسمح سطح المكتب باستخدام هذا المفتاح: %1</translation>
+    </message>
 </context>
 <context>
     <name>GroupItem</name>
@@ -8326,14 +8382,6 @@ Close without saving?</source>
     <message>
         <source>This group was deleted while you were editing it.</source>
         <translation>تم حذف هذه المجموعة أثناء تعديلها.</translation>
-    </message>
-    <message>
-        <source>Confirmation</source>
-        <translation>تأكيد</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>هل تريد إزالة %1؟</translation>
     </message>
 </context>
 <context>
@@ -8914,10 +8962,6 @@ Close without saving?</source>
         <translation>تعذّر إغلاق الاتصالات: %1</translation>
     </message>
     <message>
-        <source>IPC error</source>
-        <translation>خطأ IPC</translation>
-    </message>
-    <message>
         <source>Collapse all</source>
         <translation>طيّ الكل</translation>
     </message>
@@ -9402,10 +9446,6 @@ Close without saving?</source>
         <translation>تعذّر بدء ملف التعريف %1</translation>
     </message>
     <message>
-        <source>Stop return error</source>
-        <translation>خطأ إرجاع الإيقاف</translation>
-    </message>
-    <message>
         <source>Stopping profile %1</source>
         <translation>جارٍ إيقاف ملف التعريف %1</translation>
     </message>
@@ -9753,6 +9793,10 @@ Close without saving?</source>
         <translation>غير متاح</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>Failed to stop tests</source>
         <translation>تعذّر إيقاف الاختبارات</translation>
     </message>
@@ -9791,10 +9835,6 @@ Close without saving?</source>
     <message>
         <source>Exit IP test finished!</source>
         <translation>انتهى اختبار عنوان IP الخارجي!</translation>
-    </message>
-    <message>
-        <source>Failed to build batch test config: </source>
-        <translation>تعذّر إنشاء تكوين اختبار الدفعة: </translation>
     </message>
     <message>
         <source>Speed test finished!</source>
@@ -9978,10 +10018,6 @@ URL: %2</source>
         <translation>معطّل</translation>
     </message>
     <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>جارٍ تنزيل %1: %2 %3</translation>
-    </message>
-    <message>
         <source>Geo assets were downloaded successfully.
 
 Please try again.</source>
@@ -10018,6 +10054,10 @@ Please try again.</source>
         <translation>جارٍ اختبار URL</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>جارٍ التحقق من التجمّد</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>جارٍ فحص الخدمات</translation>
     </message>
@@ -10042,12 +10082,20 @@ Please try again.</source>
         <translation>%1 تم بنجاح</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 تجمّد</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 فشل</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 أقل من 100 ms · %2 أقل من 300 ms · %3 أبطأ · %4 فشل</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 أقل من 100 ms · %2 أقل من 300 ms · %3 أبطأ · %4 تجمّد · %5 فشل</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -10324,6 +10372,14 @@ Error: %2</source>
         <source>Traffic resets on %1</source>
         <translation>يُعاد ضبط حركة البيانات في %1</translation>
     </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>يجري بالفعل تحليل النطاقات؛ حاول مجددًا بعد انتهائه.</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>قائمة %1 معطّلة في ملف تعريف التوجيه هذا؛ فعّلها وحاول مرة أخرى.</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -10472,6 +10528,10 @@ Error: %2</source>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>كانت الشبكة غير متصلة أثناء الاختبار، لذلك لا تدل النتيجة على شيء بشأن ملف التعريف هذا.</translation>
     </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>يجتاز الاختبار، لكنه يتجمّد عند تدفق البيانات.</translation>
+    </message>
 </context>
 <context>
     <name>ProxyItem</name>
@@ -10544,6 +10604,18 @@ Error: %2</source>
     <message>
         <source>filtered out by country</source>
         <translation>مستبعد حسب الدولة</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>مستبعد حسب الخدمة</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>لم تُفحص للخدمات المختارة</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>لا يحتوي المحدِّد التلقائي على ملفات تعريف صالحة للاستخدام</translation>
     </message>
     <message>
         <source>Xray full config cannot be combined with the group&apos;s proxies</source>
@@ -10756,10 +10828,6 @@ Error: %2</source>
     <message>
         <source>Removed %1 invalid profiles:</source>
         <translation>تمت إزالة ملفات التعريف غير الصالحة (%1):</translation>
-    </message>
-    <message>
-        <source>The running profile was kept.</source>
-        <translation>تم الإبقاء على ملف التعريف قيد التشغيل.</translation>
     </message>
     <message>
         <source>Removed %1 unavailable profiles:</source>
@@ -11564,6 +11632,10 @@ How to update?</source>
         <translation>غير معروف</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>يتجمّد</translation>
+    </message>
+    <message>
         <source>The schema is empty</source>
         <translation>المخطط فارغ</translation>
     </message>
@@ -11806,14 +11878,6 @@ How to update?</source>
         <translation>فحص %1 قيد التنفيذ %2/%3 (%4%)</translation>
     </message>
     <message>
-        <source> · %1 found</source>
-        <translation> · تم العثور على %1</translation>
-    </message>
-    <message>
-        <source>+%1 more</source>
-        <translation>+%1 أخرى</translation>
-    </message>
-    <message>
         <source>Scanning %1</source>
         <translation>جارٍ فحص %1</translation>
     </message>
@@ -11992,19 +12056,15 @@ How to update?</source>
         <source>The WARP profile could not be built</source>
         <translation>تعذّر إنشاء ملف تعريف WARP</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>ملف تعريف التوجيه يرسل حركة البيانات إلى %1 الذي يحتوي على محدّد تلقائي، ويمكن تشغيل هذه السلسلة فقط ولا يمكن استخدامها في قواعد التوجيه.</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[المحدّد التلقائي] لم يُستبعد أي ملف تعريف لا يمكن الوصول إليه عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
-            <numerusform>[المحدّد التلقائي] تم استبعاد ملف تعريف واحد لا يمكن الوصول إليه عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
-            <numerusform>[المحدّد التلقائي] تم استبعاد ملفين من ملفات التعريف لا يمكن الوصول إليهما عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
-            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملفات تعريف لا يمكن الوصول إليها عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
-            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملفًا من ملفات التعريف لا يمكن الوصول إليها عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
-            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملف تعريف لا يمكن الوصول إليه عبر القفزات قبل المحدّد (تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] لم يُستبعد أي ملف تعريف لا يمكن الوصول إليه عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] تم استبعاد ملف تعريف واحد لا يمكن الوصول إليه عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] تم استبعاد ملفين من ملفات التعريف لا يمكن الوصول إليهما عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملفات تعريف لا يمكن الوصول إليها عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملفًا من ملفات التعريف لا يمكن الوصول إليها عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
+            <numerusform>[المحدّد التلقائي] تم استبعاد %n ملف تعريف لا يمكن الوصول إليه عبر القفزات قبل المحدّد (ملفات تعريف مباشرة، أو تكوينات Xray مخصّصة، أو عدد كبير جدًا من التبديلات بين %1 و Xray).</numerusform>
         </translation>
     </message>
     <message>
@@ -12014,10 +12074,6 @@ How to update?</source>
     <message>
         <source>Extra Core profiles and custom configs cannot share a chain with an auto selector</source>
         <translation>لا يمكن لملفات تعريف النواة الإضافية والتكوينات المخصّصة أن تشترك في سلسلة مع محدّد تلقائي.</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>الوكيل الأمامي أو الوكيل الختامي للمجموعة لم يعد موجودًا.</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -12152,6 +12208,10 @@ How to update?</source>
         <translation>مشتبه بها: %1</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>يتجمّد: %1</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>المحدّد التلقائي على %1، المستوى %2 (يعمل منها: %3 من %4)</translation>
     </message>
@@ -12164,12 +12224,16 @@ How to update?</source>
 
 Windows then ignores the adapter binding that keeps Throne&apos;s own connections out of the Tun, so they loop back into it and fail.
 
-To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.</source>
+To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.
+
+If throne-tun is missing from Windows Settings, see https://throneproj.github.io/guides/recipes/#hotspot for the workaround.</source>
         <translation>إعادة توجيه IPv4 مفعّلة لمحوِّل الشبكة &quot;%1&quot;، ويحدث ذلك عادةً بسبب مشاركة نقطة الاتصال المحمولة أو مشاركة الاتصال بالإنترنت لهذا المحوِّل.
 
 عندها يتجاهل Windows ربط المحوِّل الذي يُبقي اتصالات Throne نفسها خارج Tun، فتعود هذه الاتصالات إلى Tun وتفشل.
 
-لإصلاح ذلك، شارِك نقطة الاتصال من محوِّل throne-tun بدلًا من &quot;%1&quot; (الإعدادات &gt; نقطة الاتصال المحمولة &gt; مشاركة اتصالي بالإنترنت من)، أو أوقف نقطة الاتصال أثناء استخدام وضع Tun.</translation>
+لإصلاح ذلك، شارِك نقطة الاتصال من محوِّل throne-tun بدلًا من &quot;%1&quot; (الإعدادات &gt; نقطة الاتصال المحمولة &gt; مشاركة اتصالي بالإنترنت من)، أو أوقف نقطة الاتصال أثناء استخدام وضع Tun.
+
+إذا لم يظهر throne-tun في إعدادات Windows، راجع https://throneproj.github.io/guides/recipes/#hotspot للاطلاع على الحل البديل.</translation>
     </message>
     <message>
         <source>System DNS not restored</source>
@@ -12226,6 +12290,10 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>real connections failing — retried soon</source>
         <translation>الاتصالات الفعلية تفشل — ستُعاد المحاولة قريبًا</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>تتجمّد الاتصالات عند تدفق البيانات</translation>
     </message>
     <message>
         <source>recovering</source>
@@ -12294,6 +12362,62 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>Record</source>
         <translation>سجل</translation>
+    </message>
+    <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>تعذّر التنزيل: لا يطابق الملف المجموع الاختباري المنشور مع الإصدار.</translation>
+    </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>تعذّر حفظ التغييرات.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>لا يمكن للمجموعة &quot;%1&quot; استخدام &quot;%2&quot; كوكيل أمامي؛ اختر وكيلًا آخر في إعدادات المجموعة.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>لا يمكن للمجموعة &quot;%1&quot; استخدام &quot;%2&quot; كوكيل ختامي؛ اختر وكيلًا آخر في إعدادات المجموعة.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>لا يعمل &quot;%1&quot; مع الوكيل الأمامي أو الختامي لمجموعته &quot;%2&quot;. %3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>لا يمكن الاتصال بـ &quot;%1&quot; إلا مباشرةً، لذلك لا يمكنه العمل خلف الوكيل الأمامي لمجموعته &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>خلف وكيل مجموعة لا يمكن استخدامه</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[المحدّد التلقائي] تم استبعاد %1 لأن ملفات التعريف الأخرى تمرّ عبره بالفعل.</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>تم تعديله أو حذفه أثناء التنزيل</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>تم استبعاد %1 لأن النواة ترفضه من دون قسم env، وهذا القسم لا يُستخدم إلا عند تشغيل ملف التعريف نفسه: %2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>ملف تعريف مباشر خلف الوكيل الأمامي للمجموعة</translation>
+    </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>لم يتم استيراد محتويات الملفات: %1. الصقها في محرر ملف التعريف، أو اضبط المسار الكامل في الإعدادات المتقدمة.</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>تم تجاهل `verify-hash`؛ ولا يزال يتم التحقق من الخادم باستخدام شهادة CA.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
     </message>
 </context>
 <context>
@@ -12401,8 +12525,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>منع التعديلات</translation>
     </message>
     <message>
-        <source>Use the route object as written, without Throne&apos;s DNS and Xray additions.</source>
-        <translation>استخدم كائن المسار كما هو مكتوب، دون إضافات DNS و Xray الخاصة بـ Throne.</translation>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>استخدم كائن المسار كما هو مكتوب؛ يضيف Throne فقط القواعد التي تحتاجها ملفات تعريف Xray ونقاط النهاية.</translation>
     </message>
     <message>
         <source>Format JSON</source>
@@ -15571,14 +15695,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>أضف قيمة بعد &quot;%1:&quot;.</translation>
     </message>
     <message>
-        <source>Start the line with domain:, suffix:, keyword:, regex:, ruleset: or ip:.</source>
-        <translation>ابدأ السطر بإحدى البادئات: domain:، suffix:، keyword:، regex:، ruleset: أو ip:.</translation>
-    </message>
-    <message>
-        <source>Start the line with processName: or processPath:.</source>
-        <translation>ابدأ السطر بـ processName: أو processPath:.</translation>
-    </message>
-    <message>
         <source>Write only the domain, without a scheme such as https://; as written, this never matches.</source>
         <translation>اكتب النطاق فقط دون بروتوكول مثل https://؛ بصيغته الحالية لن يطابق هذا أبدًا.</translation>
     </message>
@@ -16592,10 +16708,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>لا يستطيع sing-box إرسال ترويسة HTTP الخام لـ TCP عبر TLS، ولا يشغّل Throne بروتوكول %1 إلا على sing-box.</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>لا يستطيع sing-box التحقق من مفتاح REALITY ML-DSA-65، وتجاهله سيُضعف فحص الخادم. ولا يشغّل Throne بروتوكول %1 إلا على sing-box.</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>لا يقرأ sing-box إعدادات QUIC الخاصة بـ Xray، لذلك تم إسقاطها.</translation>
     </message>
@@ -16686,6 +16798,30 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
         <translation>منطقة DERP تابعة لخادم التحكم؛ امسحها لاستخدام خوادمك الخاصة.</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>لا يمكن لقواعد التوجيه استخدام السلسلة &quot;%1&quot;. %2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>لا يستطيع Xray إرسال شهادة عميل، لذلك سيرفض الخادم الذي يحتاج إليها الاتصال.</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>يبدو أن هذا عنوان اشتراك، لذلك لم تتم إضافته كملف تعريف.</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>يحتاج Xray إلى تكوين ECH أو خادم DNS للبحث عنه، لذلك بقي ECH متوقفًا.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>تتصل هذه السلسلة من دون &quot;%1&quot;، لأنه غير موجود في النص المستورد. للإبقاء عليه، استورد التكوين بالكامل.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>لا يمكن استخدام XTLS Vision مع ترويسة HTTP الخام لـ TCP؛ امسح قيمة flow.</translation>
     </message>
 </context>
 <context>
@@ -18220,6 +18356,17 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>حدّد قاعدة لتعديلها.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>لا توجد قواعد محددة (%n)</numerusform>
+            <numerusform>قاعدة واحدة محددة</numerusform>
+            <numerusform>قاعدتان محددتان</numerusform>
+            <numerusform>%n قواعد محددة</numerusform>
+            <numerusform>%n قاعدة محددة</numerusform>
+            <numerusform>%n قاعدة محددة</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>القاعدة %1 &quot;%2&quot;</translation>
@@ -18251,25 +18398,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 copy</source>
         <translation>نسخة من %1</translation>
-    </message>
-    <message>
-        <source>Delete rule</source>
-        <translation>حذف القاعدة</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>هل تريد حذف القاعدة &quot;%1&quot;؟</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>هل تريد إزالة كل %n مدخل من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة المدخل الوحيد من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة المدخلين من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخلات من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخلًا من قائمة %1؟</numerusform>
-            <numerusform>هل تريد إزالة كل %n مدخل من قائمة %1؟</numerusform>
-        </translation>
     </message>
     <message>
         <source>Move to top</source>
@@ -18409,6 +18537,36 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>unsupported protocol version</source>
         <translation>إصدار البروتوكول غير مدعوم</translation>
+    </message>
+</context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>اختيار ملف</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>الشهادات والمفاتيح (*.pem *.crt *.cer *.der *.key);;جميع الملفات (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>لا يحتوي هذا الملف على شهادة.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>لا يحتوي هذا الملف على مفتاح خاص.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>لا يحتوي هذا الملف على مفتاح OpenVPN.</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTP</name>
+    <message>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>ترويسة Host لطلب SSTP. فارغ: اسم خادم TLS أو العنوان.</translation>
     </message>
 </context>
 </TS>

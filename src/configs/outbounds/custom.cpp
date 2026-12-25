@@ -14,6 +14,13 @@
 
 namespace Configs
 {
+    bool IsXrayInfraProtocol(const QString& protocol)
+    {
+        // direct and block are Xray's aliases of freedom and blackhole.
+        static const QStringList infra = {"freedom", "direct", "blackhole", "block", "dns", "loopback"};
+        return infra.contains(protocol);
+    }
+
     namespace
     {
         bool isSingBoxInfra(const QString& t)
@@ -88,12 +95,6 @@ namespace Configs
             return keys.isEmpty() ? QJsonValue() : o.value(keys.first());
         }
 
-        bool isXrayInfra(const QString& p)
-        {
-            // direct and block are Xray's aliases of freedom and blackhole.
-            return p == "freedom" || p == "direct" || p == "blackhole" || p == "block" || p == "dns" || p == "loopback";
-        }
-
         // Xray keeps one spelling of a key, so a label trusts only a value every spelling agrees on: undefined when they differ.
         QJsonValue xrayAgreed(const QJsonObject& o, const QString& name)
         {
@@ -102,6 +103,13 @@ namespace Configs
                 if (o.value(key) != o.value(keys.first())) return QJsonValue(QJsonValue::Undefined);
             }
             return keys.isEmpty() ? QJsonValue(QJsonValue::Undefined) : o.value(keys.first());
+        }
+
+        // A set method outranks network.
+        QString xrayTransport(const QJsonObject& stream)
+        {
+            const auto method = customValueNamed(stream, "method").toString();
+            return method.isEmpty() ? customValueNamed(stream, "network").toString() : method;
         }
 
         // For names Xray lower-cases; empty when there are none, nullopt when they differ.
@@ -163,7 +171,7 @@ namespace Configs
         SecurityInfo xrayOutboundSecurity(const QJsonObject& o)
         {
             const auto agreedProtocol = xrayAgreedProtocol(o);
-            if (agreedProtocol && (agreedProtocol->isEmpty() || isXrayInfra(*agreedProtocol))) return {};
+            if (agreedProtocol && (agreedProtocol->isEmpty() || IsXrayInfraProtocol(*agreedProtocol))) return {};
             // Disagreeing spellings leave the protocol unknown, so only TLS or REALITY lift the label above Raw.
             const auto protocol = agreedProtocol.value_or(QString());
 
@@ -175,8 +183,8 @@ namespace Configs
                 streams << o.value(key).toObject();
             }
             SecurityInfo info;
-            const auto network = customValueNamed(streams.value(0), "network").toString().toLower();
-            info.transport = NormalizeXrayNetwork(network) == "kcp" && XrayFinalmaskHasXdns(customValueNamed(streams.value(0), "finalmask").toObject())
+            const auto network = NormalizeXrayNetwork(xrayTransport(streams.value(0)));
+            info.transport = network == "kcp" && XrayFinalmaskHasXdns(customValueNamed(streams.value(0), "finalmask").toObject())
                                  ? QStringLiteral("XDNS")
                                  : DisplayTransportName(network);
 
@@ -189,13 +197,7 @@ namespace Configs
                 info.label = QObject::tr("Reality");
                 info.level = SecurityLevel::Secure;
             } else if (security == "tls") {
-                bool insecure = false;
-                for (const auto& stream : streams) {
-                    for (const auto& tlsKey : keysNamed(stream, "tlsSettings")) {
-                        const auto tls = stream.value(tlsKey).toObject();
-                        for (const auto& key : keysNamed(tls, "allowInsecure")) insecure = insecure || tls.value(key).toBool();
-                    }
-                }
+                const bool insecure = XrayStreamProtection(streams) == XrayProtection::Unverified;
                 info.label = insecure ? QObject::tr("Insecure TLS") : QObject::tr("TLS");
                 info.level = insecure ? SecurityLevel::Weak : SecurityLevel::Secure;
             } else {
@@ -208,14 +210,14 @@ namespace Configs
                                   || protocol == "wireguard"
                                   || (protocol == "vless" && IsVlessEncrypted(xrayVlessEncryption(xrayAgreed(o, "settings").toObject())));
             if (!encrypts) info = WithXrayDownloadLeg(info, xrayOutboundAddress(o), XrayDownloadLeg(o));
-            if (info.level != SecurityLevel::None) return info;
-            // Without transport security those still encrypt; VMess counts as insecure.
+            if (info.level == SecurityLevel::Secure) return info;
+            // Without verified transport security those still encrypt; VMess counts as insecure.
             if (encrypts) {
                 info.label = QObject::tr("Encrypted");
                 info.level = SecurityLevel::Secure;
                 return info;
             }
-            if (protocol == "vmess") {
+            if (protocol == "vmess" && info.level == SecurityLevel::None) {
                 info.label = QObject::tr("Insecure");
                 info.level = SecurityLevel::Weak;
             }
@@ -230,7 +232,7 @@ namespace Configs
         QJsonObject xrayOutboundIdentity(const QJsonObject& o)
         {
             const auto protocol = o["protocol"].toString();
-            if (protocol.isEmpty() || isXrayInfra(protocol)) return {};
+            if (protocol.isEmpty() || IsXrayInfraProtocol(protocol)) return {};
             QJsonObject id;
             id["protocol"] = protocol;
             if (const auto peer = xrayOutboundPeer(o); !peer.isEmpty()) {
@@ -239,7 +241,7 @@ namespace Configs
             }
             const auto stream = o["streamSettings"].toObject();
             QJsonObject sid;
-            if (const auto network = stream["network"].toString(); !network.isEmpty()) sid["network"] = network;
+            if (const auto network = xrayTransport(stream); !network.isEmpty()) sid["network"] = network;
             const auto security = stream["security"].toString();
             if (!security.isEmpty()) sid["security"] = security;
             if (security == "reality") {
@@ -259,7 +261,7 @@ namespace Configs
         QJsonObject firstXrayEgress(const QJsonArray& outbounds)
         {
             for (const auto& v : outbounds) {
-                if (auto obj = v.toObject(); !isXrayInfra(obj["protocol"].toString())) return obj;
+                if (auto obj = v.toObject(); !IsXrayInfraProtocol(obj["protocol"].toString())) return obj;
             }
             return {};
         }

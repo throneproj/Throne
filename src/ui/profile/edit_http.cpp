@@ -72,12 +72,8 @@ void EditHttp::bindValidation(Validation::Form &form) {
     }
     form.addRule(participants, [this] { return versionIssue(); }, this);
     form.bind(ui->connection_rotation_interval, Validation::Rules::Duration(), this);
-    const auto rotationIssue = [this] {
+    form.addRule({ui->connection_rotation_interval, ui->http_version}, [this] {
         return Configs::Checks::HttpRotationVersion(version(), ui->connection_rotation_interval->text().trimmed());
-    };
-    form.addRule({ui->connection_rotation_interval, ui->http_version}, rotationIssue, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {{ui->http_version, [this] { return versionIssue(); }},
-                                Disclosure::FieldCheck(ui->connection_rotation_interval, Validation::Rules::Duration()),
-                                {ui->connection_rotation_interval, rotationIssue}}, this);
+    }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

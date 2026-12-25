@@ -52,7 +52,7 @@ namespace Engine {
         // block first waits for that start. Crash stops and stops during exit never wait for another.
         void requestStop(const StopOptions &options);
 
-        // A stop waits for the start in flight to end.
+        // A stop that is meant for the profile being started waits for that start to end.
         bool stopPending() const;
 
         // False when profileId < 0.
@@ -156,8 +156,7 @@ namespace Engine {
         // From a start's Busy claim until its end ran on the main thread.
         bool startInFlight() const;
 
-        // done, when set, runs once nothing runs, or once the stop this one started or joined was torn down. During a start, a
-        // user stop or a block stop is held until that start ends; crash stops and stops during exit are never held or joined.
+        // done, when set, runs after the teardown, or at once with nothing to stop. User and block stops wait for a start; crash and exit stops never wait.
         void decideStop(const StopOptions &options, const std::function<void()> &done);
 
         void holdStop(const StopOptions &options, const std::function<void()> &done, bool userStop);

@@ -695,6 +695,16 @@ void RouteRuleEditor::refresh() {
     refreshJson();
 }
 
+void RouteRuleEditor::restore(const QList<std::shared_ptr<Configs::RouteRule>>& rules) {
+    // What a Then change set aside is back in the rule, or belongs to a change that is gone.
+    for (const auto& rule : rules) stashes.remove(rule.get());
+    if (current == nullptr || !rules.contains(current)) return;
+    detachInline(false);
+    inlineState = Inline{};
+    pending.clear();
+    loadRule();
+}
+
 void RouteRuleEditor::loadRule() {
     loading = true;
     nameEdit->setText(current != nullptr ? current->name : QString());
@@ -1259,7 +1269,7 @@ void RouteRuleEditor::openLeafMenu(const QString& attr, const QPoint& globalPos,
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     if (!value.isEmpty()) {
-        menu->addAction(tr("Copy \"%1\"").arg(RouteEditor::ElideValue(value)), this, [value] { QGuiApplication::clipboard()->setText(value); });
+        menu->addAction(tr("Copy \"%1\"").arg(EscapeMnemonic(RouteEditor::ElideValue(value))), this, [value] { QGuiApplication::clipboard()->setText(value); });
     }
     QAction* all = menu->addAction(tr("Copy all values"), this, [values] { QGuiApplication::clipboard()->setText(values.join(QLatin1Char('\n'))); });
     all->setEnabled(!values.isEmpty());
@@ -1470,9 +1480,7 @@ void RouteRuleEditor::refreshJson() {
         jsonView->setPlainText(tr("This rule's profile no longer exists. Pick another one to see the JSON."));
         return;
     }
-    // get_rule_json rewrites a route to block as a reject, so it runs on a copy.
-    Configs::RouteRule copy(*current);
-    jsonView->setPlainText(QJsonObject2QString(copy.get_rule_json(true), false));
+    jsonView->setPlainText(QJsonObject2QString(current->get_rule_json(true), false));
 }
 
 void RouteRuleEditor::emitChanged() {

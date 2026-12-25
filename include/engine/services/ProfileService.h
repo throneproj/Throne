@@ -34,14 +34,15 @@ namespace Engine::ProfileService {
     // ProfilesChanged. Subscription targets are not refused here: only the import paths refuse them.
     std::optional<ServiceError> Add(const std::shared_ptr<Configs::Profile> &profile, int groupId);
 
-    // Main thread. Commits edits made on the main thread to live profiles (the window's editor holds their lock): saves them,
-    // repositions them in kept sorts, notes a Profile restart when the running config uses one, and emits one ProfilesChanged.
-    // not_found names the first that was deleted meanwhile; the others are still saved.
+    // Main thread. Swaps an edited CloneProfile copy into its profile; group, traffic and selector records stay, results of another server go.
+    std::optional<ServiceError> Commit(const std::shared_ptr<Configs::Profile> &draft);
+
+    // Main thread. Saves edited live profiles and returns the first failure (not_found, internal); the others are still saved.
     std::optional<ServiceError> Save(const QList<std::shared_ptr<Configs::Profile>> &profiles);
 
-    // Main thread. Deletes the unavailable ones among profileIds (the current group's when empty), never the running
-    // profile, and emits ProfilesRemoved for them; no SubscriptionGroupChanged. Returns how many it deleted.
-    int RemoveUnavailable(QList<int> profileIds);
+    // Main thread. Deletes those of profileIds that are still unavailable; the running profile and one open in an editor stay.
+    // Returns how many it deleted. Emits no SubscriptionGroupChanged, which would restart a running auto selector.
+    int RemoveUnavailable(const QList<int> &profileIds);
 
     // Main thread. Refuses a target ImportService::CheckTarget refuses, profiles open in an editor, or a source or target group
     // whose subscription is updating ("busy"). Notes a Group restart if the running config uses a moved profile; emits
@@ -81,6 +82,6 @@ namespace Engine::ProfileService {
     };
 
     // Main thread, with no start, stop or test in flight. Parses the input as a new outbound of the profile's own type and
-    // checks it like an import; only then swaps it into the live profile and commits it as Save does.
+    // checks it like an import; only then swaps it into the live profile, as Commit does.
     std::optional<ServiceError> ApplyConfig(int profileId, const ConfigInput &input, ConfigApplied *applied);
 } // namespace Engine::ProfileService

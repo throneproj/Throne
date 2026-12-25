@@ -1,7 +1,7 @@
 #include "include/engine/vpn/VpnEndpoints.h"
 
 #include "include/api/RPC.h"
-#include "include/configs/common/Protocols.h"
+#include "include/configs/ConfigBuild.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/SettingsRepo.h"
@@ -39,17 +39,24 @@ namespace {
     }
     QMutex endpointDetailsProfilesMu;
     QMap<QString, int> endpointDetailsProfiles;
+    QString endpointDetailsExitTag = QStringLiteral("proxy");
 }
 
 namespace Stats {
-    void SetVpnEndpointProfiles(const QMap<QString, int> &tagToProfileID) {
+    void SetVpnEndpointProfiles(const QMap<QString, int> &tagToProfileID, const QString &exitTag) {
         QMutexLocker lk(&endpointDetailsProfilesMu);
         endpointDetailsProfiles = tagToProfileID;
+        endpointDetailsExitTag = exitTag;
     }
 
     int VpnEndpointProfileID(const QString &tag) {
         QMutexLocker lk(&endpointDetailsProfilesMu);
         return endpointDetailsProfiles.value(tag, -1);
+    }
+
+    QString VpnExitTag() {
+        QMutexLocker lk(&endpointDetailsProfilesMu);
+        return endpointDetailsExitTag;
     }
 
     QString VpnEndpointDisplayName(const QString &tag) {
@@ -105,15 +112,13 @@ namespace Stats {
 
     std::shared_ptr<Configs::Profile> VpnExitEndpoint(const std::shared_ptr<Configs::Profile> &ent) {
         auto hop = ent;
-        // The "proxy" tag lands on the exit hop, and the stored list runs in to out.
+        // The stored list runs in to out.
         if (hop != nullptr && hop->type == "chain") {
             const auto *chain = hop->Chain();
             if (chain == nullptr || chain->list.isEmpty()) return nullptr;
             hop = Configs::dataManager->profilesRepo->GetProfile(chain->list.back());
         }
-        if (hop == nullptr) return nullptr;
-        if (!Configs::Protocols::Is(hop->type, Configs::Protocols::VpnEndpoint)) return nullptr;
-        return hop;
+        return Configs::CanBeAuxEndpoint(hop) ? hop : nullptr;
     }
 
     QString VpnExitStateText(const QString &state, const QString &error) {
@@ -134,7 +139,7 @@ namespace Stats {
         if (VpnExitEndpoint(Configs::dataManager->profilesRepo->GetProfile(startedID)) == nullptr) return {};
 
         bool ok = false;
-        const auto status = API::defaultClient->QueryVPNStatus(&ok, {"proxy"});
+        const auto status = API::defaultClient->QueryVPNStatus(&ok, {VpnExitTag()});
         if (!ok || status.results.empty()) return {};
         const auto &res = status.results.front();
         if (connected != nullptr) *connected = res.connected.value();

@@ -19,12 +19,12 @@ type Response struct {
 func (r *Response) answered() bool { return r != nil && r.Status != 0 }
 
 type Outcome struct {
-	ID       string
-	Name     string
-	Category string
-	Status   string
-	Region   string
-	Note     string
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Status   string `json:"status"`
+	Region   string `json:"region"`
+	Note     string `json:"note"`
 }
 
 // Evaluate turns a check's responses (indexed like Requests; nil = not sent) into an outcome:

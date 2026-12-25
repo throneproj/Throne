@@ -1,11 +1,11 @@
 #include "include/ui/profile/edit_sstp_advanced.h"
 
-#include <QInputDialog>
 #include <QSet>
 
 #include "include/configs/common/utils.h"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/profile/editor_table_utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 EditSSTPAdvanced::EditSSTPAdvanced(QWidget *parent, const std::shared_ptr<Configs::Profile> &_ent,
@@ -29,10 +29,7 @@ EditSSTPAdvanced::EditSSTPAdvanced(QWidget *parent, const std::shared_ptr<Config
     ui->eap_certificate->setText(eapCertificate.isEmpty() ? tr("Not set") : tr("Already set"));
 
     connect(ui->eap_certificate, &QPushButton::clicked, this, [this] {
-        bool ok;
-        const auto txt = QInputDialog::getMultiLineText(this, tr("CA Certificate"), "", eapCertificate.join("\n"), &ok);
-        if (!ok) return;
-        eapCertificate = txt.split("\n", Qt::SkipEmptyParts);
+        if (!EditPemText(this, tr("CA Certificate"), Configs::Pem::Kind::Certificate, eapCertificate)) return;
         ui->eap_certificate->setText(eapCertificate.isEmpty() ? tr("Not set") : tr("Already set"));
         form->revalidate(ui->eap_certificate);
     });

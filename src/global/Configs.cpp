@@ -3,12 +3,12 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QStandardPaths>
+#include <stdexcept>
 #include <utility>
 #include <include/api/RPC.h>
 
@@ -36,7 +36,7 @@ namespace Configs {
         if (dataManager->groupsRepo->GetAllGroupIds().empty()) {
             auto defaultGroup = GroupsRepo::NewGroup();
             defaultGroup->name = QObject::tr("Default");
-            dataManager->groupsRepo->AddGroup(defaultGroup);
+            if (!dataManager->groupsRepo->AddGroup(defaultGroup)) throw std::runtime_error("the first group could not be stored");
         }
         // The window repairs this when it lists the groups; without one (headless) imports would target no group.
         if (dataManager->groupsRepo->CurrentGroup() == nullptr) {
@@ -46,8 +46,12 @@ namespace Configs {
             }
         }
         if (dataManager->routesRepo->GetAllRouteProfileIds().empty()) {
-            auto defaultRoute = RouteProfile::GetDefaultChain();
-            dataManager->routesRepo->AddRouteProfile(defaultRoute);
+            if (!dataManager->routesRepo->AddRouteProfile(RouteProfile::GetDefaultChain()))
+                throw std::runtime_error("the first routing profile could not be stored");
+        }
+        if (!dataManager->routesRepo->HasRouteProfile(dataManager->settingsRepo->current_route_id)) {
+            dataManager->settingsRepo->current_route_id = dataManager->routesRepo->GetAllRouteProfileIds().first();
+            dataManager->settingsRepo->Save();
         }
         // Once only, so lists the user deleted stay deleted.
         if (!dataManager->markersRepo->IsMarked(Markers::DefaultIpLists)) {
@@ -75,15 +79,9 @@ namespace Configs {
         const auto wrapped = QStandardPaths::findExecutable("ThroneCore");
         if (!wrapped.isEmpty()) return wrapped;
 #endif
-        auto fn = QCoreApplication::applicationDirPath() + "/ThroneCore";
+        auto path = QCoreApplication::applicationDirPath() + "/ThroneCore";
 #ifdef Q_OS_WIN
-        fn += ".exe";
-#endif
-        auto fi = QFileInfo(fn);
-        QString path;
-        if (fi.isSymLink()) path =  fi.symLinkTarget();
-        path = fn;
-#ifdef Q_OS_WIN
+        path += ".exe";
         path.replace("/", "\\");
 #endif
         return path;
@@ -183,5 +181,12 @@ namespace Configs {
         if (Configs::dataManager->settingsRepo->flag_use_appdata) return QStandardPaths::writableLocation(
               QStandardPaths::AppConfigLocation);
         return QCoreApplication::applicationDirPath();
+    }
+
+    QStringList DataDirArguments() {
+        const auto &settings = *Configs::dataManager->settingsRepo;
+        if (!settings.flag_use_appdata) return {};
+        if (settings.appdataDir.isEmpty()) return {"-appdata"};
+        return {"-appdata", GetBasePath()};
     }
 } // namespace Configs

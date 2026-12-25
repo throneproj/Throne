@@ -26,7 +26,7 @@ bool AutoRun_SetEnabled(bool enable, QString *error) {
         CFArrayRef itemsArray = LSSharedFileListCopySnapshot(loginItems, &seedValue);
         CFStringRef appUrlRefString = CFURLGetString(urlRef);
 
-        for (int i = 0; i < CFArrayGetCount(itemsArray); i++) {
+        for (int i = 0; itemsArray && i < CFArrayGetCount(itemsArray); i++) {
             LSSharedFileListItemRef item = (LSSharedFileListItemRef) CFArrayGetValueAtIndex(itemsArray, i);
             CFURLRef itemUrlRef = NULL;
 
@@ -41,7 +41,7 @@ bool AutoRun_SetEnabled(bool enable, QString *error) {
             }
         }
 
-        CFRelease(itemsArray);
+        if (itemsArray) CFRelease(itemsArray);
         CFRelease(loginItems);
     }
 
@@ -64,7 +64,7 @@ bool AutoRun_IsEnabled() {
         CFArrayRef itemsArray = LSSharedFileListCopySnapshot(loginItems, &seedValue);
         CFStringRef appUrlRefString = CFURLGetString(urlRef); // no need for release
 
-        for (int i = 0; i < CFArrayGetCount(itemsArray); i++) {
+        for (int i = 0; itemsArray && i < CFArrayGetCount(itemsArray); i++) {
             LSSharedFileListItemRef item = (LSSharedFileListItemRef) CFArrayGetValueAtIndex(itemsArray, i);
             CFURLRef itemUrlRef = NULL;
 
@@ -79,10 +79,10 @@ bool AutoRun_IsEnabled() {
             }
         }
 
-        CFRelease(itemsArray);
+        if (itemsArray) CFRelease(itemsArray);
+        CFRelease(loginItems);
     }
 
-    CFRelease(loginItems);
     CFRelease(folderCFStr);
     CFRelease(urlRef);
     return returnValue;

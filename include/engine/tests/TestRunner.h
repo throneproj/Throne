@@ -2,7 +2,6 @@
 
 #include <QHash>
 #include <QList>
-#include <QMap>
 #include <QMutex>
 #include <QPair>
 #include <QSet>
@@ -18,12 +17,17 @@
 #include <core/gen/libcore.pb.h>
 #endif
 
+#include "include/configs/HopPath.h"
 #include "include/database/entities/Profile.h"
+#include "include/engine/EngineTypes.h"
 #include "include/engine/tests/ServiceChecks.h"
 
 namespace Engine {
     class EnginePolicy;
     class TestObserver;
+    struct TestRunnerProbe;
+    struct TestRunnerSpeedRun;
+    struct TestRunnerTarget;
 
     // Not a QObject: queued signals would reorder the synchronous progress path.
     class TestRunner {
@@ -31,14 +35,17 @@ namespace Engine {
         // Any thread; the running profile, or null.
         using RunningSnapshot = std::function<std::shared_ptr<Configs::Profile>()>;
 
-        // Main thread, once per profile after its URL result is applied, never for an inconclusive one; a late result poll
-        // can still call it after onFinished.
+        // Main thread, after a profile's URL result is applied and again if it then turns out to stall, never for an
+        // inconclusive one; a late result poll can still call it after onFinished.
         using ResultHook = std::function<void(const std::shared_ptr<Configs::Profile>&)>;
+
+        // failed: the profiles this URL test found unavailable, with the settings they failed with; none after a stop.
+        using UrlFinish = std::function<void(const Configs::PathKeys& failed)>;
 
         struct ChainStepResult {
             int hop = -1;
             bool alone = false;
-            // Profile::latency semantics: ms, -1 failed, or kLatencyConnectOnly.
+            // Profile::latency semantics.
             int latency = 0;
             QString error;
         };
@@ -62,7 +69,7 @@ namespace Engine {
                          const ResultHook& onResult = {});
 
         // Waits out a running session instead of refusing it; returns at once and is safe from any thread.
-        void queueUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive = true);
+        void queueUrlTests(const QList<int>& profileIDs, const UrlFinish& onFinished, bool interactive = true);
 
         bool runIpTests(const QList<int>& profileIDs, const std::function<void()>& onFinished = {}, bool interactive = true);
 
@@ -105,46 +112,47 @@ namespace Engine {
         bool stopRequested() const { return stopRequested_.load(); }
 
     private:
-        enum class LatencyKind { Url, Ip };
+        // False, after telling the user, while another test holds the session; wait blocks until it is free instead.
+        bool beginSession(bool interactive, bool wait = false);
 
-        struct Target {
-            QString coreConfig;
-            QString xrayConfig;
-            QStringList xrayFullConfigs;
-            QStringList outboundTags;
-            QMap<QString, int> tag2entID;
-            QString xrayDnsStrategy;
-            int entID = -1;
-            // Not derivable from an empty outboundTags: a test-current run leaves both empty but wants "proxy".
-            bool useDefaultOutbound = false;
-            bool testCurrent = false;
-            ResultHook onResult;
-        };
+        // With the session held and before its thread starts, so a stop() in between still counts.
+        void resetSession(bool interactive);
 
-        bool runLatencyGroup(LatencyKind kind, const QList<int>& requestedIDs,
-                             const std::function<void()>& onFinished, bool waitForSession = false, bool interactive = true,
-                             const ResultHook& onResult = {});
+        void endSession(const std::function<void()>& onFinished);
+
+        // Latency or Ip.
+        bool runLatencyGroup(TestKind kind, const QList<int>& requestedIDs, const UrlFinish& onFinished,
+                             bool waitForSession = false, bool interactive = true, const ResultHook& onResult = {});
+
+        bool runServiceSession(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive);
 
         // The passes run on a session's own thread with the session held; they return the tested ids by group.
-        QHash<int, QList<int>> latencyPass(LatencyKind kind, const QList<int>& profileIDs, const ResultHook& onResult);
+        QHash<int, QList<int>> latencyPass(TestKind kind, const QList<int>& profileIDs, const ResultHook& onResult);
 
         void servicePass(const QList<int>& profileIDs, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
                          const QStringList& only);
 
         QHash<int, QList<int>> speedPass(const QList<int>& profileIDs);
 
-        void runUrlProbe(const Target& target);
+        // Ends early once the tests are stopped or the core is gone.
+        QHash<int, QList<int>> runBatches(TestKind kind, const QList<int>& profileIDs, int batchSize,
+                                          const std::function<void(const TestRunnerTarget&)>& probe);
 
-        void runIpProbe(const Target& target);
+        void runPolledProbe(const TestRunnerTarget& target, const TestRunnerProbe& probe);
 
-        void runSpeedProbe(const Target& target);
+        void runUrlProbe(const TestRunnerTarget& target, const ResultHook& onResult);
 
-        bool runServiceSession(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive);
+        void runIpProbe(const TestRunnerTarget& target);
 
-        void runServiceProbe(const Target& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
+        void runServiceProbe(const TestRunnerTarget& target, const std::shared_ptr<const ServiceChecks::Definitions>& definitions,
                              const QStringList& only);
 
-        void reportSessionBusy(bool interactive) const;
+        void runSpeedProbe(const TestRunnerTarget& target);
+
+        void noteFailed(int id, const QByteArray& pathKey);
+
+        // failed_, or nothing after a stop; empties it for the next session.
+        Configs::PathKeys takeFailed();
 
         void reportProbeFailure(const QString& failedText, const QString& coreError, int contextID) const;
 
@@ -155,13 +163,13 @@ namespace Engine {
 
         bool staleGen(quint64 gen) const { return sessionGen_.load() != gen; }
 
-        void pollSpeedTest(const QMap<QString, int>& tag2entID, bool testCurrent, quint64 gen);
+        void pollSpeedTest(const std::shared_ptr<TestRunnerSpeedRun>& run);
 
-        // Puts back the dl/ul a poll showed on every polled profile outside `stored`.
-        void restorePolledSpeeds(const QSet<int>& stored);
+        // Puts back the dl/ul on every polled profile that got no result.
+        void restorePolledSpeeds();
 
-        void creditTraffic(const std::shared_ptr<Configs::Profile>& profile, const QString& tag,
-                           qint64 curUp, qint64 curDown);
+        // Tests bypass the clash tracker, so their bytes are counted only here. result holds the test's totals so far.
+        void creditTraffic(TestRunnerSpeedRun& run, const std::shared_ptr<Configs::Profile>& profile, const libcore::SpeedTestResult& result);
 
         EnginePolicy* policy_;
         TestObserver* observer_;
@@ -179,9 +187,9 @@ namespace Engine {
         // How many of the running URL session's failures the core put down to the local network.
         std::atomic<int> inconclusive_ = 0;
 
-        // Tests bypass the clash tracker, so their bytes are counted only here, diffed per tag.
-        QMutex creditMu_;
-        QHash<QString, QPair<qint64, qint64>> credited_;
+        // The profiles the running session's URL test found unavailable, with the settings they failed with.
+        QMutex failedMutex_;
+        Configs::PathKeys failed_;
 
         // UI thread: the dl/ul each polled profile had before its speed test showed partial values.
         QHash<int, QPair<QString, QString>> speedBefore_;

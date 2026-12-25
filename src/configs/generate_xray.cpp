@@ -68,6 +68,12 @@ namespace Configs {
 
     namespace gen {
 
+        void isolateXrayConfig(QJsonObject &config) {
+            static const QSet<QString> shared = {"inbounds", "api", "metrics", "reverse", "env", "geodata"};
+            for (const auto &key : config.keys())
+                if (shared.contains(key.toLower())) config.remove(key);
+        }
+
         QJsonObject xraySocksInbound(const QString &tag, const BridgeEndpoint &bridge) {
             return QJsonObject{
                 {"tag", tag},
@@ -93,6 +99,18 @@ namespace Configs {
                 {"username", bridge.auth},
                 {"password", bridge.auth},
             };
+        }
+
+        int BridgePorts::take() {
+            for (int attempt = 0; attempt < 32; attempt++) {
+                const int port = MkPort(BridgeEndpoint{}.host);
+                if (port <= 0) return 0;
+                // A random mixed inbound port was dealt the same way, and is just as free until the core binds it.
+                if (taken_.contains(port) || port == dataManager->settingsRepo->inbound_socks_port) continue;
+                taken_.insert(port);
+                return port;
+            }
+            return 0;
         }
 
         QJsonArray BridgeSet::singInbounds(BridgeTagScheme scheme) const {

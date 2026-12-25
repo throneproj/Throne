@@ -9,6 +9,12 @@ namespace RouteUpdate {
     // Blocks on the network (worker thread only); returns an error string, empty on success.
     QString UpdateProfile(const std::shared_ptr<Configs::RouteProfile>& profile, QString* warnings = nullptr);
 
+    // Main thread. Stores the filled copy unless original was edited, deleted or opened in an editor since. An error string, empty on success.
+    QString CommitFetched(const std::shared_ptr<Configs::RouteProfile>& original, const std::shared_ptr<Configs::RouteProfile>& fetched);
+
+    // The size limit of a download, as subscriptions have it.
+    inline constexpr qint64 kMaxDownloadBytes = 64LL * 1024 * 1024;
+
     // A subscription's routing profile (Happ "happ://routing/add/<base64>", its bare JSON, or throne://route/...),
     // cut down to proxy/direct/block rules with no DNS or endpoints. Null with *error empty when nothing is provided ("off").
     std::shared_ptr<Configs::RouteProfile> ParseSubscriptionRoute(const QString& value, int* imported, int* dropped, QString* error);

@@ -20,7 +20,7 @@
       <item row="0" column="0">
        <widget class="QLabel" name="host_l">
         <property name="toolTip">
-         <string>Host header of the SSTP request. Empty: the server address.</string>
+         <string>Host header of the SSTP request. Empty: the TLS server name or address.</string>
         </property>
         <property name="text">
          <string>Host</string>

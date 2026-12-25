@@ -13,16 +13,17 @@ import (
 )
 
 type IPInfo struct {
-	Provider    string
-	IP          string
-	CountryCode string
-	ASN         string
-	Org         string
-	Type        string
+	Provider    string `json:"provider"`
+	IP          string `json:"ip"`
+	CountryCode string `json:"country_code"`
+	ASN         string `json:"asn"`
+	Org         string `json:"org"`
+	Type        string `json:"type"`
 	// 0-100, -1 = not given.
-	RiskScore int
-	Flags     []string
-	Error     string
+	RiskScore int `json:"risk_score"`
+	// Never nil, so it is never null in the JSON.
+	Flags []string `json:"flags"`
+	Error string   `json:"error"`
 }
 
 var ipInfoHeaders = map[string]string{
@@ -36,7 +37,7 @@ func (p *IPInfoProvider) lookup(ctx context.Context, client *Client) (IPInfo, bo
 	s := client.newSession()
 	defer s.close()
 	resp := s.fetch(ctx, &Request{ID: p.ID, Method: "GET", URL: p.URL, Headers: ipInfoHeaders, Follow: true, MaxBody: p.MaxBody})
-	info := IPInfo{Provider: p.Name, RiskScore: -1}
+	info := IPInfo{Provider: p.Name, RiskScore: -1, Flags: []string{}}
 	if resp.Err != nil {
 		info.Error = shortError(resp.Err)
 		return info, resp.answered()

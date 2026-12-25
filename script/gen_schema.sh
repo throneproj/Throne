@@ -3,7 +3,8 @@
 # Run it after bumping that pin, otherwise the JSON editors validate against a stale schema.
 set -e
 
-TAGS="with_clash_api,with_quic,with_wireguard,with_utls,with_dhcp,with_tailscale,with_openvpn,with_openconnect,with_ikev2,with_sstp,with_naive_outbound,badlinkname,tfogo_checklinkname0"
+source "$(dirname "$0")/go_core.sh"
+TAGS="$CORE_DESKTOP_TAGS,with_naive_outbound"
 [[ "$(go env GOOS)" == "windows" ]] && TAGS+=",with_purego"
 
 cd "$(dirname "$0")/.."

@@ -55,11 +55,7 @@ namespace RemoteApi::RouterImpl {
     }
 
     QList<int> groupOrder() {
-        auto order = Configs::dataManager->groupsRepo->GetGroupsTabOrder();
-        for (const int gid : Configs::dataManager->groupsRepo->GetAllGroupIds()) {
-            if (!order.contains(gid)) order.append(gid);
-        }
-        return order;
+        return Configs::dataManager->groupsRepo->GetGroupsTabOrder();
     }
 
     QString profileDisplayName(const Configs::Profile &profile) {
@@ -1022,15 +1018,16 @@ namespace RemoteApi {
                                     QStringLiteral("The system proxy needs Throne's mixed inbound, which is turned off")));
             return;
         }
-        if (tunChanges && *tun) Configs::RefreshStaleTunDevice(RouterImpl::kTunCapsRefreshMs);
-        if (tunChanges && *tun && !settings->disable_privilege_req &&
-            (!engine_->tunPrivileged() || RouterImpl::tunCapability() == QJsonValue(false))) {
-            respond(Response::Error(412, QStringLiteral("needs_privileges"), RouterImpl::tunPrivilegeMessage()));
-            return;
-        }
         if (tunChanges && *tun) {
+            // setTun's order: no privilege clears another owner's Tun.
             if (const auto conflict = engine_->tunBlockedReason(); !conflict.isEmpty()) {
                 respond(Response::Error(409, QStringLiteral("tun_conflict"), conflict));
+                return;
+            }
+            Configs::RefreshStaleTunDevice(RouterImpl::kTunCapsRefreshMs);
+            if (!settings->disable_privilege_req &&
+                (!engine_->tunPrivileged() || RouterImpl::tunCapability() == QJsonValue(false))) {
+                respond(Response::Error(412, QStringLiteral("needs_privileges"), RouterImpl::tunPrivilegeMessage()));
                 return;
             }
         }

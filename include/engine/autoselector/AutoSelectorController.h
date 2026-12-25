@@ -32,7 +32,8 @@ namespace Engine {
         bool rankBeforeStart(const std::shared_ptr<Configs::Profile> &ent, bool interactive, const std::function<bool()> &wanted,
                              const std::function<void()> &resume);
 
-        // Any thread (start worker), once the core accepted the config; an empty list puts the monitor back to sleep.
+        // Any thread (start worker), once the core accepted the config; an empty list puts the monitor back to sleep, any other
+        // waits for the UI thread to store the run in the selector.
         void noteBuilt(const std::shared_ptr<Configs::Profile> &ent, const QList<Configs::AutoSelectorBuildInfo> &builds);
 
         // Any thread; persists health on the calling thread.

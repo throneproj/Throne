@@ -8,9 +8,6 @@ namespace Configs
     inline QStringList shadowsocksMethods = {"2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305", "none", "aes-128-gcm", "aes-192-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305", "aes-128-ctr", "aes-192-ctr", "aes-256-ctr", "aes-128-cfb", "aes-192-cfb", "aes-256-cfb", "rc4-md5", "chacha20-ietf", "xchacha20"};
     inline QStringList shadowsocksPlugins = {"", "obfs-local", "v2ray-plugin"};
 
-    // The plugin's name as the core registers it: simple-obfs and Clash's obfs are obfs-local, xray-plugin is v2ray-plugin.
-    QString ShadowsocksPluginName(const QString &plugin);
-
     namespace Checks {
         // 2022 methods take ':'-separated base64 keys of the cipher's size; every other method but none needs a password.
         QString ShadowsocksPassword(const QString &method, const QString &password);
@@ -53,6 +50,9 @@ namespace Configs
         QString ExportToLink() override;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
+
+        // Without a host option v2ray-plugin checks the certificate against the address it dials; this names the host.
+        void NamePluginHost(const QString &host);
 
         QString DisplayType() override;
         SecurityInfo GetSecurity() override;

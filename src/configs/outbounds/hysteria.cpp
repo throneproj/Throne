@@ -19,11 +19,6 @@ namespace Configs {
     namespace {
         constexpr qint64 kHysteriaMinHopNs = 5LL * 1000 * 1000 * 1000;
 
-        // Without a diagnostics scope (DB loads, clones) a parse keeps every value as it always did.
-        bool hysteriaKeep(const QString &field, const QString &value, const Validation::Rule &rule) {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
-
         void hysteriaReport(Validation::Issues &issues, const QString &field, const QString &message,
                             Validation::Severity severity = Validation::Severity::Error, const QString &value = {}) {
             if (!message.isEmpty()) issues << Validation::Issue{severity, field, message, value};
@@ -274,18 +269,11 @@ namespace Configs {
     }
 
     QStringList portsToPorts(const QStringList &ports) {
-        static const QRegularExpression separator("[:-]");
         QStringList result;
         for (const QString &raw : ports) {
-            const QString v = raw.trimmed();
+            const auto v = raw.trimmed().replace(u'-', u':');
             // An empty item would become ":", every port.
-            if (v.isEmpty()) continue;
-            const QStringList range = v.split(separator);
-            if (range.size() == 2) {
-                result.append(QString("%1:%2").arg(range[0], range[1]));
-            } else {
-                result.append(QString("%1:%2").arg(v, v));
-            }
+            if (!v.isEmpty()) result << (v.contains(u':') ? v : v + u':' + v);
         }
         return result;
     }
@@ -445,7 +433,7 @@ namespace Configs {
             if (!ports.isEmpty()) hysteriaFinalmaskHops(out, at + ".udpHop", ports, hysteriaJsonField(hop.toObject(), "interval"), true);
         }
         auto congestion = hysteriaJsonField(params, "congestion").toString().trimmed().toLower();
-        if (!hysteriaKeep(at + ".congestion", congestion, Validation::Rules::OneOf({"brutal", "force-brutal", "bbr", "reno"}))) congestion.clear();
+        if (!KeepOnImport(at + ".congestion", congestion, Validation::Rules::OneOf({"brutal", "force-brutal", "bbr", "reno"}))) congestion.clear();
         // The link's own upmbps already picks Brutal for clients that ignore finalmask.
         if (congestion == QLatin1String("reno") && out.up_mbps == 0) {
             ParseDiag::Warn(at + ".congestion", QCoreApplication::translate("Validation", "sing-box has no Reno congestion control, so BBR is used."), congestion);
@@ -456,7 +444,7 @@ namespace Configs {
         }
         if (out.down_mbps == 0) out.down_mbps = hysteriaXrayBandwidth(at + ".brutalDown", hysteriaJsonField(params, "brutalDown"));
         if (const auto profile = hysteriaJsonField(params, "bbrProfile").toString().trimmed().toLower();
-            out.bbr_profile.isEmpty() && !profile.isEmpty() && hysteriaKeep(at + ".bbrProfile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
+            out.bbr_profile.isEmpty() && !profile.isEmpty() && KeepOnImport(at + ".bbrProfile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
             out.bbr_profile = profile;
         }
         auto &quic = *out.quic;
@@ -572,7 +560,7 @@ namespace Configs {
         const bool useMax = !maxText.empty();
         const auto value = QString::fromStdString(useMax ? maxText : initialText).trimmed();
         if (value.isEmpty() || value == u"0") return;
-        if (hysteriaKeep(useMax ? maxKey : initialKey, value, Validation::Rules::Int(1, std::numeric_limits<qint64>::max()))) target = value;
+        if (KeepOnImport(useMax ? maxKey : initialKey, value, Validation::Rules::Int(1, std::numeric_limits<qint64>::max()))) target = value;
     }
 
     bool hysteria::ParseFromLink(const QString& link)
@@ -656,21 +644,18 @@ namespace Configs {
             for (const auto &[key, target] : {std::pair{minKey, &min_packet_size}, std::pair{maxKey, &max_packet_size}}) {
                 if (key.isEmpty()) continue;
                 const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed();
-                if (hysteriaKeep(key, value, Validation::Rules::Int(0, 2048))) *target = value.toInt();
+                if (KeepOnImport(key, value, Validation::Rules::Int(0, 2048))) *target = value.toInt();
             }
             if (query.hasQueryItem("hop_interval_max")) {
                 const auto raw = query.queryItemValue("hop_interval_max", QUrl::FullyDecoded).trimmed();
                 const auto value = hysteriaHopDuration(raw);
-                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) {
+                if (KeepOnImport("hop_interval_max", value, Validation::Rules::Duration())) {
                     hop_interval_max = value;
                     if (value != raw) bareMax = raw;
                 }
             }
-            if (query.hasQueryItem("bbr_profile")) {
-                const auto value = query.queryItemValue("bbr_profile", QUrl::FullyDecoded).trimmed();
-                if (hysteriaKeep("bbr_profile", value, Validation::Rules::OneOf(hysteriaBBRProfiles))) bbr_profile = value;
-            }
-            if (query.hasQueryItem("disable_chrome_parrot")) disable_chrome_parrot = query.queryItemValue("disable_chrome_parrot", QUrl::FullyDecoded) == "true";
+            ReadChecked(query, "bbr_profile", bbr_profile, Validation::Rules::OneOf(hysteriaBBRProfiles));
+            ReadQueryFlag(query, "disable_chrome_parrot", disable_chrome_parrot);
         }
 
         // The URI scheme says a bare number, but panels commonly write "55Mbps".
@@ -681,7 +666,7 @@ namespace Configs {
         if (query.hasQueryItem("hop_interval")) {
             const auto raw = query.queryItemValue("hop_interval", QUrl::FullyDecoded).trimmed();
             const auto value = hysteriaHopDuration(raw);
-            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) {
+            if (KeepOnImport("hop_interval", value, Validation::Rules::Duration())) {
                 hop_interval = value;
                 if (value != raw) bareInterval = raw;
             }
@@ -715,7 +700,7 @@ namespace Configs {
         quic->ParseFromLink(parsedLink);
         if (protocol_version == "1") {
             hysteriaFoldV1Quic(*quic, query.queryItemValue("recv_window_conn", QUrl::FullyDecoded), query.queryItemValue("recv_window", QUrl::FullyDecoded),
-                               query.queryItemValue("disable_mtu_discovery", QUrl::FullyDecoded) == "true");
+                               IsLinkFlagOn(query.queryItemValue("disable_mtu_discovery", QUrl::FullyDecoded)));
         }
 
         if (protocol_version == "2" && !realm) {
@@ -758,7 +743,7 @@ namespace Configs {
         if (object.contains("hop_interval")) {
             const auto raw = object["hop_interval"].toVariant().toString().trimmed();
             const auto value = hysteriaHopDuration(raw);
-            if (hysteriaKeep("hop_interval", value, Validation::Rules::Duration())) {
+            if (KeepOnImport("hop_interval", value, Validation::Rules::Duration())) {
                 hop_interval = value;
                 if (value != raw) bareInterval = raw;
             }
@@ -782,8 +767,8 @@ namespace Configs {
                 auth = object["auth"].toString();
                 auth_type = "BASE64";
             }
-            if (object.contains("auth_str")) {
-                auth = object["auth_str"].toString();
+            if (const auto text = object["auth_str"].toString(); !text.isEmpty()) {
+                auth = text;
                 auth_type = "STRING";
             }
         } else {
@@ -792,11 +777,8 @@ namespace Configs {
                 if (obfsObj.contains("password")) obfs = obfsObj["password"].toString();
                 if (obfsObj.contains("type")) obfs_type = hysteriaObfsType(obfsObj["type"].toString());
                 else obfs_type = "salamander";
-                for (const auto &[key, target] : {std::pair{"min_packet_size", &min_packet_size}, std::pair{"max_packet_size", &max_packet_size}}) {
-                    if (!obfsObj.contains(key)) continue;
-                    const int value = obfsObj[key].toInt();
-                    if (hysteriaKeep(QStringLiteral("obfs.") + key, QString::number(value), Validation::Rules::Int(0, 2048))) *target = value;
-                }
+                ReadChecked(obfsObj, "min_packet_size", min_packet_size, Validation::Rules::Int(0, 2048), "obfs.");
+                ReadChecked(obfsObj, "max_packet_size", max_packet_size, Validation::Rules::Int(0, 2048), "obfs.");
                 if (obfs_type == "gecko") hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
             }
             if (object.contains("obfsPassword")) obfs = object["obfsPassword"].toString();
@@ -804,38 +786,26 @@ namespace Configs {
             if (object.contains("hop_interval_max")) {
                 const auto raw = object["hop_interval_max"].toVariant().toString().trimmed();
                 const auto value = hysteriaHopDuration(raw);
-                if (hysteriaKeep("hop_interval_max", value, Validation::Rules::Duration())) {
+                if (KeepOnImport("hop_interval_max", value, Validation::Rules::Duration())) {
                     hop_interval_max = value;
                     if (value != raw) bareMax = raw;
                 }
             }
-            if (object.contains("bbr_profile")) {
-                const auto value = object["bbr_profile"].toString().trimmed();
-                if (hysteriaKeep("bbr_profile", value, Validation::Rules::OneOf(hysteriaBBRProfiles))) bbr_profile = value;
-            }
+            ReadChecked(object, "bbr_profile", bbr_profile, Validation::Rules::OneOf(hysteriaBBRProfiles));
             if (object.contains("disable_chrome_parrot")) disable_chrome_parrot = object["disable_chrome_parrot"].toBool();
             if (object["realm"].isObject()) {
-                auto realmObj = object["realm"].toObject();
+                const auto realmObj = object["realm"].toObject();
                 realm_enabled = true;
                 realm_server_url = realmObj["server_url"].toString().trimmed();
                 realm_token = realmObj["token"].toString();
                 realm_id = realmObj["realm_id"].toString();
-                // Listable: the core accepts a bare string as well as an array.
-                if (realmObj["stun_servers"].isArray()) realm_stun_servers = QJsonArray2QListString(realmObj["stun_servers"].toArray());
-                else if (realmObj.contains("stun_servers")) realm_stun_servers = {realmObj["stun_servers"].toString()};
+                realm_stun_servers = JsonStringList(realmObj["stun_servers"], "realm.stun_servers");
                 for (auto &stun : realm_stun_servers) stun = stun.trimmed();
-                if (const int ipVersion = realmObj["ip_version"].toInt();
-                    hysteriaKeep("realm.ip_version", QString::number(ipVersion), Validation::Rules::OneOf({"0", "4", "6"}))) {
-                    realm_ip_version = ipVersion;
-                }
+                ReadChecked(realmObj, "ip_version", realm_ip_version, Validation::Rules::OneOf({"0", "4", "6"}), "realm.");
                 auto portMapping = realmObj["port_mapping"].toObject();
                 realm_port_mapping = portMapping["enabled"].toBool();
-                if (const auto value = portMapping["timeout"].toString().trimmed(); hysteriaKeep("realm.port_mapping.timeout", value, Validation::Rules::Duration())) {
-                    realm_port_mapping_timeout = value;
-                }
-                if (const auto value = portMapping["lifetime"].toString().trimmed(); hysteriaKeep("realm.port_mapping.lifetime", value, Validation::Rules::Duration())) {
-                    realm_port_mapping_lifetime = value;
-                }
+                ReadChecked(portMapping, "timeout", realm_port_mapping_timeout, Validation::Rules::Duration(), "realm.port_mapping.");
+                ReadChecked(portMapping, "lifetime", realm_port_mapping_lifetime, Validation::Rules::Duration(), "realm.port_mapping.");
                 realm_http_client = realmObj["http_client"].toObject();
             }
         }
@@ -869,7 +839,7 @@ namespace Configs {
         if (!realm && !object.ports.empty()) server_ports = portsToPorts(QString::fromStdString(object.ports).split(QRegularExpression("[,/]"), Qt::SkipEmptyParts));
         const auto rawHop = QString::fromStdString(object.hop_interval).trimmed();
         if (!realm && !rawHop.isEmpty() && (v1 || !hysteriaClashHopRange(*this, rawHop))) {
-            if (const auto hopInterval = hysteriaHopDuration(rawHop); hysteriaKeep("hop-interval", hopInterval, Validation::Rules::Duration())) {
+            if (const auto hopInterval = hysteriaHopDuration(rawHop); KeepOnImport("hop-interval", hopInterval, Validation::Rules::Duration())) {
                 hop_interval = hopInterval;
                 hysteriaDropBadBareHops(*this, "hop-interval", hopInterval != rawHop ? rawHop : QString(), {});
             }
@@ -906,12 +876,12 @@ namespace Configs {
             if (obfs_type == "gecko") {
                 for (const auto &[key, value, target] : {std::tuple{"obfs-min-packet-size", int(object.obfs_min_packet_size), &min_packet_size},
                                                          std::tuple{"obfs-max-packet-size", int(object.obfs_max_packet_size), &max_packet_size}}) {
-                    if (value != 0 && hysteriaKeep(key, QString::number(value), Validation::Rules::Int(0, 2048))) *target = value;
+                    if (value != 0 && KeepOnImport(key, QString::number(value), Validation::Rules::Int(0, 2048))) *target = value;
                 }
                 hysteriaDropBadGeckoSizes(min_packet_size, max_packet_size);
             }
             if (const auto profile = QString::fromStdString(object.bbr_profile).trimmed().toLower();
-                !profile.isEmpty() && hysteriaKeep("bbr-profile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
+                !profile.isEmpty() && KeepOnImport("bbr-profile", profile, Validation::Rules::OneOf(hysteriaBBRProfiles))) {
                 bbr_profile = profile;
             }
             hysteriaClashWindow(quic->stream_receive_window, "max-stream-receive-window", object.max_stream_receive_window,
@@ -1109,7 +1079,7 @@ namespace Configs {
 
         auto object = outbound::ExportIdentity();
         object["protocol_version"] = protocol_version;
-        if (!server_ports.isEmpty()) object["server_ports"] = server_ports.join(",");
+        if (!server_ports.isEmpty()) object["server_ports"] = portsToPorts(server_ports).join(",");
         if (protocol_version == "1" ? !obfs.isEmpty() : ObfsActive()) object["obfs"] = true;
         return object;
     }

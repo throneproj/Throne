@@ -17,7 +17,7 @@ namespace Engine {
     public:
         enum Step : quint8 { ApiStep = 1, CoreStep = 2, KillSwitchStep = 4, ResumeStep = 8 };
 
-        static constexpr qint64 kStuckConnectingMs = 90000;
+        static constexpr qint64 kStuckConnectingMs = 150000;
         static constexpr qint64 kStuckStoppingMs = 45000;
 
         // Build after EngineHost::create(): its coreStarted slot must run after the ConnectionManager's. bootMonoMs from MonotonicMs().

@@ -24,12 +24,6 @@ namespace Configs {
         // mihomo's h3-l4proxy default, an edge that only proxies TCP.
         constexpr auto kMasqueL4ProxySni = "consumer-masque-proxy.cloudflareclient.com";
 
-        // Without a diagnostics scope (DB loads, clones) a parse keeps every value as it always did.
-        bool masqueKeep(const QString& field, const QString& value, const Validation::Rule& rule)
-        {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
-
         void masqueReport(Validation::Issues& issues, const QString& field, const QString& message, const QString& value = {})
         {
             if (!message.isEmpty()) issues << Validation::Issue{Validation::Severity::Error, field, message, value};
@@ -79,18 +73,6 @@ namespace Configs {
             if (t.size() % 4 == 0 && Validation::Base64(t).isEmpty()) return {};
             return QCoreApplication::translate("Validation", "Must be the base64 key from WARP registration (standard base64 with = padding).");
         }
-    }
-
-    QStringList masque::HostPrefixed(const QStringList& addresses)
-    {
-        QStringList result;
-        for (const auto& raw : addresses) {
-            const auto address = raw.trimmed();
-            if (address.isEmpty()) continue;
-            if (address.contains('/')) result << address;
-            else result << address + (address.contains(':') ? "/128" : "/32");
-        }
-        return result;
     }
 
     bool masque::ParseFromLink(const QString& link)
@@ -151,19 +133,12 @@ namespace Configs {
         }
         address = HostPrefixed(addresses);
         address.removeDuplicates();
-        if (ParseDiag::Active()) {
-            QStringList kept;
-            for (const auto& item : std::as_const(address)) {
-                if (AcceptOptional("address", Validation::Cidr(item), item)) kept << item;
-            }
-            address = kept;
-        }
         if (address.isEmpty()) address << QString::fromLatin1(kMasqueWarpAddress);
-        if (const auto value = param({"mtu"}); !value.isEmpty() && masqueKeep("mtu", value, Validation::Rules::Int(0, 65535))) mtu = value.toInt();
+        if (const auto value = param({"mtu"}); !value.isEmpty() && KeepOnImport("mtu", value, Validation::Rules::Int(0, 65535))) mtu = value.toInt();
 
         // h2 or h3 alone pins that carrier, as the source apps do; anything else is HTTP/3 falling back to HTTP/2.
         QString carrier = param({"transport", "vhttp", "alpn"}).toLower();
-        if (const auto h2 = param({"h2"}); carrier.isEmpty() && (h2 == "1" || h2.toLower() == "true")) carrier = QStringLiteral("h2");
+        if (carrier.isEmpty() && IsLinkFlagOn(param({"h2"}))) carrier = QStringLiteral("h2");
         static const QRegularExpression listSeparators(QStringLiteral("[,\\s]+"));
         const auto carriers = carrier.split(listSeparators, Qt::SkipEmptyParts);
         if (carriers.contains("h2") && !carriers.contains("h3")) {
@@ -180,7 +155,7 @@ namespace Configs {
         tls->alpn.clear();
         const auto sni = param({"sni", "masquesni", "servername"});
         tls->server_name = sni.isEmpty() ? defaultSni : sni;
-        if (const auto insecure = param({"masqueinsecure"}); !insecure.isEmpty()) tls->insecure = insecure == "1" || insecure.toLower() == "true";
+        if (const auto insecure = param({"masqueinsecure"}); !insecure.isEmpty()) tls->insecure = IsLinkFlagOn(insecure);
         // The peer key already pins the edge, and the core refuses a second pin beside it.
         if (const auto pins = param({"pin", "pinnedpeerpublickeysha256", "certificatepublickeysha256"}); !pins.isEmpty() && peer_public_key.isEmpty()) {
             tls->certificate_public_key_sha256 = CertificatePinsFromHex(pins.split(u',', Qt::SkipEmptyParts));
@@ -189,7 +164,7 @@ namespace Configs {
         if (auto keepalive = param({"keepalive", "keepaliveperiod", "udpkeepaliveperiod"}); !keepalive.isEmpty()) {
             // MahsaNG writes seconds.
             if (Validation::ToInt(keepalive)) keepalive += u's';
-            if (masqueKeep("keepalive", keepalive, Validation::Rules::Duration())) quic->keep_alive_period = keepalive;
+            if (KeepOnImport("keepalive", keepalive, Validation::Rules::Duration())) quic->keep_alive_period = keepalive;
         }
         // MahsaNG's Xray noise goes ahead of the QUIC handshake, as the opener's decoy does.
         if (const auto noise = param({"wnoise"}).toLower(); http_version != 2 && !noise.isEmpty() && noise != "none") dialFields->quic_opener = true;
@@ -210,22 +185,13 @@ namespace Configs {
     {
         if (object.isEmpty() || object["type"].toString() != "masque") return false;
         outbound::ParseFromJson(object);
+        if (server_port == 0) server_port = 443;
         if (object.contains("private_key")) private_key = object["private_key"].toString();
         if (object.contains("peer_public_key")) peer_public_key = object["peer_public_key"].toString();
         // Listable: the core accepts a bare string as well as an array.
         if (object.contains("address")) address = HostPrefixed(JsonStringList(object["address"], "address"));
-        if (ParseDiag::Active()) {
-            QStringList kept;
-            for (const auto& item : std::as_const(address)) {
-                if (AcceptOptional("address", Validation::Cidr(item), item)) kept << item;
-            }
-            address = kept;
-        }
         if (object.contains("mtu")) mtu = object["mtu"].toInt();
-        if (object.contains("http_version")) {
-            const int version = object["http_version"].toInt();
-            if (masqueKeep("http_version", QString::number(version), Validation::Rules::OneOf(masqueHttpVersions))) http_version = version;
-        }
+        ReadChecked(object, "http_version", http_version, Validation::Rules::OneOf(masqueHttpVersions));
         if (object.contains("disable_version_fallback")) disable_version_fallback = object["disable_version_fallback"].toBool();
         if (object.contains("tls")) {
             auto tlsObject = object["tls"].toObject();
@@ -247,7 +213,7 @@ namespace Configs {
 
         private_key = QString::fromStdString(object.private_key);
         peer_public_key = QString::fromStdString(object.public_key);
-        address << HostPrefixed({QString::fromStdString(object.ip), QString::fromStdString(object.ipv6)});
+        address = HostPrefixed({QString::fromStdString(object.ip), QString::fromStdString(object.ipv6)});
         if (object.mtu > 0) mtu = object.mtu;
 
         if (!object.sni.empty()) tls->server_name = QString::fromStdString(object.sni);
@@ -310,7 +276,7 @@ namespace Configs {
         if (!private_key.isEmpty()) object["private_key"] = private_key;
         if (!peer_public_key.isEmpty()) object["peer_public_key"] = peer_public_key;
         if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
-        if (mtu > 0) object["mtu"] = mtu;
+        object["mtu"] = mtu > 0 ? mtu : 1280;
         if (http_version != 0) object["http_version"] = http_version;
         if (disable_version_fallback) object["disable_version_fallback"] = true;
         object["tls"] = tls->ExportToJson();
@@ -341,7 +307,7 @@ namespace Configs {
         object["private_key"] = private_key;
         if (!peer_public_key.isEmpty()) object["peer_public_key"] = peer_public_key;
         object["address"] = QListStr2QJsonArray(address);
-        if (mtu > 0) object["mtu"] = mtu;
+        object["mtu"] = mtu > 0 ? mtu : 1280;
         if (http_version != 0) object["http_version"] = http_version;
         if (disable_version_fallback) object["disable_version_fallback"] = true;
         // TLS::Build fails only on REALITY, which is dropped here.

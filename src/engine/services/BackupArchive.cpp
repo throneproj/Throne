@@ -162,7 +162,7 @@ namespace Engine::BackupArchive {
                 if (parts.profiles && !BackupTableColumns(bak, "profiles").isEmpty()) {
                     SQLite::Statement rows(bak, "SELECT id, type, name, outbound_json FROM profiles");
                     while (rows.executeStep()) {
-                        // Read as ProfilesRepo::profileFromRow reads them, so the check sees what a load would build.
+                        // Read as ProfilesRepo reads them, so the check sees what a load would build.
                         const QString type = QString::fromStdString(rows.getColumn(1).getText());
                         QString name = QString::fromStdString(rows.getColumn(2).getText());
                         const QString fallback = QStringLiteral("profile %1").arg(rows.getColumn(0).getInt());
@@ -382,7 +382,7 @@ namespace Engine::BackupArchive {
         if (lacking.any()) return QStringLiteral("The backup does not contain: %1").arg(PartNames(lacking).join(", "));
         if (!parts.any()) return QStringLiteral("Select at least one part to restore.");
 
-        int skippedRules = 0;
+        Configs::RestoreResult restored;
         if (parts.anyDb()) {
             const QString tempDbPath = TempPath(QStringLiteral("restore-"));
             const auto removeTemp = qScopeGuard([&tempDbPath] { RemoveTempDatabase(tempDbPath); });
@@ -406,28 +406,39 @@ namespace Engine::BackupArchive {
             auto &settings = *Configs::dataManager->settingsRepo;
             // Preserved keys keep the database's values, so the live ones must reach it first.
             settings.Save();
-            // A running scan would otherwise keep writing its progress and results over the restored rows.
+            // Nothing a scan finds from here on is stored.
             Scanner::ScanManager::instance()->StopAll(false);
-            auto &db = Configs::dataManager->getDatabase();
             QStringList keptKeys = preservedSettingKeys;
             for (const auto &key : DeviceLocalSettingKeys()) {
                 if (!keptKeys.contains(key)) keptKeys << key;
             }
+            const auto device = meta["device"].toObject()["id"].toString();
             try {
-                skippedRules = db.restoreSelective(tempDbPath.toStdString(), parts, keptKeys);
+                restored = Configs::dataManager->Restore(tempDbPath.toStdString(), parts, keptKeys,
+                                                         !device.isEmpty() && device != settings.device_id);
             } catch (std::exception &e) {
                 return QStringLiteral("Failed to restore database: %1").arg(e.what());
             }
-            // The exit path's settingsRepo->Save() would write the stale in-memory values back over the restore.
+            // Until the restart the API and the settings service refuse changes, which could not be stored any more.
             settings.noSave = true;
         }
 
         if (parts.icons) RestoreIcons(files);
 
         MW_show_log(QStringLiteral("[Backup] Restored %1 from %2").arg(PartNames(parts).join(", "), QFileInfo(path).fileName()));
+        if (restored.outboundsReset) {
+            MW_show_log(QStringLiteral("[Backup] Some routing profiles used a profile that could not be found on this device; "
+                                       "the proxy is used instead, and such endpoints were removed"));
+        }
+        if (restored.linksReset) {
+            MW_show_log(QStringLiteral("[Backup] Some profiles used an IP list or an OTP entry that could not be found on this device; "
+                                       "they no longer do"));
+        }
         if (result != nullptr) {
             result->restored = parts;
-            result->skippedRules = skippedRules;
+            result->skippedRules = restored.skippedRules;
+            result->outboundsReset = restored.outboundsReset;
+            result->linksReset = restored.linksReset;
         }
         return {};
     }

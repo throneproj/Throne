@@ -18,8 +18,6 @@ namespace Configs {
 
         [[nodiscard]] std::shared_ptr<IpScan> ipScanFromRow(SQLite::Statement &stmt) const;
 
-        [[nodiscard]] int NewIpScanID() const;
-
     public:
         explicit IpScansRepo(Database &database);
 

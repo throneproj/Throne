@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSettings>
+#include "include/global/Configs.hpp"
+#include "include/sys/windows/guihelper.h"
 
 #include <shlobj.h>
 
@@ -17,7 +19,10 @@ static const QStringList kConfigExtensions = {".json", ".conf", ".yaml", ".yml"}
 static const QStringList kRetiredExtensions = {".ini", ".txt"};
 
 static QString openCommand() {
-    return "\"" + QDir::toNativeSeparators(QApplication::applicationFilePath()) + "\" \"%1\"";
+    const QString command = "\"" + QDir::toNativeSeparators(QApplication::applicationFilePath()) + "\" \"%1\"";
+    // A data folder named at start has to be named for a link too, or the link reaches a Throne with other data.
+    if (Configs::dataManager->settingsRepo->appdataDir.isEmpty()) return command;
+    return command + ' ' + Windows_JoinArguments(Configs::DataDirArguments());
 }
 
 static QString exeName() {

@@ -234,6 +234,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->random_listen_port->setChecked(snapshot_.random_inbound_port);
     S_LOAD_INT(test_concurrent)
     S_LOAD_STRING(test_latency_url)
+    S_LOAD_BOOL(url_test_check_stall)
     S_LOAD_STRING(direct_test_url)
     S_LOAD_BOOL(exit_country_lookup)
     ui->exit_lookup_provider->addItem(tr("Automatic"), Configs_network::ExitLookupAutoId);
@@ -613,6 +614,7 @@ void DialogBasicSettings::accept() {
     proposed.random_inbound_port = ui->random_listen_port->isChecked();
     S_SAVE_INT(test_concurrent)
     proposed.test_latency_url = ui->test_latency_url->text().trimmed();
+    S_SAVE_BOOL(url_test_check_stall)
     proposed.direct_test_url = ui->direct_test_url->text().trimmed();
     S_SAVE_BOOL(exit_country_lookup)
     proposed.exit_lookup_provider = ui->exit_lookup_provider->currentData().toString();
@@ -926,11 +928,14 @@ void DialogBasicSettings::restoreBackupFile(const QString &filePath, const QStri
         QMessageBox::critical(this, tr("Restore failed"), basicSettingsBackupError(error));
         return;
     }
-    const int skippedRules = result.skippedRules;
 
     QString done = tr("Backup restored successfully. Throne will now restart for the changes to take effect.");
-    if (skippedRules > 0)
-        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, skippedRules);
+    if (result.skippedRules > 0)
+        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, result.skippedRules);
+    if (result.outboundsReset)
+        done += "\n\n" + tr("Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.");
+    if (result.linksReset)
+        done += "\n\n" + tr("Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles' settings.");
     QMessageBox::information(this, tr("Restore complete"), done);
     MW_dialog_message(MwMessage::RestartProgram, {});
     QDialog::reject();

@@ -1,13 +1,12 @@
 #include "include/ui/profile/edit_openconnect.h"
 
-#include <QInputDialog>
-
 #include "include/ui/profile/edit_openconnect_advanced.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/OtpProfilesRepo.h"
 #include "include/global/OtpPlaceholder.hpp"
 #include "include/global/Utils.hpp"
 #include "include/configs/common/utils.h"
+#include "include/ui/utils/PemDialog.h"
 #include "include/ui/utils/ValidationForm.h"
 
 EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::EditOpenConnect) {
@@ -22,12 +21,20 @@ EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    connect(ui->certificate_authority, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate_authority, tr("CA Certificate"), CACHE.certificateAuthority); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), CACHE.clientKey); });
+    // Pasted text takes the place of the file the profile names.
+    const auto setupPem = [this](QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &lines,
+                                 QString Configs::OpenConnectTLS::*path) {
+        SetupPemButton(button, title, kind, lines, [this, &lines, path] {
+            if (ent != nullptr && !lines.isEmpty()) (ent->OpenConnect()->tls.get()->*path).clear();
+            if (editor_cache_updated) editor_cache_updated();
+            revalidateInput();
+        });
+    };
+    setupPem(ui->certificate_authority, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificateAuthority,
+             &Configs::OpenConnectTLS::certificate_authority_path);
+    setupPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate,
+             &Configs::OpenConnectTLS::client_certificate_path);
+    setupPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, &Configs::OpenConnectTLS::client_key_path);
 
     connect(ui->advanced_button, &QPushButton::clicked, this, [=, this] {
         if (ent == nullptr) return;
@@ -43,16 +50,6 @@ EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::
 
 EditOpenConnect::~EditOpenConnect() {
     delete ui;
-}
-
-void EditOpenConnect::editPem(QPushButton *button, const QString &title, QStringList &target) {
-    bool ok;
-    auto txt = QInputDialog::getMultiLineText(this, title, "", target.join("\n"), &ok);
-    if (!ok) return;
-    target = txt.split("\n", Qt::SkipEmptyParts);
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 QList<QPair<QPushButton *, QString>> EditOpenConnect::get_editor_cached() {
@@ -146,6 +143,9 @@ void EditOpenConnect::bindValidation(Validation::Form &form) {
             if (!checkedWidgets.contains(widget)) checkedWidgets << widget;
         }
     };
+    rule({ui->certificate_authority}, [](const Configs::openconnect &o) { return PemCertificates(o.tls->certificate_authority); });
+    rule({ui->client_certificate}, [](const Configs::openconnect &o) { return PemCertificates(o.tls->client_certificate); });
+    rule({ui->client_key}, [](const Configs::openconnect &o) { return PemPrivateKey(o.tls->client_key); });
     rule({ui->certificate_authority}, [](const Configs::openconnect &o) {
         return VpnMaterialConflict(o.tls->certificate_authority, o.tls->certificate_authority_path);
     });

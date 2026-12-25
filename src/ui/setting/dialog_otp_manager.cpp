@@ -25,8 +25,8 @@
 #include "include/database/OtpProfilesRepo.h"
 #include "include/global/Utils.hpp"
 #include "include/ui/setting/OtpItem.h"
-#include "include/ui/setting/OtpListWidget.h"
 #include "include/ui/setting/dialog_edit_otp.h"
+#include "include/ui/utils/ReorderListWidget.h"
 #include "include/ui/utils/ScreenQrScanner.h"
 #include "include/ui/utils/NativeFileDialog.h"
 
@@ -160,7 +160,7 @@ void DialogOtpManager::setupOtpList() {
         const int row = ui->otp_list->row(item);
         if (row >= 0 && row < otpProfiles.size()) copyOtpCode(otpProfiles[row]);
     });
-    connect(ui->otp_list, &OtpListWidget::reorderRequested, this, &DialogOtpManager::moveOtpProfile);
+    connect(ui->otp_list, &ReorderListWidget::reorderRequested, this, &DialogOtpManager::moveOtpProfile);
 
     reloadOtpProfiles();
 }
@@ -200,7 +200,7 @@ void DialogOtpManager::editOtpProfile(const std::shared_ptr<Configs::OtpProfile>
     DialogEditOtp dialog(this, profile);
     if (dialog.exec() != QDialog::Accepted) return;
 
-    Configs::dataManager->otpProfilesRepo->Save(profile);
+    if (!Configs::dataManager->otpProfilesRepo->Save(profile)) MessageBoxWarning(tr("OTP"), tr("Failed to store the OTP entry."));
     reloadOtpProfiles();
 }
 
@@ -370,6 +370,7 @@ void DialogOtpManager::importOtpEntries(const QList<OTP::Entry> &entries, const 
     for (const auto &other : existing) takenNames << other->name;
 
     int added = 0;
+    bool refused = false;
     QStringList reasons = problems;
     for (const auto &entry : entries) {
         if (const auto problem = OTP::Validate(entry); !problem.isEmpty()) {
@@ -391,8 +392,10 @@ void DialogOtpManager::importOtpEntries(const QList<OTP::Entry> &entries, const 
             for (int n = 2; takenNames.contains(profile->name); ++n) profile->name = tr("OTP %1").arg(n);
         }
         takenNames << profile->name;
-        if (Configs::dataManager->otpProfilesRepo->AddOtpProfile(profile)) ++added;
-        else reasons << tr("%1: could not be stored.").arg(otpManagerEntryLabel(entry));
+        // After one refusal the rest is not tried: a locked database would hold the window up for seconds each time.
+        refused = refused || !Configs::dataManager->otpProfilesRepo->AddOtpProfile(profile);
+        if (refused) reasons << tr("%1: could not be stored.").arg(otpManagerEntryLabel(entry));
+        else ++added;
     }
 
     reloadOtpProfiles();

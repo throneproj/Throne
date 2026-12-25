@@ -28,16 +28,6 @@ namespace Configs {
         constexpr auto kWireguardWarpEndpoint = "engage.cloudflareclient.com";
         constexpr int kWireguardWarpPort = 2408;
 
-        // The AmneziaWG settings by their link and JSON names.
-        const QStringList wireguardAmneziaKeys = {"jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5",
-                                                  "header_protection_key", "content_padding_addition", "rekey_after_time", "rekey_timeout",
-                                                  "reject_after_time", "keepalive_timeout", "max_handshake_attempts", "random_trailers", "disable_cookies"};
-
-        // Without a diagnostics scope (DB loads, clones) a parse keeps every value as it always did.
-        bool wireguardKeep(const QString& field, const QString& value, const Validation::Rule& rule) {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
-
         // S1-S4 must match the server's, so a bad one refuses the profile; Jc, Jmin and Jmax only shape what this side sends.
         int wireguardAmneziaInt(const QString& field, const QString& value, qint64 max, bool mustMatchServer) {
             const auto message = Validation::Int(value, 0, max);
@@ -50,16 +40,6 @@ namespace Configs {
         void wireguardReport(Validation::Issues& issues, const QString& field, const QString& message,
                              Validation::Severity severity = Validation::Severity::Error, const QString& value = {}) {
             if (!message.isEmpty()) issues << Validation::Issue{severity, field, message, value};
-        }
-
-        // Call after FixAddress(): what is left without a valid prefix the core cannot decode.
-        void wireguardDropBadAddresses(QStringList& addresses) {
-            if (!ParseDiag::Active()) return;
-            QStringList kept;
-            for (const auto& address : addresses) {
-                if (AcceptOptional("address", Validation::Cidr(address), address)) kept << address;
-            }
-            addresses = kept;
         }
 
         // Full tunnels also come as halves (0.0.0.0/1 + 128.0.0.0/1) or as "everything but the LAN" lists.
@@ -260,17 +240,15 @@ namespace Configs {
                 return true;
             }
             for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
-                const auto folded = it.key().toLower().remove(u'_').remove(u'-');
-                const auto name = std::find_if(wireguardAmneziaKeys.cbegin(), wireguardAmneziaKeys.cend(),
-                                               [&folded](const QString& known) { return QString(known).remove(u'_') == folded; });
-                if (name == wireguardAmneziaKeys.cend()) {
+                const auto* option = FindAmneziaOption(it.key());
+                if (option == nullptr) {
                     ParseDiag::Warn(paramKey + u'.' + it.key(), QCoreApplication::translate("Validation", "Unknown setting, ignored."));
                     continue;
                 }
-                if (query.hasQueryItem(*name)) continue;
+                if (query.hasQueryItem(option->key)) continue;
                 const auto value = it.value();
                 const QString text = value.isBool() ? QString(value.toBool() ? "true" : "false") : wireguardJsonRange(value);
-                query.addQueryItem(*name, queryText(text));
+                query.addQueryItem(option->key, queryText(text));
             }
             return true;
         }
@@ -395,14 +373,69 @@ namespace Configs {
         }
     }
 
+    // The core and mihomo use 1408 when the MTU is left out.
+    static int wireguardMtu(int mtu) {
+        return mtu > 0 ? mtu : 1408;
+    }
+
     // QUrlQuery defaults to PrettyDecoded, which keeps %2F/%2B/%2C encoded and corrupts base64 keys and CIDRs.
     static QString QueryValue(const QUrlQuery& query, const QString& key) {
         return query.queryItemValue(key, QUrl::FullyDecoded);
     }
 
-    static bool ParseAmneziaBool(const QString& value) {
-        auto trimmed = value.trimmed().toLower();
-        return trimmed == "true" || trimmed == "1" || trimmed == "on" || trimmed == "yes";
+    const QList<AmneziaOption>& AmneziaOptions() {
+        using Option = AmneziaOption;
+        static const QList<Option> options = {
+            {"jc", Option::Integer, &wireguard::jc, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Junk Packet Count (Jc)"), kWireguardIntMax},
+            {"jmin", Option::Integer, &wireguard::jmin, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Junk Packet Min Size (Jmin)"), kWireguardIntMax},
+            {"jmax", Option::Integer, &wireguard::jmax, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Junk Packet Max Size (Jmax)"), kWireguardIntMax},
+            {"s1", Option::Integer, &wireguard::s1, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Init Packet Junk Size (S1)"), Checks::kAmneziaPaddingMax[0], true},
+            {"s2", Option::Integer, &wireguard::s2, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Response Packet Junk Size (S2)"), Checks::kAmneziaPaddingMax[1], true},
+            {"s3", Option::Integer, &wireguard::s3, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Cookie Reply Packet Junk Size (S3)"), Checks::kAmneziaPaddingMax[2], true},
+            {"s4", Option::Integer, &wireguard::s4, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Transport Packet Junk Size (S4)"), Checks::kAmneziaPaddingMax[3], true},
+            {"h1", Option::Range, &wireguard::h1, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Init Packet Magic Header (H1)")},
+            {"h2", Option::Range, &wireguard::h2, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Response Packet Magic Header (H2)")},
+            {"h3", Option::Range, &wireguard::h3, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Cookie Reply Packet Magic Header (H3)")},
+            {"h4", Option::Range, &wireguard::h4, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Transport Packet Magic Header (H4)")},
+            {"i1", Option::Signature, &wireguard::i1, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I1)")},
+            {"i2", Option::Signature, &wireguard::i2, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I2)")},
+            {"i3", Option::Signature, &wireguard::i3, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I3)")},
+            {"i4", Option::Signature, &wireguard::i4, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I4)")},
+            {"i5", Option::Signature, &wireguard::i5, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I5)")},
+            {"header_protection_key", Option::Key, &wireguard::header_protection_key, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Header Protection Key")},
+            {"content_padding_addition", Option::Range, &wireguard::content_padding_addition, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Content Padding Addition")},
+            {"rekey_after_time", Option::Range, &wireguard::rekey_after_time, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Rekey After Time")},
+            {"rekey_timeout", Option::Range, &wireguard::rekey_timeout, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Rekey Timeout")},
+            {"reject_after_time", Option::Range, &wireguard::reject_after_time, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Reject After Time")},
+            {"keepalive_timeout", Option::Range, &wireguard::keepalive_timeout, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Keepalive Timeout")},
+            {"max_handshake_attempts", Option::Range, &wireguard::max_handshake_attempts, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Max Handshake Attempts")},
+            {"random_trailers", Option::Flag, &wireguard::random_trailers, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Random trailers")},
+            {"disable_cookies", Option::Flag, &wireguard::disable_cookies, QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Disable cookies")},
+        };
+        return options;
+    }
+
+    const AmneziaOption* FindAmneziaOption(const QString& name) {
+        const auto folded = name.toLower().remove(u'_').remove(u'-');
+        for (const auto& option : AmneziaOptions()) {
+            if (QString(option.key).remove(u'_') == folded) return &option;
+        }
+        return nullptr;
+    }
+
+    QString AmneziaOption::check(const QString& value) const {
+        if (kind == Integer) return Validation::Int(value, 0, max);
+        if (kind == Range) return Checks::AmneziaRange(value);
+        if (kind == Signature) return Checks::AmneziaSignature(value);
+        return kind == Key ? Validation::Base64Key(value, 32, false, true, Validation::Empty::Allowed) : QString();
+    }
+
+    // value comes from a link, a .conf line or a Clash node.
+    static void SetAmneziaOption(wireguard& bean, const AmneziaOption& option, const QString& field, const QString& value) {
+        bean.enable_amnezia = true;
+        if (auto* number = option.field<int>(bean)) *number = wireguardAmneziaInt(field, value, option.max, option.matchesServer);
+        else if (auto* flag = option.field<bool>(bean)) *flag = IsLinkFlagOn(value);
+        else *option.field<QString>(bean) = option.kind == AmneziaOption::Key ? wireguardHeaderKey(value) : value;
     }
 
     bool Peer::ParseFromLink(const QString& link) {
@@ -428,7 +461,7 @@ namespace Configs {
         for (const auto key : {"persistent_keepalive_interval", "persistent_keepalive", "keepalive"}) {
             if (!query.hasQueryItem(key)) continue;
             const auto value = QueryValue(query, key).trimmed();
-            if (wireguardKeep(key, value, Checks::WireguardKeepalive)) persistent_keepalive = value;
+            if (KeepOnImport(key, value, Checks::WireguardKeepalive)) persistent_keepalive = value;
             break;
         }
 
@@ -437,7 +470,7 @@ namespace Configs {
 
     bool Peer::ParseFromJson(const QJsonObject& object) {
         if (object.isEmpty()) return false;
-        if (object.contains("address")) address = object["address"].toString();
+        if (object.contains("address")) address = toAceHost(object["address"].toString());
         if (object.contains("port")) port = object["port"].toInt();
         if (object.contains("public_key")) public_key = object["public_key"].toString().trimmed();
         if (object.contains("pre_shared_key")) pre_shared_key = object["pre_shared_key"].toString().trimmed();
@@ -464,7 +497,7 @@ namespace Configs {
         if (object.contains("persistent_keepalive_interval")) {
             auto value = object["persistent_keepalive_interval"];
             const auto text = value.isString() ? value.toString() : Int2String(value.toInt());
-            if (wireguardKeep("persistent_keepalive_interval", text, Checks::WireguardKeepalive)) persistent_keepalive = text;
+            if (KeepOnImport("persistent_keepalive_interval", text, Checks::WireguardKeepalive)) persistent_keepalive = text;
         }
         return true;
     }
@@ -496,14 +529,7 @@ namespace Configs {
     }
 
     BuildResult Peer::Build() {
-        QJsonObject object;
-        if (!address.isEmpty()) object["address"] = address;
-        if (port > 0) object["port"] = port;
-        if (!public_key.isEmpty()) object["public_key"] = public_key;
-        if (!pre_shared_key.isEmpty()) object["pre_shared_key"] = pre_shared_key;
-        if (!reserved.isEmpty()) object["reserved"] = QListInt2QJsonArray(reserved);
-        WriteKeepalive(object);
-        return {object, ""};
+        return {ExportToJson(), ""};
     }
 
     // A range must be a string and a plain interval a number; anything else makes the core refuse to start.
@@ -556,12 +582,12 @@ namespace Configs {
                 // wg-quick allows the key to repeat, e.g. one line per address family.
                 else if (key == "address") address << value.replace(" ", "").split(",", Qt::SkipEmptyParts);
                 else if (key == "mtu") {
-                    if (wireguardKeep(rawKey, value, Validation::Rules::Int(0, kWireguardIntMax))) mtu = value.toInt();
+                    if (KeepOnImport(rawKey, value, Validation::Rules::Int(0, kWireguardIntMax))) mtu = value.toInt();
                 }
                 else if (key == "publickey") current().peer->public_key = value;
                 else if (key == "presharedkey" || key == "preshared_key" || key == "psk") current().peer->pre_shared_key = value;
                 else if (key == "persistentkeepalive" || key == "persistent_keepalive") {
-                    if (wireguardKeep(rawKey, value, Checks::WireguardKeepalive)) current().peer->persistent_keepalive = value;
+                    if (KeepOnImport(rawKey, value, Checks::WireguardKeepalive)) current().peer->persistent_keepalive = value;
                 }
                 else if (key == "endpoint") {
                     int lastColon = value.lastIndexOf(':');
@@ -581,31 +607,7 @@ namespace Configs {
                 }
                 // Not wg-quick's, but WARP generators write the client id here.
                 else if (key == "reserved") wireguardReadReserved(rawKey, value, current().peer->reserved);
-                else if (key == "jc") jc = wireguardAmneziaInt(rawKey, value, kWireguardIntMax, false), enable_amnezia = true;
-                else if (key == "jmin") jmin = wireguardAmneziaInt(rawKey, value, kWireguardIntMax, false), enable_amnezia = true;
-                else if (key == "jmax") jmax = wireguardAmneziaInt(rawKey, value, kWireguardIntMax, false), enable_amnezia = true;
-                else if (key == "s1") s1 = wireguardAmneziaInt(rawKey, value, Checks::kAmneziaPaddingMax[0], true), enable_amnezia = true;
-                else if (key == "s2") s2 = wireguardAmneziaInt(rawKey, value, Checks::kAmneziaPaddingMax[1], true), enable_amnezia = true;
-                else if (key == "s3") s3 = wireguardAmneziaInt(rawKey, value, Checks::kAmneziaPaddingMax[2], true), enable_amnezia = true;
-                else if (key == "s4") s4 = wireguardAmneziaInt(rawKey, value, Checks::kAmneziaPaddingMax[3], true), enable_amnezia = true;
-                else if (key == "h1") h1 = value, enable_amnezia = true;
-                else if (key == "h2") h2 = value, enable_amnezia = true;
-                else if (key == "h3") h3 = value, enable_amnezia = true;
-                else if (key == "h4") h4 = value, enable_amnezia = true;
-                else if (key == "i1") i1 = value, enable_amnezia = true;
-                else if (key == "i2") i2 = value, enable_amnezia = true;
-                else if (key == "i3") i3 = value, enable_amnezia = true;
-                else if (key == "i4") i4 = value, enable_amnezia = true;
-                else if (key == "i5") i5 = value, enable_amnezia = true;
-                else if (key == "headerprotectionkey" || key == "header_protection_key") header_protection_key = value, enable_amnezia = true;
-                else if (key == "contentpaddingaddition" || key == "content_padding_addition") content_padding_addition = value, enable_amnezia = true;
-                else if (key == "rekeyaftertime" || key == "rekey_after_time") rekey_after_time = value, enable_amnezia = true;
-                else if (key == "rekeytimeout" || key == "rekey_timeout") rekey_timeout = value, enable_amnezia = true;
-                else if (key == "rejectaftertime" || key == "reject_after_time") reject_after_time = value, enable_amnezia = true;
-                else if (key == "keepalivetimeout" || key == "keepalive_timeout") keepalive_timeout = value, enable_amnezia = true;
-                else if (key == "maxhandshakeattempts" || key == "max_handshake_attempts") max_handshake_attempts = value, enable_amnezia = true;
-                else if (key == "randomtrailers" || key == "random_trailers") random_trailers = ParseAmneziaBool(value), enable_amnezia = true;
-                else if (key == "disablecookies" || key == "disable_cookies") disable_cookies = ParseAmneziaBool(value), enable_amnezia = true;
+                else if (const auto* option = FindAmneziaOption(key)) SetAmneziaOption(*this, *option, rawKey, value);
                 else if (key == "allowedips") current().allowedIps << value.remove(' ').split(',', Qt::SkipEmptyParts);
                 // wg-quick's host-side settings: Throne owns DNS and routing.
                 else if (key != "dns" && key != "listenport" && key != "table" && key != "fwmark" && key != "saveconfig" &&
@@ -628,8 +630,7 @@ namespace Configs {
                 }
                 wireguardSplitTunnelWarn("AllowedIPs", kept.allowedIps);
             }
-            FixAddress();
-            wireguardDropBadAddresses(address);
+            address = HostPrefixed(address);
             if (enable_amnezia) wireguardCounterTags(*this, {});
             if (private_key.isEmpty() || peer->public_key.isEmpty()) return false;
             if (server.isEmpty()) {
@@ -680,58 +681,22 @@ namespace Configs {
         for (const auto &[key, target] : {std::pair{"mtu", &mtu}, std::pair{"workers", &worker_count}}) {
             if (!query.hasQueryItem(key)) continue;
             const auto value = QueryValue(query, key).trimmed();
-            if (wireguardKeep(key, value, Validation::Rules::Int(0, kWireguardIntMax))) *target = value.toInt();
+            if (KeepOnImport(key, value, Validation::Rules::Int(0, kWireguardIntMax))) *target = value.toInt();
         }
-        if (query.hasQueryItem("use_system_interface")) system = QueryValue(query, "use_system_interface") == "true";
-        if (query.hasQueryItem("udp_timeout")) {
-            const auto value = QueryValue(query, "udp_timeout").trimmed();
-            if (wireguardKeep("udp_timeout", value, Validation::Rules::Duration())) udp_timeout = value;
-        }
+        ReadQueryFlag(query, "use_system_interface", system);
+        ReadChecked(query, "udp_timeout", udp_timeout, Validation::Rules::Duration());
 
-        if (QueryValue(query, "enable_amnezia") == "true") enable_amnezia = true;
-        for (const auto &[key, target, max, mustMatchServer] :
-             {std::tuple{"jc", &jc, kWireguardIntMax, false}, std::tuple{"jmin", &jmin, kWireguardIntMax, false},
-              std::tuple{"jmax", &jmax, kWireguardIntMax, false}, std::tuple{"s1", &s1, Checks::kAmneziaPaddingMax[0], true},
-              std::tuple{"s2", &s2, Checks::kAmneziaPaddingMax[1], true}, std::tuple{"s3", &s3, Checks::kAmneziaPaddingMax[2], true},
-              std::tuple{"s4", &s4, Checks::kAmneziaPaddingMax[3], true}}) {
-            if (!query.hasQueryItem(key)) continue;
-            *target = wireguardAmneziaInt(key, QueryValue(query, key), max, mustMatchServer);
-            enable_amnezia = true;
-        }
-        if (query.hasQueryItem("h1")) h1 = QueryValue(query, "h1").trimmed(), enable_amnezia = true;
-        if (query.hasQueryItem("h2")) h2 = QueryValue(query, "h2").trimmed(), enable_amnezia = true;
-        if (query.hasQueryItem("h3")) h3 = QueryValue(query, "h3").trimmed(), enable_amnezia = true;
-        if (query.hasQueryItem("h4")) h4 = QueryValue(query, "h4").trimmed(), enable_amnezia = true;
-        for (const auto &[key, target] : {std::pair{"i1", &i1}, std::pair{"i2", &i2}, std::pair{"i3", &i3}, std::pair{"i4", &i4}, std::pair{"i5", &i5}}) {
-            if (!query.hasQueryItem(key)) continue;
+        if (IsLinkFlagOn(QueryValue(query, "enable_amnezia"))) enable_amnezia = true;
+        for (const auto& option : AmneziaOptions()) {
+            // Panels' amneziawg:// links spell these without underscores, as the INI keys are.
+            const auto name = query.hasQueryItem(option.key) ? option.key : QString(option.key).remove(u'_');
+            if (!query.hasQueryItem(name)) continue;
+            auto value = QueryValue(query, name);
             // Form encoders write the space inside <b 0x...> as '+', which no tag uses itself.
-            *target = QueryValue(query, key).replace(u'+', u' ');
-            enable_amnezia = true;
-        }
-        // Panels' amneziawg:// links spell these without underscores, as the INI keys are.
-        for (const auto &[key, alias, target] :
-             {std::tuple{"header_protection_key", "headerprotectionkey", &header_protection_key},
-              std::tuple{"content_padding_addition", "contentpaddingaddition", &content_padding_addition},
-              std::tuple{"rekey_after_time", "rekeyaftertime", &rekey_after_time}, std::tuple{"rekey_timeout", "rekeytimeout", &rekey_timeout},
-              std::tuple{"reject_after_time", "rejectaftertime", &reject_after_time},
-              std::tuple{"keepalive_timeout", "keepalivetimeout", &keepalive_timeout},
-              std::tuple{"max_handshake_attempts", "maxhandshakeattempts", &max_handshake_attempts}}) {
-            const char *name = query.hasQueryItem(key) ? key : alias;
-            if (!query.hasQueryItem(name)) continue;
-            *target = QueryValue(query, name).trimmed();
-            enable_amnezia = true;
-        }
-        for (const auto &[key, alias, target] : {std::tuple{"random_trailers", "randomtrailers", &random_trailers},
-                                                 std::tuple{"disable_cookies", "disablecookies", &disable_cookies}}) {
-            const char *name = query.hasQueryItem(key) ? key : alias;
-            if (!query.hasQueryItem(name)) continue;
-            *target = ParseAmneziaBool(QueryValue(query, name));
-            enable_amnezia = true;
+            SetAmneziaOption(*this, option, option.key, option.kind == AmneziaOption::Signature ? value.replace(u'+', u' ') : value.trimmed());
         }
 
-        FixAddress();
-        wireguardDropBadAddresses(address);
-        header_protection_key = wireguardHeaderKey(header_protection_key);
+        address = HostPrefixed(address);
         QStringList allowedIps;
         for (const auto& [key, value] : query.queryItems(QUrl::FullyDecoded)) {
             if (key.toLower().remove(u'_') == QLatin1String("allowedips")) allowedIps << QString(value).remove(u' ').split(u',', Qt::SkipEmptyParts);
@@ -779,16 +744,11 @@ namespace Configs {
         // Listable: the core accepts a bare string as well as an array.
         if (object.contains("address")) address = JsonStringList(object["address"], "address");
         else if (object.contains("local_address")) address = JsonStringList(object["local_address"], "local_address");
-        // The core and mihomo use 1408 when the MTU is left out.
-        if (object.contains("mtu")) mtu = object["mtu"].toInt();
-        else mtu = 1408;
+        mtu = wireguardMtu(object["mtu"].toInt());
         if (object.contains("system")) system = object["system"].toBool();
         if (object.contains("workers")) worker_count = object["workers"].toInt();
         else if (object.contains("worker_count")) worker_count = object["worker_count"].toInt();
-        if (object.contains("udp_timeout")) {
-            const auto value = object["udp_timeout"].toString().trimmed();
-            if (wireguardKeep("udp_timeout", value, Validation::Rules::Duration())) udp_timeout = value;
-        }
+        ReadChecked(object, "udp_timeout", udp_timeout, Validation::Rules::Duration());
 
         // Throne's amnezia_wg, Hiddify's awg, sing-box-extended's amnezia, or sing-box-lx's keys at the top level.
         QString block;
@@ -798,11 +758,7 @@ namespace Configs {
             break;
         }
         const QJsonObject source = block.isEmpty() ? object : object.value(block).toObject();
-        QJsonObject amnezia;
-        for (const auto& key : wireguardAmneziaKeys) {
-            if (source.contains(key)) amnezia.insert(key, source.value(key));
-        }
-        AmneziaFromJson(amnezia);
+        AmneziaFromJson(source);
         const QString prefix = block.isEmpty() ? QString() : block + u'.';
         // Hiddify and sing-box-lx build I1 as a decoy of this protocol before every handshake.
         if (const auto masquerade = source.value("ip").toString().trimmed(); !masquerade.isEmpty()) {
@@ -815,8 +771,7 @@ namespace Configs {
         }
         if (enable_amnezia) wireguardCounterTags(*this, prefix);
 
-        FixAddress();
-        wireguardDropBadAddresses(address);
+        address = HostPrefixed(address);
         return true;
     }
 
@@ -854,33 +809,26 @@ namespace Configs {
 
         const bool mihomoKeepalive = !object.persistent_keepalive.empty();
         const auto keepalive = QString::fromStdString(mihomoKeepalive ? object.persistent_keepalive : object.keepalive).trimmed();
-        if (!keepalive.isEmpty() && wireguardKeep(mihomoKeepalive ? "persistent-keepalive" : "keepalive", keepalive, Checks::WireguardKeepalive)) {
+        if (!keepalive.isEmpty() && KeepOnImport(mihomoKeepalive ? "persistent-keepalive" : "keepalive", keepalive, Checks::WireguardKeepalive)) {
             peer->persistent_keepalive = keepalive;
         }
 
         for (const auto* ip : {&object.ip, &object.ipv6}) address << QString::fromStdString(*ip).remove(' ').split(',', Qt::SkipEmptyParts);
-        // mihomo uses 1408 when the MTU is left out.
-        mtu = object.mtu > 0 ? object.mtu : 1408;
+        mtu = wireguardMtu(object.mtu);
         if (object.workers > 0) worker_count = object.workers;
 
         const auto& awg = object.amnezia_wg_option;
         if (awg) {
             enable_amnezia = true;
-            for (const auto &[key, text, target, max, mustMatchServer] :
-                 {std::tuple{"jc", &awg->jc, &jc, kWireguardIntMax, false}, std::tuple{"jmin", &awg->jmin, &jmin, kWireguardIntMax, false},
-                  std::tuple{"jmax", &awg->jmax, &jmax, kWireguardIntMax, false}, std::tuple{"s1", &awg->s1, &s1, Checks::kAmneziaPaddingMax[0], true},
-                  std::tuple{"s2", &awg->s2, &s2, Checks::kAmneziaPaddingMax[1], true}, std::tuple{"s3", &awg->s3, &s3, Checks::kAmneziaPaddingMax[2], true},
-                  std::tuple{"s4", &awg->s4, &s4, Checks::kAmneziaPaddingMax[3], true}}) {
-                if (!text->empty()) *target = wireguardAmneziaInt(QStringLiteral("amnezia-wg-option.") + key, QString::fromStdString(*text), max, mustMatchServer);
-            }
-            for (const auto &[text, target] :
-                 {std::pair{&awg->h1, &h1}, std::pair{&awg->h2, &h2}, std::pair{&awg->h3, &h3}, std::pair{&awg->h4, &h4}, std::pair{&awg->i1, &i1},
-                  std::pair{&awg->i2, &i2}, std::pair{&awg->i3, &i3}, std::pair{&awg->i4, &i4}, std::pair{&awg->i5, &i5},
-                  std::pair{&awg->header_protection_key, &header_protection_key}, std::pair{&awg->content_padding_addition, &content_padding_addition},
-                  std::pair{&awg->rekey_after_time, &rekey_after_time}, std::pair{&awg->rekey_timeout, &rekey_timeout},
-                  std::pair{&awg->reject_after_time, &reject_after_time}, std::pair{&awg->keepalive_timeout, &keepalive_timeout},
-                  std::pair{&awg->max_handshake_attempts, &max_handshake_attempts}}) {
-                if (!text->empty()) *target = QString::fromStdString(*text).trimmed();
+            for (const auto &[key, text] :
+                 {std::pair{"jc", &awg->jc}, std::pair{"jmin", &awg->jmin}, std::pair{"jmax", &awg->jmax}, std::pair{"s1", &awg->s1}, std::pair{"s2", &awg->s2},
+                  std::pair{"s3", &awg->s3}, std::pair{"s4", &awg->s4}, std::pair{"h1", &awg->h1}, std::pair{"h2", &awg->h2}, std::pair{"h3", &awg->h3},
+                  std::pair{"h4", &awg->h4}, std::pair{"i1", &awg->i1}, std::pair{"i2", &awg->i2}, std::pair{"i3", &awg->i3}, std::pair{"i4", &awg->i4},
+                  std::pair{"i5", &awg->i5}, std::pair{"header_protection_key", &awg->header_protection_key},
+                  std::pair{"content_padding_addition", &awg->content_padding_addition}, std::pair{"rekey_after_time", &awg->rekey_after_time},
+                  std::pair{"rekey_timeout", &awg->rekey_timeout}, std::pair{"reject_after_time", &awg->reject_after_time},
+                  std::pair{"keepalive_timeout", &awg->keepalive_timeout}, std::pair{"max_handshake_attempts", &awg->max_handshake_attempts}}) {
+                if (!text->empty()) SetAmneziaOption(*this, *FindAmneziaOption(key), QStringLiteral("amnezia-wg-option.") + key, QString::fromStdString(*text).trimmed());
             }
             random_trailers = awg->random_trailers;
             disable_cookies = awg->disable_cookies;
@@ -888,8 +836,7 @@ namespace Configs {
         wireguardXrayNoise(*this, QString::fromStdString(object.wnoise).trimmed(), object.wnoisecount, object.wpayloadsize,
                            awg && (!awg->jc.empty() || !awg->jmin.empty() || !awg->jmax.empty()));
 
-        FixAddress();
-        wireguardDropBadAddresses(address);
+        address = HostPrefixed(address);
         if (enable_amnezia) wireguardCounterTags(*this, QStringLiteral("amnezia-wg-option."));
         if (private_key.isEmpty()) ParseDiag::Error("private-key", Validation::Required(private_key));
         if (peer->public_key.isEmpty()) ParseDiag::Error(peerField + "public-key", Validation::Required(peer->public_key));
@@ -909,38 +856,17 @@ namespace Configs {
 
         if (!address.isEmpty()) query.addQueryItem("local_address", queryText(address.join("-")));
         // Written even at 1420: readers that default to 1280 would otherwise pick their own.
-        if (mtu > 0) query.addQueryItem("mtu", QString::number(mtu));
+        query.addQueryItem("mtu", QString::number(wireguardMtu(mtu)));
         if (system) query.addQueryItem("use_system_interface", "true");
         if (worker_count > 0) query.addQueryItem("workers", QString::number(worker_count));
         if (!udp_timeout.isEmpty()) query.addQueryItem("udp_timeout", queryText(udp_timeout));
 
         if (enable_amnezia) {
             query.addQueryItem("enable_amnezia", "true");
-            if (jc > 0) query.addQueryItem("jc", QString::number(jc));
-            if (jmin > 0) query.addQueryItem("jmin", QString::number(jmin));
-            if (jmax > 0) query.addQueryItem("jmax", QString::number(jmax));
-            if (s1 > 0) query.addQueryItem("s1", QString::number(s1));
-            if (s2 > 0) query.addQueryItem("s2", QString::number(s2));
-            if (s3 > 0) query.addQueryItem("s3", QString::number(s3));
-            if (s4 > 0) query.addQueryItem("s4", QString::number(s4));
-            if (!h1.isEmpty()) query.addQueryItem("h1", queryText(h1));
-            if (!h2.isEmpty()) query.addQueryItem("h2", queryText(h2));
-            if (!h3.isEmpty()) query.addQueryItem("h3", queryText(h3));
-            if (!h4.isEmpty()) query.addQueryItem("h4", queryText(h4));
-            if (!i1.isEmpty()) query.addQueryItem("i1", queryText(i1));
-            if (!i2.isEmpty()) query.addQueryItem("i2", queryText(i2));
-            if (!i3.isEmpty()) query.addQueryItem("i3", queryText(i3));
-            if (!i4.isEmpty()) query.addQueryItem("i4", queryText(i4));
-            if (!i5.isEmpty()) query.addQueryItem("i5", queryText(i5));
-            if (!header_protection_key.isEmpty()) query.addQueryItem("header_protection_key", queryText(header_protection_key));
-            if (!content_padding_addition.isEmpty()) query.addQueryItem("content_padding_addition", queryText(content_padding_addition));
-            if (!rekey_after_time.isEmpty()) query.addQueryItem("rekey_after_time", queryText(rekey_after_time));
-            if (!rekey_timeout.isEmpty()) query.addQueryItem("rekey_timeout", queryText(rekey_timeout));
-            if (!reject_after_time.isEmpty()) query.addQueryItem("reject_after_time", queryText(reject_after_time));
-            if (!keepalive_timeout.isEmpty()) query.addQueryItem("keepalive_timeout", queryText(keepalive_timeout));
-            if (!max_handshake_attempts.isEmpty()) query.addQueryItem("max_handshake_attempts", queryText(max_handshake_attempts));
-            if (random_trailers) query.addQueryItem("random_trailers", "true");
-            if (disable_cookies) query.addQueryItem("disable_cookies", "true");
+            const auto values = AmneziaToJson();
+            for (const auto& option : AmneziaOptions()) {
+                if (values.contains(option.key)) query.addQueryItem(option.key, queryText(values[option.key].toVariant().toString()));
+            }
         }
 
         mergeUrlQuery(query, outbound::ExportToLink());
@@ -950,18 +876,17 @@ namespace Configs {
         return url.toString(QUrl::FullyEncoded);
     }
 
-    QJsonObject wireguard::ExportToJson() {
+    QJsonObject wireguard::Fields() const {
         QJsonObject object;
         object["type"] = "wireguard";
         if (!name.isEmpty()) object["tag"] = name;
         mergeJsonObjects(object, dialFields->ExportToJson());
         if (!private_key.isEmpty()) object["private_key"] = private_key;
         if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
-        if (mtu > 0) object["mtu"] = mtu;
+        object["mtu"] = wireguardMtu(mtu);
         if (system) object["system"] = system;
-        if (worker_count > 0) object["worker_count"] = worker_count;
         if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
-        
+
         auto amneziaObj = AmneziaToJson();
         if (!amneziaObj.isEmpty()) object["amnezia_wg"] = amneziaObj;
 
@@ -969,7 +894,12 @@ namespace Configs {
         if (!peerObj.isEmpty()) {
             object["peers"] = QJsonArray({peerObj});
         }
-        
+        return object;
+    }
+
+    QJsonObject wireguard::ExportToJson() {
+        auto object = Fields();
+        if (worker_count > 0) object["worker_count"] = worker_count;
         return object;
     }
 
@@ -980,24 +910,8 @@ namespace Configs {
     }
 
     BuildResult wireguard::Build() {
-        QJsonObject object;
-        object["type"] = "wireguard";
-        if (!name.isEmpty()) object["tag"] = name;
-        mergeJsonObjects(object, dialFields->Build().object);
-        if (!private_key.isEmpty()) object["private_key"] = private_key;
-        if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
-        if (mtu > 0) object["mtu"] = mtu;
-        if (system) object["system"] = system;
+        auto object = Fields();
         if (worker_count > 0) object["workers"] = worker_count;
-        if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
-
-        auto amneziaObj = AmneziaToJson();
-        if (!amneziaObj.isEmpty()) object["amnezia_wg"] = amneziaObj;
-
-        auto peerObj = peer->Build().object;
-        if (!peerObj.isEmpty()) {
-            object["peers"] = QJsonArray({peerObj});
-        }
         return {object, ""};
     }
 
@@ -1056,108 +970,44 @@ namespace Configs {
     Validation::Issues wireguard::AmneziaIssues() const {
         using Validation::Severity;
         Validation::Issues issues;
-        const QList<int> paddings = {s1, s2, s3, s4};
-        for (qsizetype i = 0; i < paddings.size(); ++i) {
-            // Only positive values are emitted.
-            if (paddings[i] > Checks::kAmneziaPaddingMax[i]) {
-                wireguardReport(issues, QStringLiteral("s%1").arg(i + 1), Validation::Int(QString::number(paddings[i]), 0, Checks::kAmneziaPaddingMax[i]));
-            }
+        for (const auto& option : AmneziaOptions()) {
+            const auto* number = option.field<int>(*this);
+            const auto* text = option.field<QString>(*this);
+            // Only positive integers are emitted.
+            const auto value = number != nullptr ? QString::number(std::max(*number, 0)) : text != nullptr ? *text : QString();
+            wireguardReport(issues, option.key, option.check(value), Severity::Error, option.kind == AmneziaOption::Range ? value : QString());
         }
-        const QStringList headers = {h1, h2, h3, h4};
-        for (qsizetype i = 0; i < headers.size(); ++i) {
-            wireguardReport(issues, QStringLiteral("h%1").arg(i + 1), Checks::AmneziaRange(headers[i]), Severity::Error, headers[i]);
-        }
-        wireguardReport(issues, "h1", Checks::AmneziaHeaders(headers));
-        const QStringList signatures = {i1, i2, i3, i4, i5};
-        for (qsizetype i = 0; i < signatures.size(); ++i) {
-            wireguardReport(issues, QStringLiteral("i%1").arg(i + 1), Checks::AmneziaSignature(signatures[i]));
-        }
-        wireguardReport(issues, "header_protection_key", Validation::Base64Key(header_protection_key, 32, false, true, Validation::Empty::Allowed));
+        wireguardReport(issues, "h1", Checks::AmneziaHeaders({h1, h2, h3, h4}));
         wireguardReport(issues, "header_protection_key", Checks::AmneziaHeaderProtection(header_protection_key, {s1, s2, s3, s4}));
-        for (const auto &[field, value] : {std::pair{"content_padding_addition", &content_padding_addition}, std::pair{"rekey_after_time", &rekey_after_time},
-                                           std::pair{"rekey_timeout", &rekey_timeout}, std::pair{"reject_after_time", &reject_after_time},
-                                           std::pair{"keepalive_timeout", &keepalive_timeout}, std::pair{"max_handshake_attempts", &max_handshake_attempts}}) {
-            wireguardReport(issues, field, Checks::AmneziaRange(*value), Severity::Error, *value);
-        }
         wireguardReport(issues, "jmin", Checks::AmneziaJunkSizes(jmin, jmax), Severity::Warning);
         return issues;
     }
 
-    QJsonObject wireguard::AmneziaToJson() {
+    QJsonObject wireguard::AmneziaToJson() const {
         QJsonObject object;
         if (!enable_amnezia) return object;
-        if (jc > 0) object["jc"] = jc;
-        if (jmin > 0) object["jmin"] = jmin;
-        if (jmax > 0) object["jmax"] = jmax;
-        if (s1 > 0) object["s1"] = s1;
-        if (s2 > 0) object["s2"] = s2;
-        if (s3 > 0) object["s3"] = s3;
-        if (s4 > 0) object["s4"] = s4;
-        if (!h1.isEmpty()) object["h1"] = h1;
-        if (!h2.isEmpty()) object["h2"] = h2;
-        if (!h3.isEmpty()) object["h3"] = h3;
-        if (!h4.isEmpty()) object["h4"] = h4;
-        if (!i1.isEmpty()) object["i1"] = i1;
-        if (!i2.isEmpty()) object["i2"] = i2;
-        if (!i3.isEmpty()) object["i3"] = i3;
-        if (!i4.isEmpty()) object["i4"] = i4;
-        if (!i5.isEmpty()) object["i5"] = i5;
-        if (!header_protection_key.isEmpty()) object["header_protection_key"] = header_protection_key;
-        if (!content_padding_addition.isEmpty()) object["content_padding_addition"] = content_padding_addition;
-        if (!rekey_after_time.isEmpty()) object["rekey_after_time"] = rekey_after_time;
-        if (!rekey_timeout.isEmpty()) object["rekey_timeout"] = rekey_timeout;
-        if (!reject_after_time.isEmpty()) object["reject_after_time"] = reject_after_time;
-        if (!keepalive_timeout.isEmpty()) object["keepalive_timeout"] = keepalive_timeout;
-        if (!max_handshake_attempts.isEmpty()) object["max_handshake_attempts"] = max_handshake_attempts;
-        if (random_trailers) object["random_trailers"] = true;
-        if (disable_cookies) object["disable_cookies"] = true;
+        for (const auto& option : AmneziaOptions()) {
+            if (const auto* number = option.field<int>(*this)) {
+                if (*number > 0) object[option.key] = *number;
+            } else if (const auto* flag = option.field<bool>(*this)) {
+                if (*flag) object[option.key] = true;
+            } else if (const auto* text = option.field<QString>(*this); !text->isEmpty()) {
+                object[option.key] = *text;
+            }
+        }
         return object;
     }
 
     void wireguard::AmneziaFromJson(const QJsonObject& object) {
-        if (object.isEmpty()) return;
-        enable_amnezia = true;
-        if (object.contains("jc")) jc = object["jc"].toInt();
-        if (object.contains("jmin")) jmin = object["jmin"].toInt();
-        if (object.contains("jmax")) jmax = object["jmax"].toInt();
-        if (object.contains("s1")) s1 = object["s1"].toInt();
-        if (object.contains("s2")) s2 = object["s2"].toInt();
-        if (object.contains("s3")) s3 = object["s3"].toInt();
-        if (object.contains("s4")) s4 = object["s4"].toInt();
-        // Headers and ranges come as text, a number (uint32 headers fall outside QJsonValue::toInt's range) or a {from, to} object.
-        if (object.contains("h1")) h1 = wireguardJsonRange(object["h1"]);
-        if (object.contains("h2")) h2 = wireguardJsonRange(object["h2"]);
-        if (object.contains("h3")) h3 = wireguardJsonRange(object["h3"]);
-        if (object.contains("h4")) h4 = wireguardJsonRange(object["h4"]);
-        if (object.contains("i1")) i1 = object["i1"].toString();
-        if (object.contains("i2")) i2 = object["i2"].toString();
-        if (object.contains("i3")) i3 = object["i3"].toString();
-        if (object.contains("i4")) i4 = object["i4"].toString();
-        if (object.contains("i5")) i5 = object["i5"].toString();
-        if (object.contains("header_protection_key")) header_protection_key = wireguardHeaderKey(object["header_protection_key"].toString().trimmed());
-        if (object.contains("content_padding_addition")) content_padding_addition = wireguardJsonRange(object["content_padding_addition"]);
-        if (object.contains("rekey_after_time")) rekey_after_time = wireguardJsonRange(object["rekey_after_time"]);
-        if (object.contains("rekey_timeout")) rekey_timeout = wireguardJsonRange(object["rekey_timeout"]);
-        if (object.contains("reject_after_time")) reject_after_time = wireguardJsonRange(object["reject_after_time"]);
-        if (object.contains("keepalive_timeout")) keepalive_timeout = wireguardJsonRange(object["keepalive_timeout"]);
-        if (object.contains("max_handshake_attempts")) max_handshake_attempts = wireguardJsonRange(object["max_handshake_attempts"]);
-        if (object.contains("random_trailers")) random_trailers = object["random_trailers"].toBool();
-        if (object.contains("disable_cookies")) disable_cookies = object["disable_cookies"].toBool();
-    }
-
-    void wireguard::FixAddress() {
-        QStringList newAddresses;
-        for (const auto& addr : address) {
-            auto trimmed = addr.trimmed();
-            if (trimmed.isEmpty()) continue;
-            if (trimmed.contains("/")) {
-                newAddresses.append(trimmed);
-                continue;
-            }
-            if (trimmed.contains(":")) trimmed += "/128";
-            else trimmed += "/32";
-            newAddresses.append(trimmed);
+        for (const auto& option : AmneziaOptions()) {
+            if (!object.contains(option.key)) continue;
+            enable_amnezia = true;
+            const auto value = object[option.key];
+            if (auto* number = option.field<int>(*this)) *number = value.toInt();
+            else if (auto* flag = option.field<bool>(*this)) *flag = value.toBool();
+            // Ranges come as text, a number (uint32 headers fall outside QJsonValue::toInt's range) or a {from, to} object.
+            else if (option.kind == AmneziaOption::Range) *option.field<QString>(*this) = wireguardJsonRange(value);
+            else *option.field<QString>(*this) = option.kind == AmneziaOption::Key ? wireguardHeaderKey(value.toString().trimmed()) : value.toString();
         }
-        address = newAddresses;
     }
 }
