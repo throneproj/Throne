@@ -34,8 +34,8 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 	outage, stopWatch := probe.WatchOutage(netmon.Monitor())
 	defer stopWatch()
 
-	// A muxed config needs a warm connection; the live instance already is one.
-	twice := !in.GetTestCurrent()
+	// The live instance too: without mux, a lone request also pays for the proxy's handshakes.
+	const twice = true
 	results := probe.BatchURLTest(testCtx, env.Box, env.Tags, in.GetUrl(),
 		int(in.GetMaxConcurrency()), twice, time.Duration(in.GetTestTimeoutMs())*time.Millisecond, in.GetCheckStall())
 
