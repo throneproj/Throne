@@ -2,6 +2,7 @@
 
 #include <QFlags>
 #include <QList>
+#include <QStringList>
 #include <QtGlobal>
 
 namespace Engine {
@@ -88,6 +89,15 @@ namespace Engine {
         Ip,
         Speed,
         Service,
+    };
+
+    struct CompoundPlan {
+        bool url = true;
+        bool removeUnavailable = false;
+        bool services = false;
+        bool speed = true;
+        // A profile passes the service step only if it reaches every one of these.
+        QStringList serviceIds;
     };
 
     // The topics of the Throne API's GET /v1/events, in the order it lists them.

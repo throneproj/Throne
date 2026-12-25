@@ -86,15 +86,6 @@ namespace Engine {
         // The running profile, through the running core's own proxy outbound.
         bool runCurrentServiceCheck(const std::function<void()>& onFinished = {}, bool interactive = true);
 
-        struct CompoundPlan {
-            bool url = true;
-            bool removeUnavailable = false;
-            bool services = false;
-            bool speed = true;
-            // A profile passes the service step only if it reaches every one of these.
-            QStringList serviceIds;
-        };
-
         // Each step tests only the profiles the step before passed: URL test, then service check, then speed test.
         bool runCompoundTests(const QList<int>& profileIDs, const CompoundPlan& plan, const std::function<void()>& onFinished = {},
                               bool interactive = true);

@@ -489,6 +489,10 @@ namespace Engine {
         return m_tests->runSpeedTests(profileIds, false, onFinished, false);
     }
 
+    bool EngineHost::runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan, const std::function<void()> &onFinished) {
+        return m_tests->runCompoundTests(profileIds, plan, onFinished, false);
+    }
+
     void EngineHost::queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) {
         m_tests->queueUrlTests(profileIds, [onFinished](const Configs::PathKeys &) { onFinished(); }, false);
     }

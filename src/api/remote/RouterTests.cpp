@@ -18,6 +18,57 @@ namespace RemoteApi::RouterJobs {
 }
 
 namespace RemoteApi {
+    bool Router::readCompoundPlan(const QJsonObject &body, bool compound, Engine::CompoundPlan *out, Response *error) {
+        std::optional<bool> url;
+        std::optional<bool> services;
+        std::optional<bool> speed;
+        if (!readBool(body, QStringLiteral("url"), &url, error) || !readBool(body, QStringLiteral("services"), &services, error) ||
+            !readBool(body, QStringLiteral("speed"), &speed, error)) {
+            return false;
+        }
+        const bool idsGiven = present(body, QStringLiteral("service_ids"));
+        if (!compound) {
+            if (!url && !services && !speed && !idsGiven) return true;
+            *error = badRequest(QStringLiteral("\"url\", \"services\", \"speed\" and \"service_ids\" go with \"compound\""));
+            return false;
+        }
+
+        const auto &settings = Configs::dataManager->settingsRepo;
+        const bool stepsGiven = url || services || speed;
+        out->url = stepsGiven ? url.value_or(false) : settings->compound_test_url;
+        out->services = stepsGiven ? services.value_or(false) : settings->compound_test_services;
+        out->speed = stepsGiven ? speed.value_or(false) : settings->compound_test_speed;
+        if (!out->url && !out->services && !out->speed) {
+            *error = badRequest(QStringLiteral("At least one of \"url\", \"services\" and \"speed\" must be true"));
+            return false;
+        }
+        if (!out->services) {
+            if (!idsGiven) return true;
+            *error = badRequest(QStringLiteral("\"service_ids\" goes with \"services\""));
+            return false;
+        }
+
+        if (!idsGiven) {
+            out->serviceIds = settings->compound_test_service_ids;
+        } else {
+            const auto list = body.value(QStringLiteral("service_ids"));
+            bool valid = list.isArray();
+            for (const auto &item : list.toArray()) {
+                valid = valid && item.isString();
+                out->serviceIds << item.toString();
+            }
+            if (!valid) {
+                *error = badRequest(QStringLiteral("\"service_ids\" must be an array of service ids"));
+                return false;
+            }
+        }
+        if (out->serviceIds.isEmpty()) {
+            *error = badRequest(QStringLiteral("\"services\" needs at least one id in \"service_ids\""));
+            return false;
+        }
+        return true;
+    }
+
     void Router::postTest(const Request &request, const Responder &respond, int) {
         QJsonObject body;
         Response error;
@@ -27,8 +78,14 @@ namespace RemoteApi {
             return;
         }
         if (kind != QStringLiteral("latency") && kind != QStringLiteral("ip") && kind != QStringLiteral("speed")
-            && kind != QStringLiteral("services")) {
-            respond(badRequest(QStringLiteral("\"kind\" must be latency, ip, speed or services")));
+            && kind != QStringLiteral("services") && kind != QStringLiteral("compound")) {
+            respond(badRequest(QStringLiteral("\"kind\" must be latency, ip, speed, services or compound")));
+            return;
+        }
+        const bool compound = kind == QStringLiteral("compound");
+        Engine::CompoundPlan plan;
+        if (!readCompoundPlan(body, compound, &plan, &error)) {
+            respond(error);
             return;
         }
         QList<int> ids;
@@ -45,7 +102,8 @@ namespace RemoteApi {
             return;
         }
         constexpr int limit = Engine::TestRunner::kMaxServiceCheckProfiles;
-        if (kind == QStringLiteral("services") && ids.size() > limit) {
+        // Without a URL test first, every profile goes on to the service check.
+        if ((kind == QStringLiteral("services") || (plan.services && !plan.url)) && ids.size() > limit) {
             respond(badRequest(QStringLiteral("A service check can test up to %1 profiles at a time").arg(limit)));
             return;
         }
@@ -70,7 +128,7 @@ namespace RemoteApi {
         if (kind == QStringLiteral("latency")) testKind = Engine::TestKind::Latency;
         else if (kind == QStringLiteral("ip")) testKind = Engine::TestKind::Ip;
         else if (kind == QStringLiteral("services")) testKind = Engine::TestKind::Service;
-        if (!engine_->runTests(testKind, ids, onFinished)) {
+        if (!(compound ? engine_->runCompoundTests(ids, plan, onFinished) : engine_->runTests(testKind, ids, onFinished))) {
             respond(busy);
             return;
         }

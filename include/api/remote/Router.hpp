@@ -172,6 +172,8 @@ namespace RemoteApi {
         static bool readString(const QJsonObject &body, const QString &key, std::optional<QString> *out, Response *error);
         static bool readWait(const QJsonObject &body, bool defaultWait, int defaultTimeoutSec, WaitOptions *out, Response *error);
         static bool readNameFilter(const QString &pattern, QRegularExpression *out, Response *error);
+        // Without any step the saved settings pick them; a field that is not for this kind of test is an error.
+        static bool readCompoundPlan(const QJsonObject &body, bool compound, Engine::CompoundPlan *out, Response *error);
         // `profiles`, or `group` with an optional `name`; in order, without repeats.
         bool readSelection(const QJsonObject &body, QList<int> *ids, Response *error) const;
 
