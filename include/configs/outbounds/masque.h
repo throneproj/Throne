@@ -46,6 +46,10 @@ namespace Configs
             return tls;
         }
 
+        bool DropsReality() override {
+            return true;
+        }
+
         std::shared_ptr<QUICFields> GetQUIC() override {
             return quic;
         }

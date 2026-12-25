@@ -1,6 +1,8 @@
 #include "include/configs/sub/GroupUpdater.hpp"
 
+#include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/generate.h"
+#include "include/configs/outbounds/autoselector.h"
 #include "include/configs/sub/ImportReport.hpp"
 #include "include/configs/sub/RouteUpdater.hpp"
 #include "include/configs/sub/SubscriptionFilter.hpp"
@@ -147,15 +149,22 @@ namespace Subscription {
             const auto running = settings->allow_stopping_active_profile && doomed != held.end()
                                      ? Configs::dataManager->profilesRepo->GetProfile(*doomed)
                                      : nullptr;
+            // A crashed profile waiting for the core is not; the core resumes it.
+            const bool connected = running != nullptr && (Engine::Lifecycle::RunningProfileId() == running->id
+                                                          || Engine::Lifecycle::StartingProfileId() == running->id);
             outcome.ok = Configs::dataManager->profilesRepo->BatchDeleteProfiles(ids, settings->allow_stopping_active_profile, false, &outcome.clearedHops, onlyIn);
+            // Its stop left the resume target; the user's own stop meanwhile, or a start that failed, did not.
+            const bool resumable = running != nullptr && Engine::Lifecycle::ResumeTargetId() == running->id;
+            // Stopped but still there: it was moved to another group during the stop, or the database refused.
+            const bool stays = !outcome.ok || (running != nullptr && !ids.contains(running->id));
+            if (connected && resumable && stays) Engine::EngineEvents::SubscriptionReplacedRunning(running->id);
             if (!outcome.ok) return outcome;
             const QSet<int> deleted(ids.begin(), ids.end());
             outcome.deleted = std::move(ids);
             for (int id : requested) {
                 if (!deleted.contains(id)) outcome.kept << id;
             }
-            // Its stop left the resume target; the user's own stop meanwhile, or a start that failed, did not.
-            if (running != nullptr && deleted.contains(running->id) && Engine::Lifecycle::ResumeTargetId() == running->id) outcome.stopped = running;
+            if (resumable && !stays) outcome.stopped = running;
             if (outcome.ok && std::ranges::any_of(outcome.deleted, Configs::RunningUsesProfile)) Engine::EngineEvents::ProfileRestartNeeded();
             return outcome;
         }
@@ -193,6 +202,19 @@ namespace Subscription {
             // The replaced-running event only starts from idle, so stop first, as a delete of the running profile would.
             Engine::Lifecycle::StopRunningProfile(false, true, false, false, {id});
             if (Engine::Lifecycle::ResumeTargetId() == id) Engine::EngineEvents::SubscriptionReplacedRunning(id);
+        }
+
+        // Whether the running auto selector restarts by itself for these changes of gid, as onSubscriptionGroupChanged decides it.
+        bool runningSelectorRebuilds(int gid, const QList<int> &changed) {
+            bool rebuilds = false;
+            runOnUiThreadAndWait([&] {
+                const auto running = Configs::dataManager->profilesRepo->GetProfile(Engine::Lifecycle::RunningProfileId());
+                const auto selectorEnt = Configs::RunningSelectorOf(running);
+                const auto *selector = selectorEnt != nullptr ? selectorEnt->AutoSelector() : nullptr;
+                rebuilds = selector != nullptr && selector->Tracks(gid)
+                           && std::ranges::any_of(changed, [selector](int id) { return selector->lastBuilt.contains(id); });
+            });
+            return rebuilds;
         }
 
         // An old profile and the arrival whose settings it takes over.
@@ -1475,11 +1497,15 @@ namespace Subscription {
             }
             const auto stored = storeTakeovers(takeovers);
             const auto held = Engine::Lifecycle::HeldProfileIds();
+            bool usedByRunning = false;
             for (qsizetype i = 0; i < stored; ++i) {
                 const int id = takeovers[i].live->id;
                 disturbed << id;
-                if (takeovers[i].byName && held.contains(id)) updatedRunning = id;
+                if (!takeovers[i].byName) continue;
+                if (held.contains(id)) updatedRunning = id;
+                else if (Configs::RunningUsesProfile(id)) usedByRunning = true;
             }
+            if (usedByRunning && !runningSelectorRebuilds(gid, disturbed)) Engine::EngineEvents::ProfileRestartNeeded();
             if (stored < takeovers.size()) return giveUp(static_cast<int>(takeovers.size() - stored));
 
             QList<int> stale;

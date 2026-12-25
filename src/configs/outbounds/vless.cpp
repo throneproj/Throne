@@ -52,6 +52,7 @@ namespace Configs {
         transport->ParseFromLink(link);
 
         tls->ParseFromLink(link);
+        if (const auto host = tls->NameFromLinkHost(server, transport->LinkHost(query), true); !host.isEmpty()) tls->server_name = host;
 
         const auto packetEncoding = query.queryItemValue("packetEncoding", QUrl::FullyDecoded);
         packet_encoding = packetEncoding.isEmpty() ? QStringLiteral("xudp") : ImportPacketEncoding(packetEncoding);
@@ -114,6 +115,8 @@ namespace Configs {
         if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, tls->ExportToLink());
+        // Without a name ParseFromLink would take the host, while this profile uses the server address.
+        if (!tls->NameFromLinkHost(server, transport->SentHost(), true).isEmpty()) query.addQueryItem("sni", queryText(server));
         mergeUrlQuery(query, transport->ExportToLink(tls->enabled));
         mergeUrlQuery(query, multiplex->ExportToLink());
         

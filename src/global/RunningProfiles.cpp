@@ -13,9 +13,11 @@ namespace Configs {
     namespace {
         QMutex runningProfilesMu;
         QSet<int> runningProfiles;
+        QSet<int> startingProfiles;
         RunningRouteRules runningRouteRules;
         std::atomic<int> runningRoute{-1};
         thread_local int buildRoute = -1;
+        thread_local bool buildsStart = false;
     }
 
     void SetRunningProfiles(const QSet<int> &profileIDs)
@@ -40,7 +42,30 @@ namespace Configs {
     {
         if (profileID < 0) return false;
         QMutexLocker lk(&runningProfilesMu);
-        return runningProfiles.contains(profileID);
+        return runningProfiles.contains(profileID) || startingProfiles.contains(profileID);
+    }
+
+    void NoteBuildReads(int profileID)
+    {
+        if (!buildsStart || profileID < 0) return;
+        QMutexLocker lk(&runningProfilesMu);
+        startingProfiles.insert(profileID);
+    }
+
+    void ClearStartingProfiles()
+    {
+        QMutexLocker lk(&runningProfilesMu);
+        startingProfiles.clear();
+    }
+
+    ScopedStartBuild::ScopedStartBuild()
+    {
+        buildsStart = true;
+    }
+
+    ScopedStartBuild::~ScopedStartBuild()
+    {
+        buildsStart = false;
     }
 
     void SetRunningRoute(int routeId)

@@ -14,17 +14,6 @@ namespace Configs {
         {
             if (TakePathEarlyData(path, maxEarlyData) && maxEarlyData > 0) headerName = kXrayEarlyDataHeader;
         }
-
-        // A node that names no network gets the one whose options it holds.
-        QString clashNetwork(const clash::Proxies& object)
-        {
-            if (!object.network.empty()) return QString::fromStdString(object.network);
-            if (!object.ws_opts.path.empty()) return QStringLiteral("ws");
-            if (!object.grpc_opts.grpc_service_name.empty()) return QStringLiteral("grpc");
-            if (!object.h2_opts.path.empty()) return QStringLiteral("h2");
-            if (!object.http_opts.method.empty()) return QStringLiteral("http");
-            return QStringLiteral("tcp");
-        }
     }
 
     void Transport::TakeWsEarlyData()
@@ -84,12 +73,25 @@ namespace Configs {
         if (type == "grpc") ReportGrpcCustomPath(service_name, "serviceName");
         return true;
     }
+    QString Transport::SentHost() const
+    {
+        if (type != "ws") return type == "httpupgrade" || type == "http" ? host : QString();
+        // An edited profile keeps a Host typed among the headers there until it is loaded again.
+        auto others = headers;
+        auto sent = host;
+        MoveHostHeader(others, sent);
+        return sent;
+    }
+    QString Transport::LinkHost(const QUrlQuery& query) const
+    {
+        return type == "grpc" ? query.queryItemValue("authority", QUrl::FullyDecoded) : SentHost();
+    }
     bool Transport::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
         if (object.contains("type")) type = SingBoxTransportType(object["type"].toString());
         if (object.contains("host")) {
-            host = object["host"].isArray() ? QJsonArray2QListString(object["host"].toArray()).join(',') : object["host"].toString();
+            host = (object["host"].isArray() ? QJsonArray2QListString(object["host"].toArray()).join(',') : object["host"].toString()).trimmed();
         }
         if (object.contains("path")) path = object["path"].toString();
         ReadChecked(object, "method", method, Validation::Rules::HttpToken(), "transport.");
@@ -108,7 +110,7 @@ namespace Configs {
     }
     bool Transport::ParseFromClash(const clash::Proxies& object)
     {
-        const auto network = clashNetwork(object);
+        const auto network = ClashNetwork(object);
         if (network == "ws") {
             if (object.ws_opts.v2ray_http_upgrade) {
                 type = "httpupgrade";
@@ -132,7 +134,7 @@ namespace Configs {
         if (network == "h2") {
             type = "http";
             if (!object.h2_opts.host.empty()) {
-                host = QString::fromStdString(object.h2_opts.host[0]);
+                host = QString::fromStdString(object.h2_opts.host[0]).trimmed();
             }
             path = QString::fromStdString(object.h2_opts.path);
             return true;
@@ -141,7 +143,7 @@ namespace Configs {
             type = "http";
             for (const auto& [key, values] : object.http_opts.headers) {
                 if (host.isEmpty() && !values.empty() && QString::fromStdString(key).compare(QLatin1String("host"), Qt::CaseInsensitive) == 0) {
-                    host = QString::fromStdString(values[0]);
+                    host = QString::fromStdString(values[0]).trimmed();
                 }
             }
             if (!object.http_opts.path.empty()) {

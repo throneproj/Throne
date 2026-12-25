@@ -66,7 +66,7 @@ func startServiceTest(current *Instance, platform PlatformInterface, request *Te
 	go func() {
 		defer handler.OnDone()
 		defer env.Close()
-		newTestReporter(env.Tags, probe.ServiceReporter.Results,
+		newTestReporter(env.Tags, probe.ServiceReporter.Take,
 			func(result *probe.ServiceTestResult) string { return result.Tag },
 			func(result *probe.ServiceTestResult) {
 				if result.Error != nil {

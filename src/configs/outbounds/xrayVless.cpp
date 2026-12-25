@@ -38,6 +38,10 @@ namespace Configs {
             if (auto message = Validation::OneOf(v.flow, flows); !message.isEmpty()) return message;
             const auto &stream = *v.streamSetting;
             if (auto message = Checks::XrayVlessVision(v.flow, v.encryption, stream.network, stream.security); !message.isEmpty()) return message;
+            const auto header = stream.rawSettings.value("header").toObject().value("type").toString();
+            if (v.flow.startsWith("xtls-rprx-vision") && !IsVlessEncrypted(v.encryption) && header.compare("http", Qt::CaseInsensitive) == 0) {
+                return QCoreApplication::translate("Validation", "XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.");
+            }
             return Checks::XrayXDriveFlow(v.flow, stream.network);
         }
 
@@ -162,6 +166,7 @@ namespace Configs {
         encryption = xrayVlessImportEncryption(GetQueryValue(query, "encryption", "none"));
         flow = xrayVlessImportFlow(query.queryItemValue("flow", QUrl::FullyDecoded));
         if (!streamSetting->ParseFromLink(link)) return false;
+        if (const auto host = streamSetting->NameFromLinkHost(server); !host.isEmpty()) streamSetting->TLS->serverName = host;
         multiplex->ParseFromLink(link);
         dropUnusableXrayVlessFlow(*this);
         return !(uuid.isEmpty() || server.isEmpty());
@@ -228,6 +233,8 @@ namespace Configs {
         if (!flow.isEmpty()) query.addQueryItem("flow", queryText(flow));
 
         mergeUrlQuery(query, streamSetting->ExportToLink());
+        // Without a name ParseFromLink would take the host, while this profile uses the server address.
+        if (!streamSetting->NameFromLinkHost(server).isEmpty()) query.addQueryItem("sni", queryText(server));
         mergeUrlQuery(query, multiplex->ExportToLink());
         // The one dial field Xray takes (withBindInterface); ParseFromLink reads it back through outbound::ParseFromLink.
         if (!dialFields->bind_interface.isEmpty()) query.addQueryItem("bind_interface", queryText(dialFields->bind_interface));

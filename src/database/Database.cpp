@@ -9,8 +9,10 @@
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QObject>
 #include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 #include <chrono>
 #include <mutex>
@@ -418,17 +420,82 @@ namespace Configs {
             return q.getColumn(0).getInt();
         }
 
-        // Sets every id that one of keys ("a|b") holds in a JSON column to id; returns whether there was one.
+        // The ids of the rows that hold the same in columns here and in the backup. also is one more condition on the two rows, "here" and "there".
+        QSet<int> databaseSameIds(SQLite::Database& d, const std::string& table, const std::vector<std::string>& columns,
+                                  const std::string& also = {}) {
+            std::string equal;
+            for (const auto& column : columns) {
+                if (!columnExists(d, "main", table, column) || !columnExists(d, "bak", table, column)) return {};
+                equal += " AND there." + column + " = here." + column;
+            }
+            QSet<int> same;
+            SQLite::Statement rows(d, "SELECT here.id FROM main." + table + " here JOIN bak." + table + " there ON there.id = here.id" +
+                                      equal + also);
+            while (rows.executeStep()) same.insert(rows.getColumn(0).getInt());
+            return same;
+        }
+
+        // The hops of every chain here, by its id.
+        QHash<int, QList<int>> databaseChains(SQLite::Database& d) {
+            QHash<int, QList<int>> chains;
+            SQLite::Statement rows(d, "SELECT id, outbound_json FROM main.profiles WHERE type = 'chain'");
+            while (rows.executeStep()) {
+                const auto chain = EntityJson(rows.getColumn(1).getString()).object();
+                chains.insert(rows.getColumn(0).getInt(), QJsonArray2QListInt(chain["list"].toArray()));
+            }
+            return chains;
+        }
+
+        QSet<int> databaseSameProfiles(SQLite::Database& d) {
+            // An auto selector names groups by id; no routing profile may use one.
+            auto same = databaseSameIds(d, "profiles", {"type", "outbound_json"}, " AND here.type != 'autoselector'");
+            // Equal chains name their hops by equal ids, which can still be different servers.
+            const auto chains = databaseChains(d);
+            for (bool changed = true; changed;) {
+                changed = false;
+                for (auto it = chains.cbegin(); it != chains.cend(); ++it) {
+                    const auto& hops = it.value();
+                    if (std::all_of(hops.cbegin(), hops.cend(), [&same](int hop) { return same.contains(hop); })) continue;
+                    if (same.remove(it.key())) changed = true;
+                }
+            }
+            return same;
+        }
+
+        QSet<int> databaseSameIpLists(SQLite::Database& d) {
+            if (!columnExists(d, "bak", "ip_list_entries", "generation") || !columnExists(d, "bak", "ip_lists", "entries_generation")) return {};
+            const auto entries = [](const std::string& schema, const std::string& list) {
+                return "SELECT entry_order, cidr, port FROM " + schema + ".ip_list_entries WHERE ip_list_id = " + list +
+                       ".id AND generation = " + list + ".entries_generation";
+            };
+            const auto here = entries("main", "here");
+            const auto there = entries("bak", "there");
+            // The entries of a downloaded list or a scan's results change by themselves; one filled by hand must have the same.
+            return databaseSameIds(d, "ip_lists", {"name", "role", "source_kind", "source"},
+                                   " AND (here.role != 0 OR here.source_kind != 0 OR (NOT EXISTS (" + here + " EXCEPT " + there +
+                                   ") AND NOT EXISTS (" + there + " EXCEPT " + here + ")))");
+        }
+
+        // Sets every id that one of keys ("a|b") holds in a JSON column to id, unless it is in same; returns whether there was one.
         // Replaced in the text, which keeps the user's formatting and works on a damaged row too.
-        bool databaseResetStoredIds(SQLite::Database& d, const std::string& table, const std::string& column, const QString& keys, int id) {
-            const QRegularExpression stored(QStringLiteral("(\"(?:%1)\"\\s*:\\s*)\\d+").arg(keys));
+        bool databaseResetStoredIds(SQLite::Database& d, const std::string& table, const std::string& column, const QString& keys,
+                                    const QSet<int>& same, int id) {
+            const QRegularExpression stored(QStringLiteral("\"(?:%1)\"\\s*:\\s*(\\d+)").arg(keys));
             SQLite::Statement rows(d, "SELECT id, " + column + " FROM main." + table);
             SQLite::Statement update(d, "UPDATE main." + table + " SET " + column + " = ? WHERE id = ?");
             int changed = 0;
             while (rows.executeStep()) {
                 const auto text = QString::fromUtf8(rows.getColumn(1).getText());
-                const auto reset = QString(text).replace(stored, QStringLiteral("\\1") + QString::number(id));
-                if (reset == text) continue;
+                QString reset;
+                qsizetype done = 0;
+                for (auto matches = stored.globalMatch(text); matches.hasNext();) {
+                    const auto match = matches.next();
+                    if (same.contains(match.captured(1).toInt())) continue;
+                    reset += text.mid(done, match.capturedStart(1) - done) + QString::number(id);
+                    done = match.capturedEnd(1);
+                }
+                if (done == 0) continue;
+                reset += text.mid(done);
                 update.bind(1, reset.toStdString());
                 update.bind(2, rows.getColumn(0).getInt());
                 changed += update.exec();
@@ -437,17 +504,56 @@ namespace Configs {
             return changed > 0;
         }
 
-        // Every place of a routing profile that names a profile by its id; returns whether there was one.
-        bool databaseResetRouteOutbounds(SQLite::Database& d) {
+        // Takes every endpoint that is not in same off the routing profiles; returns whether there was one.
+        bool databaseResetEndpoints(SQLite::Database& d, const QSet<int>& same) {
+            const auto kept = [&same](QList<int> ids) {
+                ids.removeIf([&same](int id) { return !same.contains(id); });
+                return ids;
+            };
+            const auto chains = databaseChains(d);
+            SQLite::Statement profiles(d, "SELECT id, endpoint_profile_ids, inner_hop_endpoint_ids FROM main.route_profiles");
+            SQLite::Statement update(d, "UPDATE main.route_profiles SET endpoint_profile_ids = ?, inner_hop_endpoint_ids = ? WHERE id = ?");
+            int changed = 0;
+            while (profiles.executeStep()) {
+                const int id = profiles.getColumn(0).getInt();
+                const auto listed = EntityIds(profiles.getColumn(1).getString());
+                const auto endpoints = kept(listed);
+                if (endpoints != listed) {
+                    update.bind(1, EntityIdsText(endpoints));
+                    update.bind(2, EntityIdsText(kept(EntityIds(profiles.getColumn(2).getString()))));
+                    update.bind(3, id);
+                    changed += update.exec();
+                    update.reset();
+                }
+                auto targets = endpoints;
+                for (const int endpoint : endpoints) targets << chains.value(endpoint);
+                // An endpoint's rule stays until the next edit, because remote_rules counts places; its new id fits no profile.
+                d.exec("UPDATE main.route_rules SET outbound_id = " + std::to_string(INVALID_ID) + " WHERE route_profile_id = " +
+                       std::to_string(id) + " AND type = " + std::to_string(endpointPreferredBy) +
+                       " AND outbound_id >= 0 AND outbound_id NOT IN (" + Database::IdList(targets) + ")");
+            }
+            return changed > 0;
+        }
+
+        // Every place of a routing profile that names a profile by its id, unless that is in same; returns whether there was one.
+        bool databaseResetRouteOutbounds(SQLite::Database& d, const QSet<int>& same) {
             const auto proxy = std::to_string(proxyID);
-            int changed = d.exec("UPDATE main.route_profiles SET default_outbound_id = " + proxy + " WHERE default_outbound_id >= 0");
-            // An endpoint's rule stays until the next edit, because remote_rules counts places; its new id fits no profile.
-            changed += d.exec("UPDATE main.route_rules SET outbound_id = CASE type WHEN " + std::to_string(endpointPreferredBy) +
-                              " THEN " + std::to_string(INVALID_ID) + " ELSE " + proxy + " END WHERE outbound_id >= 0");
-            changed += d.exec("UPDATE main.route_profiles SET endpoint_profile_ids = '[]', inner_hop_endpoint_ids = '[]' "
-                              "WHERE endpoint_profile_ids NOT IN ('', '[]')");
+            const auto routing = "type != " + std::to_string(endpointPreferredBy);
+            QList<int> lost;
+            SQLite::Statement named(d, "SELECT default_outbound_id FROM main.route_profiles "
+                                       "UNION SELECT outbound_id FROM main.route_rules WHERE " + routing);
+            while (named.executeStep()) {
+                if (const int id = named.getColumn(0).getInt(); id >= 0 && !same.contains(id)) lost << id;
+            }
+            const auto isLost = " IN (" + Database::IdList(lost) + ")";
+            int changed = d.exec("UPDATE main.route_profiles SET default_outbound_id = " + proxy + " WHERE default_outbound_id" + isLost);
+            const auto resetRules = "UPDATE main.route_rules SET outbound_id = " + proxy + " WHERE " + routing + " AND outbound_id" + isLost;
+            changed += d.exec(resetRules + " AND action IN ('route', 'bypass')");
+            // Rules with another action can still hold an id, which has no effect.
+            d.exec(resetRules);
+            changed += databaseResetEndpoints(d, same);
             // The keys are those of isRawOutboundId.
-            changed += databaseResetStoredIds(d, "route_profiles", "raw_route", QStringLiteral("outbound|final|tag"), proxyID);
+            changed += databaseResetStoredIds(d, "route_profiles", "raw_route", QStringLiteral("outbound|final|tag"), same, proxyID);
             return changed > 0;
         }
     }
@@ -553,6 +659,14 @@ namespace Configs {
             keepHostId(groupsReplaced, QStringLiteral("current_group"));
             keepHostId(routesReplaced, QStringLiteral("current_route_id"));
 
+            // Restored apart, another device's ids name the right row only where both sides hold the same one; read before the copy replaces one.
+            const bool routesApart = otherDevice && profilesReplaced != routesReplaced;
+            const bool ipListsApart = otherDevice && profilesReplaced != replaces(parts.ipLists, "ip_lists");
+            const bool otpApart = otherDevice && profilesReplaced != replaces(parts.otp, "otp_profiles");
+            const auto sameProfiles = routesApart || ipListsApart ? databaseSameProfiles(db) : QSet<int>();
+            const auto sameIpLists = ipListsApart ? databaseSameIpLists(db) : QSet<int>();
+            const auto sameOtp = otpApart ? databaseSameIds(db, "otp_profiles", {"secret", "algorithm", "type", "digits", "period"}) : QSet<int>();
+
             if (parts.profiles) for (const auto& t : kProfileTables) copyTable(db, t);
             if (parts.routes) for (const auto& t : kRouteTables) result.skippedRules += copyTable(db, t);
             if (result.skippedRules > 0) databaseMoveRemoteMarks(db);
@@ -599,15 +713,15 @@ namespace Configs {
                 if (columnExists(db, "main", "route_profiles", "source_gid")) db.exec("UPDATE main.route_profiles SET source_gid = -1");
             }
             // The same between routing profiles and profiles, but a backup of this device still names the right ones.
-            if (otherDevice && profilesReplaced != routesReplaced) result.outboundsReset = databaseResetRouteOutbounds(db);
+            if (routesApart) result.outboundsReset = databaseResetRouteOutbounds(db, sameProfiles);
             // And between profiles and the IP lists, scans and OTP entries. A scan without a profile goes at the next start; its results stay.
-            if (otherDevice && profilesReplaced != replaces(parts.ipLists, "ip_lists")) {
-                result.linksReset |= databaseResetStoredIds(db, "profiles", "endpoint_json", QStringLiteral("list"), -1);
-                result.linksReset |= databaseResetStoredIds(db, "profiles", "outbound_json", QStringLiteral("resolver_list|xdnsResolverList"), -1);
-                databaseResetStoredIds(db, "ip_scans", "config_json", QStringLiteral("profileId"), -1);
+            if (ipListsApart) {
+                result.linksReset |= databaseResetStoredIds(db, "profiles", "endpoint_json", QStringLiteral("list"), sameIpLists, -1);
+                result.linksReset |= databaseResetStoredIds(db, "profiles", "outbound_json", QStringLiteral("resolver_list|xdnsResolverList"), sameIpLists, -1);
+                databaseResetStoredIds(db, "ip_scans", "config_json", QStringLiteral("profileId"), sameProfiles, -1);
             }
-            if (otherDevice && profilesReplaced != replaces(parts.otp, "otp_profiles"))
-                result.linksReset |= databaseResetStoredIds(db, "profiles", "outbound_json", QStringLiteral("otp_profile_id"), -1);
+            if (otpApart)
+                result.linksReset |= databaseResetStoredIds(db, "profiles", "outbound_json", QStringLiteral("otp_profile_id"), sameOtp, -1);
 
             // Keep the ID counters ahead of restored data so newly created IDs never collide.
             if (parts.profiles || parts.routes) {

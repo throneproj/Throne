@@ -167,7 +167,8 @@ namespace Configs {
         if (disable_version_fallback) object["disable_version_fallback"] = true;
         if (!connection_rotation_interval.isEmpty() && version != 1) object["connection_rotation_interval"] = connection_rotation_interval;
         const auto tlsResult = tls->Build();
-        if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
+        // It fails only on REALITY.
+        if (!tlsResult.error.isEmpty() && !DropsReality()) return {{}, tlsResult.error};
         auto tlsObject = tlsResult.object;
         // HTTP/3 dials through qtls, which refuses a uTLS or REALITY config on every connection.
         if (version == 3) {

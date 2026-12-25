@@ -947,6 +947,13 @@ namespace Configs {
         return {object, ""};
     }
 
+    QString openvpn::DisplayAddress()
+    {
+        if (servers.isEmpty()) return outbound::DisplayAddress();
+        const auto first = ::DisplayAddress(servers.first()->server, servers.first()->server_port);
+        return servers.size() == 1 ? first : QStringLiteral("%1 +%2").arg(first).arg(servers.size() - 1);
+    }
+
     QString openvpn::DisplayType()
     {
         return "OpenVPN";

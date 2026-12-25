@@ -86,6 +86,21 @@ func (b *resultBuffer[T]) Results() []*T {
 	return res
 }
 
+// For tests that run side by side: what accept refuses stays for the test it belongs to.
+func (b *resultBuffer[T]) Take(accept func(*T) bool) []*T {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var taken []*T
+	b.results = slices.DeleteFunc(b.results, func(result *T) bool {
+		if !accept(result) {
+			return false
+		}
+		taken = append(taken, result)
+		return true
+	})
+	return taken
+}
+
 // Anything left buffered is drained by the next test, whose tags repeat ours.
 func (b *resultBuffer[T]) Reclaim(owned []*T) {
 	if len(owned) == 0 {

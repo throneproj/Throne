@@ -93,6 +93,24 @@ namespace Subscription {
             return outbounds;
         }
 
+        // Xray fails every connection of an outbound whose dialerProxy names none that exists.
+        void dropMissingXrayDialers(QJsonObject &object, const QHash<QString, qsizetype> &byTag) {
+            for (const auto &key : object.keys()) {
+                const auto value = object.value(key);
+                if (key.compare(QLatin1String("dialerProxy"), Qt::CaseInsensitive) == 0) {
+                    if (!byTag.contains(value.toString())) object.remove(key);
+                } else if (value.isObject()) {
+                    auto inner = value.toObject();
+                    dropMissingXrayDialers(inner, byTag);
+                    object[key] = inner;
+                }
+            }
+        }
+
+        QString missingHopMessage(const QString &hop) {
+            return QCoreApplication::translate("Validation", "This profile connects to the server directly, not through \"%1\". To keep that, build a chain profile with \"%1\" first and this profile last.").arg(hop);
+        }
+
         Validation::Issue parserIssue(Validation::Severity severity, const QString &message, const QString &field = {}) {
             return {severity, field, message, {}};
         }
@@ -134,20 +152,9 @@ namespace Subscription {
                 .arg(error.errorString(), QString::number(line), QString::number(offset - lineStart + 1));
         }
 
-        // "ssr" for "ssr://...": the RFC 3986 scheme grammar, so plain text and "#key: value" metadata never qualify.
-        std::string_view linkScheme(std::string_view line) {
-            const auto sep = line.find("://");
-            if (sep == npos || sep == 0 || !std::isalpha(static_cast<unsigned char>(line.front()))) return {};
-            for (std::size_t i = 1; i < sep; ++i) {
-                const auto c = static_cast<unsigned char>(line[i]);
-                if (!std::isalnum(c) && c != '+' && c != '.' && c != '-') return {};
-            }
-            return line.substr(0, sep);
-        }
-
         // "happ://routing/onadd/...": a routing profile for the group, read by ShippedRoutingLink, not a proxy.
         bool isRoutingLink(std::string_view line) {
-            const auto scheme = linkScheme(line);
+            const auto scheme = scan::linkScheme(line);
             return !scheme.empty() && scan::startsWithNoCase(line.substr(scheme.size()), "://routing/");
         }
 
@@ -155,8 +162,13 @@ namespace Subscription {
         std::optional<LinkedSubscription> webAddress(const QString &link) {
             const QUrl url(link);
             if (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https")) return std::nullopt;
-            if (url.host().isEmpty() || !url.userInfo().isEmpty() || url.path().size() < 2) return std::nullopt;
-            return LinkedSubscription{url.fragment(QUrl::FullyDecoded).trimmed(), SubStrBefore(link, "#")};
+            if (url.host().isEmpty() || !url.userInfo().isEmpty()) return std::nullopt;
+            const auto end = std::find_if(link.cbegin(), link.cend(), [](QChar c) { return c.isSpace() || c == QLatin1Char('#'); });
+            const auto address = link.left(std::distance(link.cbegin(), end));
+            auto path = QUrl(address).path();
+            while (path.endsWith(QLatin1Char(',')) || path.endsWith(QLatin1Char(';'))) path.chop(1);
+            if (path.size() < 2) return std::nullopt;
+            return LinkedSubscription{url.fragment(QUrl::FullyDecoded).trimmed(), address};
         }
 
         // Never the raw link: "scheme://host:port #name", the address taken from the parsed outbound when it has one.
@@ -396,29 +408,27 @@ namespace Subscription {
             issues << parserWarning(QCoreApplication::translate("Validation", "Throne cannot store these settings, so they were ignored: %1.").arg(dropped.join(", ")));
         }
 
-        // Xray tags outbounds with "protocol" where sing-box uses "type".
+        // Xray tags outbounds with "protocol" where sing-box uses "type"; sing-box's MASQUE client and ShadowsocksR have both.
+        bool isXrayOutbound(const QJsonValue &value) {
+            const auto out = value.toObject();
+            return out.contains("protocol") && !out.contains("type");
+        }
+
+        bool hasXrayOutbound(const QJsonObject &config) {
+            const auto outbounds = config["outbounds"].toArray();
+            return std::any_of(outbounds.begin(), outbounds.end(), isXrayOutbound);
+        }
+
         XraySubType getXraySubType(const QJsonDocument &doc) {
             if (doc.isObject()) {
                 const auto obj = doc.object();
-                if (obj.contains("outbounds")) {
-                    for (const auto &item : obj["outbounds"].toArray()) {
-                        if (item.isObject() && item.toObject().contains("protocol")) return XraySubType::outboundInJson;
-                    }
-                }
-                if (obj.contains("protocol")) return XraySubType::outboundObject;
-                return XraySubType::invalid;
+                if (hasXrayOutbound(obj)) return XraySubType::outboundInJson;
+                return isXrayOutbound(obj) ? XraySubType::outboundObject : XraySubType::invalid;
             }
             if (doc.isArray() && !doc.array().empty()) {
                 const auto first = doc.array().first();
-                if (first.isObject()) {
-                    const auto obj = first.toObject();
-                    if (obj.contains("protocol")) return XraySubType::outboundJsonArray;
-                    if (obj.contains("outbounds")) {
-                        for (const auto &item : obj["outbounds"].toArray()) {
-                            if (item.isObject() && item.toObject().contains("protocol")) return XraySubType::configJsonArray;
-                        }
-                    }
-                }
+                if (isXrayOutbound(first)) return XraySubType::outboundJsonArray;
+                if (hasXrayOutbound(first.toObject())) return XraySubType::configJsonArray;
             }
             return XraySubType::invalid;
         }
@@ -469,7 +479,7 @@ namespace Subscription {
             xdrive.frontPort = typed.server_port;
         }
 
-        enum class XrayValue { Flag, Text, TextOrList, Object };
+        enum class XrayValue { Flag, Text, List, TextOrList, Object };
 
         struct XrayKey {
             const char *name;
@@ -490,10 +500,12 @@ namespace Subscription {
         // A value of the wrong type makes Xray's decoder refuse the whole outbound, so it does not count.
         bool xrayValueSet(const QJsonValue &value, XrayValue kind) {
             const bool text = value.isString() && !value.toString().trimmed().isEmpty();
+            const bool list = value.isArray() && !value.toArray().isEmpty();
             switch (kind) {
             case XrayValue::Flag: return value.isBool() && value.toBool();
             case XrayValue::Text: return text;
-            case XrayValue::TextOrList: return text || (value.isArray() && !value.toArray().isEmpty());
+            case XrayValue::List: return list;
+            case XrayValue::TextOrList: return text || list;
             case XrayValue::Object: return value.isObject() && !value.toObject().isEmpty();
             }
             return false;
@@ -537,7 +549,8 @@ namespace Subscription {
                     {"fingerprint", V::Text, true, false}, {"cipherSuites", V::Text, true, false},
                     {"echConfigList", V::Text, true, true}, {"useSystemCA", V::Flag, true, false}, {"allowInsecure", V::Flag, true, false},
                     {"minVersion", V::Text, false, false}, {"maxVersion", V::Text, false, false},
-                    {"curvePreferences", V::TextOrList, false, false}}, found);
+                    {"curvePreferences", V::TextOrList, false, false}, {"certificates", V::List, false, false},
+                    {"disableSystemRoot", V::Flag, false, true}}, found);
             } else if (security == "reality") {
                 xrayCollectUnmodelled(stream["realitySettings"].toObject(), at + QStringLiteral("realitySettings."), {
                     {"serverName", V::Text, true, false}, {"fingerprint", V::Text, true, false},
@@ -606,12 +619,13 @@ namespace Subscription {
             scan::forEachLine(text, [&](std::string_view raw) {
                 const auto line = scan::trim(raw);
                 if (line.empty() || line.front() == '#' || line.front() == ';') return true;
-                if (line.starts_with("remote ") || line == "<ca>" || line == "<tls-auth>" || line == "<tls-crypt>" ||
+                const auto blank = line.find_first_of(" \t");
+                const auto directive = blank == npos ? std::string_view() : line.substr(0, blank);
+                if (directive == "remote" || line == "<ca>" || line == "<tls-auth>" || line == "<tls-crypt>" ||
                     line == "<tls-crypt-v2>" || line == "<secret>") {
                     hasRemote = true;
                 }
-                if (line == "client" || line == "tls-client" || line.starts_with("dev ") || line.starts_with("dev-type ") ||
-                    line.starts_with("proto ")) {
+                if (line == "client" || line == "tls-client" || directive == "dev" || directive == "dev-type" || directive == "proto") {
                     hasClientMarker = true;
                 }
                 result = hasRemote && hasClientMarker;
@@ -623,7 +637,6 @@ namespace Subscription {
         bool looksLikeOpenConnectProfile(std::string_view text) {
             if (text.find("<AnyConnectProfile") != npos || text.find("<ServerList") != npos) return true;
             // array is refused later with its reason.
-            static const QRegularExpression cliRe(R"((?:^|\s)--protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet|array)\b)");
             static const QRegularExpression fileRe(R"(^[ \t]*protocol(?:[ \t]*=[ \t]*|[ \t]+)(?:anyconnect|nc|gp|pulse|f5|fortinet|array)[ \t]*$)",
                                                    QRegularExpression::MultilineOption);
             bool matched = false;
@@ -631,19 +644,11 @@ namespace Subscription {
                 scan::forEachLine(text, [&](std::string_view raw) {
                     if (raw.find("protocol") == npos) return true;
                     const auto line = QString::fromUtf8(raw.data(), static_cast<qsizetype>(raw.size()));
-                    matched = cliRe.match(line).hasMatch() || fileRe.match(line).hasMatch();
+                    matched = fileRe.match(line).hasMatch();
                     return !matched;
                 });
             }
-            if (matched) return true;
-            bool result = false;
-            scan::forEachLine(text, [&](std::string_view raw) {
-                const auto line = scan::trim(raw);
-                if (line.empty() || line.front() == '#') return true;
-                result = line.starts_with("openconnect ");
-                return false;
-            });
-            return result;
+            return matched;
         }
 
         // qUncompress allocates whatever size the 4-byte header claims before inflating, so validate the zlib header and cap it first.
@@ -655,6 +660,50 @@ namespace Subscription {
             const uint cmf = bytes[4], flg = bytes[5];
             if (expected == 0 || expected > maxSize || (cmf & 0x0F) != 8 || ((cmf << 8) | flg) % 31 != 0) return {};
             return qUncompress(data);
+        }
+
+        // A YAML key, quoted or not, stands at the start of a line, behind list dashes or in a flow mapping.
+        bool hasClashKey(std::string_view text, std::string_view key) {
+            for (auto at = text.find(key); at != npos; at = text.find(key, at + key.size())) {
+                auto before = text.substr(0, at);
+                auto after = text.substr(at + key.size());
+                if (before.ends_with('"') || before.ends_with('\'')) {
+                    if (!after.starts_with(before.back())) continue;
+                    before.remove_suffix(1);
+                    after.remove_prefix(1);
+                }
+                const auto colon = after.find_first_not_of(" \t");
+                if (colon == npos || after[colon] != ':') continue;
+                const auto last = before.find_last_not_of(" \t");
+                if (last != npos && (before[last] == '{' || before[last] == ',')) return true;
+                const auto lineEnd = before.find_last_not_of(" \t-");
+                if (!before.ends_with('-') && (lineEnd == npos || before[lineEnd] == '\n' || before[lineEnd] == '\r')) return true;
+            }
+            return false;
+        }
+
+        bool looksLikeClash(std::string_view text) {
+            if (text.find("proxies") == npos) return false;
+            bool found = false;
+            scan::forEachItem(text, [&](std::string_view item) {
+                if (found || !hasClashKey(item, "proxies")) return;
+                const auto line = scan::trim(item);
+                if (line.front() == '#' || !scan::linkScheme(line).empty()) return;
+                // JSON among other items is read on its own.
+                found = (line.front() != '{' && line.front() != '[') || QJsonDocument::fromJson(scan::stripJsonComments(line)).isNull();
+            });
+            return found;
+        }
+
+        // A Clash file can hold a web address on a line of its own, so that is no sign of a list of links.
+        bool hasShareLinkLine(std::string_view text) {
+            bool found = false;
+            scan::forEachLine(text, [&](std::string_view raw) {
+                const auto line = scan::trim(raw);
+                found = !scan::linkScheme(line).empty() && !webAddress(toQString(line));
+                return !found;
+            });
+            return found;
         }
 
         // A NUL in the first four bytes makes fkYAML decode as UTF-16/32 and read out of bounds (#1746).
@@ -917,10 +966,12 @@ namespace Subscription {
             void json(const QJsonDocument &doc, std::string_view text);
             void singBox(const QJsonDocument &doc, SingBoxSubType type);
             void xray(const QJsonDocument &doc, XraySubType type);
-            void xrayOutbound(const QJsonObject &out, int index);
+            void xrayOutbound(const QJsonObject &out, int index, Validation::Issues notes);
             void sip008(const QJsonArray &servers);
             void trustTunnelSubscription(const QJsonObject &sub);
-            void clash(std::string_view text);
+            // Both return false when the text holds share links instead, whose lines still have to be read.
+            bool clash(std::string_view text);
+            bool clashFailed(std::string_view text, const QString &reason);
             void clashProxy(const fkyaml::node &node, int index);
             void wireguardFile(std::string_view text, const QString &overrideName);
             void openVpnFile(std::string_view text, const QString &fallbackName);
@@ -968,10 +1019,7 @@ namespace Subscription {
         }
 
         void Parser::documentBody(std::string_view text, bool needParse, int depth, const QString &overrideName) {
-            if (text.find("proxies:") != npos) {
-                clash(text);
-                return;
-            }
+            if (needParse && looksLikeClash(text) && clash(text)) return;
 
             if (hasWireGuardSections(text)) {
                 wireguardFile(text, overrideName);
@@ -987,6 +1035,16 @@ namespace Subscription {
             if (looksLikeOpenConnectProfile(text)) {
                 openConnectProfile(text, depth == 0 ? fileName : QString());
                 return;
+            }
+
+            if (text.find("openconnect") != npos || text.find("protocol") != npos) {
+                const auto parts = Configs::SplitOpenConnectCommands(toQString(text));
+                for (const auto &part : parts) {
+                    const auto bytes = part.text.toUtf8();
+                    if (part.command) openConnectProfile(scan::view(bytes), depth == 0 && parts.size() == 1 ? fileName : QString());
+                    else scan::forEachItem(scan::view(bytes), [&](std::string_view item) { document(item, true, false, depth + 1, overrideName); });
+                }
+                if (!parts.isEmpty()) return;
             }
 
             if (needParse && text.find('\n') != npos) {
@@ -1005,7 +1063,7 @@ namespace Subscription {
             // Xray first: its configs share the "outbounds" wrapper with sing-box.
             const auto xrayType = getXraySubType(doc);
             if (xrayType == XraySubType::outboundObject) {
-                xrayOutbound(doc.object(), 1);
+                xray(QJsonDocument(QJsonArray{doc.object()}), XraySubType::outboundJsonArray);
                 return;
             }
             if (xrayType != XraySubType::invalid) {
@@ -1019,6 +1077,7 @@ namespace Subscription {
                 ent->Custom()->type = Configs::Custom::CustomOutbound;
                 ent->Custom()->config = toQString(text);
                 const auto tag = doc.object()["tag"].toString();
+                if (!tag.isEmpty()) ent->Custom()->name = tag;
                 accept(ent, true, {}, [&] { return singBoxSource(false, tag, 1); });
                 return;
             }
@@ -1035,8 +1094,8 @@ namespace Subscription {
                 trustTunnelSubscription(doc.object());
                 return;
             }
-            if (text.find("version") != npos && text.find("servers") != npos) {
-                sip008(doc.object()["servers"].toArray());
+            if (const auto servers = doc.object().value("servers"); servers.isArray() && text.find("version") != npos) {
+                sip008(servers.toArray());
                 return;
             }
             // mihomo loads JSON configs too: YAML is a superset of JSON.
@@ -1143,17 +1202,35 @@ namespace Subscription {
                 if (!tag.isEmpty() && linked.contains(tag)) continue;
                 QJsonArray chain{out};
                 QSet<QString> seen{tag};
+                QStringList missing;
                 auto pending = dialers[i];
                 while (!pending.isEmpty()) {
                     const auto next = pending.takeFirst();
-                    if (seen.contains(next) || !byTag.contains(next)) continue;
+                    if (seen.contains(next)) continue;
                     seen.insert(next);
+                    if (!byTag.contains(next)) {
+                        missing << next;
+                        continue;
+                    }
                     const auto at = byTag.value(next);
                     chain.append(outbounds[at]);
                     pending << dialers[at];
                 }
-                if (chain.size() == 1) {
-                    xrayOutbound(out, index);
+                const bool alone = chain.size() == 1;
+                Validation::Issues notes;
+                for (const auto &hop : std::as_const(missing)) {
+                    // A full config cannot run behind another profile, so a chain profile is no way out there.
+                    notes << parserWarning(alone ? missingHopMessage(hop)
+                                                 : QCoreApplication::translate("Validation", "This chain connects without \"%1\", which is not in the imported text. To keep it, import the whole config.").arg(hop),
+                                           QStringLiteral("dialerProxy"));
+                }
+                for (qsizetype at = 0; at < chain.size() && !missing.isEmpty(); ++at) {
+                    auto hop = chain[at].toObject();
+                    dropMissingXrayDialers(hop, byTag);
+                    chain[at] = hop;
+                }
+                if (alone) {
+                    xrayOutbound(chain.first().toObject(), index, std::move(notes));
                     continue;
                 }
                 // Only the outbounds go: with no routing Xray sends everything to the first one, the head of the chain.
@@ -1161,14 +1238,13 @@ namespace Subscription {
                 ent->Custom()->type = Configs::Custom::CustomXrayFullConfig;
                 ent->Custom()->config = QJsonObject2QString(QJsonObject{{"outbounds", chain}}, false);
                 if (!tag.isEmpty()) ent->Custom()->name = tag;
-                accept(ent, true, {}, [&] { return xraySource(tag, index); });
+                accept(ent, true, std::move(notes), [&] { return xraySource(tag, index); });
             }
         }
 
-        void Parser::xrayOutbound(const QJsonObject &out, int index) {
+        void Parser::xrayOutbound(const QJsonObject &out, int index, Validation::Issues notes) {
             if (out.isEmpty() || Configs::IsXrayInfraProtocol(out["protocol"].toString())) return;
             const auto source = [&] { return xraySource(out["tag"].toString(), index); };
-            Validation::Issues verbatimIssues;
             if (out["protocol"].toString() == "vless") {
                 Validation::Issues issues;
                 if (const auto normalized = normalizeXrayVlessForParse(out, issues); !normalized.isEmpty()) {
@@ -1182,13 +1258,13 @@ namespace Subscription {
                         if (unmodelled.isEmpty() || Validation::HasError(checked) || !issues.isEmpty()
                             || xrayTypedRepaired(out, *ent->XrayVLESS())) {
                             for (const auto &key : unmodelled) issues << xrayUnmodelledIssue(key);
-                            accept(ent, true, std::move(issues), source);
+                            accept(ent, true, notes + issues, source);
                             return;
                         }
                         QStringList paths;
                         for (const auto &key : unmodelled) paths << key.path;
-                        verbatimIssues << parserWarning(QCoreApplication::translate("Validation", "Imported as a custom Xray outbound to keep %1, which a VLESS profile would drop.")
-                                                            .arg(paths.join(QStringLiteral(", "))));
+                        notes << parserWarning(QCoreApplication::translate("Validation", "Imported as a custom Xray outbound to keep %1, which a VLESS profile would drop.")
+                                                   .arg(paths.join(QStringLiteral(", "))));
                     }
                 }
             }
@@ -1197,7 +1273,7 @@ namespace Subscription {
             ent->Custom()->type = Configs::Custom::CustomXrayOutbound;
             ent->Custom()->config = QJsonObject2QString(out, false);
             if (const auto tag = out["tag"].toString(); !tag.isEmpty()) ent->Custom()->name = tag;
-            accept(ent, true, std::move(verbatimIssues), source);
+            accept(ent, true, std::move(notes), source);
         }
 
         void Parser::trustTunnelSubscription(const QJsonObject &sub) {
@@ -1232,7 +1308,14 @@ namespace Subscription {
             }
         }
 
-        void Parser::clash(std::string_view text) {
+        // The servers of a damaged Clash file beside the links must not go unnoticed.
+        bool Parser::clashFailed(std::string_view text, const QString &reason) {
+            const bool links = hasShareLinkLine(text);
+            if (!links || hasClashKey(text, "type")) reportDocument({}, {parserError(reason)});
+            return !links;
+        }
+
+        bool Parser::clash(std::string_view text) {
             try {
                 const fkyaml::node root = parseClashYaml(text);
                 ClashMerges merges(text);
@@ -1255,12 +1338,10 @@ namespace Subscription {
                     }
                 }
                 if (proxies == nullptr || !proxies->is_sequence() || proxies->empty()) {
-                    const auto message = providers != nullptr
-                        ? QCoreApplication::translate("Validation", "This Clash config only lists proxy-providers, which are not downloaded. Add each provider's URL as a subscription instead.")
-                        : QCoreApplication::translate("Validation", "This Clash config has no proxies list.");
-                    providerIssues.prepend(parserError(message));
+                    if (providers == nullptr) return clashFailed(text, QCoreApplication::translate("Validation", "This Clash config has no proxies list."));
+                    providerIssues.prepend(parserError(QCoreApplication::translate("Validation", "This Clash config only lists proxy-providers, which are not downloaded. Add each provider's URL as a subscription instead.")));
                     reportDocument({}, std::move(providerIssues), std::move(linked));
-                    return;
+                    return true;
                 }
                 if (!providerIssues.isEmpty()) reportDocument({}, std::move(providerIssues), std::move(linked));
 
@@ -1280,12 +1361,12 @@ namespace Subscription {
                     }
                     report([&] { return clashSource(clashEntryName(merged ? *merged : node), index); }, false, {parserError(reason)});
                 }
+                return true;
             // fkYAML can throw beyond fkyaml::exception on hostile input (bad_alloc, length_error).
             } catch (const std::exception &ex) {
-                reportDocument({}, {parserError(QCoreApplication::translate("Validation", "Could not read the Clash config: %1.")
-                                                    .arg(QString::fromUtf8(ex.what())))});
+                return clashFailed(text, QCoreApplication::translate("Validation", "Could not read the Clash config: %1.").arg(QString::fromUtf8(ex.what())));
             } catch (...) {
-                reportDocument({}, {parserError(QCoreApplication::translate("Validation", "Could not read the Clash config."))});
+                return clashFailed(text, QCoreApplication::translate("Validation", "Could not read the Clash config."));
             }
         }
 
@@ -1308,7 +1389,7 @@ namespace Subscription {
                     ent = Configs::ProfilesRepo::NewProfile(clashUsesXrayVless(out) ? QLatin1String("xrayvless") : protocol->Id());
                     parsed = ent->outbound->ParseFromClash(out);
                     if (const auto dialer = QString::fromStdString(out.dialer_proxy).trimmed(); !dialer.isEmpty()) {
-                        Configs::ParseDiag::Warn(QStringLiteral("dialer-proxy"), QCoreApplication::translate("Validation", "This profile connects to the server directly, not through \"%1\". To keep that, build a chain profile with \"%1\" first and this profile last.").arg(dialer));
+                        Configs::ParseDiag::Warn(QStringLiteral("dialer-proxy"), missingHopMessage(dialer));
                     }
                 }
                 issues = scope.take();
@@ -1352,7 +1433,7 @@ namespace Subscription {
             auto ent = Configs::ProfilesRepo::NewProfile("openvpn");
             ent->outbound->name = fallbackName;
             Validation::Issues issues;
-            const bool ok = scoped([&] { return Configs::ParseOvpnConfig(toQString(text), *ent->OpenVPN(), &problems); }, issues);
+            const bool ok = scoped([&] { return Configs::ParseOvpnConfig(toQString(text), *ent->OpenVPN(), &problems, sink.offerAddresses); }, issues);
             appendImporterNotes(issues, problems, ok);
             accept(ent, ok, std::move(issues), [&] {
                 return namedFileSource(QCoreApplication::translate("Validation", "OpenVPN config"), ent->outbound->name);
@@ -1386,7 +1467,7 @@ namespace Subscription {
             // As in openVpnFile: the server address only fills an empty name.
             ent->outbound->name = fallbackName;
             Validation::Issues issues;
-            const bool ok = scoped([&] { return Configs::ParseOpenConnectProfile(str, *ent->OpenConnect(), &problems); }, issues);
+            const bool ok = scoped([&] { return Configs::ParseOpenConnectProfile(str, *ent->OpenConnect(), &problems, sink.offerAddresses); }, issues);
             appendImporterNotes(issues, problems, ok);
             accept(ent, ok, std::move(issues), [&] { return namedFileSource(kind(), ent->outbound->name); });
         }
@@ -1419,7 +1500,7 @@ namespace Subscription {
                     reportDocument(linkSource(toQString(line), nullptr), {parserWarning(message)}, std::move(linked));
                     return;
                 }
-                if (const auto scheme = linkScheme(line); !scheme.empty() && sink.report) {
+                if (const auto scheme = scan::linkScheme(line); !scheme.empty() && sink.report) {
                     const auto written = toQString(scheme);
                     const auto lower = written.toLower();
                     const bool known = lower == "json" || Configs::Protocols::ForLink((lower + "://").toStdString()) != nullptr;
@@ -1497,7 +1578,7 @@ namespace Subscription {
             }
             name = data["tag"].toString();
             ProfilePtr ent;
-            if (data.contains("protocol")) {
+            if (isXrayOutbound(data)) {
                 type = "xray" + data["protocol"].toString();
                 ent = Configs::ProfilesRepo::NewProfile(type);
             } else {
@@ -1517,6 +1598,7 @@ namespace Subscription {
             Validation::Issues flattenNotes;
             const auto flattened = normalizeXrayVlessForParse(data, flattenNotes);
             Validation::Issues issues;
+            for (const auto &hop : Configs::XrayDialerProxyTags(data)) issues << parserWarning(missingHopMessage(hop), QStringLiteral("dialerProxy"));
             const bool parsed = scoped([&] { return ent->outbound->ParseFromJson(flattened.isEmpty() ? data : flattened); }, issues);
             accept(ent, parsed, std::move(issues), source);
         }

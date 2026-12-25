@@ -1586,12 +1586,12 @@ Included: %2</source>
         <translation>TLS 引擎</translation>
     </message>
     <message>
-        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
-        <translation>由于备份来自另一台设备，指向配置档的路由规则现在改用代理，端点已被移除。</translation>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>部分路由配置档使用的配置档在此设备上找不到。现在改用代理，此类端点已被移除。</translation>
     </message>
     <message>
-        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
-        <translation>由于备份来自另一台设备，使用 IP 列表或 OTP 条目的配置档不再使用它们。请在配置档的设置中重新选择。</translation>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>部分配置档使用的 IP 列表或 OTP 条目在此设备上找不到。请在配置档的设置中重新选择。</translation>
     </message>
 </context>
 <context>
@@ -12924,6 +12924,18 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>Direct profile behind the group&apos;s front proxy</source>
         <translation>位于分组前置代理之后的直连配置档</translation>
     </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>未导入文件内容: %1。请在配置档编辑器中粘贴这些内容，或在「高级」下设置完整路径。</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` 已被忽略；仍会用 CA 证书验证服务器。</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17415,6 +17427,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
         <translation>Xray 需要 ECH 配置或用于查询该配置的 DNS 服务器，因此 ECH 未启用。</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>这条链在没有“%1”的情况下连接，因为它不在导入的文本中。要保留它，请导入完整的配置。</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>XTLS Vision 不能与原始 TCP HTTP 头部一起使用；清除 flow。</translation>
     </message>
 </context>
 <context>

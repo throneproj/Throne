@@ -35,6 +35,12 @@ namespace Configs {
             for (const auto& item : value.toArray()) items << item.toVariant().toString().trimmed();
             return items.join(',');
         }
+
+        // The V2RayN host field is the authority for gRPC.
+        QString v2rayNHost(const Transport& transport)
+        {
+            return transport.type == "grpc" ? transport.host : transport.SentHost();
+        }
     }
 
     bool vmess::ParseFromLink(const QString& link)
@@ -106,6 +112,8 @@ namespace Configs {
                     ReadQueryFlag(extraQuery, "authenticatedLength", authenticated_length);
                     if (extraQuery.hasQueryItem("packetEncoding")) packet_encoding = ImportPacketEncoding(extraQuery.queryItemValue("packetEncoding", QUrl::FullyDecoded));
                 }
+                // v2rayN takes the host as the missing TLS name.
+                if (const auto host = tls->NameFromLinkHost(server, v2rayNHost(*transport), false); !host.isEmpty()) tls->server_name = host;
                 // The extra's own serviceName was reported by its parse.
                 if (transport->type == "grpc" && !extraQuery.hasQueryItem("serviceName")) ReportGrpcCustomPath(transport->service_name, "path");
 
@@ -128,6 +136,7 @@ namespace Configs {
         transport->ParseFromLink(link);
 
         tls->ParseFromLink(link);
+        if (const auto host = tls->NameFromLinkHost(server, transport->LinkHost(query), false); !host.isEmpty()) tls->server_name = host;
 
         multiplex->ParseFromLink(link);
         // Xray reads vcn only under TLS.
@@ -195,6 +204,8 @@ namespace Configs {
                                  ? QStringLiteral("tcp")
                                  : transport->type == "http" ? QStringLiteral("h2") : transport->type;
         const auto path = network == "grpc" ? transport->service_name : transport->path;
+        // Without a name the readers would take the host, while this profile uses the server address.
+        const auto sni = tls->NameFromLinkHost(server, v2rayNHost(*transport), false).isEmpty() ? tls->server_name : server;
 
         // What the V2RayN schema has no room for; other clients ignore the unknown key.
         QUrlQuery extra;
@@ -223,7 +234,7 @@ namespace Configs {
             {"host", transport->host},
             {"path", path},
             {"tls", tls->enabled ? QStringLiteral("tls") : QString()},
-            {"sni", tls->server_name},
+            {"sni", sni},
             {"alpn", tls->alpn.join(',')},
             {"fp", tls->utls->fingerPrint},
         };

@@ -249,22 +249,18 @@ void DialogEditProfile::updateTlsControlsEnabled() {
     // Limited-TLS outbounds only get the dialer-level ("custom") fragment, which splits the handshake only.
     const bool fragment = !limited || Configs::dataManager->settingsRepo->fragment_implementation == "custom";
 
-    for (QWidget *w: std::initializer_list<QWidget *>{ui->alpn_l, ui->alpn, ui->insecure}) {
+    for (QWidget *w: std::initializer_list<QWidget *>{ui->alpn_l, ui->alpn, ui->insecure, ui->handshake_timeout_l, ui->handshake_timeout}) {
         w->setEnabled(!limited);
     }
-    // QUIC handshakes ignore it, except MASQUE's; the v2ray QUIC transport's too.
-    const bool quicTransport = outbound->HasTransport() && ui->network->currentText() == "quic";
-    const bool handshakeTimeout = !limited && !quicTransport && (masque || (!quic && !outbound->HasQUIC()));
-    ui->handshake_timeout_l->setEnabled(handshakeTimeout);
-    ui->handshake_timeout->setEnabled(handshakeTimeout);
     for (QWidget *w: std::initializer_list<QWidget *>{ui->reality_pbk_l, ui->reality_pbk, ui->reality_sid_l, ui->reality_sid}) {
         w->setEnabled(reality);
     }
     ui->utlsFingerprint_l->setEnabled(utls);
     ui->utlsFingerprint->setEnabled(utls);
-    // QUIC is TLS 1.3 only, where Go does not let the suites be chosen.
-    ui->cipher_suites_l->setEnabled(!limited && !quic);
-    ui->cipher_suites->setEnabled(!limited && !quic);
+    // QUIC is TLS 1.3 only, where Go does not let the suites be chosen; HTTP and MASQUE IP can fall back to HTTP/2.
+    const bool cipherSuites = !limited && (!quic || ent->type == "http" || ent->type == "masque-client");
+    ui->cipher_suites_l->setEnabled(cipherSuites);
+    ui->cipher_suites->setEnabled(cipherSuites);
     ui->fragment_l->setEnabled(fragment);
     ui->fragment->setEnabled(fragment);
     if (auto *model = qobject_cast<QStandardItemModel *>(ui->fragment->model())) {

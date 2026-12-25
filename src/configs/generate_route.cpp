@@ -7,7 +7,6 @@
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
-#include <QHostAddress>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -92,78 +91,6 @@ namespace Configs {
 
     namespace {
 
-        struct RawPrefix {
-            QByteArray addr;
-            int bits = -1;
-        };
-
-        RawPrefix parsePrefix(const QString &cidr) {
-            const auto parsed = QHostAddress::parseSubnet(cidr);
-            if (parsed.second < 0) return {};
-            RawPrefix prefix;
-            prefix.bits = parsed.second;
-            if (parsed.first.protocol() == QAbstractSocket::IPv4Protocol) {
-                const auto v4 = parsed.first.toIPv4Address();
-                prefix.addr.resize(4);
-                for (int i = 0; i < 4; ++i) prefix.addr[i] = char((v4 >> (24 - 8 * i)) & 0xFF);
-            } else if (parsed.first.protocol() == QAbstractSocket::IPv6Protocol) {
-                const auto v6 = parsed.first.toIPv6Address();
-                prefix.addr = QByteArray(reinterpret_cast<const char *>(v6.c), 16);
-            } else {
-                return {};
-            }
-            return prefix;
-        }
-
-        QString prefixToString(const RawPrefix &prefix) {
-            QHostAddress addr;
-            if (prefix.addr.size() == 4) {
-                quint32 v4 = 0;
-                for (int i = 0; i < 4; ++i) v4 = (v4 << 8) | quint8(prefix.addr[i]);
-                addr = QHostAddress(v4);
-            } else {
-                Q_IPV6ADDR v6;
-                for (int i = 0; i < 16; ++i) v6[i] = quint8(prefix.addr[i]);
-                addr = QHostAddress(v6);
-            }
-            return addr.toString() + "/" + QString::number(prefix.bits);
-        }
-
-        bool prefixContains(const RawPrefix &outer, const RawPrefix &inner) {
-            if (outer.bits < 0 || inner.bits < 0) return false;
-            if (outer.addr.size() != inner.addr.size() || outer.bits > inner.bits) return false;
-            const int wholeBytes = outer.bits / 8;
-            if (outer.addr.left(wholeBytes) != inner.addr.left(wholeBytes)) return false;
-            const int restBits = outer.bits % 8;
-            if (restBits == 0) return true;
-            const auto mask = quint8(0xFF << (8 - restBits));
-            return (quint8(outer.addr[wholeBytes]) & mask) == (quint8(inner.addr[wholeBytes]) & mask);
-        }
-
-        // sing-tun offers no way to re-add a subtracted route_exclude_address, so partly-routed ranges are pre-split.
-        QStringList subtractPrefix(const QStringList &ranges, const QString &hole) {
-            const auto cut = parsePrefix(hole);
-            if (cut.bits < 0) return ranges;
-            QStringList out;
-            for (const auto &entry : ranges) {
-                const auto range = parsePrefix(entry);
-                if (prefixContains(cut, range)) continue;
-                if (!prefixContains(range, cut)) {
-                    out << entry;
-                    continue;
-                }
-                for (int bits = range.bits + 1; bits <= cut.bits; ++bits) {
-                    RawPrefix sibling{cut.addr, bits};
-                    const int flipped = bits - 1;
-                    sibling.addr[flipped / 8] = char(quint8(sibling.addr[flipped / 8]) ^ quint8(0x80 >> (flipped % 8)));
-                    for (int i = bits; i < int(sibling.addr.size()) * 8; ++i)
-                        sibling.addr[i / 8] = char(quint8(sibling.addr[i / 8]) & ~quint8(0x80 >> (i % 8)));
-                    out << prefixToString(sibling);
-                }
-            }
-            return out;
-        }
-
         QString genTunName() {
             auto tun_name = "throne-tun";
 #ifdef Q_OS_MACOS
@@ -239,8 +166,9 @@ namespace Configs {
 
                 // On macOS a bypass covering the Tun subnet black-holes the system DNS (#1738).
                 if (ctx.os == Darwin) {
-                    excludedRanges = subtractPrefix(excludedRanges, tunIPv4CIDR);
-                    if (settings.vpn_ipv6) excludedRanges = subtractPrefix(excludedRanges, tunIPv6CIDR);
+                    auto tunSubnets = QStringList{tunIPv4CIDR};
+                    if (settings.vpn_ipv6) tunSubnets << tunIPv6CIDR;
+                    excludedRanges = rangesWithout(excludedRanges, tunSubnets);
                 }
                 for (const auto &range : excludedRanges) routeExcludeAddrs << range;
                 // An IPv4-only Tun's strict route rejects every IPv6 flow, [::1] included; the static exclusion is checked first.

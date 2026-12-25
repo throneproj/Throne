@@ -107,6 +107,12 @@ namespace Configs
     // The headers and Host of a node's ws-opts.
     void ReadClashWsHeaders(const clash::Proxies& object, QStringList& headers, QString& host);
 
+    // The network of a node; one that names none gets the one whose options it holds.
+    QString ClashNetwork(const clash::Proxies& object);
+
+    // The TLS name of a node, as mihomo picks it; ws: the node runs over WebSocket.
+    QString ClashTlsName(const clash::Proxies& object, bool ws);
+
     void mergeUrlQuery(QUrlQuery& baseQuery, const QString& strQuery);
 
     // Readings of a JSON query value, likeliest first; spaceFirst breaks the tie for a bare '+' with neither %20 nor %2B.
@@ -161,7 +167,15 @@ namespace Configs
     bool ReportXrayOnlyLinkKeys(const QUrlQuery& query, XrayOnlyLinkLayer layer, const QStringList& handled = {},
                                 QJsonObject* parsed = nullptr);
 
-    QString toAceHost(const QString& host);
+    // Trimmed, and an internationalized name in the ASCII form the cores need.
+    QString toAceHost(const QString& text);
+
+    // The TLS name a Host value gives: its first host without the port, empty unless that is a domain name.
+    QString TlsNameFromHost(const QString& host);
+
+    // The TLS name a share link without one takes from its host; empty also when the server address is that name already.
+    // ipServerOnly: a link format whose missing name means the server address, so only an IP address gives way.
+    QString LinkTlsName(const QString& server, const QString& host, bool ipServerOnly);
 
     // Xray's own private list (common/geodata/consts.go): loopback, LAN, CGNAT and reserved ranges, local-only names.
     bool IsPrivateHost(const QString& host);

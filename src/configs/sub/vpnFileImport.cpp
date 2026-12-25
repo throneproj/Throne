@@ -1,7 +1,9 @@
 #include "include/configs/sub/vpnFileImport.hpp"
 
+#include <QFileInfo>
 #include <QHostAddress>
 #include <QObject>
+#include <QRegularExpression>
 #include <QSet>
 #include <QXmlStreamReader>
 
@@ -9,8 +11,10 @@
 #include "include/configs/generate.h"
 #include "include/configs/outbounds/openconnect.h"
 #include "include/configs/outbounds/openvpn.h"
+#include "include/configs/sub/SubscriptionScan.hpp"
 #include "include/global/Validation.hpp"
 
+#include <algorithm>
 #include <climits>
 
 namespace Configs {
@@ -41,10 +45,19 @@ namespace Configs {
         // parse_line treats `#`/`;` as a comment only where a parameter would start.
         QStringList vpnfiTokenize(const QString& line)
         {
+            static const QRegularExpression drive(R"((?:^|=)[A-Za-z]:(?:$|\\))");
             QStringList tokens;
             QString token;
             QChar quote;
             bool inToken = false;
+            bool windowsPath = false;
+            qsizetype searched = 0;
+            // Searches only what the token gained since the last call.
+            const auto isWindowsPath = [&] {
+                if (!windowsPath) windowsPath = token.indexOf(drive, std::max<qsizetype>(0, searched - 3)) >= 0;
+                searched = token.size();
+                return windowsPath;
+            };
             for (int i = 0; i < line.size(); i++) {
                 const auto ch = line[i];
                 if (quote != QChar()) {
@@ -64,6 +77,8 @@ namespace Configs {
                         tokens += token;
                         token.clear();
                         inToken = false;
+                        windowsPath = false;
+                        searched = 0;
                     }
                     continue;
                 }
@@ -74,6 +89,8 @@ namespace Configs {
                     continue;
                 }
                 if (ch == '\\' && i + 1 < line.size()) {
+                    // The separators of an unquoted Windows path stay.
+                    if (line[i + 1] != '\\' && !line[i + 1].isSpace() && isWindowsPath()) token += ch;
                     token += line[++i];
                     continue;
                 }
@@ -171,6 +188,26 @@ namespace Configs {
             return parsed.first.toString() + "/" + QString::number(parsed.second);
         }
 
+        // Only local full paths are looked up: Windows sends the user's login to the host of a network path.
+        bool vpnfiFileExists(const QString& path)
+        {
+#ifdef Q_OS_WIN
+            const bool local = path.size() > 3 && path[0].isLetter() && path[1] == ':' && (path[2] == '/' || path[2] == '\\');
+#else
+            const bool local = path.startsWith('/');
+#endif
+            return local && QFileInfo(path).isFile();
+        }
+
+        void vpnfiNoteFiles(QStringList paths, bool ownText, QStringList& notes)
+        {
+            paths.removeAll(QString());
+            paths.removeDuplicates();
+            if (ownText) paths.removeIf(vpnfiFileExists);
+            if (paths.isEmpty()) return;
+            notes << QObject::tr("File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.").arg(paths.join(", "));
+        }
+
         // The endpoint wants 64 bare lowercase hex characters, not colon-separated.
         QString vpnfiFingerprint(const QString& raw)
         {
@@ -238,7 +275,7 @@ namespace Configs {
         };
     }
 
-    bool ParseOvpnConfig(const QString& body, openvpn& out, QStringList* problems)
+    bool ParseOvpnConfig(const QString& body, openvpn& out, QStringList* problems, bool ownText)
     {
         QStringList notes;
         const auto directives = vpnfiReadOvpnDirectives(body);
@@ -449,7 +486,12 @@ namespace Configs {
                 }
                 continue;
             }
-            if (key == "peer-fingerprint" || key == "verify-hash") {
+            // It pins the certificate above the server's, which the endpoint cannot do.
+            if (key == "verify-hash") {
+                notes << QObject::tr("`verify-hash` was ignored; the server is still checked against the CA certificate.");
+                continue;
+            }
+            if (key == "peer-fingerprint") {
                 if (auto hex = vpnfiFingerprint(value); !hex.isEmpty()) out.tls->peer_fingerprint += hex;
                 else notes << QObject::tr("Ignored an unreadable peer fingerprint: %1").arg(value);
                 continue;
@@ -789,6 +831,8 @@ namespace Configs {
         if (!out.tls->client_key.isEmpty()) out.tls->client_key_path.clear();
         if (!out.tls->control_wrap->key.isEmpty()) out.tls->control_wrap->key_path.clear();
         if (!out.static_key.isEmpty()) out.static_key_path.clear();
+        vpnfiNoteFiles({tls.certificate_path, tls.client_certificate_path, tls.client_key_path, tls.control_wrap->key_path,
+                        tls.crl_path, out.static_key_path}, ownText, notes);
 
         flush();
         return true;
@@ -1065,13 +1109,34 @@ namespace Configs {
             notes << QObject::tr("Unknown OpenConnect option, ignored: %1").arg(hasValue ? name + "=" + value : name);
         }
 
-        void vpnfiWalkOcArgs(const QStringList& argv, openconnect& out, QStringList& notes, QString& fatal)
+        // Word processors turn the dashes of an option into a long one.
+        QString vpnfiOcDashes(const QString& token)
         {
+            qsizetype length = 0;
+            bool longDash = false;
+            for (; length < token.size(); length++) {
+                const auto code = token[length].unicode();
+                if (code == '-') continue;
+                if ((code < 0x2010 || code > 0x2015) && code != 0x2212) break;
+                longDash = true;
+            }
+            if (!longDash || length == token.size()) return token;
+            return (token.size() - length == 1 ? "-" : "--") + token.mid(length);
+        }
+
+        // `words` receives the arguments that belong to no option; the last one names the server.
+        void vpnfiWalkOcArgs(const QStringList& argv, openconnect& out, QStringList& words, QStringList& notes, QString& fatal)
+        {
+            static const QSet<QString> shellOperators = {"|", "||", "|&", "&", "&&", ";", "2>"};
+            QString group;
+            const auto apply = [&](const QString& name, const QString& value, bool hasValue) {
+                if (name == "usergroup") group = value;
+                vpnfiApplyOcOption(out, name, value, hasValue, notes, fatal);
+            };
             for (int i = 0; i < argv.size(); i++) {
-                const auto token = argv[i];
-                if (i == 0 && (token == "openconnect" || token.endsWith("/openconnect") || token.endsWith("openconnect.exe"))) {
-                    continue;
-                }
+                if (i == 0 && argv[i] == "openconnect") continue;
+                const auto token = vpnfiOcDashes(argv[i]);
+                if (shellOperators.contains(token.left(2)) || token.startsWith('<') || token.startsWith('>')) break;
                 if (token.startsWith("--")) {
                     auto name = token.mid(2);
                     QString value;
@@ -1083,13 +1148,13 @@ namespace Configs {
                     } else if (vpnfiOcOptionHasValue(name) && i + 1 < argv.size()) {
                         value = argv[++i];
                         hasValue = true;
-                    } else if (!vpnfiOcFlags.contains(name) && !vpnfiOcIgnored.contains(name) && i + 2 < argv.size() &&
-                               !argv[i + 1].startsWith('-')) {
-                        // Swallow a detached value only while a trailing positional is left.
+                    } else if (!vpnfiOcFlags.contains(name) && !vpnfiOcIgnored.contains(name) && i + 1 < argv.size() &&
+                               (i + 2 < argv.size() || !words.isEmpty()) && !argv[i + 1].startsWith('-')) {
+                        // Swallow a detached value only while a trailing positional is left, or behind the server.
                         value = argv[++i];
                         hasValue = true;
                     }
-                    vpnfiApplyOcOption(out, name, value, hasValue, notes, fatal);
+                    apply(name, value, hasValue);
                     continue;
                 }
                 if (token.size() > 1 && token.startsWith('-')) {
@@ -1100,22 +1165,34 @@ namespace Configs {
                             break;
                         }
                         if (!vpnfiOcOptionHasValue(name)) {
-                            vpnfiApplyOcOption(out, name, {}, false, notes, fatal);
+                            apply(name, {}, false);
                             continue;
                         }
                         QString value;
                         if (c + 1 < token.size()) value = token.mid(c + 1);
                         else if (i + 1 < argv.size()) value = argv[++i];
-                        vpnfiApplyOcOption(out, name, value, true, notes, fatal);
+                        apply(name, value, true);
                         break;
                     }
                     continue;
                 }
-                // `--usergroup` outranks the URL path whichever came first.
-                const auto group = out.server_path;
+                words += token;
                 out.SetServerUrl(token);
-                if (!group.isEmpty()) out.server_path = group;
             }
+            // `--usergroup` outranks the URL path whichever came first.
+            if (!group.isEmpty()) out.server_path = group;
+        }
+
+        // OpenConnect looks for a key that is not named in the certificate file.
+        void vpnfiOcKeyFromCertificate(const QString& certificate, QString& key, QString& fatal)
+        {
+            if (!key.isEmpty() || !fatal.isEmpty()) return;
+            if (certificate.endsWith(".p12", Qt::CaseInsensitive) || certificate.endsWith(".pfx", Qt::CaseInsensitive)) {
+                fatal = QObject::tr("PKCS#12 bundles are not supported; export the CA, certificate and key as PEM.");
+                return;
+            }
+            // Smart cards and the system store are addressed by a URI.
+            if (!certificate.startsWith("pkcs11:") && !certificate.startsWith("system:")) key = certificate;
         }
 
         bool vpnfiLooksLikeXml(const QString& text)
@@ -1123,14 +1200,128 @@ namespace Configs {
             return text.startsWith("<?xml") || text.contains("<AnyConnectProfile") || text.contains("<ServerList");
         }
 
-        bool vpnfiIsOcCommandLine(const QString& text)
+        struct vpnfiOcScan
         {
-            for (const auto& line : text.split('\n')) {
-                const auto trimmed = line.trimmed();
-                if (trimmed.isEmpty() || trimmed.startsWith('#')) continue;
-                return trimmed.startsWith("openconnect") || trimmed.startsWith('-');
+            QStringList words;
+            bool server = false; // named by --server
+            bool login = false;  // names the protocol or the user
+            bool endsInWord = false;
+        };
+
+        vpnfiOcScan vpnfiScanOcCommand(const QString& command)
+        {
+            openconnect parsed;
+            vpnfiOcScan scan;
+            QStringList notes;
+            QString fatal;
+            const auto argv = vpnfiTokenize(command);
+            vpnfiWalkOcArgs(argv, parsed, scan.words, notes, fatal);
+            scan.server = scan.words.isEmpty() && !parsed.server.isEmpty();
+            scan.login = !parsed.flavor.isEmpty() || !parsed.username.isEmpty() || !fatal.isEmpty();
+            scan.endsInWord = !scan.words.isEmpty() && scan.words.last() == argv.last();
+            return scan;
+        }
+
+        bool vpnfiIsOcServer(const QString& word, bool oneWord)
+        {
+            static const QRegularExpression re(R"(^(https?://)?(?:[^/?#@\s]*@)?(\[[0-9a-f:.]+\]|[\w.-]+)(?::\d{1,5})?(?:[/?].*)?$)",
+                                               QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+            if (word.contains("::") && QHostAddress(word).protocol() == QHostAddress::IPv6Protocol) return true;
+            const auto match = re.match(word);
+            if (!match.hasMatch()) return false;
+            auto host = match.captured(2);
+            if (!match.captured(1).isEmpty() || host.startsWith('[')) return true;
+            if (!host.contains('.')) return oneWord || host.compare("localhost", Qt::CaseInsensitive) == 0;
+            if (host.endsWith('.')) host.chop(1);
+            const auto labels = host.split('.');
+            if (labels.size() == 4 && QHostAddress(host).protocol() == QHostAddress::IPv4Protocol) return true;
+            // A version number is no host.
+            return labels.size() > 1 && labels.last().size() > 1 && labels.last()[0].isLetter() && !labels.contains(QString());
+        }
+
+        bool vpnfiStartsWithOption(const QString& line)
+        {
+            static const QRegularExpression re(R"(^(?:--?|[\x{2010}-\x{2015}\x{2212}]-?)[A-Za-z])");
+            return re.match(line).hasMatch();
+        }
+
+        // Tells a command from a sentence such as "openconnect works" or "openconnect needs --protocol=gp".
+        bool vpnfiIsOcCommand(const QString& command, bool bareOptions)
+        {
+            const auto scan = vpnfiScanOcCommand(command);
+            if (scan.words.isEmpty()) return scan.server || scan.login;
+            return scan.words.size() == 1 && vpnfiIsOcServer(scan.words.first(), scan.login && scan.endsInWord && !bareOptions);
+        }
+
+        // Whether a command that was broken without a backslash goes on in the next line.
+        bool vpnfiOcContinues(const QString& command, const QString& next)
+        {
+            const auto joined = vpnfiScanOcCommand(command + ' ' + next);
+            if (vpnfiStartsWithOption(next)) return joined.words.size() <= 1;
+            const auto scan = vpnfiScanOcCommand(command);
+            if (scan.server || !scan.words.isEmpty()) return false;
+            return joined.words.isEmpty() || (joined.words.size() == 1 && vpnfiIsOcServer(joined.words.first(), false));
+        }
+
+        // The command of a line without the list mark, prompt, sudo and path in front; empty for any other line.
+        QString vpnfiReadOcLine(const QString& line, bool bareOptions)
+        {
+            static const QRegularExpression re(
+                R"re(^(?:(?:[-*+]|\d+[.)])\s+)?)re"
+                R"re((?:.*?((?<!`)`++|[|;&:]\s+|\x{FF1A}\s*))??)re"
+                R"re((?:(?:PS )?[A-Za-z]:\\[^>`]*>\s*|(?:[\w.-]+@[\w.-]+(?:[:\s]\s*[^\s$%#>`]*)?|\[[^\]`]*\]|~|\w+-[\d.]+)?\s*[$%#>\x{276F}\x{279C}]\s+)?)re"
+                R"re((?:(?:sudo|doas|pkexec|gsudo|env|exec|nohup)\s+(?:(?:-[ugpCDRTUrt]\s+|-)\S+\s+|\w+=\S*\s+)*+)*+)re"
+                R"re((?:(?!https?:)(?:"[^"`]*[\\/]|'[^'`]*[\\/]|[^\s|;&`"']*[\\/]))?)re"
+                R"re(openconnect(?:\.exe)?["']?(?=\s|`|$)(.*)$)re");
+            // A link keeps its name, whatever the name says.
+            const bool named = line.size() < 4096 && line.contains("openconnect") && Subscription::scan::linkScheme(line.toStdString()).empty();
+            if (const auto match = named ? re.match(line) : QRegularExpressionMatch(); match.hasMatch()) {
+                auto args = match.captured(2);
+                if (match.captured(1).startsWith('`')) args = args.section('`', 0, 0);
+                return "openconnect " + args.trimmed();
             }
-            return false;
+            return bareOptions && vpnfiStartsWithOption(line) ? "openconnect " + line : QString();
+        }
+
+        QList<OpenConnectPart> vpnfiSplitOcCommands(const QStringList& lines, bool bareOptions, bool rootPrompt)
+        {
+            static const QRegularExpression lineBreak(R"((?:\\|\s[\^`])$)");
+            const auto isComment = [](const QString& line) { return line.isEmpty() || line.startsWith('#'); };
+            QList<OpenConnectPart> parts;
+            QStringList other;
+            const auto addOther = [&] {
+                if (!other.isEmpty()) parts += OpenConnectPart{other.join('\n'), false};
+                other.clear();
+            };
+            for (qsizetype i = 0; i < lines.size(); i++) {
+                const auto line = lines[i].trimmed();
+                const bool commented = line.startsWith("# ");
+                if (isComment(line) && !(commented && rootPrompt)) continue;
+                auto command = vpnfiReadOcLine(commented ? line.mid(2).trimmed() : line, bareOptions && !commented);
+                auto last = i;
+                // Every line is joined and read again, so the number of lines has a limit.
+                for (auto next = i + 1; next < std::min(lines.size(), i + 32) && !command.isEmpty(); next++) {
+                    const auto text = lines[next].trimmed();
+                    if (isComment(text)) continue;
+                    const bool broken = command.contains(lineBreak);
+                    if (broken) command.chop(1);
+                    if (!(broken && next == last + 1) && !vpnfiOcContinues(command, text)) break;
+                    command += ' ' + text;
+                    last = next;
+                }
+                if (command.contains(lineBreak)) command.chop(1);
+                if (!command.isEmpty() && vpnfiIsOcCommand(command, vpnfiStartsWithOption(line))) {
+                    addOther();
+                    parts += OpenConnectPart{command, true};
+                } else {
+                    for (auto at = i; at <= last; at++) {
+                        if (!isComment(lines[at].trimmed())) other += lines[at];
+                    }
+                }
+                i = last;
+            }
+            addOther();
+            return parts;
         }
 
         bool vpnfiReadAnyConnectHosts(const QString& xml, QList<vpnfiHostEntry>& out, QStringList& notes)
@@ -1220,7 +1411,23 @@ namespace Configs {
         return !out.isEmpty();
     }
 
-    bool ParseOpenConnectProfile(const QString& text, openconnect& out, QStringList* problems)
+    QList<OpenConnectPart> SplitOpenConnectCommands(const QString& text)
+    {
+        // A list of options without the word openconnect has to name the protocol; array is refused later with its reason.
+        static const QRegularExpression protocol(R"((?:^|\s)(?:--|[\x{2010}-\x{2015}\x{2212}]-?)protocol[= ](?:anyconnect|nc|gp|pulse|f5|fortinet|array)\b)");
+        const bool bareOptions = text.contains(protocol);
+        if (!bareOptions && !text.contains("openconnect")) return {};
+        const auto lines = text.split('\n');
+        const auto isCommand = [](const OpenConnectPart& part) { return part.command; };
+        // `#` is a comment beside other commands, and the prompt of root otherwise.
+        for (const bool rootPrompt : {false, true}) {
+            const auto parts = vpnfiSplitOcCommands(lines, bareOptions, rootPrompt);
+            if (std::any_of(parts.begin(), parts.end(), isCommand)) return parts;
+        }
+        return {};
+    }
+
+    bool ParseOpenConnectProfile(const QString& text, openconnect& out, QStringList* problems, bool ownText)
     {
         QStringList notes;
         const auto flush = [&notes, problems] {
@@ -1253,21 +1460,14 @@ namespace Configs {
         out.form_entries.clear();
 
         QStringList argv;
-        if (vpnfiIsOcCommandLine(body)) {
-            QString joined;
-            for (const auto& line : body.split('\n')) {
-                auto trimmed = line.trimmed();
-                trimmed.remove('\r');
-                if (trimmed.endsWith('\\')) trimmed.chop(1);
-                joined += trimmed;
-                joined += ' ';
-            }
-            argv = vpnfiTokenize(joined);
+        if (body.startsWith("openconnect ")) {
+            argv = vpnfiTokenize(body);
         } else {
             for (const auto& line : body.split('\n')) {
-                if (vpnfiTokenize(line).isEmpty()) continue;
-                // OpenConnect's next_option(): the name ends at whitespace or '=', then whitespace and one '=' are skipped.
                 const auto text = line.trimmed();
+                if (text.isEmpty() || text.startsWith('#') || text.startsWith(';')) continue;
+                // OpenConnect's next_option(): the name ends at whitespace or '=', then whitespace and one '=' are skipped,
+                // and the rest is the value as it stands.
                 qsizetype from = 0;
                 while (from < text.size() && !text[from].isSpace() && text[from] != '=') from++;
                 const auto name = text.left(from);
@@ -1276,7 +1476,7 @@ namespace Configs {
                     if (text[from] == '=') equals = true;
                     from++;
                 }
-                const auto value = vpnfiTokenize(text.mid(from)).join(' ');
+                const auto value = text.mid(from);
                 if (equals || !value.isEmpty()) argv += "--" + name + "=" + value;
                 // An empty argument keeps the walk from taking the next line as the value.
                 else if (vpnfiOcOptionHasValue(name)) argv += "--" + name + "=";
@@ -1291,7 +1491,11 @@ namespace Configs {
             return false;
         }
         QString fatal;
-        vpnfiWalkOcArgs(argv, out, notes, fatal);
+        QStringList words;
+        vpnfiWalkOcArgs(argv, out, words, notes, fatal);
+        auto& tls = *out.tls;
+        vpnfiOcKeyFromCertificate(tls.client_certificate_path, tls.client_key_path, fatal);
+        vpnfiOcKeyFromCertificate(tls.mca_certificate_path, tls.mca_key_path, fatal);
         if (!fatal.isEmpty()) {
             notes << fatal;
             flush();
@@ -1304,10 +1508,12 @@ namespace Configs {
             return false;
         }
         if (out.name.isEmpty()) out.name = out.server;
-        if (!out.tls->client_certificate.isEmpty()) out.tls->client_certificate_path.clear();
-        if (!out.tls->client_key.isEmpty()) out.tls->client_key_path.clear();
-        if (!out.tls->certificate_authority.isEmpty()) out.tls->certificate_authority_path.clear();
+        if (!tls.client_certificate.isEmpty()) tls.client_certificate_path.clear();
+        if (!tls.client_key.isEmpty()) tls.client_key_path.clear();
+        if (!tls.certificate_authority.isEmpty()) tls.certificate_authority_path.clear();
         if (!out.token->secret.isEmpty()) out.token->secret_path.clear();
+        vpnfiNoteFiles({tls.certificate_authority_path, tls.client_certificate_path, tls.client_key_path, tls.mca_certificate_path,
+                        tls.mca_key_path, out.token->secret_path}, ownText, notes);
         flush();
         return true;
     }

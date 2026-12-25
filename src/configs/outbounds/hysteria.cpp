@@ -767,8 +767,8 @@ namespace Configs {
                 auth = object["auth"].toString();
                 auth_type = "BASE64";
             }
-            if (object.contains("auth_str")) {
-                auth = object["auth_str"].toString();
+            if (const auto text = object["auth_str"].toString(); !text.isEmpty()) {
+                auth = text;
                 auth_type = "STRING";
             }
         } else {

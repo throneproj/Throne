@@ -38,6 +38,7 @@ namespace Engine {
         QString xrayConfig;
         QStringList xrayFullConfigs;
         QStringList outboundTags;
+        QStringList vpnExitTags;
         QMap<QString, int> tag2entID;
         // Taken before the build reads the settings, so that any later change shows.
         Configs::PathKeys pathKeys;
@@ -412,6 +413,8 @@ namespace Engine {
             req.max_concurrency = settings->test_concurrent;
             req.test_timeout_ms = settings->url_test_timeout_ms;
             req.check_stall = settings->url_test_check_stall;
+            // The test box dies with the RPC, so the verdict has to be asked for up front.
+            for (const auto& tag : target.vpnExitTags) req.vpn_endpoint_tags.push_back(tag.toStdString());
             return req;
         }
 
@@ -421,6 +424,7 @@ namespace Engine {
             target.xrayConfig = build.isXrayNeeded ? QJsonObject2QString(build.xrayConfig, false) : "";
             target.xrayFullConfigs = build.xrayFullConfigs;
             target.outboundTags = build.outboundTags;
+            target.vpnExitTags = build.vpnExitTags;
             target.tag2entID = build.tag2entID;
             target.xrayDnsStrategy = build.xrayDnsStrategy;
             return target;
@@ -619,13 +623,7 @@ namespace Engine {
     }
 
     void TestRunner::runUrlProbe(const TestRunnerTarget& target, const ResultHook& onResult) {
-        auto req = testRunnerUrlRequest(target);
-        // The test box dies with the RPC, so the verdict has to be asked for up front.
-        for (auto it = target.tag2entID.cbegin(); it != target.tag2entID.cend(); ++it) {
-            if (Configs::CanBeAuxEndpoint(Configs::dataManager->profilesRepo->GetProfile(it.value()))) {
-                req.vpn_endpoint_tags.push_back(it.key().toStdString());
-            }
-        }
+        const auto req = testRunnerUrlRequest(target);
         const int timeoutMs = testRunnerBatchRpcTimeoutMs(target, 2, testRunnerStartupAllowanceMs(target), req.check_stall.value());
 
         runPolledProbe(target, {
@@ -800,8 +798,7 @@ namespace Engine {
             report.hasLanding = build.hasLanding;
             if (build.error.isEmpty() && build.build != nullptr && !build.build->outboundTags.isEmpty()) {
                 const auto target = testRunnerSharedTarget(*build.build);
-                auto req = testRunnerUrlRequest(target);
-                for (const auto& tag : build.vpnEndpointTags) req.vpn_endpoint_tags.push_back(tag.toStdString());
+                const auto req = testRunnerUrlRequest(target);
 
                 const auto path = Configs::ProfilesRepo::NewProfile("chain");
                 path->Chain()->list = hops;

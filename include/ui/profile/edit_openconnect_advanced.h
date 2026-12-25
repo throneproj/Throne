@@ -28,7 +28,8 @@ public slots:
     void accept() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target);
+    // Pasted text takes the place of the file named in `path`.
+    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target, QLineEdit *path);
 
     void editPeerFingerprint();
 

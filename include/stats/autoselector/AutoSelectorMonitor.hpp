@@ -49,6 +49,8 @@ namespace Stats
         int recentAnswered = 0;
         int recentFailed = 0;
         qint64 suspectUntilMs = 0;
+        // When a poll first found it stalled; the core does not say when it checked.
+        qint64 stalledSinceMs = 0;
 
         [[nodiscard]] bool isDead() const { return state == "dead"; }
         [[nodiscard]] bool isUsable() const { return state == "ok" || state == "degraded"; }
@@ -155,8 +157,9 @@ namespace Stats
         AutoSelectorView view;
         QHash<QString, int> tagToProfile;
         QHash<QString, QString> tagToName;
-        // Of the settings the core runs the members with.
+        // See AutoSelectorBuildInfo.
         Configs::PathKeys pathKeys;
+        QSet<int> warmed;
         // Taken from the profile at build time: every poll starts its view from scratch.
         QStringList tierLabels;
         QString groupTag;

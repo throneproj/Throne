@@ -82,8 +82,8 @@ namespace Configs {
 
         void ClearTestResults();
 
-        // Always set latency through here: it also stamps latency_at.
-        void SetLatency(int ms);
+        // Always set latency through here: it also stamps latency_at, with now when no time (unix seconds) is given.
+        void SetLatency(int ms, qint64 measuredAt = 0);
 
         // Untested profiles are neither; a kLatencyConnectOnly tunnel counts as working.
         [[nodiscard]] bool IsWorking() const { return latency > 0 || latency == kLatencyConnectOnly; }

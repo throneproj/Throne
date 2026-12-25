@@ -340,6 +340,9 @@ namespace Configs {
         // XDNS is network "kcp" with an "xdns" mask in finalmask.udp; imports and the editor store exactly these spellings.
         [[nodiscard]] bool IsXdns() const;
 
+        // LinkTlsName for a VLESS link; empty unless TLS is on without REALITY and has no name.
+        [[nodiscard]] QString NameFromLinkHost(const QString& server) const;
+
         void Validate(Validation::Issues& issues, const QString& serverAddress);
     };
 }

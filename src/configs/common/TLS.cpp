@@ -76,6 +76,12 @@ namespace Configs {
             return SplitAndTrim(value, ",", false);
         }
 
+        // PEM lines of a link, which Throne joins with commas; split as JsonLines does for a stored profile.
+        QStringList tlsLinkLines(const QUrlQuery& query, const QString& key)
+        {
+            return Validation::Items(query.queryItemValue(key, QUrl::FullyDecoded), Validation::Split::CommaOrNewline);
+        }
+
         QString tlsCipherSuiteRule(const QString& name)
         {
             if (tlsSecureCipherSuites.contains(name)) return {};
@@ -485,17 +491,17 @@ namespace Configs {
                 if (echVal.contains("://") || echVal.contains('.')) {
                     SetQueryTarget(echVal);
                 } else {
-                    config = NormalizeConfig(QStringList{echVal});
+                    config = NormalizeConfig(Validation::Items(echVal, Validation::Split::Newline));
                 }
             }
         }
 
         ReadQueryFlag(query, "ech_enabled", enabled);
         if (query.hasQueryItem("ech_config")) {
-            config = NormalizeConfig(query.queryItemValue("ech_config", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts));
+            config = NormalizeConfig(tlsLinkLines(query, "ech_config"));
         }
         if (query.hasQueryItem("ech_config_path")) config_path = query.queryItemValue("ech_config_path", QUrl::FullyDecoded);
-        if (query.hasQueryItem("ech_server_name")) serverName = query.queryItemValue("ech_server_name", QUrl::FullyDecoded);
+        if (query.hasQueryItem("ech_server_name")) serverName = query.queryItemValue("ech_server_name", QUrl::FullyDecoded).trimmed();
         return true;
     }
     bool ECH::ParseFromJson(const QJsonObject& object)
@@ -504,7 +510,7 @@ namespace Configs {
         if (object.contains("enabled")) enabled = object["enabled"].toBool();
         if (object.contains("config")) config = NormalizeConfig(JsonLines(object["config"], "tls.ech.config"));
         if (object.contains("config_path")) config_path = object["config_path"].toString();
-        if (object.contains("query_server_name")) serverName = object["query_server_name"].toString();
+        if (object.contains("query_server_name")) serverName = object["query_server_name"].toString().trimmed();
         if (object.contains("resolver")) resolver = object["resolver"].toString();
         return true;
     }
@@ -651,15 +657,15 @@ namespace Configs {
         if (query.hasQueryItem("tls_cipher_suites")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("tls_cipher_suites", QUrl::FullyDecoded)), "tls_cipher_suites");
         if (query.hasQueryItem("cs")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("cs", QUrl::FullyDecoded)), "cs");
         if (query.hasQueryItem("tls_curve_preferences")) curve_preferences = tlsKnownCurves(query.queryItemValue("tls_curve_preferences", QUrl::FullyDecoded).split(","), "tls_curve_preferences");
-        if (query.hasQueryItem("tls_certificate")) certificate = tlsLinkList(query.queryItemValue("tls_certificate", QUrl::FullyDecoded));
+        if (query.hasQueryItem("tls_certificate")) certificate = tlsLinkLines(query, "tls_certificate");
         if (query.hasQueryItem("tls_certificate_path")) certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("pcs")) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pcs", QUrl::FullyDecoded), "pcs");
         // Hysteria parses its own pinSHA256, which also takes base64 and dash-separated hex.
         else if (query.hasQueryItem("pinSHA256") && !QStringList{"hysteria", "hysteria2", "hy2"}.contains(url.scheme().toLower())) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pinSHA256", QUrl::FullyDecoded), "pinSHA256");
         if (query.hasQueryItem("tls_certificate_public_key_sha256")) certificate_public_key_sha256 = tlsLinkList(query.queryItemValue("tls_certificate_public_key_sha256", QUrl::FullyDecoded));
-        if (query.hasQueryItem("tls_client_certificate")) client_certificate = tlsLinkList(query.queryItemValue("tls_client_certificate", QUrl::FullyDecoded));
+        if (query.hasQueryItem("tls_client_certificate")) client_certificate = tlsLinkLines(query, "tls_client_certificate");
         if (query.hasQueryItem("tls_client_certificate_path")) client_certificate_path = query.queryItemValue("tls_client_certificate_path", QUrl::FullyDecoded);
-        if (query.hasQueryItem("tls_client_key")) client_key = tlsLinkList(query.queryItemValue("tls_client_key", QUrl::FullyDecoded));
+        if (query.hasQueryItem("tls_client_key")) client_key = tlsLinkLines(query, "tls_client_key");
         if (query.hasQueryItem("tls_client_key_path")) client_key_path = query.queryItemValue("tls_client_key_path", QUrl::FullyDecoded);
         fragment_method.clear();
         fragment_unspecified = true;
@@ -685,12 +691,17 @@ namespace Configs {
         }
         return true;
     }
+    QString TLS::NameFromLinkHost(const QString& server, const QString& host, bool ipServerOnly) const
+    {
+        if (!enabled || reality->enabled || !server_name.isEmpty()) return {};
+        return LinkTlsName(server, host, ipServerOnly);
+    }
     bool TLS::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
         if (object.contains("enabled")) enabled = object["enabled"].toBool();
         if (object.contains("disable_sni")) disable_sni = object["disable_sni"].toBool();
-        if (object.contains("server_name")) server_name = object["server_name"].toString();
+        if (object.contains("server_name")) server_name = object["server_name"].toString().trimmed();
         if (object.contains("insecure")) insecure = object["insecure"].toBool();
         // ParseFromJson is also the DB loader: only an import drops values.
         const bool importing = ParseDiag::Active();
@@ -811,13 +822,7 @@ namespace Configs {
     bool TLS::ParseFromClash(const clash::Proxies& object, bool tlsOn)
     {
         enabled = object.tls;
-        if (!object.servername.empty()) {
-            server_name = QString::fromStdString(object.servername);
-        } else if (!object.sni.empty()) {
-            server_name = QString::fromStdString(object.sni);
-        } else {
-            server_name = QString::fromStdString(object.server);
-        }
+        server_name = ClashTlsName(object, ClashNetwork(object) == "ws");
         insecure = object.skip_cert_verify;
         for (const auto& s : object.alpn) {
             if (const auto protocol = QString::fromStdString(s).trimmed(); !protocol.isEmpty()) alpn.append(protocol);

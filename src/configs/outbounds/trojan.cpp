@@ -28,6 +28,7 @@ namespace Configs {
             if (!query.hasQueryItem("host") && transport->host.isEmpty()) transport->host = tls->server_name;
             transport->TakeWsEarlyData();
         }
+        if (const auto host = tls->NameFromLinkHost(server, transport->LinkHost(query), true); !host.isEmpty()) tls->server_name = host;
         multiplex->ParseFromLink(link);
         // Xray reads vcn only under TLS.
         ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Tcp, tls->enabled && !tls->reality->enabled ? QStringList{} : QStringList{"vcn"});
@@ -70,6 +71,8 @@ namespace Configs {
         // A link without security comes back with TLS on.
         if (tls->enabled) mergeUrlQuery(query, tls->ExportToLink());
         else query.addQueryItem("security", "none");
+        // Without a name ParseFromLink would take the host, while this profile uses the server address.
+        if (!tls->NameFromLinkHost(server, transport->SentHost(), true).isEmpty()) query.addQueryItem("sni", queryText(server));
         if (!transport->type.isEmpty()) mergeUrlQuery(query, transport->ExportToLink(tls->enabled));
         // An explicit multiplex Off goes out as mux=false.
         mergeUrlQuery(query, multiplex->ExportToLink());

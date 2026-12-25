@@ -11,6 +11,7 @@
 #include "include/configs/generate.h"
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/configs/sub/RouteUpdater.hpp"
+#include "include/database/GroupsRepo.h"
 #include "include/database/SettingsSchema.h"
 #include "include/engine/EngineEvents.h"
 #include "include/engine/EnginePolicy.h"
@@ -41,6 +42,16 @@
 namespace Engine {
     namespace {
         EngineHost *engineHostInstance = nullptr;
+
+        // An IP list gives profiles the address they show, which is what a sort by address reads.
+        void engineHostIpListsChanged() {
+            Configs::InvalidateEndpointDisplayCache();
+            const auto &groups = *Configs::dataManager->groupsRepo;
+            for (const int gid : groups.GetAllGroupIds()) {
+                const auto group = groups.GetGroup(gid);
+                if (group != nullptr && group->sort.method == GroupSortMethod::ByAddress) Configs::ResortLater(gid);
+            }
+        }
     } // namespace
 
     class EngineHost::PolicyRelay final : public EnginePolicy {
@@ -261,8 +272,8 @@ namespace Engine {
         connect(EngineEvents::instance(), &EngineEvents::profileRestartNeeded, this, [this] { noteRestartNeeded(RestartReason::Profile); });
         // Queued and connected before the window's model refresh, so posted-event order clears the cache first.
         auto *ipLists = Scanner::IpListUpdater::instance();
-        connect(ipLists, &Scanner::IpListUpdater::listsChanged, this, [] { Configs::InvalidateEndpointDisplayCache(); }, Qt::QueuedConnection);
-        connect(ipLists, &Scanner::IpListUpdater::listUpdated, this, [] { Configs::InvalidateEndpointDisplayCache(); }, Qt::QueuedConnection);
+        connect(ipLists, &Scanner::IpListUpdater::listsChanged, this, engineHostIpListsChanged, Qt::QueuedConnection);
+        connect(ipLists, &Scanner::IpListUpdater::listUpdated, this, engineHostIpListsChanged, Qt::QueuedConnection);
 
         connectChangeTopics();
 

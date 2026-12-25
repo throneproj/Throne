@@ -428,7 +428,7 @@ namespace Configs {
     {
         QHash<QString, QString> args;
         if (plugin != "v2ray-plugin" || !shadowsocksPluginArgs(plugin_opts, args).isEmpty()) return;
-        if (args.contains("tls") && !args.contains("host")) plugin_opts.prepend("host=" + shadowsocksPluginValue(host) + ";");
+        if (args.contains("tls") && args.value("host").isEmpty()) plugin_opts.prepend("host=" + shadowsocksPluginValue(host) + ";");
     }
 
     QString shadowsocks::DisplayType()

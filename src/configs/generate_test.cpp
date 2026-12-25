@@ -3,6 +3,7 @@
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/HopPath.h"
+#include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
 #include "include/global/Configs.hpp"
@@ -82,6 +83,7 @@ namespace Configs {
             QString chainPrefix = tags::testChainPrefix;
             bool validate = true;
             bool groupHops = true;
+            bool timeSync = true;
             TestBuildRun *run = nullptr;
         };
 
@@ -150,7 +152,7 @@ namespace Configs {
 
         buildLogSection(ctx);
         buildCertificateSection(ctx);
-        buildNTPSection(ctx);
+        if (options.timeSync) buildNTPSection(ctx);
         int suffix = 1;
 
         TestBuildRun ownRun;
@@ -159,9 +161,10 @@ namespace Configs {
             MW_show_log(QObject::tr("Skipped testing %1: %2").arg(name, reason));
         };
 
-        const auto addTested = [&res](const QString &tag, int id) {
+        const auto addTested = [&res](const QString &tag, int id, int exitID) {
             res->outboundTags << tag;
             res->tag2entID.insert(tag, id);
+            if (const auto exit = getProfile(exitID); exit != nullptr && Protocols::Is(exit->type, Protocols::VpnEndpoint)) res->vpnExitTags << tag;
         };
 
         for (const auto& item : profiles)
@@ -234,7 +237,7 @@ namespace Configs {
             const bool alone = request.hopIDs.size() == 1;
             const std::pair ownTunnel{request.hopIDs.last(), QString()};
             if (const auto tunnel = ctx.tunnels.value(ownTunnel).first; alone && !tunnel.isEmpty() && !res->tag2entID.contains(tunnel)) {
-                addTested(tunnel, item->id);
+                addTested(tunnel, item->id, request.hopIDs.first());
                 continue;
             }
             const auto out = buildOutboundChain(ctx, request);
@@ -257,7 +260,7 @@ namespace Configs {
             absorbChain(ctx, out);
             if (alone && !out.endpoints.isEmpty() && !ctx.tunnels.contains(ownTunnel))
                 ctx.tunnels.insert(ownTunnel, {out.ingressTag, getProfile(ownTunnel.first)});
-            addTested(out.ingressTag, item->id);
+            addTested(out.ingressTag, item->id, request.hopIDs.first());
         }
         buildXrayConfig(ctx);
         if (!ctx.error.isEmpty()) {
@@ -348,7 +351,7 @@ namespace Configs {
 
         {
             const ScopedProfileOverrides scoped(&overrides);
-            out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("scan"), .validate = false, .groupHops = false});
+            out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("scan"), .validate = false, .groupHops = false, .timeSync = false});
         }
         if (!out.build->error.isEmpty()) {
             out.error = out.build->error;
@@ -356,7 +359,6 @@ namespace Configs {
         }
         for (auto it = out.build->tag2entID.cbegin(); it != out.build->tag2entID.cend(); ++it)
             out.tag2target.insert(it.key(), synth2target.value(it.value(), -1));
-        if (CanBeAuxEndpoint(base)) out.vpnEndpointTags = out.build->outboundTags;
         return out;
     }
 
@@ -370,7 +372,8 @@ namespace Configs {
         }
         int front = -1;
         int landing = -1;
-        if (const auto group = dataManager->groupsRepo->GetGroup(gid); group != nullptr) {
+        const auto group = dataManager->groupsRepo->GetGroup(gid);
+        if (group != nullptr) {
             if (out.error = untestableGroup(*group); !out.error.isEmpty()) return out;
             front = group->front_proxy_id;
             landing = group->landing_proxy_id;
@@ -399,7 +402,7 @@ namespace Configs {
             return out;
         }
         for (int i = 0; i < hops.size(); ++i) {
-            if (checks.invalid.contains(hops[i])) out.invalidHops << i;
+            if (checks.invalid.contains(hops[i]) || checks.startOnly.contains(hops[i])) out.invalidHops << i;
         }
 
         QHash<int, std::shared_ptr<Profile>> overrides;
@@ -433,17 +436,20 @@ namespace Configs {
         }
         if (items.isEmpty()) return out;
 
-        // Until the end: CanBeAuxEndpoint looks the probe chains up again.
-        const ScopedProfileOverrides scoped(&overrides);
-        out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("step"), .validate = false, .groupHops = false});
+        {
+            const ScopedProfileOverrides scoped(&overrides);
+            out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("step"), .validate = false, .groupHops = false});
+        }
         if (!out.build->error.isEmpty()) {
-            out.error = out.build->error;
+            // The probe chains hold the group's proxies as hops of their own, so the build cannot name the group.
+            const QList<int> own(hops.crbegin(), hops.crend());
+            if (const auto top = getProfile(hops.first()); top != nullptr && group != nullptr)
+                out.error = GroupHopsProblem(top->outbound->DisplayName(), own, WithGroupHops(own, group), *group, getProfile);
+            if (out.error.isEmpty()) out.error = out.build->error;
             return out;
         }
-        for (auto it = out.build->tag2entID.cbegin(); it != out.build->tag2entID.cend(); ++it) {
+        for (auto it = out.build->tag2entID.cbegin(); it != out.build->tag2entID.cend(); ++it)
             out.tag2probe.insert(it.key(), synth2probe.value(it.value()));
-            if (CanBeAuxEndpoint(overrides.value(it.value()))) out.vpnEndpointTags << it.key();
-        }
         return out;
     }
 }

@@ -28,7 +28,12 @@ namespace RouteUpdate {
     namespace {
         // Local rules (endpoint rules included) stay put; the fetched rules take the old remote slots in order,
         // extras follow the last slot (the top when there was none: remote takes precedence), and slots left over close up.
-        void replaceRules(Configs::RouteProfile& profile, const Configs::RouteProfile& fetched) {
+        void replaceRules(Configs::RouteProfile& profile, Configs::RouteProfile& fetched) {
+            fetched.Rules.removeIf([](const auto& rule) { return rule->type == Configs::endpointPreferredBy; });
+            for (const auto& rule : std::as_const(fetched.Rules)) rule->remote = true;
+            profile.NumberDownloadedNames();
+            fetched.NumberDownloadedNames();
+
             QList<int> remoteAt;
             QSet<QString> disabledNames;
             QList<std::shared_ptr<Configs::RouteRule>> local;
@@ -47,11 +52,9 @@ namespace RouteUpdate {
             profile.Rules = local;
             int next = remoteAt.isEmpty() ? 0 : remoteAt.last() + 1;
             int placed = 0;
-            for (const auto& rule : fetched.Rules) {
-                if (rule->type == Configs::endpointPreferredBy) continue;
+            for (const auto& rule : std::as_const(fetched.Rules)) {
                 // A rule switched off locally stays off across refreshes, matched by name.
                 if (disabledNames.contains(rule->name)) rule->disabled = true;
-                rule->remote = true;
                 const int at = placed < remoteAt.size() ? remoteAt[placed] : next++;
                 profile.Rules.insert(std::min<qsizetype>(at, profile.Rules.size()), rule);
                 ++placed;
@@ -316,6 +319,7 @@ namespace RouteUpdate {
                 created->id = -1;
                 created->source_gid = gid;
                 for (const auto& rule : created->Rules) rule->remote = true;
+                created->NumberDownloadedNames();
                 if (created->name.isEmpty()) created->name = QObject::tr("%1 routing").arg(group->name);
                 if (!routes->AddRouteProfile(created)) return notSaved();
                 Engine::EngineEvents::RoutesChanged();

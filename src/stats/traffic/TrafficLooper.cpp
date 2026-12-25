@@ -44,8 +44,18 @@ namespace Stats {
         for (auto& group : groups) {
             const auto& tagKey = group.watchTagKey;
             if (!resp.ups.contains(tagKey)) continue;
-            const auto up = resp.ups.at(tagKey);
-            const auto down = resp.downs.at(tagKey);
+            qint64 up = resp.ups.at(tagKey);
+            qint64 down = resp.downs.at(tagKey);
+            for (const auto& passing : group.passedBy) {
+                if (!resp.ups.contains(passing)) continue;
+                group.owedUp += resp.ups.at(passing);
+                group.owedDown += resp.downs.at(passing);
+            }
+            for (const auto& [bytes, owed] : {std::pair{&up, &group.owedUp}, std::pair{&down, &group.owedDown}}) {
+                const auto paid = std::min(*bytes, *owed);
+                *bytes -= paid;
+                *owed -= paid;
+            }
             // An auto-selector contributes one group per pool member, nearly all idle, so skip the zero deltas.
             if (up != 0 || down != 0) {
                 for (auto& profile : group.profiles) {
@@ -249,6 +259,12 @@ namespace Stats {
             }
         }
         newLines << TrafficLine{QStringLiteral("direct"), QObject::tr("Direct"), TrafficLineKind::Direct};
+        for (const auto& configGroup : configGroups) {
+            if (configGroup.passesTag.isEmpty()) continue;
+            for (auto& group : newGroups) {
+                if (group.watchTag == configGroup.passesTag) group.passedBy.push_back(configGroup.watchTag.toStdString());
+            }
+        }
         for (qsizetype i = 0; i < newGroups.size(); ++i) newGroups[i].line = lineOf.value(groupKeys[i], 0);
 
         {

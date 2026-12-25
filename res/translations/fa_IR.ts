@@ -1228,6 +1228,18 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Direct profile behind the group&apos;s front proxy</source>
         <translation>نمایهٔ مستقیم پشت پروکسی front گروه</translation>
     </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>محتویات پرونده‌ها وارد نشد: %1. آن‌ها را در ویرایشگر نمایه جای‌گذاری کنید یا مسیر کامل را در بخش «پیشرفته» تنظیم کنید.</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` نادیده گرفته شد؛ سرور همچنان با گواهی CA بررسی می‌شود.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>%1 کنار گذاشته شد، چون فایل جغرافیایی یا دسته‌ای که به آن ارجاع می‌دهد موجود نیست: %2</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -1726,12 +1738,12 @@ Included: %2</source>
         <translation>شناسایی سرورهایی که گیر می‌کنند</translation>
     </message>
     <message>
-        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
-        <translation>قوانین مسیریابی که به یک نمایه اشاره داشتند اکنون از پروکسی استفاده می‌کنند و نقاط پایانی حذف شدند، چون این پشتیبان از دستگاه دیگری است.</translation>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>برخی از نمایه‌های مسیریابی از نمایه‌ای استفاده می‌کردند که در این دستگاه پیدا نشد. به جای آن از پروکسی استفاده می‌شود و این نقاط پایانی حذف شدند.</translation>
     </message>
     <message>
-        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
-        <translation>نمایه‌هایی که از یک فهرست IP یا ورودی OTP استفاده می‌کردند دیگر از آن استفاده نمی‌کنند، چون این پشتیبان از دستگاه دیگری است. آن‌ها را دوباره در تنظیمات نمایه‌ها انتخاب کنید.</translation>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>برخی از نمایه‌ها از یک فهرست IP یا ورودی OTP استفاده می‌کردند که در این دستگاه پیدا نشد. آن‌ها را دوباره در تنظیمات نمایه‌ها انتخاب کنید.</translation>
     </message>
 </context>
 <context>
@@ -7511,6 +7523,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
         <translation>Xray به پیکربندی ECH یا یک سرور DNS برای پیدا کردن آن نیاز دارد، بنابراین ECH خاموش ماند.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>این زنجیره بدون «%1» وصل می‌شود، چون در متن واردشده نیست. برای حفظ آن، کل پیکربندی را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>XTLS Vision را نمی‌توان با سرآیند خام HTTP روی TCP به کار برد؛ مقدار flow را پاک کنید.</translation>
     </message>
 </context>
 <context>

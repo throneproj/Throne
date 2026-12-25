@@ -40,8 +40,8 @@ namespace Configs {
             QJsonObject object;
             object["type"] = "direct";
             mergeJsonObjects(object, dialFields->Build().object);
-            // The core refuses to dial through a direct outbound without any setting; this one is its default.
-            if (object.size() == 1) object["udp_fragment"] = true;
+            // The core refuses to dial through a direct outbound whose settings are all empty; this one is its default.
+            if (!object.contains("udp_fragment")) object["udp_fragment"] = true;
             return {object, ""};
         }
     };

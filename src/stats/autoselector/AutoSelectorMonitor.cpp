@@ -124,19 +124,12 @@ namespace Stats
                 for (int i = 0; i <= bean->tiers.size(); i++) labels << bean->TierLabel(i);
             }
         }
-        // Before the lock, which the window also takes.
-        Configs::PathKeys keys;
-        QHash<int, QByteArray> otherHops;
-        if (!infos.isEmpty()) {
-            for (const auto &[tag, member] : infos.first().members) {
-                if (member != nullptr) keys.insert(member->id, Configs::PathKey(member, &otherHops));
-            }
-        }
 
         QMutexLocker lock(&mutex);
         tagToProfile.clear();
         tagToName.clear();
-        pathKeys = keys;
+        pathKeys.clear();
+        warmed.clear();
         tierLabels = labels;
         view = AutoSelectorView{};
         exhaustedSince = 0;
@@ -151,6 +144,8 @@ namespace Stats
         groupTag = info.groupTag;
         profileID = info.profile ? info.profile->id : -1;
         upstream = info.upstream;
+        pathKeys = info.pathKeys;
+        warmed = info.warmed;
         for (const auto &[tag, member] : info.members) {
             if (member == nullptr) continue;
             tagToProfile.insert(tag, member->id);
@@ -171,6 +166,7 @@ namespace Stats
     {
         QList<AutoSelectorMemberView> members;
         Configs::PathKeys keys;
+        QSet<int> replayed;
         {
             QMutexLocker lock(&mutex);
             if (!active || !view.valid) return;
@@ -179,17 +175,23 @@ namespace Stats
             if (view.suspended || view.upstream) return;
             members = view.members;
             keys = pathKeys;
+            replayed = warmed;
             lastHealthPersist = QDateTime::currentMSecsSinceEpoch();
         }
 
         struct Result {
             std::shared_ptr<Configs::Profile> profile;
             int latency;
+            qint64 measuredAt;
             bool carriesTraffic;
         };
         QList<Result> results;
         for (const auto &member : members) {
             if (member.profileID < 0 || member.probes == 0) continue;
+            // Not checked yet: this is the stored result, and the core was told of a stall only as a failure.
+            if (member.probes == 1 && replayed.contains(member.profileID) && !member.isStalled()) continue;
+            // Its newest check or dial failed, and how old the pass before that is cannot be told.
+            if (member.isUsable() && member.streak == 0) continue;
             const bool carriesTraffic = member.selected || member.selectedUDP;
             int latency;
             if (member.isUsable() && carriesTraffic && member.minMs > 0) {
@@ -205,8 +207,11 @@ namespace Stats
             } else {
                 continue;
             }
+            // Dials move the last pass and failure as well, and a check that is taken back after an outage stays the last probe.
+            const qint64 measuredMs = member.isStalled() ? member.stalledSinceMs
+                                                         : std::min(member.lastProbeMs, latency > 0 ? member.lastOKms : member.lastFailureMs);
             const auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
-            if (profile != nullptr) results.append({profile, latency, carriesTraffic});
+            if (profile != nullptr) results.append({profile, latency, measuredMs / 1000, carriesTraffic});
         }
         if (results.isEmpty()) return;
 
@@ -215,8 +220,10 @@ namespace Stats
             QHash<int, QByteArray> otherHops;
             QList<std::shared_ptr<Configs::Profile>> dirty;
             QList<int> ids;
-            for (const auto &[profile, latency, carriesTraffic] : results) {
+            for (const auto &[profile, latency, measuredAt, carriesTraffic] : results) {
                 if (profile->latency == latency) continue;
+                // A time in the future comes from a clock that was wrong, and would hold every result back.
+                if (profile->HasLatencyResult() && measuredAt <= profile->latency_at && profile->latency_at <= now) continue;
                 // Changed since the start, so the core measures the settings it had before.
                 if (Configs::PathKey(profile, &otherHops) != keys.value(profile->id)) continue;
                 // A stalling server passes the core's small probes, so only the traffic it carries clears it early.
@@ -224,7 +231,7 @@ namespace Stats
                     && now - profile->latency_at <= Configs::AutoSelectorResultValiditySecs(*profile)) {
                     continue;
                 }
-                profile->SetLatency(latency);
+                profile->SetLatency(latency, measuredAt);
                 dirty << profile;
                 ids << profile->id;
             }
@@ -244,6 +251,7 @@ namespace Stats
         tagToProfile.clear();
         tagToName.clear();
         pathKeys.clear();
+        warmed.clear();
         tierLabels.clear();
         exhaustedSince = 0;
         groupTag.clear();
@@ -367,6 +375,10 @@ namespace Stats
             next.profileID = profileID;
             next.upstream = upstream;
             next.tierLabels = tierLabels;
+            QHash<QString, qint64> stalledSince;
+            for (const auto &member : std::as_const(view.members)) {
+                if (member.isStalled()) stalledSince.insert(member.tag, member.stalledSinceMs);
+            }
             for (const auto &member : status->members) {
                 AutoSelectorMemberView entry;
                 entry.tag = QString::fromStdString(member.tag.value());
@@ -408,7 +420,10 @@ namespace Stats
                 if (entry.pinned) next.pinnedName = entry.name;
                 // "untested" has not failed, only not been reached; "suspect" passes the probes a re-rank would repeat.
                 if (entry.isUsable() || entry.state == "untested" || entry.isSuspect()) usable++;
-                if (entry.isStalled()) stalling = true;
+                if (entry.isStalled()) {
+                    stalling = true;
+                    entry.stalledSinceMs = stalledSince.value(entry.tag, next.updatedAtMs);
+                }
                 next.members.append(entry);
             }
         }

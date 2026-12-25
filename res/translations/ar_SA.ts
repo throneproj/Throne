@@ -1572,12 +1572,12 @@ Included: %2</source>
         <translation>محرك TLS</translation>
     </message>
     <message>
-        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
-        <translation>قواعد التوجيه التي كانت تشير إلى ملف تعريف تستخدم الآن الوكيل، وأُزيلت نقاط النهاية، لأن النسخة الاحتياطية من جهاز آخر.</translation>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>بعض ملفات تعريف التوجيه كانت تستخدم ملف تعريف لم يُعثر عليه على هذا الجهاز. يُستخدم الوكيل بدلًا منه، وأُزيلت نقاط النهاية هذه.</translation>
     </message>
     <message>
-        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
-        <translation>ملفات التعريف التي كانت تستخدم قائمة IP أو مدخل OTP لم تعد تستخدمهما، لأن النسخة الاحتياطية من جهاز آخر. اخترهما مجددًا في إعدادات ملفات التعريف.</translation>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>بعض ملفات التعريف كانت تستخدم قائمة IP أو مدخل OTP لم يُعثر عليهما على هذا الجهاز. اخترهما مجددًا في إعدادات ملفات التعريف.</translation>
     </message>
 </context>
 <context>
@@ -12407,6 +12407,18 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <source>Direct profile behind the group&apos;s front proxy</source>
         <translation>ملف تعريف مباشر خلف الوكيل الأمامي للمجموعة</translation>
     </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>لم يتم استيراد محتويات الملفات: %1. الصقها في محرر ملف التعريف، أو اضبط المسار الكامل في الإعدادات المتقدمة.</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>تم تجاهل `verify-hash`؛ ولا يزال يتم التحقق من الخادم باستخدام شهادة CA.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -16802,6 +16814,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
         <translation>يحتاج Xray إلى تكوين ECH أو خادم DNS للبحث عنه، لذلك بقي ECH متوقفًا.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>تتصل هذه السلسلة من دون &quot;%1&quot;، لأنه غير موجود في النص المستورد. للإبقاء عليه، استورد التكوين بالكامل.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>لا يمكن استخدام XTLS Vision مع ترويسة HTTP الخام لـ TCP؛ امسح قيمة flow.</translation>
     </message>
 </context>
 <context>

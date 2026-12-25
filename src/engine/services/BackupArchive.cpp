@@ -427,12 +427,12 @@ namespace Engine::BackupArchive {
 
         MW_show_log(QStringLiteral("[Backup] Restored %1 from %2").arg(PartNames(parts).join(", "), QFileInfo(path).fileName()));
         if (restored.outboundsReset) {
-            MW_show_log(QStringLiteral("[Backup] Routing rules that pointed to a profile now use the proxy, and endpoints were removed, "
-                                       "because the backup comes from another device"));
+            MW_show_log(QStringLiteral("[Backup] Some routing profiles used a profile that could not be found on this device; "
+                                       "the proxy is used instead, and such endpoints were removed"));
         }
         if (restored.linksReset) {
-            MW_show_log(QStringLiteral("[Backup] Profiles that used an IP list or an OTP entry no longer do, "
-                                       "because the backup comes from another device"));
+            MW_show_log(QStringLiteral("[Backup] Some profiles used an IP list or an OTP entry that could not be found on this device; "
+                                       "they no longer do"));
         }
         if (result != nullptr) {
             result->restored = parts;

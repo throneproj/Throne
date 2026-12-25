@@ -92,10 +92,8 @@ namespace Configs
         int pinnedID = -1;
         QList<int> lastBuilt;
         qint64 lastBuiltAt = 0;
-        // Compact usage history, newest first: see HistoryEntry.
-        QJsonArray history;
 
-        // The six fields above are written while the selector runs, also behind an open editor.
+        // The five fields above are written while the selector runs, also behind an open editor.
         void TakeRunState(const autoSelector &live)
         {
             pool = live.pool;
@@ -103,7 +101,6 @@ namespace Configs
             pinnedID = live.pinnedID;
             lastBuilt = live.lastBuilt;
             lastBuiltAt = live.lastBuiltAt;
-            history = live.history;
         }
 
         QString DisplayType() override { return QObject::tr("Auto Selector"); }
@@ -157,7 +154,6 @@ namespace Configs
             if (object.contains("pinned_id")) pinnedID = object["pinned_id"].toInt(-1);
             if (object.contains("last_built")) lastBuilt = QJsonArray2QListInt(object["last_built"].toArray());
             if (object.contains("last_built_at")) lastBuiltAt = static_cast<qint64>(object["last_built_at"].toDouble());
-            if (object.contains("history")) history = object["history"].toArray();
             Normalize();
             return true;
         }
@@ -192,7 +188,6 @@ namespace Configs
             object["pinned_id"] = pinnedID;
             object["last_built"] = QListInt2QJsonArray(lastBuilt);
             object["last_built_at"] = static_cast<double>(lastBuiltAt);
-            object["history"] = history;
             return object;
         }
 
@@ -224,87 +219,6 @@ namespace Configs
             if (strategy != "priority") strategy = "latency";
             for (auto &tier : tiers) {
                 if (tier.gid < -1) tier.gid = -1;
-            }
-        }
-
-        struct HistoryEntry {
-            int id = -1;
-            qint64 firstUsed = 0;
-            qint64 lastUsed = 0;
-            int builds = 0;
-            int failures = 0;
-            QString name;
-        };
-
-        static constexpr int kMaxHistoryEntries = 2000;
-
-        [[nodiscard]] QList<HistoryEntry> HistoryEntries() const
-        {
-            QList<HistoryEntry> entries;
-            entries.reserve(history.size());
-            for (const auto &value : history) {
-                const auto object = value.toObject();
-                HistoryEntry entry;
-                entry.id = object["id"].toInt(-1);
-                entry.firstUsed = static_cast<qint64>(object["first"].toDouble());
-                entry.lastUsed = static_cast<qint64>(object["last"].toDouble());
-                entry.builds = object["builds"].toInt();
-                entry.failures = object["fails"].toInt();
-                entry.name = object["name"].toString();
-                if (entry.id >= 0) entries << entry;
-            }
-            return entries;
-        }
-
-        // Newest-first, so the LRU trim at the tail drops the least recently used.
-        void RecordHistory(const QList<int> &ids, const QHash<int, QString> &names, qint64 now)
-        {
-            QHash<int, HistoryEntry> byID;
-            QList<int> order;
-            for (const auto &entry : HistoryEntries()) {
-                byID.insert(entry.id, entry);
-                order << entry.id;
-            }
-            for (int id : ids) {
-                auto entry = byID.value(id);
-                if (entry.id < 0) {
-                    entry.id = id;
-                    entry.firstUsed = now;
-                } else {
-                    order.removeOne(id);
-                }
-                entry.lastUsed = now;
-                entry.builds++;
-                if (names.contains(id)) entry.name = names.value(id);
-                byID.insert(id, entry);
-                order.prepend(id);
-            }
-            while (order.size() > kMaxHistoryEntries) {
-                byID.remove(order.takeLast());
-            }
-            QJsonArray out;
-            for (int id : order) {
-                const auto entry = byID.value(id);
-                out.append(QJsonObject{
-                    {"id", entry.id},
-                    {"first", static_cast<double>(entry.firstUsed)},
-                    {"last", static_cast<double>(entry.lastUsed)},
-                    {"builds", entry.builds},
-                    {"fails", entry.failures},
-                    {"name", entry.name},
-                });
-            }
-            history = out;
-        }
-
-        void RecordHistoryFailure(int id)
-        {
-            for (int i = 0; i < history.size(); i++) {
-                auto object = history[i].toObject();
-                if (object["id"].toInt(-1) != id) continue;
-                object["fails"] = object["fails"].toInt() + 1;
-                history[i] = object;
-                return;
             }
         }
     };

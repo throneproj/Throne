@@ -113,6 +113,8 @@ namespace Configs {
                 if (const auto it = buildProfileOverrides->constFind(id); it != buildProfileOverrides->constEnd())
                     return it.value();
             }
+            // Ahead of the read, so that a change right after it is noticed.
+            NoteBuildReads(id);
             auto ent = dataManager->profilesRepo->GetProfile(id);
             if (ent == nullptr) return nullptr;
             if (buildProfileSink != nullptr) buildProfileSink->insert(id);

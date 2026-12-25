@@ -416,7 +416,8 @@ namespace Configs {
         if (!client_random_auth_key.isEmpty()) object["client_random_auth_key"] = client_random_auth_key;
         if (tls->enabled) {
             const auto tlsResult = tls->Build();
-            if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
+            // It fails only on REALITY.
+            if (!tlsResult.error.isEmpty() && !DropsReality()) return {{}, tlsResult.error};
             auto tlsObject = tlsResult.object;
             // QUIC dials through qtls, which needs a std TLS config: uTLS and Reality fail there on every connection.
             if (quic) {

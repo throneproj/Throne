@@ -301,8 +301,11 @@ namespace Engine::RouteService {
 
         // The window's editor gives a rule without a name, or with another rule's name, a name of its own.
         void routeServiceNameRules(RouteProfile &route, QStringList *warnings) {
+            // The downloaded ones keep theirs: an update finds a rule again only by its name.
+            auto rules = route.Rules;
+            std::stable_partition(rules.begin(), rules.end(), [](const auto &rule) { return rule->remote; });
             QSet<QString> taken;
-            for (const auto &rule : std::as_const(route.Rules)) {
+            for (const auto &rule : std::as_const(rules)) {
                 if (rule->type == Configs::endpointPreferredBy) continue;
                 QString name = rule->name;
                 if (name.trimmed().isEmpty()) {

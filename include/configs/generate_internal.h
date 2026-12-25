@@ -226,7 +226,7 @@ namespace Configs {
             BridgeSet bridges;
             // Mutable: a chain only reads the context, but takes its ports from here.
             mutable BridgePorts ports;
-            // For later paths to share; one whose own tag counts traffic stays out.
+            // For later paths to share.
             FirstTunnels tunnels;
             // Filled by selectorPlan(): a selector is planned once per build, so the prerequisites and its group agree on members.
             QHash<int, AutoSelectorPlan> selectorPlans;
@@ -345,6 +345,8 @@ namespace Configs {
         void buildOutboundsSection(BuildContext &ctx);
 
         QString routeExcludePrefix(const QString &range);
+        // The ranges with the holes cut out, as sing-tun cannot take an address back from an excluded range. One that no hole touches stays as written.
+        QStringList rangesWithout(const QStringList &ranges, const QStringList &holes);
         void buildInboundSection(BuildContext &ctx);
         void buildRouteSection(BuildContext &ctx, const HopNeeds &needs, const QList<QString> &vpnAuxTags);
 

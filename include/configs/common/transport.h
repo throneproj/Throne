@@ -66,6 +66,12 @@ namespace Configs
         // sing-box would send the item escaped inside the path, which an Xray server refuses.
         void TakeWsEarlyData();
 
+        // The host that ws, httpupgrade and http send; empty for the other types.
+        QString SentHost() const;
+
+        // The same for the link it was read from; for gRPC the authority, which sing-box cannot send.
+        QString LinkHost(const QUrlQuery& query) const;
+
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;

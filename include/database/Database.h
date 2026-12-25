@@ -34,9 +34,9 @@ namespace Configs {
     struct RestoreResult {
         // Route rules left out because this version does not know their condition.
         int skippedRules = 0;
-        // Routing profiles named profiles by another device's ids, so those rules now use the proxy.
+        // Routing profiles named profiles by another device's ids that are not the same ones here: they use the proxy instead.
         bool outboundsReset = false;
-        // Profiles named IP lists or OTP entries by another device's ids, so they name none now.
+        // Profiles named IP lists or OTP entries by another device's ids that are not the same ones here: they name none now.
         bool linksReset = false;
     };
 

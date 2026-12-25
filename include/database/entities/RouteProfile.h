@@ -4,6 +4,7 @@
 #include <QUrl>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <QStringList>
 #include <optional>
 
@@ -150,11 +151,18 @@ namespace Configs {
         // Everything but listed sites and addresses goes direct, and get_routed_sites() names every one of those sites.
         [[nodiscard]] bool ProxiesOnlyListedSites() const;
 
-        // Only from rules that send all traffic to those addresses directly: a Tun route holds for every app, port and network.
+        // From rules that send all traffic to those addresses directly, down to the first rule that may want part of any range:
+        // a Tun route holds for every app, port and network. Empty for a raw profile.
         QStringList get_direct_ips() const;
 
-        // CIDRs pulled away from a direct exit, so Tun knows which ranges it must carry; rule-set files aren't resolvable at build time and are left out.
-        QStringList get_hijacked_ips() const;
+        // CIDRs the Tun must carry although their range is left out; rule-set files aren't resolvable at build time and are left out.
+        struct TunRanges {
+            // Pulled away from a direct exit: the whole range around one enters the Tun.
+            QStringList hijacked;
+            // Let out directly but changed by a route option: only these addresses enter.
+            QStringList changed;
+        };
+        TunRanges get_tun_ranges() const;
 
         QString GetSimpleRules(simpleAction action) const;
 
@@ -180,6 +188,12 @@ namespace Configs {
 
         // base, else "base 2", "base 3" and so on, whichever no rule has yet.
         [[nodiscard]] QString UniqueRuleName(const QString& base) const;
+
+        // base, else "base (2)", "base (3)" and so on, whichever is not taken yet.
+        [[nodiscard]] static QString NumberedRuleName(const QString& base, const QSet<QString>& taken);
+
+        // Numbers the repeated names of the downloaded rules, whatever the own rules are called: an update finds a rule again only by its name.
+        void NumberDownloadedNames();
 
         // Whether that "prefix:value" line already sits in the target's rules.
         bool HasSimpleRule(const QString& rawRule, const SimpleTarget& target) const;

@@ -1067,32 +1067,37 @@ namespace Configs {
             if ((action != "route" && action != "bypass") || item->outboundID == directID) return true;
             if (action != "route" || item->invert || routeRuleMatchesByApp(*item)) return false;
             // A downloaded list may hold names the DNS rules never see.
-            const bool builtInSets = std::all_of(item->rule_set.cbegin(), item->rule_set.cend(), [](const QString& entry) {
-                const QString e = entry.trimmed();
-                return e.isEmpty() || e.startsWith("geosite-") || e.startsWith("geoip-");
-            });
-            if (!builtInSets) return false;
+            if (item->has_downloaded_list()) return false;
             return !routeRuleSites(*item).isEmpty() || !item->rule_set.isEmpty() || !item->ip_cidr.isEmpty() || item->ip_is_private;
         });
-    }
-
-    QStringList RouteProfile::get_direct_ips() const
-    {
-        auto res = QStringList();
-        for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == directID && item->action == "route" && item->matches_by_destination_only()) {
-                for (const auto& entry: item->rule_set) {
-                    if (const QString e = entry.trimmed(); e.startsWith("geoip-")) res << "ruleset:" + e;
-                }
-                addPrefixedSites(res, "ip:", item->ip_cidr);
-            }
-        }
-        return res;
     }
 
     // Traffic outside the Tun goes direct whatever a rule says, which is what a bypass asks for.
     static bool routeActionNeedsTun(const QString& action, bool direct) {
         return action.isEmpty() || action == "route" ? !direct : action == "reject" || action == "hijack-dns";
+    }
+
+    QStringList RouteProfile::get_direct_ips() const
+    {
+        auto res = QStringList();
+        // The structured rules of a raw profile are stale copies.
+        if (isRaw) return res;
+        for (const auto& item: Rules) {
+            if (item->disabled || item->type == endpointPreferredBy || item->build_skips() || (item->type != custom && item->isEmpty())) continue;
+            const auto action = item->effective_action();
+            const bool direct = item->outboundID == directID;
+            if (direct && action == "route" && item->matches_by_destination_only()) {
+                for (const auto& entry: item->rule_set) {
+                    if (const QString e = entry.trimmed(); e.startsWith("geoip-")) res << "ruleset:" + e;
+                }
+                addPrefixedSites(res, "ip:", item->ip_cidr);
+            } else if (action != "hijack-dns" && (routeActionNeedsTun(action, direct) || item->sets_route_option()) &&
+                       (item->invert || !item->names_destination())) {
+                // It may want part of any range below, by a condition that a Tun route cannot follow.
+                break;
+            }
+        }
+        return res;
     }
 
     // Logical rules and inline rule-sets hold their addresses in rules of their own. Under an invert they are the ones left alone.
@@ -1110,22 +1115,34 @@ namespace Configs {
         }
     }
 
-    QStringList RouteProfile::get_hijacked_ips() const
+    static bool rawRuleSetsRouteOption(const QJsonObject& rule) {
+        return !rule["override_address"].toString().trimmed().isEmpty() || rule["override_port"].toInt() > 0 ||
+               rule["tls_fragment"].toBool() || !rule["tls_fragment"].toString().isEmpty() || rule["tls_record_fragment"].toBool() ||
+               !rule["tls_spoof"].toString().trimmed().isEmpty();
+    }
+
+    RouteProfile::TunRanges RouteProfile::get_tun_ranges() const
     {
-        auto res = QStringList();
+        TunRanges res;
+        const auto listFor = [&res](const QString& action, bool direct, bool setsOption) -> QStringList* {
+            return routeActionNeedsTun(action, direct) ? &res.hijacked : setsOption ? &res.changed : nullptr;
+        };
         if (isRaw) {
             const auto route = TranslateRawOutbounds(QString2QJsonObject(rawRoute), {{directID, "direct"}});
             for (const auto& value: route["rules"].toArray()) {
                 const auto rule = value.toObject();
-                if (routeActionNeedsTun(rule["action"].toString(), OutboundReferenceTag(rule["outbound"]) == "direct")) addRawRuleIps(res, rule, route["rule_set"].toArray());
+                const bool direct = OutboundReferenceTag(rule["outbound"]) == "direct";
+                if (auto* out = listFor(rule["action"].toString(), direct, rawRuleSetsRouteOption(rule))) addRawRuleIps(*out, rule, route["rule_set"].toArray());
             }
             return res;
         }
         for (const auto& item: Rules) {
-            if (item->disabled || item->invert || !routeActionNeedsTun(item->effective_action(), item->outboundID == directID)) continue;
-            // ip_is_private covers every range the Tun bypass carves out, so it hijacks all of them at once.
-            if (item->ip_is_private) addPrefixedSites(res, {}, dataManager->settingsRepo->vpn_private_ranges);
-            addPrefixedSites(res, {}, item->ip_cidr);
+            if (item->disabled || item->invert) continue;
+            auto* out = listFor(item->effective_action(), item->outboundID == directID, item->sets_route_option());
+            if (out == nullptr) continue;
+            // ip_is_private covers every range the Tun bypass carves out, so it brings in all of them at once.
+            if (item->ip_is_private) addPrefixedSites(*out, {}, dataManager->settingsRepo->vpn_private_ranges);
+            addPrefixedSites(*out, {}, item->ip_cidr);
         }
         return res;
     }
@@ -1272,6 +1289,21 @@ namespace Configs {
         for (int n = 2; std::any_of(Rules.cbegin(), Rules.cend(), [&ruleName](const auto& rule) { return rule->name == ruleName; }); ++n)
             ruleName = base + QLatin1Char(' ') + QString::number(n);
         return ruleName;
+    }
+
+    QString RouteProfile::NumberedRuleName(const QString& base, const QSet<QString>& taken) {
+        QString ruleName = base;
+        for (int n = 2; taken.contains(ruleName); ++n) ruleName = base + " (" + Int2String(n) + ")";
+        return ruleName;
+    }
+
+    void RouteProfile::NumberDownloadedNames() {
+        QSet<QString> taken;
+        for (const auto& rule: Rules) {
+            if (!rule->remote || rule->name.trimmed().isEmpty()) continue;
+            rule->name = NumberedRuleName(rule->name, taken);
+            taken.insert(rule->name);
+        }
     }
 
     bool RouteProfile::HasSimpleRule(const QString& rawRule, const SimpleTarget& target) const {

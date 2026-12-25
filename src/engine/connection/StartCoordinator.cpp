@@ -209,6 +209,7 @@ namespace Engine {
         syncState();
         emit busyChanged();
         runOnNewThread([=, this] {
+            const Configs::ScopedStartBuild startScope;
             const auto result = Configs::BuildSingBoxConfig(ent);
             QMetaObject::invokeMethod(this, [=, this] { startBuilt(resolved, ent, intent, hintEpoch, result); }, Qt::QueuedConnection);
         });
@@ -428,6 +429,7 @@ namespace Engine {
     void StartCoordinator::endStart(bool clearReasons) {
         ENGINE_CHECK_MAIN_THREAD();
         m_state->setStartingId(Configs::NoProfileId);
+        Configs::ClearStartingProfiles();
         // Before syncState(), so the state goes from Connecting straight to Stopping.
         if (auto held = std::exchange(m_heldStop, std::nullopt)) {
             std::function<void()> done;

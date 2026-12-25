@@ -120,7 +120,7 @@ namespace Configs {
             auto tls = GetTLS();
             // TLS::Build emits nothing while TLS is off, Reality included.
             if (tls->enabled || MustTLS()) {
-                if (tls->reality->enabled) {
+                if (tls->reality->enabled && !DropsReality()) {
                     info.label = QObject::tr("Reality");
                     info.level = SecurityLevel::Secure;
                 } else if (!tls->certificate_sha256.isEmpty() || !tls->certificate_public_key_sha256.isEmpty()) {

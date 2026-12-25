@@ -144,11 +144,34 @@ namespace Configs {
             return outermost;
         }
 
-        // Only the two neighbours of a range can overlap it, so lists of thousands stay cheap.
-        bool overlapsAny(const QList<Subnet> &outermost, const QString &cidr) {
-            const auto range = QHostAddress::parseSubnet(cidr);
+        // Null when none does. Only the two neighbours of a range can overlap it, so lists of thousands stay cheap.
+        const Subnet *findOverlap(const QList<Subnet> &outermost, const Subnet &range) {
             const auto next = std::lower_bound(outermost.cbegin(), outermost.cend(), range, subnetBefore);
-            return (next != outermost.cend() && subnetsOverlap(range, *next)) || (next != outermost.cbegin() && subnetsOverlap(range, *std::prev(next)));
+            if (next != outermost.cend() && subnetsOverlap(range, *next)) return &*next;
+            if (next != outermost.cbegin() && subnetsOverlap(range, *std::prev(next))) return &*std::prev(next);
+            return nullptr;
+        }
+
+        bool overlapsAny(const QList<Subnet> &outermost, const QString &cidr) {
+            return findOverlap(outermost, QHostAddress::parseSubnet(cidr)) != nullptr;
+        }
+
+        Subnet upperHalf(const Subnet &range) {
+            const int bit = range.second;
+            if (range.first.protocol() == QAbstractSocket::IPv4Protocol) return {QHostAddress(range.first.toIPv4Address() | (0x80000000u >> bit)), bit + 1};
+            auto address = range.first.toIPv6Address();
+            address[bit / 8] |= quint8(0x80 >> (bit % 8));
+            return {QHostAddress(address), bit + 1};
+        }
+
+        void addAround(QStringList &out, const Subnet &range, const QList<Subnet> &holes) {
+            const auto *hole = findOverlap(holes, range);
+            if (hole == nullptr) {
+                out << range.first.toString() + '/' + QString::number(range.second);
+            } else if (hole->second > range.second) {
+                addAround(out, {range.first, range.second + 1}, holes);
+                addAround(out, upperHalf(range), holes);
+            }
         }
 
         QList<int> groupProxyIDs(int gid)
@@ -180,6 +203,17 @@ namespace Configs {
     } // namespace
 
     namespace gen {
+
+        QStringList rangesWithout(const QStringList &ranges, const QStringList &holes) {
+            const auto cuts = outermostSubnets(holes);
+            QStringList out;
+            for (const auto &cidr : ranges) {
+                const auto range = QHostAddress::parseSubnet(cidr);
+                if (findOverlap(cuts, range) == nullptr) out << cidr;
+                else addAround(out, range, cuts);
+            }
+            return out;
+        }
 
         AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt) {
             if (const auto it = ctx.selectorPlans.constFind(selectorEnt->id); it != ctx.selectorPlans.cend()) return *it;
@@ -374,13 +408,15 @@ namespace Configs {
             }
 
             // sing-tun keeps an excluded range out of the Tun entirely, so a rule aimed at one never fires (#1741).
-            const auto hijacked = outermostSubnets(routeChain->get_hijacked_ips());
+            const auto carried = routeChain->get_tun_ranges();
+            const auto hijacked = outermostSubnets(carried.hijacked);
             auto directIPs = routeChain->get_direct_ips();
             directIPs.removeIf([&hijacked](const QString &entry) { return entry.startsWith("ip:") && overlapsAny(hijacked, entry.mid(3)); });
             parseSelectorList(directIPs, {
                 .ruleSets = &preReqs.tun.directIPSets,
                 .ipCIDRs = &preReqs.tun.directIPCIDRs,
             });
+            preReqs.tun.directIPCIDRs = QJsonArray::fromStringList(rangesWithout(QJsonArray2QListString(preReqs.tun.directIPCIDRs), carried.changed));
 
             if (!settings.disable_private_range_bypass) {
                 for (const auto &saved : settings.vpn_private_ranges) {
@@ -392,6 +428,10 @@ namespace Configs {
                     }
                     if (!overlapsAny(hijacked, range)) preReqs.tun.bypassedPrivateRanges << range;
                 }
+                // 0.0.0.0/0 and ::/0 mean everything, like no address at all, and must not pull the local network in.
+                auto named = carried.changed;
+                named.removeIf([](const QString &cidr) { return cidr.endsWith(QLatin1String("/0")); });
+                preReqs.tun.bypassedPrivateRanges = rangesWithout(preReqs.tun.bypassedPrivateRanges, named);
                 // A rule-set exclude is checked after auto_redirect's DNS hijack in every sing-tun order (#1895); a verbatim raw route cannot host the set.
                 preReqs.tun.privateRangesAsRuleSet = ctx.tunEnabled && ctx.os == Linux && settings.vpn_auto_redirect &&
                     !preReqs.tun.bypassedPrivateRanges.isEmpty() && !(routeChain->isRaw && routeChain->preventModifications);

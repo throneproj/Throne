@@ -423,6 +423,7 @@ namespace Configs {
                 } else {
                     group.watchTag = ingressTag;
                 }
+                if (scan.xrayToSing && out.bridges.last().target != group.watchTag) group.passesTag = out.bridges.last().target;
                 out.traffic = group;
             }
             if (sharedTunnel != nullptr) {

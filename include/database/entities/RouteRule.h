@@ -207,7 +207,12 @@ namespace Configs {
         [[nodiscard]] bool has_match_conditions() const;
         // The conditions sing-box ORs together; every other one has to match as well.
         static const QStringList& destination_attributes();
-        // Takes all traffic to the destinations it names: no other condition set, and not inverted.
+        [[nodiscard]] bool names_destination() const;
+        // Names a rule-set from a link, so nothing here can tell what it holds.
+        [[nodiscard]] bool has_downloaded_list() const;
+        // Changes the traffic it lets through: another target, TLS fragment or TLS spoof. The core refuses a route-options rule without one.
+        [[nodiscard]] bool sets_route_option() const;
+        // Takes all traffic to the destinations it names and leaves it as it is: no other condition, no route option, no downloaded list, and not inverted.
         [[nodiscard]] bool matches_by_destination_only() const;
         // One list item or scalar value of attr, on its own; the outbound and cross-field rules are validate()'s.
         [[nodiscard]] static RuleIssue check_value(const QString& attr, const QString& value);

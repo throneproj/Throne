@@ -112,7 +112,7 @@ namespace Configs {
 
         tls->enabled = true;
         if (query.hasQueryItem("sni")) tls->server_name = query.queryItemValue("sni", QUrl::FullyDecoded).trimmed();
-        if (query.hasQueryItem("tls_certificate")) tls->certificate = SplitAndTrim(query.queryItemValue("tls_certificate", QUrl::FullyDecoded), ",", false);
+        if (query.hasQueryItem("tls_certificate")) tls->certificate = Validation::Items(query.queryItemValue("tls_certificate", QUrl::FullyDecoded), Validation::Split::CommaOrNewline);
         if (query.hasQueryItem("tls_certificate_path")) tls->certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("tls_fragment")) {
             const auto value = query.queryItemValue("tls_fragment", QUrl::FullyDecoded);

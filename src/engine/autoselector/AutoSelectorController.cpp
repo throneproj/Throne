@@ -12,7 +12,6 @@
 #include "include/stats/autoselector/AutoSelectorMonitor.hpp"
 
 #include <QDateTime>
-#include <QHash>
 #include <QMutex>
 #include <QSemaphore>
 #include <QSet>
@@ -121,17 +120,12 @@ namespace Engine {
                 auto *selector = selectorEnt != nullptr ? selectorEnt->AutoSelector() : nullptr;
                 if (selector == nullptr) return;
                 QList<int> builtIDs;
-                QHash<int, QString> names;
                 for (const auto& [tag, member] : builds.first().members) {
-                    if (member == nullptr) continue;
-                    builtIDs << member->id;
-                    names.insert(member->id, member->outbound ? member->outbound->DisplayName() : member->name);
+                    if (member != nullptr) builtIDs << member->id;
                 }
-                const auto now = QDateTime::currentSecsSinceEpoch();
                 // An update of a carrier has to rebuild too.
                 selector->lastBuilt = builtIDs + builds.first().carriers;
-                selector->lastBuiltAt = now;
-                selector->RecordHistory(builtIDs, names, now);
+                selector->lastBuiltAt = QDateTime::currentSecsSinceEpoch();
                 Configs::dataManager->profilesRepo->Save(selectorEnt);
                 MW_show_log(MainWindowTr::tr("[Auto selector] Running the best %1 of %2 ranked profiles.")
                                 .arg(builtIDs.size())

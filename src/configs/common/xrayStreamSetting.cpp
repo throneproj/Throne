@@ -293,7 +293,7 @@ namespace Configs {
         // mihomo's ech-opts.config is the base64 list Xray takes; without one mihomo looks it up through its own resolver.
         QString clashEchConfigList(const std::optional<clash::echOpts>& opts, const QString& field, bool report) {
             if (!opts || !opts->enable) return {};
-            const auto config = qs(opts->config).trimmed();
+            const auto config = qs(opts->config).remove('\r').remove('\n').trimmed();
             const auto message = config.isEmpty()
                 ? QCoreApplication::translate("Validation", "Add the server's base64 ECH config here: Xray cannot look it up the way mihomo does.")
                 : Validation::Base64(config);
@@ -1580,7 +1580,7 @@ namespace Configs {
 
     bool xrayTLS::ParseFromJson(const QJsonObject &object) {
         if (object.isEmpty()) return false;
-        if (object.contains("serverName")) serverName = object["serverName"].toString();
+        if (object.contains("serverName")) serverName = object["serverName"].toString().trimmed();
         if (object.contains("pinnedPeerCertSha256")) pinnedPeerCertSha256 = object["pinnedPeerCertSha256"].toString();
         if (object.contains("verifyPeerCertByName")) verifyPeerCertByName = object["verifyPeerCertByName"].toString();
         // ParseFromJson is also the DB loader: only an import normalises or drops values.
@@ -1602,13 +1602,7 @@ namespace Configs {
     }
 
     bool xrayTLS::ParseFromClash(const clash::Proxies& object) {
-        if (!object.servername.empty()) {
-            serverName = QString::fromStdString(object.servername);
-        } else if (!object.sni.empty()) {
-            serverName = QString::fromStdString(object.sni);
-        } else {
-            serverName = QString::fromStdString(object.server);
-        }
+        serverName = ClashTlsName(object, object.network == "ws");
         for (const auto& s : object.alpn) {
             if (const auto protocol = QString::fromStdString(s).trimmed(); !protocol.isEmpty()) alpn.append(protocol);
         }
@@ -1685,7 +1679,7 @@ namespace Configs {
 
     bool xrayReality::ParseFromJson(const QJsonObject &object) {
         if (object.isEmpty()) return false;
-        if (object.contains("serverName")) serverName = object["serverName"].toString();
+        if (object.contains("serverName")) serverName = object["serverName"].toString().trimmed();
         if (object.contains("fingerprint")) {
             const auto value = object["fingerprint"].toString();
             fingerprint = ParseDiag::Active() ? xrayStreamKnownFingerprint(value, true, "realitySettings.fingerprint") : value;
@@ -1706,13 +1700,7 @@ namespace Configs {
     }
 
     bool xrayReality::ParseFromClash(const clash::Proxies& object) {
-        if (!object.servername.empty()) {
-            serverName = QString::fromStdString(object.servername);
-        } else if (!object.sni.empty()) {
-            serverName = QString::fromStdString(object.sni);
-        } else {
-            serverName = QString::fromStdString(object.server);
-        }
+        serverName = ClashTlsName(object, object.network == "ws");
         // REALITY needs uTLS, so mihomo's "none" leaves Xray's default.
         if (!object.client_fingerprint.empty() && !IsClashNoFingerprint(object.client_fingerprint)) {
             fingerprint = xrayStreamKnownFingerprint(QString::fromStdString(object.client_fingerprint), true, "client-fingerprint");
@@ -1789,7 +1777,7 @@ namespace Configs {
 
     bool xrayXHTTP::ParseFromJson(const QJsonObject &object) {
         if (object.isEmpty()) return false;
-        if (object.contains("host")) host = object["host"].toString();
+        if (object.contains("host")) host = object["host"].toString().trimmed();
         if (object.contains("path")) path = object["path"].toString();
         if (const auto text = object["mode"].toString(); !text.isEmpty()) mode = text;
         QJsonObject topLevelExtra;
@@ -1817,7 +1805,7 @@ namespace Configs {
 
     bool xrayXHTTP::ParseFromClash(const clash::Proxies& object) {
         const auto& opts = object.xhttp_opts;
-        host = qs(opts.host);
+        host = qs(opts.host).trimmed();
         path = qs(opts.path);
         mode = hasText(opts.mode) ? qs(opts.mode) : "auto";
 
@@ -1922,7 +1910,7 @@ namespace Configs {
         if (object.isEmpty()) return false;
         if (object.contains("path")) path = object["path"].toString();
         TakePathEarlyData(path, ed);
-        if (object.contains("host")) host = object["host"].toString();
+        if (object.contains("host")) host = object["host"].toString().trimmed();
         if (object.contains("headers") && object["headers"].isObject())
             headers = jsonObjectToQStringList(object["headers"].toObject());
         return true;
@@ -1995,7 +1983,7 @@ namespace Configs {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
-        if (query.hasQueryItem("authority")) authority = query.queryItemValue("authority", QUrl::FullyDecoded);
+        if (query.hasQueryItem("authority")) authority = query.queryItemValue("authority", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("serviceName")) serviceName = query.queryItemValue("serviceName", QUrl::FullyDecoded);
         if (query.hasQueryItem("mode") && query.queryItemValue("mode", QUrl::FullyDecoded) == "multi") multiMode = true;
         return true;
@@ -2003,7 +1991,7 @@ namespace Configs {
 
     bool xrayGRPC::ParseFromJson(const QJsonObject &object) {
         if (object.isEmpty()) return false;
-        if (object.contains("authority")) authority = object["authority"].toString();
+        if (object.contains("authority")) authority = object["authority"].toString().trimmed();
         if (object.contains("serviceName")) serviceName = object["serviceName"].toString();
         if (object.contains("multiMode")) multiMode = object["multiMode"].toBool();
         return true;
@@ -2250,7 +2238,7 @@ namespace Configs {
         if (!object.network.empty()) network = QString::fromStdString(object.network);
         if (network == "http") rawSettings = clashRawHttpSettings(object);
         if (network == "tcp" || network == "http") network = "raw";
-        if (network != "raw" && network != "ws" && network != "grpc" && network != "xhttp") return false;
+        if (network != "raw" && network != "ws" && network != "grpc" && network != "xhttp" && network != "kcp") return false;
         if (object.tls) {
             if (object.reality_opts.public_key.empty()) {
                 security = "tls";
@@ -2376,6 +2364,22 @@ namespace Configs {
     bool xrayStreamSetting::IsXdns() const
     {
         return NormalizeXrayNetwork(network) == "kcp" && XrayFinalmaskHasXdns(finalmask);
+    }
+
+    QString xrayStreamSetting::NameFromLinkHost(const QString& server) const
+    {
+        if (security != "tls" || !TLS->serverName.isEmpty()) return {};
+        QString host;
+        if (network == "httpupgrade") host = httpupgrade->host;
+        else if (network == "xhttp") host = xhttp->host;
+        else if (network == "grpc") host = grpc->authority;
+        else if (network == "ws") {
+            // An edited profile keeps a Host typed among the headers there until it is loaded again.
+            auto headers = ws->headers;
+            host = ws->host;
+            MoveHostHeader(headers, host);
+        }
+        return LinkTlsName(server, host, true);
     }
 
     int XrayXdnsOutboundCount(const Profile& profile)

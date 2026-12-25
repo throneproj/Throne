@@ -9,6 +9,7 @@ import (
 
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -120,9 +121,10 @@ func prepareTestEnv(current *Instance, testCurrent bool, platform PlatformInterf
 		XrayDNSStrategy:    request.XrayOutboundDNSStrategy,
 		Tags:               request.tags,
 		UseDefaultOutbound: request.UseDefaultOutbound,
+		BoxRunning:         runningInstances.Load() > 0,
 	}
 	// No egress, as for the running instance: the protect controller covers the probe's Xray sockets.
-	return testenv.Prepare(envRequest, nil, func(publish func(context.Context)) (*boxHandle, func(), error) {
+	return testenv.Prepare(envRequest, nil, func(publish func(context.Context), isolate func(*option.Options)) (*boxHandle, func(), error) {
 		var platformInterface adapter.PlatformInterface
 		if platform != nil {
 			platformInterface = newPlatformInterfaceWrapper(platform)
@@ -132,6 +134,7 @@ func prepareTestEnv(current *Instance, testCurrent bool, platform PlatformInterf
 		if err != nil {
 			return nil, nil, err
 		}
+		isolate(&options)
 		probe.LimitWireGuardWorkers(&options)
 		probe.CollectXrayProbeRoutes(&options, request.XrayConfig, request.xrayFullConfigs).Register(ctx)
 		ctx, cancel := context.WithCancel(ctx)
@@ -167,14 +170,14 @@ func errorString(err error) string {
 // probe's result buffer while the batch runs; the batch's return value then fills in whatever the drain missed
 // (aborted tags are never published to the buffer).
 type testReporter[T any] struct {
-	source   func() []*T
+	source   func(accept func(*T) bool) []*T
 	tagOf    func(*T) string
 	emit     func(*T)
 	tags     map[string]struct{}
 	reported map[string]struct{}
 }
 
-func newTestReporter[T any](tags []string, source func() []*T, tagOf func(*T) string, emit func(*T)) *testReporter[T] {
+func newTestReporter[T any](tags []string, source func(accept func(*T) bool) []*T, tagOf func(*T) string, emit func(*T)) *testReporter[T] {
 	reporter := &testReporter[T]{
 		source:   source,
 		tagOf:    tagOf,
@@ -188,14 +191,16 @@ func newTestReporter[T any](tags []string, source func() []*T, tagOf func(*T) st
 	return reporter
 }
 
+func (r *testReporter[T]) ours(result *T) bool {
+	_, ours := r.tags[r.tagOf(result)]
+	return ours
+}
+
 func (r *testReporter[T]) report(result *T) {
 	if result == nil {
 		return
 	}
 	tag := r.tagOf(result)
-	if _, ours := r.tags[tag]; !ours {
-		return
-	}
 	if _, done := r.reported[tag]; done {
 		return
 	}
@@ -204,7 +209,7 @@ func (r *testReporter[T]) report(result *T) {
 }
 
 func (r *testReporter[T]) drain() {
-	for _, result := range r.source() {
+	for _, result := range r.source(r.ours) {
 		r.report(result)
 	}
 }
@@ -259,7 +264,7 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 		defer env.Close()
 		defer stopWatch()
 		var results []*probe.URLTestResult
-		newTestReporter(env.Tags, probe.URLReporter.Results,
+		newTestReporter(env.Tags, probe.URLReporter.Take,
 			func(result *probe.URLTestResult) string { return result.Tag },
 			func(result *probe.URLTestResult) {
 				handler.OnResult(result.Tag, int32(result.Duration.Milliseconds()), errorString(result.Error),
@@ -296,7 +301,7 @@ func StartIPTest(platform PlatformInterface, request *TestRequest, handler IPTes
 	go func() {
 		defer handler.OnDone()
 		defer env.Close()
-		newTestReporter(env.Tags, probe.IPReporter.Results,
+		newTestReporter(env.Tags, probe.IPReporter.Take,
 			func(result *probe.IPTestResult) string { return result.Tag },
 			func(result *probe.IPTestResult) {
 				handler.OnResult(result.Tag, result.Result.IP, result.Result.CountryCode, errorString(result.Error))

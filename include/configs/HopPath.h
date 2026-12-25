@@ -78,6 +78,9 @@ namespace Configs
     // Why ent cannot run between its group's proxies; empty also when ent does not work without them either.
     QString GroupPathProblem(const std::shared_ptr<Profile> &ent, const ProfileGetter &getProfile);
 
+    // The same for an unsaved chain or a part of one, exit first, in a group whose proxies are usable. inGroup: with those proxies.
+    QString GroupHopsProblem(const QString &name, const QList<int> &own, const QList<int> &inGroup, const Group &group, const ProfileGetter &getProfile);
+
     struct RouteOutboundIssue
     {
         // Empty when a routing rule can send traffic to the profile.

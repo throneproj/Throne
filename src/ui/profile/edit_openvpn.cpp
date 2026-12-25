@@ -318,14 +318,23 @@ EditOpenVPN::EditOpenVPN(QWidget *parent) : QWidget(parent), ui(new Ui::EditOpen
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    const auto pemChanged = [this] {
-        if (editor_cache_updated) editor_cache_updated();
-        revalidateInput();
+    // Pasted text takes the place of the file the profile names.
+    const auto setupPem = [this](QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &lines,
+                                 QString &(*path)(Configs::OpenVPNTLS &)) {
+        SetupPemButton(button, title, kind, lines, [this, &lines, path] {
+            if (ent != nullptr && !lines.isEmpty()) path(*ent->OpenVPN()->tls).clear();
+            if (editor_cache_updated) editor_cache_updated();
+            revalidateInput();
+        });
     };
-    SetupPemButton(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate, pemChanged);
-    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
-    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
-    SetupPemButton(ui->control_wrap_key, tr("Control Channel Wrap Key"), Configs::Pem::Kind::OpenVPNKey, CACHE.controlWrapKey, pemChanged);
+    setupPem(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.certificate_path; });
+    setupPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.client_certificate_path; });
+    setupPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.client_key_path; });
+    setupPem(ui->control_wrap_key, tr("Control Channel Wrap Key"), Configs::Pem::Kind::OpenVPNKey, CACHE.controlWrapKey,
+             [](Configs::OpenVPNTLS &tls) -> QString & { return tls.control_wrap->key_path; });
     connect(ui->advanced_button, &QPushButton::clicked, this, &EditOpenVPN::editAdvanced);
 }
 

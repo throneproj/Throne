@@ -38,10 +38,10 @@ namespace Configs
             return kind == HopKind::ExtraCore || kind == HopKind::XrayFullConfig;
         }
 
-        // firstDialed: the last hop before the group's front proxy.
-        QString hopPathGroupClash(const QString &name, HopKind firstDialed, const Group &group, HopProblem problem)
+        // path: fine without the group's proxies. A usable landing proxy is none of these kinds, so only the front proxy can stand behind one.
+        QString hopPathGroupClash(const QString &name, const QList<HopKind> &path, const Group &group, HopProblem problem)
         {
-            if (group.front_proxy_id >= 0 && (hopPathEndsOutside(firstDialed) || firstDialed == HopKind::Direct))
+            if (std::any_of(path.cbegin(), path.cend() - 1, [](HopKind kind) { return hopPathEndsOutside(kind) || kind == HopKind::Direct; }))
                 return QObject::tr("\"%1\" can only be dialed directly, so it cannot run behind the front proxy of its group \"%2\".").arg(name, group.name);
             return QObject::tr("\"%1\" does not work with the front or landing proxy of its group \"%2\". %3").arg(name, group.name, HopProblemText(problem));
         }
@@ -57,7 +57,7 @@ namespace Configs
             if (hopPathEndsOutside(path.last()))
                 return QObject::tr("Group \"%1\" has a front or landing proxy that uses an extra core or is a full config, so its profiles cannot be routing rule outbounds").arg(group.name);
             const auto problem = ScanHops(path).problem;
-            return problem == HopProblem::None ? QString() : hopPathGroupClash(name, own.last(), group, problem);
+            return problem == HopProblem::None ? QString() : hopPathGroupClash(name, path, group, problem);
         }
 
         // Without the name.
@@ -82,6 +82,7 @@ namespace Configs
         if (profile->outbound->IsXrayFullConfig()) return HopKind::XrayFullConfig;
         if (profile->outbound->IsXray()) return HopKind::Xray;
         const auto *custom = profile->Custom();
+        if (custom != nullptr && custom->IsDirect()) return HopKind::Direct;
         return custom != nullptr && custom->type == Custom::CustomFullConfig ? HopKind::SingBoxFullConfig : HopKind::SingBox;
     }
 
@@ -229,10 +230,15 @@ namespace Configs
         const auto group = dataManager->groupsRepo->GetGroup(ent->gid);
         if (group == nullptr) return {};
         if (auto problem = GroupProxyProblem(*group, getProfile); !problem.isEmpty()) return problem;
-        const auto own = hopPathKinds(OwnHops(ent), getProfile);
-        if (own.isEmpty() || ScanHops(own).problem != HopProblem::None) return {};
-        const auto problem = ScanHops(hopPathKinds(WithGroupHops(OwnHops(ent), group), getProfile)).problem;
-        return problem == HopProblem::None ? QString() : hopPathGroupClash(ent->outbound->DisplayName(), own.last(), *group, problem);
+        return GroupHopsProblem(ent->outbound->DisplayName(), OwnHops(ent), WithGroupHops(OwnHops(ent), group), *group, getProfile);
+    }
+
+    QString GroupHopsProblem(const QString &name, const QList<int> &own, const QList<int> &inGroup, const Group &group, const ProfileGetter &getProfile)
+    {
+        if (own.isEmpty() || ScanHops(hopPathKinds(own, getProfile)).problem != HopProblem::None) return {};
+        const auto path = hopPathKinds(inGroup, getProfile);
+        const auto problem = ScanHops(path).problem;
+        return problem == HopProblem::None ? QString() : hopPathGroupClash(name, path, group, problem);
     }
 
     RouteOutboundIssue RouteOutboundProblem(const std::shared_ptr<Profile> &ent, const ProfileGetter &getProfile)

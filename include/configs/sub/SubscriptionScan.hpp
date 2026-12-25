@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 
+#include <cctype>
 #include <cstddef>
 #include <string_view>
 #include <utility>
@@ -63,6 +64,17 @@ namespace Subscription::scan {
             if (c != lowerPrefix[i]) return false;
         }
         return true;
+    }
+
+    // "ssr" for "ssr://...": the RFC 3986 scheme grammar, so plain text and "#key: value" metadata never qualify.
+    inline std::string_view linkScheme(std::string_view line) {
+        const auto sep = line.find("://");
+        if (sep == std::string_view::npos || sep == 0 || !std::isalpha(byteAt(line, 0))) return {};
+        for (std::size_t i = 1; i < sep; ++i) {
+            const auto c = byteAt(line, i);
+            if (!std::isalnum(c) && c != '+' && c != '.' && c != '-') return {};
+        }
+        return line.substr(0, sep);
     }
 
     // Index of the bracket closing the one at `open`, honouring JSON string escapes; npos when unbalanced.
@@ -141,17 +153,20 @@ namespace Subscription::scan {
     void forEachItem(std::string_view s, F &&fn) {
         const std::size_t n = s.size();
         std::size_t idx = 0;
+        // A bracket that never closes is searched for up to the end of the text, so only so many get a try.
+        int unclosed = 0;
         while (idx < n) {
             if (s[idx] == '\n') {
                 ++idx;
                 continue;
             }
-            if (s[idx] == '{' || s[idx] == '[') {
+            if ((s[idx] == '{' || s[idx] == '[') && unclosed < 64) {
                 if (const auto end = matchingClose(s, idx); end != std::string_view::npos) {
                     fn(s.substr(idx, end - idx + 1));
                     idx = end + 1;
                     continue;
                 }
+                ++unclosed;
             }
             std::size_t nl = s.find('\n', idx);
             if (nl == std::string_view::npos) nl = n;
@@ -183,17 +198,23 @@ namespace Subscription::scan {
         std::size_t width = 0;
         std::size_t lines = 0;
         bool sawLast = false;
+        bool standard = false;
+        bool urlSafe = false;
         bool ok = true;
         forEachLine(s, [&](std::string_view raw) {
             auto line = raw;
             while (!line.empty() && isSpace(line.back())) line.remove_suffix(1);
             if (line.empty()) return true;
             for (const char c : line) {
-                if (!isBase64Char(c)) {
+                if (c == '-' || c == '_') urlSafe = true;
+                else if (c == '+' || c == '/') standard = true;
+                else if (!isBase64Char(c)) {
                     ok = false;
-                    return false;
+                    break;
                 }
             }
+            ok = ok && !(standard && urlSafe);
+            if (!ok) return false;
             ++lines;
             if (width == 0) width = line.size();
             if (line.size() > width || sawLast) {
@@ -219,10 +240,38 @@ namespace Subscription::scan {
         return {};
     }
 
+    // Links and the comments between them, with no link cut off at either end.
+    inline bool holdsWholeLinks(std::string_view s) {
+        bool whole = !linkScheme(trim(s)).empty();
+        forEachLine(s, [&](std::string_view line) {
+            line = trim(line);
+            if (!line.empty() && line.front() != '#' && !line.starts_with("//") && linkScheme(line).empty()) whole = false;
+            return whole;
+        });
+        return whole;
+    }
+
+    // One blob per server, all of the same length; the line breaks of a wrapped blob fall inside its links instead.
+    inline bool isBlobPerLine(std::string_view s) {
+        bool whole = true;
+        forEachLine(s, [&](std::string_view line) {
+            line = trim(line);
+            if (line.empty()) return true;
+            const auto decoded = decodeBlob(line);
+            whole = holdsWholeLinks(view(decoded));
+            return whole;
+        });
+        return whole;
+    }
+
     // Trims a document, and decodes one that is a single base64 blob, be it wrapped or not.
     inline void unwrapDocument(QByteArray &body) {
         trimInPlace(body);
-        auto decoded = looksLikeWrappedBase64(view(body)) ? QByteArray::fromBase64(body) : decodeBlob(view(body));
+        const auto text = view(body);
+        const bool urlSafe = body.contains('-') || body.contains('_');
+        auto decoded = looksLikeWrappedBase64(text) && !isBlobPerLine(text)
+                           ? QByteArray::fromBase64(body, urlSafe ? QByteArray::Base64UrlEncoding : QByteArray::Base64Encoding)
+                           : decodeBlob(text);
         if (!decoded.isEmpty()) body = std::move(decoded);
     }
 }

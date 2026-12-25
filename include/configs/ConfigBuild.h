@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 
+#include "include/configs/HopPath.h"
 #include "include/configs/RouteRuleOrigin.h"
 #include "include/database/entities/Profile.h"
 
@@ -34,12 +35,18 @@ namespace Configs
         TrafficChainKind kind = TrafficChainKind::Main;
         int profileId = -1;
         QString name;
+        // Another tag that counts this traffic once more: the tunnel an Xray part leaves through.
+        QString passesTag;
     };
 
     struct AutoSelectorBuildInfo {
         QString groupTag;
         std::shared_ptr<Profile> profile;
         QList<QPair<QString, std::shared_ptr<Profile>>> members;
+        // Of the settings the core runs the members with; candidates that are no members have one too.
+        PathKeys pathKeys;
+        // Members whose stored result goes to the core, which counts it as their first check.
+        QSet<int> warmed;
         // Candidates that are no members, as the members already run through them.
         QList<int> carriers;
         // Members dial through chain hops in front of the selector.
@@ -91,8 +98,10 @@ namespace Configs
         QJsonObject xrayConfig;
         bool isXrayNeeded = false;
         QStringList outboundTags;
+        // The tags whose exit is a VPN, wherever in the path it comes from.
+        QStringList vpnExitTags;
         QString xrayDnsStrategy;
-        // Left out for their own config, not for their group's proxies, a dropped env section, a global setting or a silent core.
+        // Left out for their own config, not for their group's proxies, a start-only verdict, a global setting or a silent core.
         QSet<int> rejected;
     };
 
@@ -109,7 +118,7 @@ namespace Configs
     RuleTestBuild BuildRuleTestConfig(int routeId, int preferredProfileId);
 
     // Unanswered: the core did not answer, which says nothing about the profile.
-    // StartOnly: refused without its env section, which only a start of the profile itself uses.
+    // StartOnly: refused for what is not the profile's fault, its dropped env section or a missing geo file; a start of the profile itself may work.
     enum class Validity { Valid, Invalid, Unanswered, StartOnly };
 
     // Consumes no OTP code. Logs why a profile is invalid or start-only.
@@ -161,7 +170,6 @@ namespace Configs
         QString error;
         std::shared_ptr<BuildTestConfigResult> build;
         QHash<QString, int> tag2target;
-        QStringList vpnEndpointTags;
         QList<int> unsupported;
     };
 
@@ -183,7 +191,6 @@ namespace Configs
         std::shared_ptr<BuildTestConfigResult> build;
         QHash<QString, ChainStepProbe> tag2probe;
         QSet<int> invalidHops;
-        QStringList vpnEndpointTags;
         bool hasLanding = false;
     };
 

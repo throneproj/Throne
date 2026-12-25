@@ -489,8 +489,7 @@ namespace Configs {
         bool routeRuleDirectOutbound(int id) {
             if (id == directID) return true;
             if (id < 0) return false;
-            const auto ent = dataManager->profilesRepo->GetProfile(id);
-            return ent != nullptr && ent->type == "direct";
+            return HopKindOf(dataManager->profilesRepo->GetProfile(id)) == HopKind::Direct;
         }
     }
 
@@ -636,26 +635,37 @@ namespace Configs {
         return names;
     }
 
+    bool RouteRule::names_destination() const {
+        return std::ranges::any_of(destination_attributes(), [this](const QString& attr) { return !is_attribute_at_default(*this, attr); });
+    }
+
+    bool RouteRule::has_downloaded_list() const {
+        return std::ranges::any_of(rule_set, [](const QString& entry) {
+            const QString e = entry.trimmed();
+            return !e.isEmpty() && !e.startsWith("geosite-") && !e.startsWith("geoip-");
+        });
+    }
+
+    bool RouteRule::sets_route_option() const {
+        if (!action_scope(QStringLiteral("override_address")).contains(effective_action())) return false;
+        return !override_address.trimmed().isEmpty() || override_port.trimmed().toInt() > 0 ||
+               !tls_fragment.trimmed().isEmpty() || !tls_spoof.trimmed().isEmpty();
+    }
+
     bool RouteRule::matches_by_destination_only() const {
+        // The core ORs a list with the addresses beside it only while the list is a single plain rule.
+        if (has_downloaded_list() || sets_route_option()) return false;
         // The whole table, as get_attributes() hides the Wi-Fi conditions on macOS.
         return std::ranges::all_of(attribute_table(), [this](const RouteRuleAttribute& attr) {
             return !(attr.flags & RouteRuleAttribute::Match) || destination_attributes().contains(attr.name) || is_attribute_at_default(*this, attr.name);
         });
     }
 
-    namespace {
-        // The core refuses a route-options rule without one ("empty route option action").
-        bool routeRuleSetsRouteOption(const RouteRule& rule) {
-            return !rule.override_address.trimmed().isEmpty() || rule.override_port.trimmed().toInt() > 0 ||
-                   !rule.tls_fragment.trimmed().isEmpty() || !rule.tls_spoof.trimmed().isEmpty();
-        }
-    }
-
     bool RouteRule::build_skips() const {
         if (type != custom) return false;
         const QString act = effective_action();
         if (act == "route" || act == "bypass" || act == "hijack-dns") return !has_match_conditions();
-        if (act == "route-options") return !has_match_conditions() && !routeRuleSetsRouteOption(*this);
+        if (act == "route-options") return !has_match_conditions() && !sets_route_option();
         return false;
     }
 
@@ -702,7 +712,7 @@ namespace Configs {
                     QCoreApplication::translate("Validation", "Disorder needs a direct outbound; through a proxy every connection fails."), "outbound");
         }
         // The core's RouteOptionsActionOptions.UnmarshalJSON check; without conditions either, the rule is empty and goes at save.
-        if (act == "route-options" && !routeRuleSetsRouteOption(*this) && has_match_conditions()) {
+        if (act == "route-options" && !sets_route_option() && has_match_conditions()) {
             add(Severity::Error, "action",
                 QCoreApplication::translate("Validation", "A route-options rule must set at least one option: override_address, override_port, tls_fragment or tls_spoof."));
         }

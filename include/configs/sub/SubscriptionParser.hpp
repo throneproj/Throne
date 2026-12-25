@@ -29,7 +29,8 @@ namespace Subscription {
     struct ParseSink {
         std::function<void(std::shared_ptr<Configs::Profile>)> profile;
         std::function<void(const ParseReport &)> report;
-        // For text the user pasted or opened: a web address among its lines is reported as a subscription, not read as an HTTP proxy.
+        // For text the user pasted or opened: a web address among its lines is reported as a subscription, not read as an HTTP proxy,
+        // and the full file paths of a VPN config are looked up.
         bool offerAddresses = false;
     };
 

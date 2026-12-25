@@ -29,6 +29,10 @@ namespace Configs
             return tls;
         }
 
+        bool DropsReality() override {
+            return quic;
+        }
+
         bool ParseFromDeepLink(const QString& payload);
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;

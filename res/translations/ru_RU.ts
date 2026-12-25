@@ -1622,12 +1622,12 @@ Throne will restart to complete the restore.</source>
         <translation>Движок TLS</translation>
     </message>
     <message>
-        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
-        <translation>Правила маршрутизации, указывавшие на профиль, теперь используют прокси, а конечные точки удалены, так как резервная копия сделана на другом устройстве.</translation>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>Некоторые профили маршрутизации использовали профиль, который не найден на этом устройстве. Вместо него используется прокси, а такие конечные точки удалены.</translation>
     </message>
     <message>
-        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
-        <translation>Профили, использовавшие список IP или запись OTP, больше их не используют, так как резервная копия сделана на другом устройстве. Выберите их снова в настройках профилей.</translation>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>Некоторые профили использовали список IP или запись OTP, которые не найдены на этом устройстве. Выберите их снова в настройках профилей.</translation>
     </message>
 </context>
 <context>
@@ -12961,6 +12961,18 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>Direct profile behind the group&apos;s front proxy</source>
         <translation>профиль «Напрямую» за фронт-прокси группы</translation>
     </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>Содержимое файлов не импортировано: %1. Вставьте его в редакторе профиля или укажите полный путь в разделе «Дополнительно».</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` проигнорирован; сервер по-прежнему проверяется по сертификату CA.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>%1 исключён: нет geo-файла или категории, на которые он ссылается: %2</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17535,6 +17547,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
         <translation>Xray нужна конфигурация ECH или DNS-сервер, чтобы ее получить, поэтому ECH не включен.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>Эта цепочка подключается без «%1»: в импортированном тексте его нет. Чтобы его сохранить, импортируйте конфигурацию целиком.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>XTLS Vision нельзя использовать с необработанным HTTP-заголовком TCP; очистите flow.</translation>
     </message>
 </context>
 <context>

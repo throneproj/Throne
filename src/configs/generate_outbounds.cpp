@@ -71,14 +71,27 @@ namespace Configs {
             }
         }
 
+        // What goes past WARP counts under the tag behind it, unless the watched tag lies behind Xray: that one carries both parts.
+        void addMainTraffic(BuildContext &ctx, const TrafficChainGroup &group, bool warpWrap)
+        {
+            ctx.result->chainGroups.append(group);
+            if (!warpWrap || group.watchTag != tags::proxy) return;
+            auto bypass = group;
+            bypass.watchTag = tags::warpBypass;
+            bypass.profiles.removeIf([](const auto &profile) { return profile->id == warpProfileID; });
+            ctx.result->chainGroups.append(bypass);
+        }
+
         struct SelectorGroupRequest
         {
             QString groupTag;
             // Every member dials through this outbound; empty when they are dialed directly.
             QString upstreamTag;
             bool upstreamResolvesViaDns = false;
-            // Off when exit hops wrap the group: connections name the exit hop, which cannot tell the members apart.
+            // Off when a landing or chain hop wraps the group: connections name that hop, which cannot tell the members apart.
             bool memberTraffic = true;
+            // Only WARP wraps the group: its traffic counts at WARP, so members count just what is routed to the group itself.
+            bool behindWarp = false;
             // Credited with every member's traffic alongside the selector.
             QList<std::shared_ptr<Profile>> credited;
             // Set when a member's outermost hop looks hostnames up via DNS rules.
@@ -116,6 +129,12 @@ namespace Configs {
             info.groupTag = groupTag;
             info.profile = selectorEnt;
             info.upstream = viaUpstream;
+            // Ahead of the checks and the chains, so that a member changed meanwhile counts as changed.
+            QHash<int, QByteArray> otherHops;
+            for (const int id : plan.build)
+            {
+                if (const auto member = dataManager->profilesRepo->GetProfile(id)) info.pathKeys.insert(id, PathKey(member, &otherHops));
+            }
 
             // One member the core rejects fails the whole group's start, so drop it instead.
             const bool coreConnected = API::defaultClient->IsConnected();
@@ -157,9 +176,15 @@ namespace Configs {
                 paths.insert(id, hopIDs);
                 candidates << id;
             }
-            // Members only for want of others: a hop beside the selector would run through itself, a tunnel carrying others would run twice.
+            const auto carriesOthers = [&](int id) {
+                return carriers.contains(id) && paths.value(id).size() == 1 && getProfile(id)->outbound->IsEndpoint();
+            };
+            // Members only for want of others: a hop beside the selector would run through itself, a tunnel in front of its own group outpaces all behind it.
             const auto runsAlready = [&](int id) {
-                return isNeighbour(id) || (carriers.contains(id) && paths.value(id).size() == 1 && getProfile(id)->outbound->IsEndpoint());
+                const auto member = getProfile(id);
+                if (isNeighbour(id)) return id != selector->pinnedID || member->outbound->IsEndpoint();
+                const auto group = memberGroups.value(member->gid);
+                return carriesOthers(id) && group != nullptr && group->front_proxy_id == id;
             };
             std::stable_partition(candidates.begin(), candidates.end(), [&](int id) { return !runsAlready(id); });
 
@@ -193,15 +218,27 @@ namespace Configs {
                         *req.headsResolveViaDns = true;
                 }
 
-                auto out = buildOutboundChain(ctx, {
-                    .hopIDs = hopIDs,
-                    .prefix = hopTag(tags::poolChainPrefix, idx),
-                    .sideXrayInstance = true,
-                    .tailDetour = req.upstreamTag,
-                    .tailResolvesViaDns = req.upstreamResolvesViaDns,
-                });
-                absorbChain(ctx, out);
-                if (!ctx.error.isEmpty()) return {};
+                ChainOutput out;
+                const std::pair ownTunnel{id, req.upstreamTag};
+                const auto sharedTag = carriesOthers(id) ? ctx.tunnels.value(ownTunnel).first : QString();
+                if (sharedTag.isEmpty())
+                {
+                    out = buildOutboundChain(ctx, {
+                        .hopIDs = hopIDs,
+                        .prefix = hopTag(tags::poolChainPrefix, idx),
+                        .sideXrayInstance = true,
+                        .tailDetour = req.upstreamTag,
+                        .tailResolvesViaDns = req.upstreamResolvesViaDns,
+                    });
+                    absorbChain(ctx, out);
+                    if (!ctx.error.isEmpty()) return {};
+                    if (carriesOthers(id) && !out.endpoints.isEmpty()) ctx.tunnels.insert(ownTunnel, {out.ingressTag, member});
+                }
+                else
+                {
+                    out.ingressTag = sharedTag;
+                    out.traffic = TrafficChainGroup{.watchTag = sharedTag, .profiles = {member}};
+                }
                 const auto &tag = out.ingressTag;
                 memberTags.append(tag);
                 // Members matching no tier stay unlisted: the core ranks them after the last tier.
@@ -222,10 +259,14 @@ namespace Configs {
                             {"rtt", member->latency > 0 ? member->latency : 0},
                             {"age", static_cast<double>(age)},
                         });
+                        info.warmed.insert(member->id);
                     }
                 }
+                // WARP's traffic through an Xray member reaches a shared tunnel's tag too, where nothing tells it from the tunnel's own.
+                if (req.behindWarp && carriesOthers(id)) out.traffic.reset();
                 if (out.traffic)
                 {
+                    if (req.behindWarp) out.traffic->watchTag = tag;
                     out.traffic->profiles << selectorEnt << req.credited;
                     memberChainGroups << *out.traffic;
                 }
@@ -304,6 +345,7 @@ namespace Configs {
             for (auto i = list.size() - 1; i > at; --i) exitIDs << list[i];
             QList<int> upstreamIDs;
             for (auto i = at - 1; i >= 0; --i) upstreamIDs << list[i];
+            const auto ownUpstreamIDs = upstreamIDs;
             // Members of this group alone keep the front in their own wrap, which is how their tests reach them.
             const bool membersCarryFront = group.front_proxy_id >= 0 && upstreamIDs.isEmpty() && SelectorDrawsOnlyFrom(selectorEnt, group.id);
             if (group.front_proxy_id >= 0 && !membersCarryFront && !upstreamIDs.endsWith(group.front_proxy_id)) upstreamIDs << group.front_proxy_id;
@@ -325,6 +367,7 @@ namespace Configs {
                     return;
                 }
             }
+            if (ctx.error = GroupHopsProblem(profileDisplayName(ctx.ent), ownUpstreamIDs, upstreamIDs, group, getProfile); !ctx.error.isEmpty()) return;
 
             QList<std::shared_ptr<Profile>> credited;
             if (!standalone) credited << ctx.ent;
@@ -350,7 +393,8 @@ namespace Configs {
                 .groupTag = groupTag,
                 .upstreamTag = upstreamTag,
                 .upstreamResolvesViaDns = upstreamResolvesViaDns,
-                .memberTraffic = exitIDs.isEmpty(),
+                .memberTraffic = exitIDs.isEmpty() || onlyWarp,
+                .behindWarp = onlyWarp,
                 .credited = credited,
                 .headsResolveViaDns = &headsResolveViaDns,
                 .outerGid = group.id,
@@ -374,7 +418,7 @@ namespace Configs {
                 exitChain.traffic->profiles << selectorEnt << credited;
                 if (const auto front = membersCarryFront ? getProfile(group.front_proxy_id) : nullptr; front != nullptr)
                     exitChain.traffic->profiles << generateEndpointLive(front);
-                ctx.result->chainGroups.append(*exitChain.traffic);
+                addMainTraffic(ctx, *exitChain.traffic, warpWrap && !onlyWarp);
             }
         }
 
@@ -416,7 +460,7 @@ namespace Configs {
 
                 if (out.traffic) {
                     if (ctx.ent->type == "chain") out.traffic->profiles.append(ctx.ent);
-                    ctx.result->chainGroups.append(*out.traffic);
+                    addMainTraffic(ctx, *out.traffic, warpWrap);
                 }
             }
             ctx.result->outboundNames.insert(warpWrap ? tags::warpBypass : tags::proxy, profileDisplayName(ctx.ent));

@@ -98,17 +98,12 @@ static QString routeItemEndpointName(int profileId) {
     return ent->outbound->DisplayName();
 }
 
-static QString routeItemUniqueRuleName(const QString& base, const QSet<QString>& taken) {
-    QString name = base;
-    for (int n = 2; taken.contains(name); n++) name = base + " (" + Int2String(n) + ")";
-    return name;
-}
-
-// Unnamed custom rules become "Rule N"; with dedupe, a repeated name also gets " (2)", " (3)".
+// Unnamed custom rules become "Rule N"; with dedupe, a repeated name also gets " (2)", " (3)", an own rule rather than a downloaded one.
 static void routeItemNameRules(Configs::RouteProfile& profile, bool dedupe) {
+    if (dedupe) profile.NumberDownloadedNames();
     QSet<QString> taken;
     for (const auto& rule : profile.Rules) {
-        if (!dedupe || rule->type != Configs::custom) taken.insert(rule->name);
+        if (!dedupe || rule->remote || rule->type != Configs::custom) taken.insert(rule->name);
     }
     int next = 1;
     for (const auto& rule : profile.Rules) {
@@ -116,8 +111,8 @@ static void routeItemNameRules(Configs::RouteProfile& profile, bool dedupe) {
         if (rule->name.trimmed().isEmpty()) {
             while (taken.contains(RouteItem::tr("Rule %1").arg(next))) next++;
             rule->name = RouteItem::tr("Rule %1").arg(next);
-        } else if (dedupe) {
-            rule->name = routeItemUniqueRuleName(rule->name, taken);
+        } else if (dedupe && !rule->remote) {
+            rule->name = Configs::RouteProfile::NumberedRuleName(rule->name, taken);
         } else {
             continue;
         }
@@ -532,7 +527,7 @@ void RouteItem::syncEndpointRules() {
 
     for (const auto& rule : chain->Rules) {
         if (!routeItemIsEndpointRule(rule)) continue;
-        rule->name = routeItemUniqueRuleName(
+        rule->name = Configs::RouteProfile::NumberedRuleName(
             RouteItem::tr("%1 route prefer").arg(routeItemEndpointName(rule->outboundID)), names);
         names.insert(rule->name);
     }

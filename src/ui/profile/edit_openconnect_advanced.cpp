@@ -114,9 +114,9 @@ EditOpenConnectAdvanced::EditOpenConnectAdvanced(QWidget *parent, const std::sha
     connect(ui->tls_peer_fingerprint, &QPushButton::clicked, this,
             [=, this] { editPeerFingerprint(); });
     connect(ui->tls_mca_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->tls_mca_certificate, tr("MCA Certificate"), Configs::Pem::Kind::Certificate, CACHE.mcaCertificate); });
+            [=, this] { editPem(ui->tls_mca_certificate, tr("MCA Certificate"), Configs::Pem::Kind::Certificate, CACHE.mcaCertificate, ui->tls_mca_certificate_path); });
     connect(ui->tls_mca_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->tls_mca_key, tr("MCA Key"), Configs::Pem::Kind::PrivateKey, CACHE.mcaKey); });
+            [=, this] { editPem(ui->tls_mca_key, tr("MCA Key"), Configs::Pem::Kind::PrivateKey, CACHE.mcaKey, ui->tls_mca_key_path); });
 
     connect(ui->tncc_certificates_table_add, &QPushButton::clicked, this,
             [=, this] { addTnccCertificateRow({}, ""); });
@@ -160,8 +160,9 @@ EditOpenConnectAdvanced::~EditOpenConnectAdvanced()
     delete ui;
 }
 
-void EditOpenConnectAdvanced::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
+void EditOpenConnectAdvanced::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target, QLineEdit *path) {
     if (!EditPemText(this, title, kind, target)) return;
+    if (!target.isEmpty()) path->clear();
     button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
     form->revalidate(button);
 }
@@ -194,6 +195,7 @@ void EditOpenConnectAdvanced::editTnccCertificate() {
     if (!EditPemText(this, tr("TNCC machine certificate"), Configs::Pem::Kind::Certificate, lines)) return;
     item->setData(kPemRole, lines.join("\n"));
     item->setText(lines.isEmpty() ? tr("Not set") : tr("Already set"));
+    if (auto *path = ui->tncc_certificates_table->item(row, 1); path != nullptr && !lines.isEmpty()) path->setText({});
     form->revalidate(ui->tncc_certificates_table);
 }
 

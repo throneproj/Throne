@@ -21,13 +21,20 @@ EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    const auto pemChanged = [this] {
-        if (editor_cache_updated) editor_cache_updated();
-        revalidateInput();
+    // Pasted text takes the place of the file the profile names.
+    const auto setupPem = [this](QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &lines,
+                                 QString Configs::OpenConnectTLS::*path) {
+        SetupPemButton(button, title, kind, lines, [this, &lines, path] {
+            if (ent != nullptr && !lines.isEmpty()) (ent->OpenConnect()->tls.get()->*path).clear();
+            if (editor_cache_updated) editor_cache_updated();
+            revalidateInput();
+        });
     };
-    SetupPemButton(ui->certificate_authority, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificateAuthority, pemChanged);
-    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
-    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
+    setupPem(ui->certificate_authority, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificateAuthority,
+             &Configs::OpenConnectTLS::certificate_authority_path);
+    setupPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate,
+             &Configs::OpenConnectTLS::client_certificate_path);
+    setupPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, &Configs::OpenConnectTLS::client_key_path);
 
     connect(ui->advanced_button, &QPushButton::clicked, this, [=, this] {
         if (ent == nullptr) return;

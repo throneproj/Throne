@@ -296,7 +296,30 @@ namespace Configs
         for (const auto& [key, value] : object.ws_opts.headers) headers << QString::fromStdString(key) << QString::fromStdString(value);
         // mihomo sends the ws-opts Host header as the HTTP Host and uses servername only for the SNI.
         MoveHostHeader(headers, host);
-        if (host.isEmpty()) host = QString::fromStdString(object.servername);
+        if (host.isEmpty()) host = QString::fromStdString(object.servername).trimmed();
+    }
+
+    QString ClashNetwork(const clash::Proxies& object)
+    {
+        if (!object.network.empty()) return QString::fromStdString(object.network);
+        if (!object.ws_opts.path.empty()) return QStringLiteral("ws");
+        if (!object.grpc_opts.grpc_service_name.empty()) return QStringLiteral("grpc");
+        if (!object.h2_opts.path.empty()) return QStringLiteral("h2");
+        if (!object.http_opts.method.empty()) return QStringLiteral("http");
+        return QStringLiteral("tcp");
+    }
+
+    QString ClashTlsName(const clash::Proxies& object, bool ws)
+    {
+        if (const auto name = QString::fromStdString(object.servername).trimmed(); !name.isEmpty()) return name;
+        if (const auto name = QString::fromStdString(object.sni).trimmed(); !name.isEmpty()) return name;
+        if (ws && object.reality_opts.public_key.empty() && (object.type == "vmess" || object.type == "vless")) {
+            QStringList headers;
+            QString host;
+            ReadClashWsHeaders(object, headers, host);
+            if (const auto name = TlsNameFromHost(host); !name.isEmpty()) return name;
+        }
+        return QString::fromStdString(object.server).trimmed();
     }
 
     void mergeUrlQuery(QUrlQuery& baseQuery, const QString& strQuery)
@@ -594,12 +617,13 @@ namespace Configs
         return usable;
     }
 
-    QString toAceHost(const QString& host)
+    QString toAceHost(const QString& text)
     {
+        const auto host = text.trimmed();
         // the http transport and Xray's raw header carry a comma list of hosts
         if (host.contains(',')) {
             auto parts = host.split(',');
-            for (auto& part : parts) part = toAceHost(part.trimmed());
+            for (auto& part : parts) part = toAceHost(part);
             return parts.join(',');
         }
         bool ascii = true;
@@ -613,6 +637,20 @@ namespace Configs
         // toAce is empty for IP literals and for names it rejects
         const auto ace = QString::fromLatin1(QUrl::toAce(host));
         return ace.isEmpty() ? host : ace;
+    }
+
+    QString TlsNameFromHost(const QString& host)
+    {
+        const auto first = Validation::Items(host, Validation::Split::Comma).value(0);
+        const auto name = first.count(':') == 1 && !first.contains('/') ? first.section(':', 0, 0) : first;
+        return IsIpAddress(name) || !Validation::Host(name).isEmpty() ? QString() : toAceHost(name);
+    }
+
+    QString LinkTlsName(const QString& server, const QString& host, bool ipServerOnly)
+    {
+        if (ipServerOnly && !IsIpAddress(server)) return {};
+        const auto name = TlsNameFromHost(host);
+        return name.compare(server, Qt::CaseInsensitive) == 0 ? QString() : name;
     }
 
     bool IsPrivateHost(const QString& host)

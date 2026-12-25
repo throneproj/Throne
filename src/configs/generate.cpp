@@ -54,12 +54,16 @@ namespace Configs {
         void buildNTPSection(BuildContext &ctx) {
             const auto &settings = *dataManager->settingsRepo;
             if (!settings.enable_ntp) return;
+            const bool viaProxy = settings.ntp_outbound == tags::proxy;
+            if (viaProxy && !ctx.policy.ntpViaProxy) return;
+            const auto server = settings.ntp_server_address.trimmed();
             QJsonObject ntp{
                 {"enabled", true},
-                {"server", settings.ntp_server_address},
+                {"server", server.isEmpty() ? QStringLiteral("time.apple.com") : server},
                 {"server_port", settings.ntp_server_port},
-                {"detour", (settings.ntp_outbound == tags::proxy && ctx.policy.ntpViaProxy) ? tags::proxy : tags::direct},
             };
+            // The core refuses a detour to the plain direct outbound.
+            if (viaProxy) ntp["detour"] = tags::proxy;
             // The core refuses an empty or malformed interval; without one it uses 30m.
             if (const auto interval = settings.ntp_interval.trimmed(); IsValidDuration(interval)) ntp["interval"] = interval;
             ctx.result->coreConfig["ntp"] = ntp;
@@ -365,8 +369,15 @@ namespace Configs {
                             .arg(ent->outbound->DisplayTypeAndName(), refusal));
             return Validity::StartOnly;
         }
-        // Left to fail in its own test, where HandleXrayGeoError() names the missing file or category.
-        if (xrayFullConfig && (refusal.contains("geoip.dat") || refusal.contains("geosite.dat"))) return Validity::Valid;
+        if (viaXray && (refusal.contains("geoip.dat") || refusal.contains("geosite.dat")))
+        {
+            // Left to fail in its own test, where HandleXrayGeoError() names the missing file or category.
+            if (xrayFullConfig) return Validity::Valid;
+            // An outbound would take the other profiles of the shared Xray instance down with it.
+            MW_show_log(QObject::tr("%1 is left out because a geo file or category it names is missing: %2")
+                            .arg(ent->outbound->DisplayTypeAndName(), refusal));
+            return Validity::StartOnly;
+        }
         return invalid(refusal);
     }
 

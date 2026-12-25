@@ -32,10 +32,10 @@ namespace Configs
         ul_speed.clear();
     }
 
-    void Profile::SetLatency(int ms) {
+    void Profile::SetLatency(int ms, qint64 measuredAt) {
         latency = ms;
         // 0 means "never measured", so a reset must clear the stamp rather than record now.
-        latency_at = ms == 0 ? 0 : QDateTime::currentSecsSinceEpoch();
+        latency_at = ms == 0 ? 0 : measuredAt > 0 ? measuredAt : QDateTime::currentSecsSinceEpoch();
     }
 
     QString Profile::DisplayLatency() const {
