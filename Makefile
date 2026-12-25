@@ -51,6 +51,7 @@ install:
 	@[ -x "$(BUILD)/Throne" ] && [ -x "$(BUILD)/core/ThroneCore" ] || { echo "Nothing to install: run make first" >&2; exit 1; }
 	install -Dm755 "$(BUILD)/Throne" "$(DESTDIR)$(LIBDIR)/Throne"
 	install -Dm755 "$(BUILD)/core/ThroneCore" "$(DESTDIR)$(LIBDIR)/ThroneCore"
+	install -Dm755 "$(BUILD)/core/ThroneDefguard" "$(DESTDIR)$(LIBDIR)/ThroneDefguard"
 	install -Dm644 "$(BUILD)/core/libcronet.so" "$(DESTDIR)$(LIBDIR)/libcronet.so"
 	[ ! -d "$(BUILD)/rule-sets" ] || install -Dm644 -t "$(DESTDIR)$(LIBDIR)/rule-sets" "$(BUILD)"/rule-sets/*
 	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications"

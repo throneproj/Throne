@@ -413,6 +413,8 @@ set(PROJECT_SOURCES
 
         include/ui/profile/edit_wireguard.h
         src/ui/profile/edit_wireguard.cpp
+        src/ui/profile/edit_defguard.cpp
+        include/ui/profile/edit_defguard.h
         include/ui/profile/edit_wireguard.ui
 
         include/ui/profile/edit_wireguard_amnezia.h
@@ -664,6 +666,8 @@ set(PROJECT_SOURCES
         src/configs/outbounds/vless.cpp
         src/configs/outbounds/vmess.cpp
         src/configs/outbounds/wireguard.cpp
+        src/configs/outbounds/defguard.cpp
+        src/configs/DefguardStart.cpp
         include/configs/outbounds/masque.h
         src/configs/outbounds/masque.cpp
         include/configs/outbounds/masqueClient.h

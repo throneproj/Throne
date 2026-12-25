@@ -268,6 +268,7 @@ namespace Configs {
 
     Validity CheckProfile(const std::shared_ptr<Profile>& ent)
     {
+        if (ent->type == "defguard") return Validity::StartOnly;
         const ScopedOtpSuppression otpSuppression;
         if (ent->type == "autoselector")
         {

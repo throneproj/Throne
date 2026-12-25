@@ -58,6 +58,8 @@ namespace Configs {
         startingProfiles.clear();
     }
 
+    bool BuildingStart() { return buildsStart; }
+
     ScopedStartBuild::ScopedStartBuild()
     {
         buildsStart = true;

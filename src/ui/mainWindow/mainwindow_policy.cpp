@@ -1,3 +1,5 @@
+#include "include/ui/profile/edit_defguard.h"
+#include "include/database/ProfilesRepo.h"
 #include "include/ui/mainwindow.h"
 
 #include <QMessageBox>
@@ -368,6 +370,15 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
 void MainWindow::systemProxyNeedsMixedInbound() {
     policyNotice(m_policyBoxes, __func__, this, QMessageBox::Warning, "Invalid Operation",
                  "Cannot set system proxy when mixed inbound is disabled.");
+}
+
+QJsonObject MainWindow::authorizeDefguard(int profileId, QString& error) {
+    const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
+    auto* dg = profile ? dynamic_cast<Configs::defguard*>(profile->outbound.get()) : nullptr;
+    if (!dg) { error=tr("Defguard profile is missing"); return {}; }
+    auto result = DefguardUI::authorize(*dg, this);
+    error = result.error;
+    return result.object;
 }
 
 bool MainWindow::vpnPromptOpen() const {

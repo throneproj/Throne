@@ -24,6 +24,8 @@ namespace Configs
     // When the start ends, whatever became of it.
     void ClearStartingProfiles();
 
+    bool BuildingStart();
+
     // While alive, the build on this thread is that of a start.
     class ScopedStartBuild {
     public:

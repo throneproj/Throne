@@ -22,6 +22,7 @@
 #include "include/configs/outbounds/snell.h"
 #include "include/configs/outbounds/shadowtls.h"
 #include "include/configs/outbounds/wireguard.h"
+#include "include/configs/outbounds/defguard.h"
 #include "include/configs/outbounds/masque.h"
 #include "include/configs/outbounds/masqueClient.h"
 #include "include/configs/outbounds/openvpn.h"
@@ -96,6 +97,8 @@ namespace Configs::Protocols {
             {.id = "wireguard", .create = protocolsCreate<wireguard>,
              .importSchemes = {"awg://", "amneziawg://", "wg://", "wireguard://", "warp://"}, .importSingBox = {"wireguard", "awg"}, .importClash = {"wireguard"},
              .filterRank = 9, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "WireGuard / AmneziaWG")},
+            {.id = "defguard", .create = protocolsCreate<defguard>, .flags = Serverless | NoScan | LocalCredentials,
+             .foreignRefusal = QT_TRANSLATE_NOOP("Validation", "Refused to import a Defguard profile: device credentials are local to this installation.")},
             {.id = "masque", .create = protocolsCreate<masque>,
              .importSchemes = {"masque://"}, .importSingBox = {"masque"}, .importClash = {"masque"},
              .filterRank = 17, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "MASQUE")},
@@ -215,7 +218,7 @@ namespace Configs::Protocols {
                 return std::ranges::all_of(names, [](const char *name) { return protocolsSlot(name).empty(); });
             };
             for (const auto &p : kProtocolsTable) {
-                const bool localOnly = p.has(Composite) || p.has(RunsProgram);
+                const bool localOnly = p.has(Composite) || p.has(RunsProgram) || p.has(LocalCredentials);
                 if ((p.foreignRefusal != nullptr) != localOnly) return false;
                 if (localOnly && !(unused(p.importSchemes) && unused(p.importSingBox) && unused(p.importClash))) return false;
             }
@@ -236,7 +239,7 @@ namespace Configs::Protocols {
         static_assert(protocolsNamesUnique(&ProtocolInfo::importClash), "a Clash type maps to one row");
         static_assert(protocolsFilterRanksValid(), "filterRank runs 1..N, labelled; filterAs names a listed row");
         static_assert(protocolsFlagsConsistent(), "NoScan needs Serverless; DnsTunnel needs Serverless and NoScan");
-        static_assert(protocolsRefusalsConsistent(), "exactly Composite and RunsProgram rows are refused and never imported");
+        static_assert(protocolsRefusalsConsistent(), "local-only rows are refused and never imported");
         static_assert(protocolsRowHas("dnstt", DnsTunnel) && protocolsRowHas("masterdns", DnsTunnel), "the Go scanner's protocol names");
     } // namespace
 

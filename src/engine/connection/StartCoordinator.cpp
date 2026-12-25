@@ -4,6 +4,7 @@
 #include "include/api/remote/Server.hpp"
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/generate.h"
+#include "include/configs/DefguardStart.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -28,6 +29,7 @@
 #include <QEventLoop>
 #include <QHostAddress>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QPointer>
 #include <QThread>
 
@@ -229,6 +231,19 @@ namespace Engine {
             m_startInFlight = false;
             endStart(false);
             failStart(resolved, StartOutcome::BuildFailed, MainWindowTr::tr("BuildConfig return error"), result->error);
+            return;
+        }
+        // Defguard profiles are resolved only at the interactive start boundary,
+        // including all route and chain endpoints. Offline builds never prompt.
+        const auto defguardError = Configs::AuthorizeDefguardEndpoints(
+            result->coreConfig, result->involvedProfiles, resolved.interactive,
+            [this](int id, QString& error) { return policy()->authorizeDefguard(id, error); },
+            [this, intent] { return intent != m_intentToken.load() || Configs::dataManager->settingsRepo->prepare_exit
+                                    || (m_heldStop.has_value() && m_heldStop->user); });
+        if (!defguardError.isEmpty()) {
+            m_startInFlight = false;
+            endStart(false);
+            failStart(resolved, StartOutcome::BuildFailed, MainWindowTr::tr("Defguard authorization"), defguardError);
             return;
         }
         const auto finish = [=, this](StartOutcome outcome, const QString &error) {

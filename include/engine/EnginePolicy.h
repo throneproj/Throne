@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QString>
+#include <QJsonObject>
 
 #include "include/engine/EngineTypes.h"
 #include "include/engine/vpn/VpnAuth.h"
@@ -76,6 +77,9 @@ namespace Engine {
 
         // While a sign-in prompt is open the engine holds back new challenges and auth-failure restarts.
         virtual bool vpnPromptOpen() const = 0;
+
+        // Defguard credentials are collected only for an interactive start.
+        virtual QJsonObject authorizeDefguard(int, QString &error) { error = QStringLiteral("Defguard requires an interactive desktop session"); return {}; }
 
         virtual void vpnChallenge(const VpnAuthChallenge &challenge) = 0;
 

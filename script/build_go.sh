@@ -64,4 +64,6 @@ if [[ "$GOOS" == "darwin" ]]; then
   done
 fi
 go build -v -o "$DEST" -trimpath -ldflags "$CORE_LDFLAGS" -tags "$TAGS"
+# Keep enrollment and MFA HTTP separate from the potentially privileged core.
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$DEST/ThroneDefguard$([[ "$GOOS" == "windows" ]] && echo ".exe")" ./cmd/defguardctl
 popd

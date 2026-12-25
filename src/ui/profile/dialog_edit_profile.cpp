@@ -35,6 +35,7 @@
 #include "include/ui/profile/edit_vless.h"
 #include "include/ui/profile/edit_vmess.h"
 #include "include/ui/profile/edit_wireguard.h"
+#include "include/ui/profile/edit_defguard.h"
 #include "include/ui/profile/edit_xrayvless.h"
 
 #include "include/database/GroupsRepo.h"
@@ -78,6 +79,7 @@ EditorFactory editorFactory(const QString &type) {
         {"snell", makeEditor<EditSnell>},
         {"shadowtls", makeEditor<EditShadowTLS>},
         {"wireguard", makeEditor<EditWireguard>},
+        {"defguard", makeEditor<EditDefguard>},
         {"masque", makeEditor<EditMasque>},
         {"masque-client", makeEditor<EditMasqueClient>},
         {"openvpn", makeEditor<EditOpenVPN>},

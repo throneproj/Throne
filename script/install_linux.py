@@ -294,7 +294,7 @@ Keywords=proxy;vpn;network;privacy;
                 for f in (item, *item.rglob("*")):
                     if f.is_file():
                         # zipfile does not restore permissions
-                        mode = 0o755 if f.name in ("Throne", "ThroneCore", "thronectl") else 0o644
+                        mode = 0o755 if f.name in ("Throne", "ThroneCore", "ThroneDefguard", "thronectl") else 0o644
                         install(f, APPDIR / f.relative_to(src), mode)
 
             y = message(scr, y, f"Installing .desktop to {DESKTOPDIR}")
