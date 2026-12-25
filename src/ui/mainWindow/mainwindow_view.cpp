@@ -18,15 +18,14 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "include/api/RPC.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
 #include "include/engine/Lifecycle.h"
 #include "include/engine/connection/ConnectionManager.h"
+#include "include/engine/tests/TestRunner.h"
 #include "include/engine/vpn/VpnAuthController.h"
-#include "include/engine/vpn/VpnEndpoints.h"
 #include "include/global/LocalNetwork.hpp"
 #include "include/global/RunningProfiles.hpp"
 #include "include/stats/autoselector/AutoSelectorMonitor.hpp"
@@ -327,7 +326,9 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     const auto running = runningSnapshot();
     const auto [group_name, runningDetail] = runningContextOf(running.get(), vpnAuth()->exitStateText());
 
-    if (QDateTime::currentSecsSinceEpoch() - last_test_time > 2) {
+    if (!running || running->id != statusTestProfileId || select_mode || connection()->connectionState() != ConnectionState::Running ||
+        (last_test_time > 0 && QDateTime::currentSecsSinceEpoch() - last_test_time > 2)) {
+        statusTestProfileId = -1;
         QString runningLabelText;
         if (running) {
             runningLabelText = QString("[%1] %2").arg(group_name, running->outbound->DisplayName());
@@ -768,7 +769,25 @@ void MainWindow::refresh_proxy_list_impl_refresh_data(const QList<int>& ids, boo
 }
 
 void MainWindow::url_test_current() {
-    last_test_time = QDateTime::currentSecsSinceEpoch();
+    const auto running = runningSnapshot();
+    if (!running || select_mode || connection()->connectionState() != ConnectionState::Running) return;
+    if (statusTestProfileId == running->id && last_test_time == 0) return;
+
+    const auto showResult = [this, id = running->id](const QString& result) {
+        if (statusTestProfileId != id) return;
+        const auto current = runningSnapshot();
+        if (!current || current->id != id || select_mode || connection()->connectionState() != ConnectionState::Running) {
+            refresh_status();
+            return;
+        }
+        stopStatusSpinner();
+        last_test_time = QDateTime::currentSecsSinceEpoch();
+        ui->label_running->setText(tr("Test Result") + ": " + (result.isEmpty() ? tr("Unavailable") : result));
+    };
+    if (!tests()->runCurrentUrlTest(running->id, showResult)) return;
+
+    statusTestProfileId = running->id;
+    last_test_time = 0;
     ui->label_running->setText(tr("Testing"));
     {
         // Just after the text; QLabel aligns plain text by the text's own direction, not the layout's.
@@ -781,38 +800,6 @@ void MainWindow::url_test_current() {
         m_statusSpinner->setGeometry(QRect(QPoint(x, text.top() + (text.height() - size.height()) / 2), size));
         m_statusSpinner->start();
     }
-
-    runOnNewThread([=,this] {
-        libcore::TestReq req;
-        req.test_current = true;
-        req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
-
-        bool rpcOK;
-        auto result = API::defaultClient->Test(&rpcOK, req);
-        if (!rpcOK || result.results.empty()) {
-            runOnUiThread([this] { stopStatusSpinner(); });
-            return;
-        }
-
-        auto latency = result.results[0].latency_ms.value();
-        const bool inconclusive = result.results[0].inconclusive.value();
-        last_test_time = QDateTime::currentSecsSinceEpoch();
-        // Blocking RPC, so it has to resolve here rather than on the UI thread.
-        const auto vpnText = latency <= 0 ? Stats::LiveVpnStateText() : QString();
-
-        runOnUiThread([=,this] {
-            stopStatusSpinner();
-            if (!result.results[0].error.value().empty()) {
-                MW_show_log(QString("URL test error: %1").arg(QString::fromStdString(result.results[0].error.value())));
-            }
-            if (latency <= 0) {
-                const auto failed = inconclusive ? tr("Unknown") : tr("Unavailable");
-                ui->label_running->setText(tr("Test Result") + ": " + (vpnText.isEmpty() ? failed : vpnText));
-            } else if (latency > 0) {
-                ui->label_running->setText(tr("Test Result") + ": " + QString("%1 ms").arg(latency));
-            }
-        });
-    });
 }
 
 void MainWindow::stopStatusSpinner() {

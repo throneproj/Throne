@@ -279,6 +279,7 @@ private:
     QString title_error;
     std::optional<Icon::TrayIconStatus> icon_status;
     QString traffic_update_cache;
+    int statusTestProfileId = -1;
     qint64 last_test_time = 0;
     bool select_mode = false;
     // Esc leaves select mode; enabled only meanwhile, so the profile table keeps Esc for clearing its selection.

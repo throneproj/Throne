@@ -77,6 +77,7 @@ namespace Configs
     class BuildTestConfigResult {
     public:
         QString error;
+        QSet<int> skippedProfileIds;
         QMap<int, QString> fullConfigs;
         QStringList xrayFullConfigs;
         QMap<QString, int> tag2entID;

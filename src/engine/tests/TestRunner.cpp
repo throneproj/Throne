@@ -11,6 +11,7 @@
 #include "include/engine/services/AssetUpdates.h"
 #include "include/engine/services/ProfileService.h"
 #include "include/engine/tests/TestObserver.h"
+#include "include/engine/vpn/VpnEndpoints.h"
 #include "include/global/Configs.hpp"
 #include "include/global/ExitLookup.hpp"
 #include "include/stats/traffic/TrafficStatsManager.hpp"
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <optional>
 #include <utility>
 
 namespace Engine {
@@ -79,6 +81,23 @@ namespace Engine {
             const qint64 total = rounds * (kTestRunnerTunnelHandshakeMs + requestsPerTag * timeoutMs + kTestRunnerTunnelStartupMs + startupAllowanceMs) +
                                  kTestRunnerRpcSlackMs;
             return static_cast<int>(qMin<qint64>(total, std::numeric_limits<int>::max()));
+        }
+
+        // Only for profiles the standalone URL test skips. A live result is not a profile measurement.
+        QString testRunnerLiveUrlTest(int rpcTimeoutMs) {
+            libcore::TestReq req;
+            req.test_current = true;
+            req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
+            req.test_timeout_ms = Configs::dataManager->settingsRepo->url_test_timeout_ms;
+            bool ok = false;
+            const auto result = API::defaultClient->Test(&ok, req, nullptr, rpcTimeoutMs);
+            if (!ok || result.results.empty()) return {};
+
+            const auto& res = result.results.front();
+            if (!res.error.value().empty()) MW_show_log("URL test error: " + QString::fromStdString(res.error.value()));
+            if (res.latency_ms.value() > 0) return QStringLiteral("%1 ms").arg(res.latency_ms.value());
+            if (const auto vpn = Stats::LiveVpnStateText(); !vpn.isEmpty()) return vpn;
+            return res.inconclusive.value() ? MainWindowTr::tr("Unknown") : MainWindowTr::tr("Unavailable");
         }
 
         int testRunnerStartupAllowanceMs(const QMap<QString, int>& tag2entID, int entID) {
@@ -374,10 +393,10 @@ namespace Engine {
         MW_show_log(failedText.arg(coreError.isEmpty() ? MainWindowTr::tr("The core did not answer the test") : coreError));
     }
 
-    void TestRunner::runUrlProbe(const Target& target) {
+    bool TestRunner::runUrlProbe(const Target& target, bool reportProgress) {
         if (stopRequested_.load()) {
             MW_show_log(MainWindowTr::tr("Profile test aborted"));
-            return;
+            return false;
         }
 
         libcore::TestReq req;
@@ -398,7 +417,9 @@ namespace Engine {
         QString coreError;
         libcore::TestResp result;
         {
-            TestRunnerResultPoller poller([this, gen = sessionGen_.load(), tag2entID = target.tag2entID, onResult = target.onResult, claimed] {
+            // The status bar needs only the final reply, including the VPN and network verdicts.
+            std::optional<TestRunnerResultPoller> poller;
+            if (reportProgress) poller.emplace([this, gen = sessionGen_.load(), tag2entID = target.tag2entID, onResult = target.onResult, claimed] {
                 if (staleGen(gen)) return;
                 bool ok = false;
                 const auto resp = API::defaultClient->QueryURLTest(&ok);
@@ -431,7 +452,7 @@ namespace Engine {
 
         if (!rpcOK) {
             reportProbeFailure(MainWindowTr::tr("URL test failed: %1"), coreError, target.entID);
-            return;
+            return false;
         }
 
         QHash<QString, bool> vpnConnected;
@@ -468,10 +489,12 @@ namespace Engine {
             }
             updates.append({ent, [latency](Configs::Profile& p) { p.SetLatency(latency); }});
         }
-        inconclusive_.fetch_add(static_cast<int>(inconclusive.size()));
+        const bool applied = !updates.isEmpty() || !inconclusive.isEmpty();
+        if (reportProgress) inconclusive_.fetch_add(static_cast<int>(inconclusive.size()));
         // Without the hook: a ranking sweep must not count a no-network result as measured.
         testRunnerApply(observer_, std::move(inconclusive), Configs::ProfileColumn::Latency);
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::Latency, target.onResult);
+        return applied;
     }
 
     void TestRunner::runIpProbe(const Target& target) {
@@ -628,6 +651,46 @@ namespace Engine {
         return runLatencyGroup(LatencyKind::Url, profileIDs, onFinished, false, interactive, onResult);
     }
 
+    bool TestRunner::runCurrentUrlTest(int profileId, const std::function<void(const QString&)>& onDone) {
+        if (!session_.tryLock()) {
+            reportSessionBusy(true);
+            return false;
+        }
+        sessionGen_.fetch_add(1);
+        stopRequested_.store(false);
+        interactive_.store(true);
+
+        runOnNewThread([this, profileId, onDone] {
+            const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
+            const auto build = profile && profile->type != "autoselector" ? Configs::BuildTestConfig({profile}) : nullptr;
+            bool applied = false;
+            QString text;
+            if (!build || build->skippedProfileIds.contains(profileId)) {
+                if (!stopRequested_.load() && runningProfileId() == profileId) {
+                    text = testRunnerLiveUrlTest(testRunnerBatchRpcTimeoutMs(Target{}, 1, 0));
+                }
+            } else if (!build->error.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("Failed to build test config for batch: ") + build->error);
+            } else {
+                const auto targets = latencyTargets(*build);
+                if (targets.isEmpty()) {
+                    // The generator marks invalid profiles as failed without producing a probe.
+                    testRunnerApply(observer_, {{profile, [](Configs::Profile& p) { p.SetLatency(-1); }}}, Configs::ProfileColumn::Latency);
+                    applied = true;
+                } else {
+                    applied = runUrlProbe(targets.front(), false);
+                }
+            }
+            session_.unlock();
+            // With no poller the profile update is always queued before this callback.
+            runOnUiThread([profile, applied, text, onDone] {
+                if (applied) Configs::RepositionLater({profile}, Configs::SortInput::TestResult);
+                onDone(applied ? profile->DisplayLatency() : text);
+            });
+        });
+        return true;
+    }
+
     void TestRunner::queueUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive) {
         runOnNewThread([=, this] { runLatencyGroup(LatencyKind::Url, profileIDs, onFinished, true, interactive); });
     }
@@ -760,6 +823,26 @@ namespace Engine {
         return true;
     }
 
+    QList<TestRunner::Target> TestRunner::latencyTargets(const Configs::BuildTestConfigResult& build) {
+        QList<Target> targets;
+        for (auto it = build.fullConfigs.cbegin(); it != build.fullConfigs.cend(); ++it) {
+            auto& target = targets.emplaceBack();
+            target.coreConfig = it.value();
+            target.useDefaultOutbound = true;
+            target.entID = it.key();
+        }
+        if (!build.outboundTags.empty()) {
+            auto& target = targets.emplaceBack();
+            target.coreConfig = QJsonObject2QString(build.coreConfig, false);
+            target.xrayConfig = build.isXrayNeeded ? QJsonObject2QString(build.xrayConfig, false) : "";
+            target.xrayFullConfigs = build.xrayFullConfigs;
+            target.outboundTags = build.outboundTags;
+            target.tag2entID = build.tag2entID;
+            target.xrayDnsStrategy = build.xrayDnsStrategy;
+        }
+        return targets;
+    }
+
     QHash<int, QList<int>> TestRunner::latencyPass(LatencyKind kind, const QList<int>& profileIDs, const ResultHook& onResult) {
         const bool isUrl = kind == LatencyKind::Url;
         observer_->testPanelSeeded(isUrl ? TestKind::Latency : TestKind::Ip, profileIDs.size(), profileIDs);
@@ -774,38 +857,19 @@ namespace Engine {
                 return;
             }
 
-            const int testCount = buildObject->fullConfigs.size() + (buildObject->outboundTags.empty() ? 0 : 1);
-            if (testCount == 0) return;
+            auto targets = latencyTargets(*buildObject);
+            if (targets.isEmpty()) return;
 
             QSemaphore batchDone;
-            const auto probe = [this, isUrl, &batchDone](const Target& target) {
+            for (auto& target : targets) {
+                target.onResult = onResult;
                 pool_.start([this, isUrl, target, &batchDone] {
                     const QSemaphoreReleaser releaser(batchDone);
                     if (isUrl) runUrlProbe(target);
                     else runIpProbe(target);
                 });
-            };
-
-            for (const auto& entID : buildObject->fullConfigs.keys()) {
-                Target target;
-                target.coreConfig = buildObject->fullConfigs[entID];
-                target.useDefaultOutbound = true;
-                target.entID = entID;
-                target.onResult = onResult;
-                probe(target);
             }
-            if (!buildObject->outboundTags.empty()) {
-                Target target;
-                target.coreConfig = QJsonObject2QString(buildObject->coreConfig, false);
-                target.xrayConfig = buildObject->isXrayNeeded ? QJsonObject2QString(buildObject->xrayConfig, false) : "";
-                target.xrayFullConfigs = buildObject->xrayFullConfigs;
-                target.outboundTags = buildObject->outboundTags;
-                target.tag2entID = buildObject->tag2entID;
-                target.xrayDnsStrategy = buildObject->xrayDnsStrategy;
-                target.onResult = onResult;
-                probe(target);
-            }
-            batchDone.acquire(testCount);
+            batchDone.acquire(targets.size());
 
             MW_show_log(isUrl ? "URL test for batch done." : "Exit IP test for batch done.");
             runOnUiThread([=, this] {

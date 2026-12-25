@@ -189,6 +189,7 @@ namespace Configs {
             const auto candidate = classifyTestCandidate(item);
             if (candidate.kind == testCandidate::Skip)
             {
+                res->skippedProfileIds.insert(item->id);
                 MW_show_log(candidate.skipReason);
                 continue;
             }

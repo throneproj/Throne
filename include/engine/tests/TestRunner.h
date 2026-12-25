@@ -21,6 +21,10 @@
 #include "include/database/entities/Profile.h"
 #include "include/engine/tests/ServiceChecks.h"
 
+namespace Configs {
+    class BuildTestConfigResult;
+}
+
 namespace Engine {
     class EnginePolicy;
     class TestObserver;
@@ -60,6 +64,9 @@ namespace Engine {
         // The run* calls return whether a session started; onFinished fires either way, on a refusal before they return.
         bool runUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished = {}, bool interactive = true,
                          const ResultHook& onResult = {});
+
+        // Status bar only. On success starting a session, onDone runs once on the main thread.
+        bool runCurrentUrlTest(int profileId, const std::function<void(const QString&)>& onDone);
 
         // Waits out a running session instead of refusing it; returns at once and is safe from any thread.
         void queueUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive = true);
@@ -133,7 +140,9 @@ namespace Engine {
 
         QHash<int, QList<int>> speedPass(const QList<int>& profileIDs);
 
-        void runUrlProbe(const Target& target);
+        static QList<Target> latencyTargets(const Configs::BuildTestConfigResult& build);
+
+        bool runUrlProbe(const Target& target, bool reportProgress = true);
 
         void runIpProbe(const Target& target);
 
