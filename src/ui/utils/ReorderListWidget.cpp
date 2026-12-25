@@ -10,12 +10,13 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
-#include <QTimer>
 
 namespace {
     constexpr auto REORDER_ROW_MIME_TYPE = "application/x-throne-row";
     constexpr int REORDER_INDICATOR_THICKNESS = 2;
     constexpr int REORDER_INDICATOR_INSET = 4;
+    constexpr int REORDER_EDGE_SCROLL_INTERVAL_MS = 100;
+    constexpr int REORDER_EDGE_SCROLL_RAMP_TICKS = 10;
 
     int reorderRowUnderCursor(const ReorderListWidget *list) {
         const QPoint global = QCursor::pos();
@@ -32,6 +33,8 @@ ReorderListWidget::ReorderListWidget(QWidget *parent) : QListWidget(parent) {
     viewport()->installEventFilter(this);
     // Scrolling moves rows under a still cursor without any enter or leave event.
     connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] { RefreshHover(); });
+    edgeScrollTimer.setInterval(REORDER_EDGE_SCROLL_INTERVAL_MS);
+    connect(&edgeScrollTimer, &QTimer::timeout, this, &ReorderListWidget::scrollAtEdge);
 }
 
 void ReorderListWidget::RefreshHover() {
@@ -44,6 +47,40 @@ void ReorderListWidget::setHoveredRow(const int row) {
     if (row == hoveredRow) return;
     hoveredRow = row;
     emit hoveredRowChanged(row);
+}
+
+void ReorderListWidget::setIndicatorRow(const int row) {
+    if (row == indicatorRow) return;
+    indicatorRow = row;
+    viewport()->update();
+}
+
+void ReorderListWidget::trackDrag(const QPoint &pos) {
+    dragPos = pos;
+    setIndicatorRow(dropRow(pos));
+    if (edgeScrollDirection() == 0) {
+        edgeScrollTimer.stop();
+    } else if (!edgeScrollTimer.isActive()) {
+        edgeScrollTicks = 0;
+        edgeScrollTimer.start();
+    }
+}
+
+void ReorderListWidget::stopTrackingDrag() {
+    edgeScrollTimer.stop();
+    setIndicatorRow(-1);
+}
+
+int ReorderListWidget::edgeScrollDirection() const {
+    if (dragPos.y() < autoScrollMargin()) return -1;
+    return dragPos.y() >= viewport()->height() - autoScrollMargin() ? 1 : 0;
+}
+
+void ReorderListWidget::scrollAtEdge() {
+    auto *bar = verticalScrollBar();
+    const int steps = 1 + edgeScrollTicks++ / REORDER_EDGE_SCROLL_RAMP_TICKS;
+    bar->setValue(bar->value() + edgeScrollDirection() * steps * bar->singleStep());
+    setIndicatorRow(dropRow(dragPos));
 }
 
 bool ReorderListWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -102,11 +139,14 @@ void ReorderListWidget::mouseMoveEvent(QMouseEvent *event) {
     // The drag ate the release, so a selecting view would stay in DragSelectingState.
     setState(NoState);
     pressRow = -1;
-    if (indicatorRow != -1) {
-        indicatorRow = -1;
-        viewport()->update();
-    }
+    stopTrackingDrag();
     RefreshHover();
+}
+
+void ReorderListWidget::mouseReleaseEvent(QMouseEvent *event) {
+    // Moves off a row's pressed button arrive here too, without a press of their own.
+    if (event->button() == Qt::LeftButton) pressRow = -1;
+    QListWidget::mouseReleaseEvent(event);
 }
 
 int ReorderListWidget::dropRow(const QPoint &pos) const {
@@ -124,10 +164,7 @@ void ReorderListWidget::dragEnterEvent(QDragEnterEvent *event) {
         event->ignore();
         return;
     }
-    if (const int row = dropRow(event->position().toPoint()); row != indicatorRow) {
-        indicatorRow = row;
-        viewport()->update();
-    }
+    trackDrag(event->position().toPoint());
     event->acceptProposedAction();
 }
 
@@ -136,26 +173,17 @@ void ReorderListWidget::dragMoveEvent(QDragMoveEvent *event) {
         event->ignore();
         return;
     }
-    if (const int row = dropRow(event->position().toPoint()); row != indicatorRow) {
-        indicatorRow = row;
-        viewport()->update();
-    }
+    trackDrag(event->position().toPoint());
     event->acceptProposedAction();
 }
 
 void ReorderListWidget::dragLeaveEvent(QDragLeaveEvent *event) {
-    if (indicatorRow != -1) {
-        indicatorRow = -1;
-        viewport()->update();
-    }
+    stopTrackingDrag();
     QListWidget::dragLeaveEvent(event);
 }
 
 void ReorderListWidget::dropEvent(QDropEvent *event) {
-    if (indicatorRow != -1) {
-        indicatorRow = -1;
-        viewport()->update();
-    }
+    stopTrackingDrag();
     if (event->source() != this || !event->mimeData()->hasFormat(REORDER_ROW_MIME_TYPE)) {
         event->ignore();
         return;

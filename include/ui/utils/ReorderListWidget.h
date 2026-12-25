@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QListWidget>
+#include <QTimer>
 
 class ReorderListWidget : public QListWidget {
     Q_OBJECT
@@ -22,6 +23,7 @@ signals:
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dragLeaveEvent(QDragLeaveEvent *event) override;
@@ -34,7 +36,21 @@ private:
 
     void setHoveredRow(int row);
 
+    void setIndicatorRow(int row);
+
+    void trackDrag(const QPoint &pos);
+
+    void stopTrackingDrag();
+
+    // -1 or 1 while the drag is held at the top or bottom edge, 0 elsewhere.
+    [[nodiscard]] int edgeScrollDirection() const;
+
+    void scrollAtEdge();
+
     QPoint pressPos;
+    QPoint dragPos;
+    QTimer edgeScrollTimer;
+    int edgeScrollTicks = 0;
     int pressRow = -1;
     int indicatorRow = -1;
     int hoveredRow = -1;

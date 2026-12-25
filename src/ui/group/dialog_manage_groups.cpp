@@ -41,6 +41,16 @@ DialogManageGroups::DialogManageGroups(QWidget *parent) : QDialog(parent), ui(ne
     });
     // Queued: never remove a row inside the GroupItem handler whose delete emitted it.
     connect(Engine::EngineEvents::instance(), &Engine::EngineEvents::groupsChanged, this, &DialogManageGroups::refreshGroups, Qt::QueuedConnection);
+    connect(Engine::EngineEvents::instance(), &Engine::EngineEvents::groupTabOrderChanged, this, &DialogManageGroups::refreshGroups);
+
+    connect(ui->listWidget, &ReorderListWidget::reorderRequested, this, &DialogManageGroups::moveGroup);
+    for (const int step : {-1, 1}) {
+        auto *sc = new QShortcut(QKeySequence(Qt::ALT | (step < 0 ? Qt::Key_Up : Qt::Key_Down)), this);
+        connect(sc, &QShortcut::activated, this, [this, step] {
+            const int row = ui->listWidget->currentRow();
+            if (row >= 0) moveGroup(row, row + step);
+        });
+    }
 }
 
 DialogManageGroups::~DialogManageGroups() {
@@ -57,6 +67,22 @@ void DialogManageGroups::addGroupItem(int groupId) {
     ui->listWidget->setItemWidget(wI, w);
 }
 
+int DialogManageGroups::groupIdAt(int row) const {
+    return ui->listWidget->item(row)->data(114514).toInt();
+}
+
+void DialogManageGroups::moveGroup(int from, int to) {
+    const int count = ui->listWidget->count();
+    if (from < 0 || from >= count || to < 0 || to >= count || from == to) return;
+
+    QList<int> order;
+    for (int row = 0; row < count; ++row) order << groupIdAt(row);
+    order.move(from, to);
+    // The rows follow in refreshGroups(), which groupTabOrderChanged runs before Reorder returns.
+    if (Engine::GroupService::Reorder(order)) return;
+    ui->listWidget->scrollToItem(ui->listWidget->item(to));
+}
+
 void DialogManageGroups::refreshGroups() {
     QSet<int> listed;
     for (int row = ui->listWidget->count() - 1; row >= 0; --row) {
@@ -69,8 +95,19 @@ void DialogManageGroups::refreshGroups() {
         listed << id;
         if (auto w = dynamic_cast<GroupItem *>(ui->listWidget->itemWidget(wI))) w->refresh_data();
     }
-    for (auto id: Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
+    const auto order = Configs::dataManager->groupsRepo->GetGroupsTabOrder();
+    for (auto id: order) {
         if (!listed.contains(id)) addGroupItem(id);
+    }
+
+    int target = 0;
+    for (auto id: order) {
+        int row = target;
+        while (row < ui->listWidget->count() && groupIdAt(row) != id) ++row;
+        if (row == ui->listWidget->count()) continue;
+        // A model move keeps the row's widget and the selection; takeItem() would delete the widget.
+        if (row != target) ui->listWidget->model()->moveRow({}, row, {}, target);
+        ++target;
     }
 }
 

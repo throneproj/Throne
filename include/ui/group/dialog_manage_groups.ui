@@ -18,7 +18,7 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <widget class="QListWidget" name="listWidget">
+    <widget class="ReorderListWidget" name="listWidget">
      <property name="focusPolicy">
       <enum>Qt::TabFocus</enum>
      </property>
@@ -50,6 +50,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ReorderListWidget</class>
+   <extends>QListWidget</extends>
+   <header>include/ui/utils/ReorderListWidget.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>
