@@ -8,6 +8,7 @@
 
 #include "include/database/ProfilesRepo.h"
 #include "include/engine/EngineControl.h"
+#include "include/engine/tests/TestRunner.h"
 #include "include/global/Configs.hpp"
 
 namespace RemoteApi::RouterJobs {
@@ -41,6 +42,11 @@ namespace RemoteApi {
         ids.removeIf([&skipped](int id) { return skipped.contains(id); });
         if (ids.isEmpty()) {
             respond(noProfiles());
+            return;
+        }
+        constexpr int limit = Engine::TestRunner::kMaxServiceCheckProfiles;
+        if (kind == QStringLiteral("services") && ids.size() > limit) {
+            respond(badRequest(QStringLiteral("A service check can test up to %1 profiles at a time").arg(limit)));
             return;
         }
 

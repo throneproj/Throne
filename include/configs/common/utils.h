@@ -4,17 +4,81 @@
 #include <QUrlQuery>
 
 #include <climits>
+#include <optional>
+
+#include "include/global/Validation.hpp"
+
+namespace clash { struct Proxies; }
 
 namespace Configs
 {
+    // The only header Xray sends ws early data in; sing-box and mihomo can also send it in another one or in the path.
+    inline constexpr QLatin1String kXrayEarlyDataHeader("Sec-WebSocket-Protocol");
+
     // Import gate for an optional value: a non-empty rule message is reported as ignored and the value is not kept.
     bool AcceptOptional(const QString& field, const QString& message, const QString& value = {});
+
+    // The same for readers that also load stored profiles, which keep every value.
+    bool KeepOnImport(const QString& field, const QString& value, const Validation::Rule& rule);
+
+    // The trimmed items KeepOnImport keeps, without empty ones.
+    QStringList KeepItemsOnImport(const QString& field, const QStringList& items, const Validation::Rule& rule);
+
+    // Reads a trimmed value through KeepOnImport; without the key, target stays as it is. parent, as in "tls.", is for the report.
+    void ReadChecked(const QUrlQuery& query, const QString& key, QString& target, const Validation::Rule& rule);
+    void ReadChecked(const QJsonObject& object, const QString& key, QString& target, const Validation::Rule& rule, const QString& parent = {});
+    void ReadChecked(const QJsonObject& object, const QString& key, int& target, const Validation::Rule& rule, const QString& parent = {});
 
     // A whole number in [min, max]; anything else leaves target unchanged and is reported.
     void ReadQueryInt(const QUrlQuery& query, const QString& key, int& target, int min = 0, int max = INT_MAX);
 
-    // sing-box Listable values: one string or an array of strings; other JSON types are reported and skipped.
-    QStringList JsonStringList(const QJsonValue& value, const QString& field);
+    // A switch as links write it: 1, true, yes or on, and 0, false, no or off, in any letter case; nullopt for other text.
+    std::optional<bool> LinkSwitch(const QString& value);
+
+    bool IsLinkFlagOn(const QString& value);
+
+    // Leaves target unchanged and returns false when the link lacks the key; other text than a switch means off.
+    bool ReadQueryFlag(const QUrlQuery& query, const QString& key, bool& target);
+
+    // uot is a switch or the version of UDP over TCP.
+    void ReadLinkUdpOverTcp(const QUrlQuery& query, bool& enabled);
+
+    // What a link says about TLS: security is tls, reality or none, else the link's own text. In a link without security,
+    // an sni means tls, an sni with a pbk reality, and neither leaves it empty.
+    struct LinkSecurity {
+        QString security;
+        QString serverName;
+
+        // An sni also turns TLS on beside an unknown security.
+        bool EnablesTls() const { return security == "tls" || security == "reality" || (security != "none" && !serverName.isEmpty()); }
+    };
+
+    LinkSecurity ReadLinkSecurity(const QUrlQuery& query);
+
+    // Links carry headers as name|value|name|value.
+    QStringList ReadLinkHeaders(const QUrlQuery& query);
+
+    // The link's fm or finalmask object in Xray's current spelling; empty when missing or unusable, which is reported.
+    QJsonObject ReadLinkFinalmask(const QUrlQuery& query);
+
+    // sing-box Listable values: one string or an array of strings, without blank ones unless their place matters (keepBlank);
+    // other JSON types are reported and skipped.
+    QStringList JsonStringList(const QJsonValue& value, const QString& field, bool keepBlank = false);
+
+    // The same for PEM and other text the editors keep one line per item: trimmed lines, without empty ones.
+    QStringList JsonLines(const QJsonValue& value, const QString& field);
+
+    // A sing-box network (tcp, udp, or a list of them): both, or an unknown one, which is reported, make the empty default.
+    QString ImportOutboundNetwork(const QJsonValue& value);
+
+    // udp_over_tcp is a bool or {enabled, version}; the core knows versions 1 and 2.
+    void ReadUdpOverTcp(const QJsonValue& value, bool& enabled, int& version);
+
+    // Throne's own links write none for the empty encoding.
+    QString ImportPacketEncoding(const QString& raw);
+
+    // Bare IPs get /32 or /128, as the core needs a prefix; an import drops what is still none.
+    QStringList HostPrefixed(const QStringList& addresses);
 
     // The tag of a sing-box outbound reference: a string, or an object with a tag and parameters.
     QString OutboundReferenceTag(const QJsonValue& value);
@@ -32,6 +96,16 @@ namespace Configs
         // An SNI: a domain name or IP address, without a scheme or port.
         QString ServerName(const QString& text);
     }
+
+    // Xray's rule for a ws or httpupgrade path: the first ed item is the early data length, and the path is sent without any ed item.
+    // False, with nothing changed, when there is none or the first is empty.
+    bool TakePathEarlyData(QString& path, int& length);
+
+    // Moves a Host header into an empty host field, the exact name before other letter case; a field with a value outranks it.
+    void MoveHostHeader(QStringList& headers, QString& host);
+
+    // The headers and Host of a node's ws-opts.
+    void ReadClashWsHeaders(const clash::Proxies& object, QStringList& headers, QString& host);
 
     void mergeUrlQuery(QUrlQuery& baseQuery, const QString& strQuery);
 

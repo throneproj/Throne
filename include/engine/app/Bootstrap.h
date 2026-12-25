@@ -1,5 +1,6 @@
 #pragma once
 
+#include <exception>
 #include <functional>
 
 #include <QDir>
@@ -99,7 +100,18 @@ namespace Engine::Bootstrap {
     void AttachParentConsole();
 
     // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale state folders, log level, stats DB, launch flags.
+    // Throws when a database cannot be opened; DescribeDatabaseFailure puts that into words.
     void OpenDataDir(const DataDir &dataDir, const QStringList &arguments);
+
+    struct DatabaseFailure {
+        // Other can pass by itself; for the first two the file has to change before another start helps.
+        enum class Cause { Denied, Damaged, Other };
+        Cause cause = Cause::Other;
+        // The file, the reason and the remedy; untranslated, as no translator is loaded yet.
+        QString text;
+    };
+
+    DatabaseFailure DescribeDatabaseFailure(const DataDir &dataDir, const std::exception &e);
 
     // Bundled Qt plugins (TLS backends) and the DS_cores thread the core process lives on.
     void PrepareRuntime();

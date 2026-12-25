@@ -1,51 +1,21 @@
 #include "include/ui/profile/edit_chain.h"
 
-
+#include "include/configs/HopPath.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/engine/EngineHost.h"
+#include "include/engine/EngineTr.h"
 #include "include/engine/tests/TestRunner.h"
 #include "include/ui/mainwindow.h"
 #include "include/ui/profile/ProxyItem.h"
+#include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ValidationForm.h"
 
 namespace {
-    // generate.cpp chainScanError over the build order, which reads the list bottom-up.
-    QString editChainSegmentError(const QList<std::shared_ptr<Configs::Profile>> &topFirst) {
-        const auto count = topFirst.size();
-        int extraCores = 0, extraCoreIndex = -1, xrayFullConfigs = 0, xrayFullConfigIndex = -1, xrayHops = 0, transitions = 0;
-        bool customFullConfig = false, inXray = false;
-        for (qsizetype k = 0; k < count; ++k) {
-            const auto &hop = topFirst[count - 1 - k];
-            const bool xray = hop->outbound->IsXray();
-            if (xray != inXray) transitions++;
-            inXray = xray;
-            if (hop->outbound->IsExtraCore()) {
-                extraCores++;
-                extraCoreIndex = int(k);
-            }
-            if (hop->outbound->IsXrayFullConfig()) {
-                xrayFullConfigs++;
-                xrayFullConfigIndex = int(k);
-            }
-            if (xray) xrayHops++;
-            if (hop->type == "custom" && hop->Custom() != nullptr && hop->Custom()->type == Configs::Custom::CustomFullConfig) customFullConfig = true;
-        }
-        if (customFullConfig) return EditChain::tr("A custom %1 config cannot be a hop; only custom outbounds can.").arg(software_core_name);
-        if (extraCores > 1) return EditChain::tr("Only one Extra Core profile can be in a chain.");
-        if (xrayFullConfigs > 1) return EditChain::tr("Only one custom Xray config can be in a chain.");
-        if (extraCores > 0 && xrayFullConfigs > 0) return EditChain::tr("An Extra Core profile and a custom Xray config cannot be in the same chain.");
-        if (xrayFullConfigs > 0 && xrayHops > 0) return EditChain::tr("A custom Xray config cannot share a chain with other Xray profiles.");
-        // An extra core or a custom Xray config is reached through its local socks port, so nothing can come after it.
-        if (extraCores == 1 && count > 1 && extraCoreIndex != count - 1) {
-            return EditChain::tr("An Extra Core profile can only be the final hop; move it to the top of the list.");
-        }
-        if (xrayFullConfigs == 1 && count > 1 && xrayFullConfigIndex != count - 1) {
-            return EditChain::tr("A custom Xray config can only be the final hop; move it to the top of the list.");
-        }
-        if (transitions > 2) {
-            return EditChain::tr("The chain switches between %1 and Xray too often; keep the Xray hops together, between %1 hops.").arg(software_core_name);
-        }
-        return {};
+    // The build order reads the list bottom-up.
+    QString editChainSegmentError(const QList<std::shared_ptr<Configs::Profile>> &topFirst, bool behindSelector = false) {
+        QList<Configs::HopKind> kinds;
+        for (const auto &hop : topFirst) kinds.prepend(Configs::HopKindOf(hop));
+        return Configs::HopProblemText(Configs::ScanHops(kinds, behindSelector).problem);
     }
 
     // The hops above a selector and the ones below it are built as two separate chains.
@@ -58,12 +28,12 @@ namespace {
         }
         if (selectorAt < 0) return editChainSegmentError(topFirst);
         for (const auto &hop : topFirst) {
-            const bool customFullConfig = hop->type == "custom" && hop->Custom() != nullptr && hop->Custom()->type == Configs::Custom::CustomFullConfig;
-            if (hop->outbound->IsExtraCore() || hop->outbound->IsXrayFullConfig() || customFullConfig)
+            const auto kind = Configs::HopKindOf(hop);
+            if (kind == Configs::HopKind::ExtraCore || kind == Configs::HopKind::XrayFullConfig || kind == Configs::HopKind::SingBoxFullConfig)
                 return EditChain::tr("An auto selector cannot share a chain with an Extra Core profile or a custom config.");
         }
-        // The selector stays in the lower part: an Xray hop below it switches back to sing-box to reach it.
-        if (auto error = editChainSegmentError(topFirst.mid(selectorAt)); !error.isEmpty()) return error;
+        // An Xray hop below the selector switches back to sing-box to reach it.
+        if (auto error = editChainSegmentError(topFirst.mid(selectorAt + 1), true); !error.isEmpty()) return error;
         return editChainSegmentError(topFirst.mid(0, selectorAt));
     }
 
@@ -90,17 +60,25 @@ namespace {
         return result.latency == Configs::kLatencyStalled;
     }
 
+    bool stepInconclusive(const StepResult &result) {
+        return result.latency == Configs::kLatencyInconclusive;
+    }
+
+    bool stepFails(const StepResult &result) {
+        return !stepWorks(result) && !stepStalls(result) && !stepInconclusive(result);
+    }
+
     QString stepLatencyText(const StepResult &result) {
         if (result.latency == Configs::kLatencyConnectOnly) return EditChain::tr("Connect OK");
         if (stepStalls(result)) return EditChain::tr("Stalls");
+        if (stepInconclusive(result)) return QObject::tr("Unknown");
         return EditChain::tr("%1 ms").arg(result.latency);
     }
 
     QString aloneNote(const QHash<int, StepResult> &alone, int hop) {
         if (!alone.contains(hop)) return {};
         const auto &result = alone[hop];
-        return stepWorks(result) || stepStalls(result) ? EditChain::tr("On its own: %1").arg(stepLatencyText(result))
-                                                       : EditChain::tr("On its own: unavailable");
+        return stepFails(result) ? EditChain::tr("On its own: unavailable") : EditChain::tr("On its own: %1").arg(stepLatencyText(result));
     }
 
     QString joinLines(const QStringList &lines) {
@@ -111,6 +89,11 @@ namespace {
         return kept.join(QLatin1Char('\n'));
     }
 
+    QString stepErrorNote(const StepResult &result) {
+        if (!stepInconclusive(result)) return result.error;
+        return joinLines({ProfilesTableModel::tr("The network was down during the test, so it says nothing about this profile."), result.error});
+    }
+
     StepVerdict judgeSteps(const StepReport &report, const QStringList &names) {
         QHash<int, StepResult> through;
         QHash<int, StepResult> alone;
@@ -118,6 +101,7 @@ namespace {
 
         StepVerdict out;
         int breakAt = -1;
+        int inconclusive = 0;
         for (int i = 0; i < names.size(); ++i) {
             StepRow row;
             if (report.invalidHops.contains(i)) {
@@ -131,6 +115,9 @@ namespace {
                     row = {EditChain::tr("Not reached"),
                            joinLines({EditChain::tr("A hop above already fails, so this says nothing about this hop."), aloneNote(alone, i)}),
                            "muted"};
+                } else if (stepInconclusive(result)) {
+                    inconclusive++;
+                    row = {stepLatencyText(result), joinLines({aloneNote(alone, i), stepErrorNote(result)}), "muted"};
                 } else {
                     breakAt = i;
                     if (stepStalls(result)) {
@@ -148,13 +135,15 @@ namespace {
                 }
             } else if (alone.contains(i)) {
                 const auto &result = alone[i];
-                row = {stepWorks(result) || stepStalls(result) ? stepLatencyText(result) : EditChain::tr("Unavailable"),
-                       joinLines({EditChain::tr("Tested on its own only: a hop above is not valid."), result.error}), "muted"};
+                row = {stepFails(result) ? EditChain::tr("Unavailable") : stepLatencyText(result),
+                       joinLines({EditChain::tr("Tested on its own only: a hop above is not valid."), stepErrorNote(result)}), "muted"};
             } else {
                 row = {EditChain::tr("Not tested"), {}, "muted"};
             }
             out.rows << row;
         }
+        const int landing = static_cast<int>(names.size());
+        if (through.contains(landing) && stepInconclusive(through[landing])) inconclusive++;
 
         if (!report.error.isEmpty()) {
             out.status = report.error;
@@ -165,8 +154,10 @@ namespace {
         } else if (breakAt >= 0) {
             out.status = EditChain::tr("The chain breaks at hop %1, %2.").arg(QString::number(breakAt + 1), names[breakAt]);
             out.statusRole = "danger";
+        } else if (inconclusive > 0) {
+            out.status = MainWindowTr::tr("%n profile(s) could not be tested because the network was unavailable.", nullptr, inconclusive);
+            out.statusRole = "muted";
         } else if (report.hasLanding) {
-            const int landing = static_cast<int>(names.size());
             if (through.contains(landing) && stepWorks(through[landing])) {
                 out.status = EditChain::tr("Every hop works, and so does the group's landing proxy after them (%1).").arg(stepLatencyText(through[landing]));
                 out.statusRole = "success";

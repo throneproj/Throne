@@ -14,11 +14,12 @@ namespace Engine {
         static EngineEvents *instance();
 
         static void SubscriptionNewGroup(int groupId);
-        static void SubscriptionFinished(int importedCount, bool quiet);
+        static void SubscriptionFinished();
         static void SubscriptionGroupChanged(int groupId, const QList<int> &disturbedProfileIds);
         static void SubscriptionDiff(const QString &title, const QString &body);
         static void SubscriptionReplacedRunning(int profileId);
         static void RoutingRestartNeeded();
+        static void ProfileRestartNeeded();
         static void GroupOrderChanged(const QList<int> &groupIds);
         static void ExtraCoreExited();
         static void GroupsChanged();
@@ -29,8 +30,7 @@ namespace Engine {
 
     signals:
         void subscriptionNewGroup(int groupId);
-        // importedCount < 0 when the job did not count.
-        void subscriptionFinished(int importedCount, bool quiet);
+        void subscriptionFinished();
         void subscriptionGroupChanged(int groupId, const QList<int> &disturbedProfileIds);
         void subscriptionDiff(const QString &title, const QString &body);
         // A refresh stopped the running profile: profileId is its only same-name successor after a delete,
@@ -38,6 +38,8 @@ namespace Engine {
         void subscriptionReplacedRunning(int profileId);
         // The routing profile the running config uses changed underneath it.
         void routingRestartNeeded();
+        // A refresh deleted a profile the running config uses.
+        void profileRestartNeeded();
         void groupOrderChanged(const QList<int> &groupIds);
         void extraCoreExited();
         // Groups were added, edited, deleted or repaired: committed by a service, from the window or the API.

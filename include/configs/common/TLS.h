@@ -224,6 +224,8 @@ namespace Configs
         // tlsOn false skips what mihomo reads only under TLS: the pin, client certificate, ech-opts and name-cert-verify.
         bool ParseFromClash(const clash::Proxies& object, bool tlsOn);
         QString ExportToLink() override;
+        // The keys the stored form and the core's config spell alike.
+        QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
         QJsonObject ExportIdentity() override;
         BuildResult Build() override;

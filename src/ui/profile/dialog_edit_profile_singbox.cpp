@@ -183,6 +183,7 @@ void DialogEditProfile::saveSingboxStream() {
         if (const int fragment = ui->fragment->currentIndex(); fragment != fragmentLoadedIndex) {
             tls->fragment_unspecified = fragment == kFragmentKeepDefault;
             tls->fragment_method = tls->fragment_unspecified ? QString() : ui->fragment->currentData().toString();
+            fragmentLoadedIndex = fragment;
         }
         tls->utls->fingerPrint = ui->utlsFingerprint->currentText().trimmed();
         tls->utls->enabled = !tls->utls->fingerPrint.isEmpty();

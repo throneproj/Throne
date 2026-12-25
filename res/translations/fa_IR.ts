@@ -1188,6 +1188,46 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>Auto selector has no usable members</source>
         <translation>انتخابگر خودکار هیچ عضو قابل استفاده‌ای ندارد</translation>
     </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>تغییرات ذخیره نشد.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>گروه «%1» نمی‌تواند از «%2» به‌عنوان پروکسی front استفاده کند؛ در تنظیمات گروه مورد دیگری را انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>گروه «%1» نمی‌تواند از «%2» به‌عنوان پروکسی مقصد استفاده کند؛ در تنظیمات گروه مورد دیگری را انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>«%1» با پروکسی front یا پروکسی مقصد گروه خود «%2» کار نمی‌کند. %3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>به «%1» فقط می‌توان مستقیم وصل شد، پس نمی‌تواند پشت پروکسی front گروه خود «%2» کار کند.</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>پشت پروکسی گروهی که قابل استفاده نیست</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[انتخابگر خودکار] %1 کنار گذاشته شد، چون نمایه‌های دیگر از قبل از طریق آن کار می‌کنند.</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>در حین دانلود ویرایش یا حذف شد</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>%1 کنار گذاشته شد، چون هسته آن را بدون بخش env نمی‌پذیرد و این بخش فقط هنگام اجرای خود نمایه به کار می‌رود: %2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>نمایهٔ مستقیم پشت پروکسی front گروه</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -1685,6 +1725,14 @@ Included: %2</source>
         <source>Detect stalling servers</source>
         <translation>شناسایی سرورهایی که گیر می‌کنند</translation>
     </message>
+    <message>
+        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
+        <translation>قوانین مسیریابی که به یک نمایه اشاره داشتند اکنون از پروکسی استفاده می‌کنند و نقاط پایانی حذف شدند، چون این پشتیبان از دستگاه دیگری است.</translation>
+    </message>
+    <message>
+        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
+        <translation>نمایه‌هایی که از یک فهرست IP یا ورودی OTP استفاده می‌کردند دیگر از آن استفاده نمی‌کنند، چون این پشتیبان از دستگاه دیگری است. آن‌ها را دوباره در تنظیمات نمایه‌ها انتخاب کنید.</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -1960,6 +2008,10 @@ Included: %2</source>
     <message>
         <source>Remove insecure profiles</source>
         <translation>حذف نمایه‌های ناامن</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -3339,6 +3391,18 @@ Close without saving?</source>
         <source>Another test is running; try again when it finishes.</source>
         <translation>آزمایش دیگری در حال اجراست؛ پس از پایان آن دوباره تلاش کنید.</translation>
     </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>یک زنجیره نمی‌تواند هاپ زنجیرهٔ دیگری باشد.</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>انتخابگر خودکار را نمی‌توان به‌عنوان هاپ به کار برد؛ سرور ثابتی نیست.</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>نمایهٔ مستقیم فقط می‌تواند آخرین هاپ باشد؛ آن را به بالای فهرست ببرید.</translation>
+    </message>
 </context>
 <context>
     <name>EditCustom</name>
@@ -4118,14 +4182,6 @@ Close without saving?</source>
         <translation>آخرین به‌روزرسانی : %1</translation>
     </message>
     <message>
-        <source>Confirmation</source>
-        <translation>تایید</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>حذف %1?</translation>
-    </message>
-    <message>
         <source>This group was deleted while you were editing it.</source>
         <translation>این گروه در حین ویرایش شما حذف شد.</translation>
     </message>
@@ -4600,10 +4656,6 @@ Error: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Failed to build batch test config: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>BuildConfig return error</source>
         <translation>خطای بازگشت BuildConfig</translation>
     </message>
@@ -4622,10 +4674,6 @@ Error: %1</source>
     <message>
         <source>Try to start the config, but the core has not listened to the RPC port, so restart it...</source>
         <translation>تلاش برای شروع پیکربندی، اما هسته به پورت RPC گوش نداده است، بنابراین آن را دوباره راه‌اندازی کنید...</translation>
-    </message>
-    <message>
-        <source>Stop return error</source>
-        <translation>خطای بازگشت توقف</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -4894,10 +4942,6 @@ URL: %2</translation>
     <message>
         <source>Disabled</source>
         <translation>غیرفعال</translation>
-    </message>
-    <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>در حال دانلود %1: %2 %3</translation>
     </message>
     <message>
         <source>Geo assets were downloaded successfully.
@@ -5337,6 +5381,18 @@ Error: %2</source>
         <source>Profiles: %1</source>
         <translation>نمایه‌ها: %1</translation>
     </message>
+    <message>
+        <source>The core did not answer.</source>
+        <translation>هسته پاسخ نداد.</translation>
+    </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>حل دامنه‌ها در حال انجام است؛ پس از پایان آن دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>فهرست «%1» در این نمایهٔ مسیریابی خاموش است؛ آن را فعال کنید و دوباره تلاش کنید.</translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
@@ -5478,14 +5534,10 @@ Error: %2</source>
         <source>Weak Cipher</source>
         <translation>رمز ضعیف</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>نمایهٔ مسیریابی ترافیک را به %1 می‌فرستد که یک انتخابگر خودکار دارد؛ چنین زنجیره‌ای فقط قابل اجراست و نمی‌توان آن را در قوانین مسیریابی به کار برد</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[انتخابگر خودکار] %n نمایه که از طریق هاپ‌های جلوی انتخابگر قابل دسترسی نیستند کنار گذاشته شد (پیکربندی‌های سفارشی Xray، یا جابه‌جایی بیش از حد بین %1 و Xray).</numerusform>
+            <numerusform>[انتخابگر خودکار] %n نمایه که از طریق هاپ‌های جلوی انتخابگر قابل دسترسی نیستند کنار گذاشته شد (نمایه‌های مستقیم، پیکربندی‌های سفارشی Xray، یا جابه‌جایی بیش از حد بین %1 و Xray).</numerusform>
         </translation>
     </message>
     <message>
@@ -5499,10 +5551,6 @@ Error: %2</source>
     <message>
         <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
         <translation>گروه انتخابگر خودکار نمی‌تواند از نمایهٔ هستهٔ اضافی یا پیکربندی سفارشی به‌عنوان پروکسی front یا پروکسی مقصد استفاده کند</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>پروکسی جلویی یا خروجی گروه دیگر وجود ندارد</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -7365,10 +7413,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box نمی‌تواند این ماسک Xray را اجرا کند و سرور به آن نیاز دارد. به‌جای آن، پیکربندی Xray سرور را وارد کنید.</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>sing-box نمی‌تواند کلید REALITY ML-DSA-65 را تأیید کند و نادیده گرفتن آن بررسی سرور را ضعیف می‌کند. Throne پروتکل %1 را فقط روی sing-box اجرا می‌کند.</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>sing-box تنظیمات QUIC مربوط به Xray را نمی‌خواند، بنابراین کنار گذاشته شدند.</translation>
     </message>
@@ -7451,6 +7495,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
         <translation>منطقهٔ DERP متعلق به سرور کنترل است؛ برای استفاده از سرورهای خودتان آن را پاک کنید.</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>قوانین مسیریابی نمی‌توانند از زنجیرهٔ «%1» استفاده کنند. %2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>Xray نمی‌تواند گواهی کلاینت بفرستد، بنابراین سروری که به آن نیاز دارد اتصال را رد می‌کند.</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>این شبیه نشانی اشتراک است، پس به‌عنوان نمایه اضافه نشد.</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>Xray به پیکربندی ECH یا یک سرور DNS برای پیدا کردن آن نیاز دارد، بنابراین ECH خاموش ماند.</translation>
     </message>
 </context>
 <context>
@@ -8575,6 +8635,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Cannot create routing profile with empty name</source>
         <translation>نمی‌توان نمایهٔ مسیریابی با نام خالی ایجاد کرد</translation>
     </message>
+    <message>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>شیء route همان‌طور که نوشته شده به کار می‌رود؛ Throne فقط قوانینی را اضافه می‌کند که نمایه‌های Xray و نقاط پایانی لازم دارند.</translation>
+    </message>
 </context>
 <context>
     <name>RouteDnsEditor</name>
@@ -9575,6 +9639,28 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>This file holds no OpenVPN key.</source>
         <translation>این پرونده کلید OpenVPN ندارد.</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTP</name>
+    <message>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>سرآیند Host درخواست SSTP. خالی: نام سرور TLS یا نشانی.</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalHotkeys</name>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>ارتباط با کامپوزیتور Wayland قطع شد.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>محیط میزکار اجازهٔ استفاده از این کلید را نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>محیط میزکار اجازهٔ استفاده از این کلید را نمی‌دهد: %1</translation>
     </message>
 </context>
 </TS>

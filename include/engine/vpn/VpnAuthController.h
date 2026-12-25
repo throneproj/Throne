@@ -65,6 +65,9 @@ namespace Engine {
         // After a poll changed the status line; follows endpointStatusChanged.
         void exitStateChanged();
 
+        // An endpoint's tunnel is up on this poll and was not on the one before.
+        void endpointConnected();
+
     private:
         EnginePolicy *policy() const { return m_policy; }
 

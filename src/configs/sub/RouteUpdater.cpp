@@ -60,17 +60,6 @@ namespace RouteUpdate {
             profile.defaultOutboundID = fetched.defaultOutboundID;
         }
 
-        QByteArray routeFingerprint(const Configs::RouteProfile& profile) {
-            QJsonArray rules;
-            for (const auto& rule : profile.Rules) rules << rule->to_share_json();
-            const QJsonObject object{{"default", profile.defaultOutboundID}, {"raw", profile.isRaw}, {"rawRoute", profile.rawRoute}, {"rules", rules}};
-            return QJsonDocument(object).toJson(QJsonDocument::Compact);
-        }
-
-        void armRoutingRestart() {
-            Engine::EngineEvents::RoutingRestartNeeded();
-        }
-
         bool builtinOutbound(int id) {
             return id == Configs::proxyID || id == Configs::directID || id == Configs::blockID;
         }
@@ -216,7 +205,7 @@ namespace RouteUpdate {
         std::shared_ptr<Configs::RouteProfile> fromThroneShare(const QString& text, int* imported, int* dropped, QString* error) {
             QString fatal, warn;
             bool wasOldArray = false;
-            auto profile = Configs::RouteProfile::FromShareInput(text, &fatal, &warn, &wasOldArray, false);
+            auto profile = Configs::RouteProfile::FromShareInput(text, &fatal, &warn, &wasOldArray);
             if (!profile) {
                 *error = fatal.isEmpty() ? QObject::tr("could not parse a routing profile from the response") : fatal;
                 return nullptr;
@@ -275,7 +264,7 @@ namespace RouteUpdate {
         }
 
         bool startedInGroup(int gid) {
-            const int started = Engine::Lifecycle::ResumeTargetId();
+            const int started = Engine::Lifecycle::HeldProfileIds().value(0, -1);
             if (started < 0) return false;
             const auto profile = Configs::dataManager->profilesRepo->GetProfile(started);
             return profile != nullptr && profile->gid == gid;
@@ -316,6 +305,10 @@ namespace RouteUpdate {
 
             auto* routes = Configs::dataManager->routesRepo.get();
             const QString counts = dropped > 0 ? QObject::tr("%1 entries, %2 skipped").arg(imported).arg(dropped) : QObject::tr("%1 entries").arg(imported);
+            const auto notSaved = [&group] {
+                MW_show_log(QObject::tr("[Routing] %1: the routing profile the subscription provides was ignored: %2")
+                                .arg(group->name, QObject::tr("The changes could not be saved.")));
+            };
             const auto owned = routes->OwnedBy(gid);
             const auto current = owned.isEmpty() ? nullptr : routes->GetRouteProfile(owned.first());
             if (current == nullptr) {
@@ -324,25 +317,28 @@ namespace RouteUpdate {
                 created->source_gid = gid;
                 for (const auto& rule : created->Rules) rule->remote = true;
                 if (created->name.isEmpty()) created->name = QObject::tr("%1 routing").arg(group->name);
-                if (!routes->AddRouteProfile(created)) return;
+                if (!routes->AddRouteProfile(created)) return notSaved();
                 Engine::EngineEvents::RoutesChanged();
                 if (group->route_id < 0 || !routes->HasRouteProfile(group->route_id)) {
                     group->route_id = created->id;
-                    Configs::dataManager->groupsRepo->Save(group);
+                    if (!Configs::dataManager->groupsRepo->Save(group)) {
+                        MW_show_log(QStringLiteral("[Routing] %1: %2").arg(group->name, QObject::tr("The changes could not be saved.")));
+                    }
                     Engine::EngineEvents::GroupsChanged();
                 }
                 MW_show_log(QObject::tr("[Routing] %1: created the routing profile \"%2\" from the subscription (%3)").arg(group->name, created->name, counts));
-                if (Configs::RunningRouteId() >= 0 && startedInGroup(gid) && Configs::RouteIdFor(gid) != Configs::RunningRouteId()) armRoutingRestart();
+                if (Configs::RunningRouteId() >= 0 && startedInGroup(gid) && Configs::RouteIdFor(gid) != Configs::RunningRouteId())
+                    Engine::EngineEvents::RoutingRestartNeeded();
                 return;
             }
 
             auto updated = std::make_shared<Configs::RouteProfile>(*current);
             replaceRules(*updated, *fetched);
-            if (routeFingerprint(*updated) == routeFingerprint(*current)) return;
-            routes->Save(updated);
+            if (updated->SameRouting(*current)) return;
+            if (!routes->Save(updated)) return notSaved();
             Engine::EngineEvents::RoutesChanged();
             MW_show_log(QObject::tr("[Routing] %1: updated the routing profile \"%2\" from the subscription (%3)").arg(group->name, updated->name, counts));
-            if (updated->id == Configs::RunningRouteId()) armRoutingRestart();
+            if (updated->id == Configs::RunningRouteId()) Engine::EngineEvents::RoutingRestartNeeded();
         });
     }
 
@@ -352,13 +348,13 @@ namespace RouteUpdate {
         const QString url = profile->remoteURL.trimmed();
         if (url.isEmpty()) return QObject::tr("remote URL is empty");
 
-        const auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link(url));
+        const auto resp = NetworkRequestHelper::HttpGet(Configs::get_jsdelivr_link(url), {.maxBytes = kMaxDownloadBytes});
         QString fatal = resp.error, warn;
         std::shared_ptr<Configs::RouteProfile> fetched;
-        // unmaterialized: a remote URL must never create server profiles here
+        // without a group: a remote URL must never create server profiles here
         const auto parse = [](const QString& text, QString* error, QString* warned) {
             bool wasOldArray = false;
-            return Configs::RouteProfile::FromShareInput(text, error, warned, &wasOldArray, false);
+            return Configs::RouteProfile::FromShareInput(text, error, warned, &wasOldArray);
         };
         if (fatal.isEmpty()) {
             fetched = parse(QString::fromUtf8(resp.data), &fatal, &warn);
@@ -384,6 +380,16 @@ namespace RouteUpdate {
         }
         if (!packaged) profile->remoteLastUpdate = QDateTime::currentSecsSinceEpoch();
         if (warnings) *warnings = warn;
+        return {};
+    }
+
+    QString CommitFetched(const std::shared_ptr<Configs::RouteProfile>& original, const std::shared_ptr<Configs::RouteProfile>& fetched) {
+        auto* routes = Configs::dataManager->routesRepo.get();
+        // An edit replaces the stored object.
+        if (routes->GetRouteProfile(fetched->id) != original) return QObject::tr("it was edited or deleted during the download");
+        if (Engine::IsBeingEdited(Engine::EditTarget::Routes, fetched->id)) return QObject::tr("the routing profiles are open for editing");
+        if (!routes->Save(fetched)) return QObject::tr("The changes could not be saved.");
+        if (fetched->id == Configs::RunningRouteId() && !fetched->SameRouting(*original)) Engine::EngineEvents::RoutingRestartNeeded();
         return {};
     }
 }
@@ -419,19 +425,12 @@ void UI_update_all_remote_routes(bool onlyAllowed) {
             int updated = 0;
             for (int n = 0; n < fetched.size(); ++n) {
                 const auto& p = copies[fetched[n]];
-                const auto& original = originals[fetched[n]];
-                // Replaced or deleted meanwhile: that change wins, and the next run updates the new one.
-                if (Configs::dataManager->routesRepo->GetRouteProfile(p->id) != original) continue;
-                if (Engine::IsBeingEdited(Engine::EditTarget::Routes, p->id)) {
-                    const QString err = QObject::tr("the routing profiles are open for editing");
+                if (const QString err = RouteUpdate::CommitFetched(originals[fetched[n]], p); !err.isEmpty()) {
                     failures << (p->name + ": " + err);
                     MW_show_log("<<<<<<<< " + QObject::tr("Remote routing profile %1 failed: %2").arg(p->name, err));
                     continue;
                 }
-                const bool changed = RouteUpdate::routeFingerprint(*p) != RouteUpdate::routeFingerprint(*original);
-                Configs::dataManager->routesRepo->Save(p);
                 updated++;
-                if (changed && p->id == Configs::RunningRouteId()) RouteUpdate::armRoutingRestart();
                 const QString& warnings = fetchWarnings[n];
                 MW_show_log("<<<<<<<< " + QObject::tr("Remote routing profile updated: %1").arg(p->name)
                             + (warnings.isEmpty() ? QString() : "\n" + warnings));

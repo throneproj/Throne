@@ -78,6 +78,8 @@ namespace Configs {
         Profile() = default;
         Profile(Configs::outbound *outbound, const QString &type_);
 
+        [[nodiscard]] QByteArray IdentityKey() const;
+
         void ClearTestResults();
 
         // Always set latency through here: it also stamps latency_at.
@@ -264,11 +266,5 @@ namespace Configs {
             const QList<std::shared_ptr<Profile>> &src,
             const QList<std::shared_ptr<Profile>> &dst,
             QList<std::shared_ptr<Profile>> &out);
-
-        static void ChangedByIdentity(
-            QList<std::shared_ptr<Profile>> &src,
-            QList<std::shared_ptr<Profile>> &dst,
-            QList<std::shared_ptr<Profile>> &changedSrc,
-            QList<std::shared_ptr<Profile>> &changedDst);
     };
 } // namespace Configs

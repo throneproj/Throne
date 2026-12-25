@@ -45,11 +45,8 @@ namespace RouteEditor {
     const QList<Configs::simpleAction>& QuickListOrder();
     QString ListName(Configs::simpleAction list);
 
-    enum class EntryKind { Address, ProcessName, ProcessPath };
     bool IsQuickListType(int type);
     Configs::simpleAction ListOfType(int type);
-    EntryKind KindOfType(int type);
-    Configs::ruleType QuickListType(Configs::simpleAction list, EntryKind kind);
 
     // What a rule does with what it matches, as the Then picker offers it.
     enum class Then { Proxy, Direct, NoWarp, Block, HijackDns, Sniff, Resolve, RouteOptions, Bypass, Profile, Other };

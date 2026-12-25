@@ -55,8 +55,10 @@ namespace Subscription {
             if (out.type != "vless") return false;
             const auto flow = QString::fromStdString(out.flow).trimmed().toLower();
             Configs::VlessTraits traits;
-            // Not NormalizeXrayNetwork: xrayStreamSetting::ParseFromClash folds only tcp.
-            traits.transport = out.network == "tcp" ? QStringLiteral("raw") : QString::fromStdString(out.network);
+            // mihomo's http is an HTTP/1.1 header, which sing-box can only send without TLS.
+            traits.rawHttpOverTls = out.tls && out.network == "http";
+            // Not NormalizeXrayNetwork: xrayStreamSetting::ParseFromClash folds only tcp and http.
+            traits.transport = out.network == "tcp" || traits.rawHttpOverTls ? QStringLiteral("raw") : QString::fromStdString(out.network);
             traits.reality = out.tls && !out.reality_opts.public_key.empty();
             // sing-box VLESS rejects the vision-udp443 flow; Xray accepts it.
             traits.xrayOnly = (!out.encryption.empty() && out.encryption != "none")
@@ -76,11 +78,6 @@ namespace Subscription {
             static const QSet<QString> infra = {"direct", "reject", "reject-drop", "dns", "pass", "compatible",
                                                 "relay", "select", "url-test", "fallback", "load-balance"};
             return infra.contains(QString::fromStdString(type).toLower());
-        }
-
-        bool isXrayInfraProtocol(const QString &protocol) {
-            return protocol == "freedom" || protocol == "direct" || protocol == "blackhole" || protocol == "block"
-                   || protocol == "dns" || protocol == "loopback";
         }
 
         // The pinned Xray refuses proxySettings; its tag becomes the dialerProxy unless the outbound already has one.
@@ -154,6 +151,14 @@ namespace Subscription {
             return !scheme.empty() && scan::startsWithNoCase(line.substr(scheme.size()), "://routing/");
         }
 
+        // An http(s) link with a path and no login is a web address: a proxy link holds its path in ?path=.
+        std::optional<LinkedSubscription> webAddress(const QString &link) {
+            const QUrl url(link);
+            if (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https")) return std::nullopt;
+            if (url.host().isEmpty() || !url.userInfo().isEmpty() || url.path().size() < 2) return std::nullopt;
+            return LinkedSubscription{url.fragment(QUrl::FullyDecoded).trimmed(), SubStrBefore(link, "#")};
+        }
+
         // Never the raw link: "scheme://host:port #name", the address taken from the parsed outbound when it has one.
         QString linkSource(const QString &link, const Configs::outbound *ob) {
             const auto sep = link.indexOf(QStringLiteral("://"));
@@ -163,8 +168,8 @@ namespace Subscription {
             QString name = ob != nullptr ? ob->name : QString();
             if (host.isEmpty() || name.trimmed().isEmpty()) {
                 const QUrl url(Configs::StrictLinkAuthority(link));
-                // Base64 bodies (vmess://, legacy ss://) parse as a host; only a host:port authority is an address.
-                if (host.isEmpty() && url.port() > 0 && !url.host().isEmpty()) {
+                // Base64 bodies (vmess://, legacy ss://) parse as a host; elsewhere only a host:port authority is an address.
+                if (host.isEmpty() && (url.port() > 0 || label.startsWith(QLatin1String("http"))) && !url.host().isEmpty()) {
                     host = url.host();
                     port = url.port();
                 }
@@ -418,11 +423,16 @@ namespace Subscription {
             return XraySubType::invalid;
         }
 
+        // A flat address outranks a vnext list.
+        bool xrayServerInVnext(const QJsonObject &settings) {
+            return settings.contains("vnext") && settings["address"].toString().isEmpty();
+        }
+
         // Real Xray VLESS nests the server under settings.vnext[0]; ParseFromJson wants it flat.
         QJsonObject normalizeXrayVlessForParse(const QJsonObject &out, Validation::Issues &notes) {
             if (out["protocol"].toString() != "vless") return {};
             const auto settings = out["settings"].toObject();
-            if (settings.contains("address") && !settings.contains("vnext")) return out;
+            if (settings.contains("address") && !xrayServerInVnext(settings)) return out;
             const auto vnext = settings["vnext"].toArray();
             if (vnext.isEmpty()) return {};
             const auto first = vnext.first().toObject();
@@ -553,7 +563,7 @@ namespace Subscription {
                 return object.value(key).toString() != kept;
             };
             const auto settings = out["settings"].toObject();
-            const auto user = settings.contains("vnext")
+            const auto user = xrayServerInVnext(settings)
                 ? settings["vnext"].toArray().first().toObject()["users"].toArray().first().toObject() : settings;
             if (differs(user, "flow", typed.flow) || differs(user, "encryption", typed.encryption)) return true;
             const auto stream = out["streamSettings"].toObject();
@@ -926,10 +936,7 @@ namespace Subscription {
             if (text.empty()) return;
 
             if (allowBase64) {
-                QByteArray decoded;
-                if (scan::looksLikeBase64(text)) decoded = scan::decodeBase64(text);
-                else if (scan::looksLikeUrlSafeBase64(text)) decoded = scan::decodeBase64(text, QByteArray::Base64UrlEncoding);
-                if (!decoded.isEmpty()) {
+                if (const auto decoded = scan::decodeBlob(text); !decoded.isEmpty()) {
                     document(scan::view(decoded), false, true, depth + 1, overrideName);
                     return;
                 }
@@ -1132,7 +1139,7 @@ namespace Subscription {
                 const int index = static_cast<int>(i) + 1;
                 const auto out = outbounds[i].toObject();
                 const auto tag = out["tag"].toString();
-                if (out.isEmpty() || isXrayInfraProtocol(out["protocol"].toString())) continue;
+                if (out.isEmpty() || Configs::IsXrayInfraProtocol(out["protocol"].toString())) continue;
                 if (!tag.isEmpty() && linked.contains(tag)) continue;
                 QJsonArray chain{out};
                 QSet<QString> seen{tag};
@@ -1159,7 +1166,7 @@ namespace Subscription {
         }
 
         void Parser::xrayOutbound(const QJsonObject &out, int index) {
-            if (out.isEmpty() || isXrayInfraProtocol(out["protocol"].toString())) return;
+            if (out.isEmpty() || Configs::IsXrayInfraProtocol(out["protocol"].toString())) return;
             const auto source = [&] { return xraySource(out["tag"].toString(), index); };
             Validation::Issues verbatimIssues;
             if (out["protocol"].toString() == "vless") {
@@ -1424,6 +1431,14 @@ namespace Subscription {
                 return;
             }
             const auto str = toQString(line);
+            if (sink.offerAddresses && depth > 0) {
+                if (const auto address = webAddress(str)) {
+                    reportDocument(linkSource(str, nullptr),
+                                   {parserWarning(QCoreApplication::translate("Validation", "This looks like a subscription address, so it was not added as a profile."))},
+                                   {*address});
+                    return;
+                }
+            }
             ProfilePtr ent;
             if (line.starts_with("vless://") && Configs::useXrayVless(str)) {
                 ent = Configs::ProfilesRepo::NewProfile("xrayvless");
@@ -1597,16 +1612,8 @@ namespace Subscription {
     }
 
     void ParseDocument(QByteArray body, const ParseSink &sink, const QString &fileName) {
-        scan::trimInPlace(body);
+        scan::unwrapDocument(body);
         if (body.isEmpty()) return;
-
-        if (scan::looksLikeBase64(scan::view(body))) {
-            if (auto decoded = scan::decodeBase64(scan::view(body)); !decoded.isEmpty()) body = std::move(decoded);
-        } else if (scan::looksLikeWrappedBase64(scan::view(body))) {
-            if (auto decoded = QByteArray::fromBase64(body); !decoded.isEmpty()) body = std::move(decoded);
-        } else if (scan::looksLikeUrlSafeBase64(scan::view(body))) {
-            if (auto decoded = scan::decodeBase64(scan::view(body), QByteArray::Base64UrlEncoding); !decoded.isEmpty()) body = std::move(decoded);
-        }
 
         Parser parser(sink, fileName);
         parser.document(scan::view(body), false, true, 0);
@@ -1614,27 +1621,19 @@ namespace Subscription {
     }
 
     QString ShippedRoutingLink(QByteArray body) {
-        scan::trimInPlace(body);
-        if (body.isEmpty()) return {};
-        if (scan::looksLikeBase64(scan::view(body))) {
-            if (auto decoded = scan::decodeBase64(scan::view(body)); !decoded.isEmpty()) body = std::move(decoded);
-        } else if (scan::looksLikeWrappedBase64(scan::view(body))) {
-            if (auto decoded = QByteArray::fromBase64(body); !decoded.isEmpty()) body = std::move(decoded);
-        } else if (scan::looksLikeUrlSafeBase64(scan::view(body))) {
-            if (auto decoded = scan::decodeBase64(scan::view(body), QByteArray::Base64UrlEncoding); !decoded.isEmpty()) body = std::move(decoded);
-        }
+        scan::unwrapDocument(body);
         QString found;
-        scan::forEachLine(scan::view(body), [&](std::string_view line) {
+        const auto search = [&found](std::string_view line) {
             line = scan::trim(line);
-            if (!isRoutingLink(line)) return true;
-            found = toQString(line);
-            return false;
+            if (isRoutingLink(line)) found = toQString(line);
+            return found.isEmpty();
+        };
+        scan::forEachLine(scan::view(body), [&](std::string_view line) {
+            // One of several base64 blobs.
+            if (const auto blob = scan::decodeBlob(scan::trim(line)); !blob.isEmpty()) scan::forEachLine(scan::view(blob), search);
+            return search(line);
         });
         return found;
-    }
-
-    void ParseText(const QString &text, const ParseSink &sink) {
-        ParseDocument(text.toUtf8(), sink);
     }
 
     namespace {

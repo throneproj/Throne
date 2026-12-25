@@ -2,7 +2,7 @@
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
-#include "include/configs/common/Protocols.h"
+#include "include/configs/HopPath.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
 #include "include/global/Configs.hpp"
@@ -41,23 +41,11 @@ namespace Configs {
 
         // ------------------------------------------------------- test candidates
 
-        enum class testCandidate {
-            Build,           // ordinary profile or chain, built into the shared test box
-            XrayFullConfig,  // opaque user Xray config, gets its own Xray instance
-            Skip,
-        };
-
-        struct testCandidateKind {
-            testCandidate kind = testCandidate::Build;
-            const char *skipReason = nullptr;
-        };
-
-        testCandidateKind classifyTestCandidate(const std::shared_ptr<Profile> &profile)
+        // The log line for a profile no test can build; nullptr for the others.
+        const char *untestableProfile(const std::shared_ptr<Profile> &profile)
         {
             if (profile->outbound != nullptr && profile->outbound->IsExtraCore())
-                return {testCandidate::Skip, "Skipping extra-core conf"};
-            if (profile->outbound != nullptr && profile->outbound->IsXrayFullConfig())
-                return {testCandidate::XrayFullConfig, nullptr};
+                return "Skipping extra-core conf";
             if (profile->type == "chain")
             {
                 if (auto chain = profile->Chain(); chain != nullptr) {
@@ -65,18 +53,18 @@ namespace Configs {
                         auto hopEnt = getProfile(hopID);
                         if (hopEnt != nullptr && hopEnt->outbound != nullptr &&
                             (hopEnt->outbound->IsExtraCore() || hopEnt->outbound->IsXrayFullConfig()))
-                            return {testCandidate::Skip, "Skipping chain with terminal (extra-core or Xray full config) hop (cannot test)"};
+                            return "Skipping chain with terminal (extra-core or Xray full config) hop (cannot test)";
                         if (hopEnt != nullptr && hopEnt->type == "autoselector")
-                            return {testCandidate::Skip, "Skipping chain with an auto selector hop (test its members instead)"};
+                            return "Skipping chain with an auto selector hop (test its members instead)";
                     }
                 }
-                return {testCandidate::Build, nullptr};
+                return nullptr;
             }
             if (profile->type == "tailscale")
-                return {testCandidate::Skip, "Skipping Tailscale conf"};
+                return "Skipping Tailscale conf";
             if (profile->type == "autoselector")
-                return {testCandidate::Skip, "Skipping auto selector conf (test its members instead)"};
-            return {testCandidate::Build, nullptr};
+                return "Skipping auto selector conf (test its members instead)";
+            return nullptr;
         }
 
         // ---------------------------------------------------------- scan clones
@@ -84,10 +72,6 @@ namespace Configs {
         // Far below every sentinel id (-1, warpProfileID), so a clone never resolves to one.
         constexpr int kScanSyntheticIdBase = -1000000;
         constexpr int kChainStepSyntheticIdBase = -2000000;
-
-        bool isVpnEndpointType(const QString &type) {
-            return Protocols::Is(type, Protocols::VpnEndpoint);
-        }
 
         QString scanBaseBlocker(const std::shared_ptr<Profile> &base) {
             if (base == nullptr || base->outbound == nullptr) return QObject::tr("The profile no longer exists");
@@ -98,6 +82,7 @@ namespace Configs {
             QString chainPrefix = tags::testChainPrefix;
             bool validate = true;
             bool groupHops = true;
+            TestBuildRun *run = nullptr;
         };
 
         class ScopedProfileOverrides {
@@ -115,6 +100,33 @@ namespace Configs {
         private:
             const QHash<int, std::shared_ptr<Profile>> *previous_;
         };
+
+        // -------------------------------------------------------- failed builds
+
+        QString trialBuildError(const QList<int> &hopIDs)
+        {
+            const ScopedOtpSuppression otpSuppression;
+            return buildOutboundChain(BuildContext(), {.hopIDs = hopIDs, .prefix = tags::testChainPrefix, .trial = true}).error;
+        }
+
+        // Why no profile of the group can be tested; empty when its front and landing proxies are usable.
+        QString untestableGroup(const Group &group)
+        {
+            if (auto problem = GroupProxyProblem(group, getProfile); !problem.isEmpty()) return problem;
+            for (const int id : {group.front_proxy_id, group.landing_proxy_id})
+            {
+                if (id < 0) continue;
+                const auto proxy = getProfile(id);
+                // A test starts no extra program.
+                if (HopKindOf(proxy) == HopKind::ExtraCore)
+                    return QObject::tr("Chains with an extra-core or Xray full config hop cannot be tested");
+                if (const auto validity = CheckProfile(proxy); validity == Validity::Invalid || validity == Validity::StartOnly)
+                    return QObject::tr("The group's front or landing proxy is not valid; the log has the details");
+                if (const auto error = trialBuildError({id}); !error.isEmpty())
+                    return proxy->outbound->DisplayTypeAndName() + ": " + error;
+            }
+            return {};
+        }
 
     } // namespace
 
@@ -136,95 +148,55 @@ namespace Configs {
         const ScopedBuildRoute routeScope(dataManager->settingsRepo->current_route_id);
         ctx.dns = RouteDns::Current(&ctx.routeOwnsDns);
 
-        HopNeeds echNeeds;
-        for (const auto &item : profiles) {
-            if (item == nullptr) continue;
-            for (int hopId : unwrapChain(item->id)) {
-                if (const auto hop = getProfile(hopId); hop != nullptr) collectEchQueryName(echNeeds, *hop);
-            }
-        }
-
-        buildDNSSection(ctx, echNeeds, {}, false);
-        if (!ctx.error.isEmpty())
-        {
-            res->error = ctx.error;
-            return res;
-        }
         buildLogSection(ctx);
         buildCertificateSection(ctx);
         buildNTPSection(ctx);
         int suffix = 1;
 
-        int xrayPortIdx=0;
-        int xrayCount=0;
-        int chainCount=0;
-        int fullConfigCount=0;
-        const auto frontIsXrayFullConfig = [&options](const std::shared_ptr<Profile> &item) {
-            if (!options.groupHops) return false;
-            const auto group = dataManager->groupsRepo->GetGroup(item->gid);
-            const auto front = group != nullptr && group->front_proxy_id >= 0 ? getProfile(group->front_proxy_id) : nullptr;
-            return front != nullptr && isXrayFullConfig(front);
+        TestBuildRun ownRun;
+        auto &run = options.run != nullptr ? *options.run : ownRun;
+        const auto logSkipped = [](const QString &name, const QString &reason) {
+            MW_show_log(QObject::tr("Skipped testing %1: %2").arg(name, reason));
         };
-        for (const auto& proxy : profiles) {
-            if (proxy->outbound->IsXray()) xrayCount++;
-            if (proxy->type == "chain") chainCount++;
-            if (isXrayFullConfig(proxy) || frontIsXrayFullConfig(proxy)) fullConfigCount++;
-        }
-        // assume all chains transition twice and allocate port for them.
-        auto xrayPorts = MkManyPorts(xrayCount + 2*chainCount + fullConfigCount);
-        // One probe for every drained full config too: they run side by side, and separate probes can deal a port twice.
-        auto fullConfigPorts = xrayPorts.mid(xrayCount + 2*chainCount);
-        const auto takeFullConfigPort = [&fullConfigPorts] { return fullConfigPorts.isEmpty() ? -1 : fullConfigPorts.takeFirst(); };
 
-        // A validated batch marks a profile that fails to build as failed and tests the rest; a scan stops at the first.
-        const auto skipFailedBuild = [&](const std::shared_ptr<Profile> &item, const QString &error) {
-            if (!options.validate) return false;
-            MW_show_log(QObject::tr("Skipped testing %1: %2").arg(item->outbound->DisplayTypeAndName(), error));
-            item->SetLatency(-1);
-            return true;
+        const auto addTested = [&res](const QString &tag, int id) {
+            res->outboundTags << tag;
+            res->tag2entID.insert(tag, id);
         };
 
         for (const auto& item : profiles)
         {
-            const auto candidate = classifyTestCandidate(item);
-            if (candidate.kind == testCandidate::Skip)
+            if (run.stopped && run.stopped()) break;
+            if (const auto *reason = untestableProfile(item); reason != nullptr)
             {
-                MW_show_log(candidate.skipReason);
+                MW_show_log(reason);
                 continue;
             }
-            if (candidate.kind == testCandidate::XrayFullConfig)
+            const auto ownHops = OwnHops(item);
+            if (ownHops.isEmpty())
             {
-                if (options.validate && !IsValid(item)) {
-                    MW_show_log("Skipping invalid custom Xray full config: " + item->outbound->name);
-                    item->SetLatency(-1);
-                    continue;
-                }
-                const auto out = buildOutboundChain(ctx, {
-                    .hopIDs = {item->id},
-                    .prefix = hopTag(tags::testXrayFullPrefix, item->id),
-                    .xrayFullConfigPort = takeFullConfigPort(),
-                });
-                if (!out.error.isEmpty()) {
-                    if (skipFailedBuild(item, out.error)) continue;
-                    res->error = out.error;
+                logSkipped(item->outbound->DisplayTypeAndName(), QObject::tr("The chain has no hops"));
+                continue;
+            }
+            const auto validity = options.validate ? CheckProfile(item) : Validity::Valid;
+            if (validity == Validity::Unanswered)
+            {
+                const auto unreachable = QObject::tr("The profile could not be checked: core unreachable");
+                if (!API::defaultClient->IsConnected()) {
+                    res->error = unreachable;
                     return res;
                 }
-                absorbChain(ctx, out);
-                if (out.xrayFullConfig.isEmpty()) {
-                    MW_show_log("Custom Xray full config produced no Xray config: " + item->outbound->name);
-                    item->SetLatency(-1);
-                    continue;
-                }
-                res->xrayFullConfigs << QJsonObject2QString(out.xrayFullConfig, false);
-                res->outboundTags << out.ingressTag;
-                res->tag2entID.insert(out.ingressTag, item->id);
+                logSkipped(item->outbound->DisplayTypeAndName(), unreachable);
                 continue;
             }
-            if (options.validate && !IsValid(item)) {
+            if (validity == Validity::Invalid)
+            {
                 MW_show_log("Skipping invalid config: " + item->outbound->name);
-                item->SetLatency(-1);
+                res->rejected.insert(item->id);
                 continue;
             }
+            // Logged by the check, and no verdict: a start may well work.
+            if (validity == Validity::StartOnly) continue;
             if (item->type == "custom")
             {
                 auto custom = item->Custom();
@@ -242,50 +214,58 @@ namespace Configs {
                     continue;
                 }
             }
-            auto IDs = unwrapChain(item->id);
+            ChainBuildRequest request{.hopIDs = ownHops, .sideXrayInstance = true};
             if (options.groupHops) {
-                auto group = dataManager->groupsRepo->GetGroup(item->gid);
+                const auto group = dataManager->groupsRepo->GetGroup(item->gid);
                 if (group == nullptr) {
                     res->error = "Null group on profile, data is corrupted";
                     return res;
                 }
-                if (group->landing_proxy_id >= 0) IDs.prepend(group->landing_proxy_id);
-                if (group->front_proxy_id >= 0) IDs.append(group->front_proxy_id);
+                if (!run.usableGroups.contains(group->id)) {
+                    const auto problem = untestableGroup(*group);
+                    if (!problem.isEmpty()) logSkipped(group->name, problem);
+                    run.usableGroups.insert(group->id, problem.isEmpty());
+                }
+                if (!run.usableGroups.value(group->id)) continue;
+                request.hopIDs = WithGroupHops(ownHops, group);
             }
-            int singToXrayPort = -1;
-            int xrayToSingPort = -1;
-            if (item->outbound->IsXray()) singToXrayPort = xrayPorts[xrayPortIdx++];
-            if (item->type == "chain") {
-                singToXrayPort = xrayPorts[xrayPortIdx++];
-                xrayToSingPort = xrayPorts[xrayPortIdx++];
+            request.prefix = hopTag(options.chainPrefix, suffix++);
+            // A tunnel on its own shares its copy as well: no traffic is counted here.
+            const bool alone = request.hopIDs.size() == 1;
+            const std::pair ownTunnel{request.hopIDs.last(), QString()};
+            if (const auto tunnel = ctx.tunnels.value(ownTunnel).first; alone && !tunnel.isEmpty() && !res->tag2entID.contains(tunnel)) {
+                addTested(tunnel, item->id);
+                continue;
             }
-            const auto out = buildOutboundChain(ctx, {
-                .hopIDs = IDs,
-                .prefix = hopTag(options.chainPrefix, suffix),
-                .singToXrayPort = singToXrayPort,
-                .xrayToSingPort = xrayToSingPort,
-                .xrayFullConfigPort = frontIsXrayFullConfig(item) ? takeFullConfigPort() : -1,
-            });
+            const auto out = buildOutboundChain(ctx, request);
             if (!out.error.isEmpty()) {
-                if (!skipFailedBuild(item, out.error)) {
+                if (!options.validate) {
                     res->error = out.error;
                     return res;
                 }
-                suffix++;
+                if (const auto setting = FragmentSettingsError(); !setting.isEmpty() && out.error.contains(setting)) {
+                    if (!run.settingLogged) MW_show_log(setting);
+                    run.settingLogged = true;
+                    continue;
+                }
+                const auto problem = GroupPathProblem(item, getProfile);
+                logSkipped(item->outbound->DisplayTypeAndName(), problem.isEmpty() ? out.error : problem);
+                // One that builds without its group's proxies and without ports is not at fault itself.
+                if (!trialBuildError(ownHops).isEmpty()) res->rejected.insert(item->id);
                 continue;
             }
             absorbChain(ctx, out);
-            // A custom Xray config as the group's front proxy ends this chain.
-            if (!out.xrayFullConfig.isEmpty()) res->xrayFullConfigs << QJsonObject2QString(out.xrayFullConfig, false);
-            res->outboundTags << out.ingressTag;
-            res->tag2entID.insert(out.ingressTag, item->id);
-            suffix++;
+            if (alone && !out.endpoints.isEmpty() && !ctx.tunnels.contains(ownTunnel))
+                ctx.tunnels.insert(ownTunnel, {out.ingressTag, getProfile(ownTunnel.first)});
+            addTested(out.ingressTag, item->id);
         }
         buildXrayConfig(ctx);
         if (!ctx.error.isEmpty()) {
             res->error = ctx.error;
             return res;
         }
+        // After the chains: their hops name the dns-ech servers it writes.
+        buildDNSSection(ctx, ctx.needs, {});
         ctx.outbounds << QJsonObject{{"type", "direct"}, {"tag", tags::direct}};
         ctx.result->coreConfig["outbounds"] = ctx.outbounds;
         ctx.result->coreConfig["endpoints"] = ctx.endpoints;
@@ -293,7 +273,7 @@ namespace Configs {
         // There is no route.final here, so an unrouted bridge would exit through the batch's first outbound.
         const auto routeRules = ctx.bridges.singRouteRules(BridgeTagScheme::ByPort);
         // A running Tun owns the OS resolver, so the sidecar resolves against the probe box's dns-direct instead.
-        if (ctx.result->isXrayNeeded || !res->xrayFullConfigs.isEmpty()) {
+        if (ctx.result->isXrayNeeded || !ctx.result->xrayFullConfigs.isEmpty()) {
             res->xrayDnsStrategy = getXrayOutboundDomainStrategy();
         }
         QJsonObject routeObj{
@@ -305,15 +285,16 @@ namespace Configs {
         ctx.result->coreConfig["inbounds"] = inboundArr;
         res->coreConfig = ctx.result->coreConfig;
         res->xrayConfig = ctx.result->xrayConfig;
+        res->xrayFullConfigs = ctx.result->xrayFullConfigs;
         res->isXrayNeeded = ctx.result->isXrayNeeded;
 
         return res;
     }
     } // namespace
 
-    std::shared_ptr<BuildTestConfigResult> BuildTestConfig(const QList<std::shared_ptr<Profile> > &profiles)
+    std::shared_ptr<BuildTestConfigResult> BuildTestConfig(const QList<std::shared_ptr<Profile> > &profiles, TestBuildRun *run)
     {
-        return buildTestConfigImpl(profiles, {});
+        return buildTestConfigImpl(profiles, {.run = run});
     }
 
     QString ValidateScanBase(const std::shared_ptr<Profile> &base)
@@ -326,9 +307,12 @@ namespace Configs {
         const ScopedProfileOverrides scoped(&overrides);
         SetBuildingTestConfig(true);
         const auto clearTestBuildFlag = qScopeGuard([] { SetBuildingTestConfig(false); });
-        bool coreUnreachable = false;
-        if (IsValid(clone, &coreUnreachable)) return {};
-        if (coreUnreachable) return QObject::tr("The profile could not be checked: core unreachable");
+        switch (CheckProfile(clone)) {
+            case Validity::Valid: return {};
+            case Validity::Unanswered: return QObject::tr("The profile could not be checked: core unreachable");
+            case Validity::Invalid:
+            case Validity::StartOnly: break;
+        }
         return QObject::tr("The profile is not valid; the log has the details");
     }
 
@@ -372,7 +356,7 @@ namespace Configs {
         }
         for (auto it = out.build->tag2entID.cbegin(); it != out.build->tag2entID.cend(); ++it)
             out.tag2target.insert(it.key(), synth2target.value(it.value(), -1));
-        if (isVpnEndpointType(base->type)) out.vpnEndpointTags = out.build->outboundTags;
+        if (CanBeAuxEndpoint(base)) out.vpnEndpointTags = out.build->outboundTags;
         return out;
     }
 
@@ -387,17 +371,16 @@ namespace Configs {
         int front = -1;
         int landing = -1;
         if (const auto group = dataManager->groupsRepo->GetGroup(gid); group != nullptr) {
+            if (out.error = untestableGroup(*group); !out.error.isEmpty()) return out;
             front = group->front_proxy_id;
             landing = group->landing_proxy_id;
         }
         QList<int> involved = hops;
         if (front >= 0) involved << front;
-        if (landing >= 0) involved << landing;
         for (const int id : involved) {
             const auto hop = getProfile(id);
             if (hop == nullptr || hop->outbound == nullptr) {
-                out.error = id == front || id == landing ? QObject::tr("The group's front or landing proxy no longer exists")
-                                                         : QObject::tr("A hop of the chain no longer exists");
+                out.error = QObject::tr("A hop of the chain no longer exists");
                 return out;
             }
             if (hop->outbound->IsExtraCore() || hop->outbound->IsXrayFullConfig()) {
@@ -410,23 +393,21 @@ namespace Configs {
             }
         }
 
-        const auto invalid = invalidProfileIDs(QSet<int>(involved.cbegin(), involved.cend()).values());
-        if (invalid.contains(front) || invalid.contains(landing)) {
-            out.error = QObject::tr("The group's front or landing proxy is not valid; the log has the details");
+        const auto checks = CheckProfiles(QSet<int>(hops.cbegin(), hops.cend()).values(), true);
+        if (!checks.unanswered.isEmpty()) {
+            out.error = QObject::tr("The profile could not be checked: core unreachable");
             return out;
         }
         for (int i = 0; i < hops.size(); ++i) {
-            if (invalid.contains(hops[i])) out.invalidHops << i;
+            if (checks.invalid.contains(hops[i])) out.invalidHops << i;
         }
 
         QHash<int, std::shared_ptr<Profile>> overrides;
         QHash<int, ChainStepProbe> synth2probe;
-        QHash<int, QString> synthExitType;
         QList<std::shared_ptr<Profile>> items;
         int nextId = kChainStepSyntheticIdBase;
         const auto addProbe = [&](QList<int> list, const ChainStepProbe &probe) {
-            const auto exit = getProfile(list.last());
-            if (front >= 0) list.prepend(front);
+            if (front >= 0 && !list.startsWith(front)) list.prepend(front);
             auto item = ProfilesRepo::NewProfile("chain");
             if (item == nullptr || item->Chain() == nullptr) return;
             item->Chain()->list = list;
@@ -434,7 +415,6 @@ namespace Configs {
             item->id = nextId--;
             overrides.insert(item->id, item);
             synth2probe.insert(item->id, probe);
-            synthExitType.insert(item->id, exit != nullptr ? exit->type : QString());
             items << item;
         };
         bool pathValid = true;
@@ -446,24 +426,23 @@ namespace Configs {
             if (i > 0) addProbe({hops[i]}, {i, true});
             if (pathValid) addProbe(hops.mid(0, i + 1), {i, false});
         }
-        if (landing >= 0) {
+        if (landing >= 0 && !hops.endsWith(landing)) {
             out.hasLanding = true;
             addProbe({landing}, {static_cast<int>(hops.size()), true});
             if (pathValid) addProbe(QList<int>(hops) << landing, {static_cast<int>(hops.size()), false});
         }
         if (items.isEmpty()) return out;
 
-        {
-            const ScopedProfileOverrides scoped(&overrides);
-            out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("step"), .validate = false, .groupHops = false});
-        }
+        // Until the end: CanBeAuxEndpoint looks the probe chains up again.
+        const ScopedProfileOverrides scoped(&overrides);
+        out.build = buildTestConfigImpl(items, {.chainPrefix = QStringLiteral("step"), .validate = false, .groupHops = false});
         if (!out.build->error.isEmpty()) {
             out.error = out.build->error;
             return out;
         }
         for (auto it = out.build->tag2entID.cbegin(); it != out.build->tag2entID.cend(); ++it) {
             out.tag2probe.insert(it.key(), synth2probe.value(it.value()));
-            if (isVpnEndpointType(synthExitType.value(it.value()))) out.vpnEndpointTags << it.key();
+            if (CanBeAuxEndpoint(overrides.value(it.value()))) out.vpnEndpointTags << it.key();
         }
         return out;
     }

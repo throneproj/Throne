@@ -64,16 +64,12 @@ EditAutoSelector::EditAutoSelector(QWidget *parent) : QWidget(parent), ui(new Ui
     connect(ui->pinned_clear, &QPushButton::clicked, this, [this] {
         m_pinnedID = -1;
         refreshPinnedRow();
-        if (ent != nullptr) {
-            if (auto outbound = ent->AutoSelector(); outbound != nullptr) {
-                outbound->pinnedID = -1;
-                Configs::dataManager->profilesRepo->Save(ent);
-            }
-        }
+        const auto stored = ent != nullptr ? Configs::dataManager->profilesRepo->GetProfile(ent->id) : nullptr;
+        if (stored == nullptr || stored->AutoSelector() == nullptr) return;
+        stored->AutoSelector()->pinnedID = -1;
+        Configs::dataManager->profilesRepo->Save(stored);
         // The running core holds its own copy of the pin.
-        if (Stats::autoSelectorMonitor->Active()) {
-            (void) Stats::autoSelectorMonitor->RequestSelect({});
-        }
+        if (Stats::autoSelectorMonitor->Snapshot().profileID == stored->id) Stats::autoSelectorMonitor->RequestSelect({});
     });
 
     connect(ui->balance, &QCheckBox::toggled, this, [this] { updateBalanceEnabled(); });
@@ -123,7 +119,8 @@ void EditAutoSelector::resizeDialogToContent() {
     if (layout() != nullptr) layout()->invalidate();
     updateGeometry();
 
-    runOnThread([this, dialog] {
+    runOnThread([self = QPointer<EditAutoSelector>(this), this, dialog] {
+        if (self == nullptr) return;
         // QScrollArea::sizeHint() caps at 36 font heights, and the nested form layouts stay inert until activated.
         for (auto *nested : ui->advanced_content->findChildren<QLayout *>()) nested->activate();
         ui->advanced_area->setMinimumWidth(ui->advanced_content->sizeHint().width() + 2 * ui->advanced_area->frameWidth() +
@@ -252,13 +249,6 @@ void EditAutoSelector::onStart(std::shared_ptr<Configs::Profile> _ent) {
     updateStrategyControls();
     updateBalanceEnabled();
     planNow();
-
-    // Fields of a collapsed section are not checked, so a stored bad value has to be shown.
-    using namespace Configs::Checks;
-    const bool advancedInvalid = !AutoSelectorCountries(outbound->countryFilter).isEmpty() ||
-                                 !AutoSelectorUrl(outbound->testURL).isEmpty() ||
-                                 !AutoSelectorUrl(outbound->connectivityURL).isEmpty();
-    if (advancedInvalid) ui->advanced_toggle->setChecked(true);
 }
 
 bool EditAutoSelector::onEnd() {
@@ -283,7 +273,6 @@ bool EditAutoSelector::onEnd() {
     outbound->testURL = ui->test_url->text().trimmed();
     outbound->connectivityURL = ui->connectivity_url->text().trimmed();
     outbound->intervalSec = ui->interval->value();
-    outbound->pinnedID = m_pinnedID;
     outbound->toleranceMs = ui->tolerance->value();
     outbound->maxRTTms = ui->max_rtt->value();
     outbound->interruptOnSwitch = ui->interrupt_on_switch->isChecked();
@@ -296,15 +285,6 @@ bool EditAutoSelector::onEnd() {
     outbound->passive = ui->passive->isChecked();
     // Only clamps what the spin boxes cannot produce.
     outbound->Normalize();
-
-    // The pool is a ranking, so a filter change can leave entries that no longer qualify.
-    const auto candidates = Configs::AutoSelectorRankingCandidates(this->ent);
-    const QSet<int> eligible(candidates.begin(), candidates.end());
-    QList<int> pool;
-    for (int id : outbound->pool) {
-        if (eligible.contains(id)) pool << id;
-    }
-    outbound->pool = pool;
     return true;
 }
 
@@ -320,23 +300,7 @@ void EditAutoSelector::bindValidation(Validation::Form &form) {
     form.bind(ui->test_url, AutoSelectorUrl, this);
     form.bind(ui->connectivity_url, AutoSelectorUrl, this);
     form.addRule({ui->tiers}, [this] { return tierIssue(); }, this);
-
-    // The rules above skip a collapsed section, so its problems are reported here and expand it when revealed.
-    form.addIssueSource([this] {
-        QList<FormIssue> issues;
-        if (!ui->advanced_area->isHidden()) return issues;
-        const auto add = [this, &issues](QWidget *widget, const QString &message) {
-            if (message.isEmpty()) return;
-            issues.append({Severity::Error, {}, message, widget, [this, widget]() -> QWidget * {
-                ui->advanced_toggle->setChecked(true);
-                return widget;
-            }});
-        };
-        add(ui->country_filter, AutoSelectorCountries(ui->country_filter->text().trimmed()));
-        add(ui->test_url, AutoSelectorUrl(ui->test_url->text().trimmed()));
-        add(ui->connectivity_url, AutoSelectorUrl(ui->connectivity_url->text().trimmed()));
-        return issues;
-    }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_area);
 }
 
 bool EditAutoSelector::prioritySelected() const {
@@ -504,6 +468,10 @@ void EditAutoSelector::planNow() {
     probe->id = this->ent->id;
     probe->gid = this->ent->gid;
     auto *preview = probe->AutoSelector();
+    // A start would use the ranking of now, not the one from when the editor opened.
+    if (const auto stored = Configs::dataManager->profilesRepo->GetProfile(this->ent->id); stored != nullptr && stored->AutoSelector() != nullptr) {
+        preview->TakeRunState(*stored->AutoSelector());
+    }
     const auto checked = checkedGroupIDs();
     preview->gids = checked.isEmpty() ? checked : checked + m_missingGids;
     preview->nameFilter = ui->name_filter->text().trimmed();

@@ -16,13 +16,6 @@
 
 namespace Configs {
     namespace {
-        // sing-box listables accept a bare string as well as an array of lines.
-        QStringList ovpnListable(const QJsonValue& value)
-        {
-            if (value.isString()) return value.toString().split("\n", Qt::SkipEmptyParts);
-            return QJsonArray2QListString(value.toArray());
-        }
-
         const QStringList& ovpnCbcCiphers()
         {
             static const QStringList names = {
@@ -90,30 +83,6 @@ namespace Configs {
                 if (!filter->action.isEmpty() || !filter->text.isEmpty()) return true;
             }
             return false;
-        }
-
-        // Import only: an optional value the core would refuse is dropped with a warning; DB loads and clones keep it.
-        bool ovpnKeep(const QString& field, const QString& message, const QString& value)
-        {
-            return !ParseDiag::Active() || AcceptOptional(field, message, value);
-        }
-
-        void ovpnReadChecked(const QJsonObject& object, const QString& key, const QString& field, QString& target,
-                             const Validation::Rule& rule)
-        {
-            if (!object.contains(key)) return;
-            const auto value = object[key].toString().trimmed();
-            if (ovpnKeep(field, rule(value), value)) target = value;
-        }
-
-        QStringList ovpnKeepItems(const QString& field, const QStringList& items, const Validation::Rule& rule)
-        {
-            QStringList kept;
-            for (const auto& raw : items) {
-                const auto item = raw.trimmed();
-                if (!item.isEmpty() && ovpnKeep(field, rule(item), item)) kept << item;
-            }
-            return kept;
         }
 
         QJsonValue ovpnJsonAt(const QJsonObject& object, const QString& path)
@@ -589,7 +558,7 @@ namespace Configs {
     bool OpenVPNRemote::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
-        if (object.contains("server")) server = object["server"].toString();
+        if (object.contains("server")) server = toAceHost(object["server"].toString());
         if (object.contains("server_port")) server_port = object["server_port"].toInt();
         if (object.contains("network")) network = object["network"].toString().trimmed();
         return true;
@@ -635,7 +604,7 @@ namespace Configs {
     {
         if (object.isEmpty()) return false;
         if (object.contains("type")) type = object["type"].toString().trimmed();
-        if (object.contains("key")) key = ovpnListable(object["key"]);
+        if (object.contains("key")) key = JsonLines(object["key"], "tls.control_wrap.key");
         if (object.contains("key_path")) key_path = object["key_path"].toString();
         if (object.contains("direction")) direction = object["direction"].toString().trimmed();
         return true;
@@ -662,15 +631,15 @@ namespace Configs {
         if (object.isEmpty()) return false;
         if (object.contains("server_name")) server_name = object["server_name"].toString();
         if (object.contains("server_name_type")) server_name_type = object["server_name_type"].toString().trimmed();
-        if (object.contains("certificate")) certificate = ovpnListable(object["certificate"]);
+        if (object.contains("certificate")) certificate = JsonLines(object["certificate"], "tls.certificate");
         if (object.contains("certificate_path")) certificate_path = object["certificate_path"].toString();
-        if (object.contains("client_certificate")) client_certificate = ovpnListable(object["client_certificate"]);
+        if (object.contains("client_certificate")) client_certificate = JsonLines(object["client_certificate"], "tls.client_certificate");
         if (object.contains("client_certificate_path")) client_certificate_path = object["client_certificate_path"].toString();
-        if (object.contains("client_key")) client_key = ovpnListable(object["client_key"]);
+        if (object.contains("client_key")) client_key = JsonLines(object["client_key"], "tls.client_key");
         if (object.contains("client_key_path")) client_key_path = object["client_key_path"].toString();
-        if (object.contains("peer_fingerprint")) peer_fingerprint = ovpnListable(object["peer_fingerprint"]);
+        if (object.contains("peer_fingerprint")) peer_fingerprint = JsonLines(object["peer_fingerprint"], "tls.peer_fingerprint");
         if (object.contains("crl_path")) crl_path = object["crl_path"].toString();
-        if (object.contains("remote_certificate_ku")) remote_certificate_ku = ovpnListable(object["remote_certificate_ku"]);
+        if (object.contains("remote_certificate_ku")) remote_certificate_ku = JsonLines(object["remote_certificate_ku"], "tls.remote_certificate_ku");
         if (object.contains("remote_certificate_eku")) remote_certificate_eku = object["remote_certificate_eku"].toString();
         if (object.contains("remote_certificate_tls")) remote_certificate_tls = object["remote_certificate_tls"].toString().trimmed();
         if (object.contains("certificate_profile")) certificate_profile = object["certificate_profile"].toString().trimmed();
@@ -678,8 +647,8 @@ namespace Configs {
         if (object.contains("version_min")) version_min = object["version_min"].toString().trimmed();
         if (object.contains("version_max")) version_max = object["version_max"].toString().trimmed();
         // Without them the core's default suites and groups apply.
-        ovpnReadChecked(object, "cipher", "tls.cipher", cipher, Checks::OpenVPNTlsCipher);
-        ovpnReadChecked(object, "groups", "tls.groups", groups, Checks::OpenVPNTlsGroups);
+        ReadChecked(object, "cipher", cipher, Checks::OpenVPNTlsCipher, "tls.");
+        ReadChecked(object, "groups", groups, Checks::OpenVPNTlsGroups, "tls.");
         if (object.contains("control_wrap")) control_wrap->ParseFromJson(object["control_wrap"].toObject());
         return true;
     }
@@ -748,7 +717,7 @@ namespace Configs {
             }
         }
         if (object.contains("remote_random")) remote_random = object["remote_random"].toBool();
-        if (object.contains("address")) address = ovpnListable(object["address"]);
+        if (object.contains("address")) address = JsonLines(object["address"], "address");
         if (object.contains("peer_address")) peer_address = object["peer_address"].toString();
         if (object.contains("peer_address_ipv6")) peer_address_ipv6 = object["peer_address_ipv6"].toString();
         if (object.contains("topology")) topology = object["topology"].toString().trimmed();
@@ -757,27 +726,21 @@ namespace Configs {
         if (object.contains("auth_retry")) auth_retry = object["auth_retry"].toString().trimmed();
         if (object.contains("static_challenge")) static_challenge = object["static_challenge"].toString();
         if (object.contains("static_challenge_echo")) static_challenge_echo = object["static_challenge_echo"].toBool();
-        if (object.contains("static_key")) static_key = ovpnListable(object["static_key"]);
+        if (object.contains("static_key")) static_key = JsonLines(object["static_key"], "static_key");
         if (object.contains("static_key_path")) static_key_path = object["static_key_path"].toString();
         if (object.contains("key_direction")) key_direction = object["key_direction"].toString().trimmed();
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (object.contains("cipher")) cipher = object["cipher"].toString();
         // Unsupported offers drop out of the negotiation; the static key cipher and auth have no such fallback.
-        if (object.contains("data_ciphers")) data_ciphers = ovpnKeepItems("data_ciphers", ovpnListable(object["data_ciphers"]), Checks::OpenVPNCipherName);
-        ovpnReadChecked(object, "data_ciphers_fallback", "data_ciphers_fallback", data_ciphers_fallback, Checks::OpenVPNCipherName);
+        if (object.contains("data_ciphers")) data_ciphers = KeepItemsOnImport("data_ciphers", JsonLines(object["data_ciphers"], "data_ciphers"), Checks::OpenVPNCipherName);
+        ReadChecked(object, "data_ciphers_fallback", data_ciphers_fallback, Checks::OpenVPNCipherName);
         if (object.contains("auth")) auth = object["auth"].toString();
         if (object.contains("mss_fix")) mss_fix = object["mss_fix"].toInt();
         if (object.contains("mss_fix_disabled")) mss_fix_disabled = object["mss_fix_disabled"].toBool();
         if (object.contains("mss_fix_mode")) mss_fix_mode = object["mss_fix_mode"].toString().trimmed();
-        if (object.contains("fragment")) {
-            const auto value = object["fragment"].toInt();
-            if (ovpnKeep("fragment", Checks::OpenVPNFragment(QString::number(value)), QString::number(value))) fragment = value;
-        }
-        if (object.contains("replay_window")) {
-            const auto value = object["replay_window"].toInt();
-            if (ovpnKeep("replay_window", Checks::OpenVPNReplayWindow(QString::number(value)), QString::number(value))) replay_window = value;
-        }
-        ovpnReadChecked(object, "replay_window_time", "replay_window_time", replay_window_time, Checks::OpenVPNReplayWindowTime);
+        ReadChecked(object, "fragment", fragment, Checks::OpenVPNFragment);
+        ReadChecked(object, "replay_window", replay_window, Checks::OpenVPNReplayWindow);
+        ReadChecked(object, "replay_window_time", replay_window_time, Checks::OpenVPNReplayWindowTime);
         if (object.contains("compression")) compression = object["compression"].toString();
         if (object.contains("compression_lzo")) compression_lzo = object["compression_lzo"].toString();
         if (object.contains("allow_compression")) allow_compression = object["allow_compression"].toString();
@@ -789,26 +752,22 @@ namespace Configs {
                 if (filter->ParseFromJson(item.toObject())) pull_filters.append(filter);
             }
         }
-        if (object.contains("routes")) {
-            routes = ovpnKeepItems("routes", ovpnListable(object["routes"]), [](const QString& item) { return Validation::Cidr(item); });
-        }
-        ovpnReadChecked(object, "route_gateway", "route_gateway", route_gateway, [](const QString& text) {
-            return Validation::Ip(text, Validation::Family::Any, Validation::Empty::Allowed);
-        });
+        if (object.contains("routes")) routes = KeepItemsOnImport("routes", JsonLines(object["routes"], "routes"), Validation::Rules::Cidr());
+        ReadChecked(object, "route_gateway", route_gateway, Validation::Rules::Ip(Validation::Family::Any, Validation::Empty::Allowed));
         if (object.contains("route_metric")) route_metric = object["route_metric"].toInt();
         if (object.contains("redirect_gateway")) redirect_gateway = object["redirect_gateway"].toBool();
-        if (object.contains("redirect_gateway_flags")) redirect_gateway_flags = ovpnListable(object["redirect_gateway_flags"]);
+        if (object.contains("redirect_gateway_flags")) redirect_gateway_flags = JsonLines(object["redirect_gateway_flags"], "redirect_gateway_flags");
         if (object.contains("redirect_private")) redirect_private = object["redirect_private"].toBool();
         if (object.contains("block_ipv6")) block_ipv6 = object["block_ipv6"].toBool();
-        ovpnReadChecked(object, "ping_interval", "ping_interval", ping_interval, Checks::OpenVPNPingInterval);
-        ovpnReadChecked(object, "ping_restart", "ping_restart", ping_restart, Checks::OpenVPNPingInterval);
+        ReadChecked(object, "ping_interval", ping_interval, Checks::OpenVPNPingInterval);
+        ReadChecked(object, "ping_restart", ping_restart, Checks::OpenVPNPingInterval);
         if (object.contains("ping_restart_disabled")) ping_restart_disabled = object["ping_restart_disabled"].toBool();
-        ovpnReadChecked(object, "renegotiate_interval", "renegotiate_interval", renegotiate_interval, Checks::OpenVPNInterval);
+        ReadChecked(object, "renegotiate_interval", renegotiate_interval, Checks::OpenVPNInterval);
         if (object.contains("renegotiate_disabled")) renegotiate_disabled = object["renegotiate_disabled"].toBool();
         if (object.contains("renegotiate_bytes")) renegotiate_bytes = object["renegotiate_bytes"].toInteger();
         if (object.contains("renegotiate_packets")) renegotiate_packets = object["renegotiate_packets"].toInteger();
-        ovpnReadChecked(object, "tls_timeout", "tls_timeout", tls_timeout, Checks::OpenVPNInterval);
-        ovpnReadChecked(object, "handshake_window", "handshake_window", handshake_window, Checks::OpenVPNInterval);
+        ReadChecked(object, "tls_timeout", tls_timeout, Checks::OpenVPNInterval);
+        ReadChecked(object, "handshake_window", handshake_window, Checks::OpenVPNInterval);
         if (object.contains("explicit_exit_notify")) explicit_exit_notify = object["explicit_exit_notify"].toInt();
         if (object.contains("system")) system = object["system"].toBool();
         if (object.contains("name")) interface_name = object["name"].toString();
@@ -817,7 +776,7 @@ namespace Configs {
         if (object.contains("udp_timeout")) {
             const auto value = object["udp_timeout"];
             if (value.isDouble() && value.toInteger() > 0) udp_timeout = QString::number(value.toInteger()) + "s";
-            else ovpnReadChecked(object, "udp_timeout", "udp_timeout", udp_timeout, [](const QString& text) { return Validation::Duration(text); });
+            else ReadChecked(object, "udp_timeout", udp_timeout, Validation::Rules::Duration());
         }
         if (object.contains("udp_mapping")) udp_mapping = object["udp_mapping"].toString();
         if (object.contains("udp_filtering")) udp_filtering = object["udp_filtering"].toString();
@@ -832,39 +791,18 @@ namespace Configs {
         return true;
     }
 
-    QJsonObject openvpn::ExportToJson()
+    QJsonObject openvpn::Fields() const
     {
         QJsonObject object;
-        object["type"] = "openvpn";
-        mergeJsonObjects(object, outbound::ExportToJson());
-
         if (!mode.isEmpty()) object["mode"] = mode;
         if (!network.isEmpty()) object["network"] = network;
-        if (!servers.isEmpty()) {
-            QJsonArray remotes;
-            for (const auto& remote : servers) {
-                if (auto item = remote->ExportToJson(); !item.isEmpty()) remotes.append(item);
-            }
-            if (!remotes.isEmpty()) object["servers"] = remotes;
-        }
-        if (remote_random) object["remote_random"] = true;
         if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
         if (!peer_address.isEmpty()) object["peer_address"] = peer_address;
         if (!peer_address_ipv6.isEmpty()) object["peer_address_ipv6"] = peer_address_ipv6;
         if (!topology.isEmpty()) object["topology"] = topology;
-        if (!username.isEmpty()) object["username"] = username;
-        if (!password.isEmpty()) object["password"] = password;
-        if (!auth_retry.isEmpty()) object["auth_retry"] = auth_retry;
-        if (!static_challenge.isEmpty()) object["static_challenge"] = static_challenge;
-        if (static_challenge_echo) object["static_challenge_echo"] = true;
         if (!static_key.isEmpty()) object["static_key"] = QListStr2QJsonArray(static_key);
         if (!static_key_path.isEmpty()) object["static_key_path"] = static_key_path;
         if (!key_direction.isEmpty()) object["key_direction"] = key_direction;
-        if (auto tlsObj = tls->ExportToJson(); !tlsObj.isEmpty()) object["tls"] = tlsObj;
-        if (!cipher.isEmpty()) object["cipher"] = cipher;
-        if (!data_ciphers.isEmpty()) object["data_ciphers"] = QListStr2QJsonArray(data_ciphers);
-        if (!data_ciphers_fallback.isEmpty()) object["data_ciphers_fallback"] = data_ciphers_fallback;
-        if (!auth.isEmpty()) object["auth"] = auth;
         if (mss_fix > 0) object["mss_fix"] = mss_fix;
         if (mss_fix_disabled) object["mss_fix_disabled"] = true;
         if (!mss_fix_mode.isEmpty()) object["mss_fix_mode"] = mss_fix_mode;
@@ -906,6 +844,33 @@ namespace Configs {
         if (!udp_mapping.isEmpty()) object["udp_mapping"] = udp_mapping;
         if (!udp_filtering.isEmpty()) object["udp_filtering"] = udp_filtering;
         if (udp_nat_max > 0) object["udp_nat_max"] = udp_nat_max;
+        return object;
+    }
+
+    QJsonObject openvpn::ExportToJson()
+    {
+        auto object = Fields();
+        object["type"] = "openvpn";
+        mergeJsonObjects(object, outbound::ExportToJson());
+
+        if (!servers.isEmpty()) {
+            QJsonArray remotes;
+            for (const auto& remote : servers) {
+                if (auto item = remote->ExportToJson(); !item.isEmpty()) remotes.append(item);
+            }
+            if (!remotes.isEmpty()) object["servers"] = remotes;
+        }
+        if (remote_random) object["remote_random"] = true;
+        if (!username.isEmpty()) object["username"] = username;
+        if (!password.isEmpty()) object["password"] = password;
+        if (!auth_retry.isEmpty()) object["auth_retry"] = auth_retry;
+        if (!static_challenge.isEmpty()) object["static_challenge"] = static_challenge;
+        if (static_challenge_echo) object["static_challenge_echo"] = true;
+        if (auto tlsObj = tls->ExportToJson(); !tlsObj.isEmpty()) object["tls"] = tlsObj;
+        if (!cipher.isEmpty()) object["cipher"] = cipher;
+        if (!data_ciphers.isEmpty()) object["data_ciphers"] = QListStr2QJsonArray(data_ciphers);
+        if (!data_ciphers_fallback.isEmpty()) object["data_ciphers_fallback"] = data_ciphers_fallback;
+        if (!auth.isEmpty()) object["auth"] = auth;
 
         if (otp_profile_id >= 0) object["otp_profile_id"] = otp_profile_id;
         object["only_advertised_routes"] = only_advertised_routes;
@@ -915,7 +880,7 @@ namespace Configs {
 
     BuildResult openvpn::Build()
     {
-        QJsonObject object;
+        auto object = Fields();
         object["type"] = "openvpn-client";
         if (!name.isEmpty()) object["tag"] = name;
         const auto dial = dialFields->Build();
@@ -968,18 +933,9 @@ namespace Configs {
             if (static_challenge_echo) object["static_challenge_echo"] = true;
         }
 
-        if (!mode.isEmpty()) object["mode"] = mode;
-        if (!network.isEmpty()) object["network"] = network;
-        if (!address.isEmpty()) object["address"] = QListStr2QJsonArray(address);
-        if (!peer_address.isEmpty()) object["peer_address"] = peer_address;
-        if (!peer_address_ipv6.isEmpty()) object["peer_address_ipv6"] = peer_address_ipv6;
-        if (!topology.isEmpty()) object["topology"] = topology;
         // "none" makes a rejected login terminal; anything else re-raises the challenge instead.
         if (!auth_retry.isEmpty()) object["auth_retry"] = auth_retry;
         else if (liveChallenge) object["auth_retry"] = "interact";
-        if (!static_key.isEmpty()) object["static_key"] = QListStr2QJsonArray(static_key);
-        if (!static_key_path.isEmpty()) object["static_key_path"] = static_key_path;
-        if (!key_direction.isEmpty()) object["key_direction"] = key_direction;
         const auto tlsResult = tls->Build();
         if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
         if (!tlsResult.object.isEmpty()) object["tls"] = tlsResult.object;
@@ -988,47 +944,6 @@ namespace Configs {
         if (!data_ciphers.isEmpty()) object["data_ciphers"] = QListStr2QJsonArray(ovpnUpper(data_ciphers));
         if (!data_ciphers_fallback.isEmpty()) object["data_ciphers_fallback"] = data_ciphers_fallback.trimmed().toUpper();
         if (!auth.isEmpty()) object["auth"] = auth.trimmed().toUpper();
-        if (mss_fix > 0) object["mss_fix"] = mss_fix;
-        if (mss_fix_disabled) object["mss_fix_disabled"] = true;
-        if (!mss_fix_mode.isEmpty()) object["mss_fix_mode"] = mss_fix_mode;
-        if (fragment > 0) object["fragment"] = fragment;
-        if (replay_window > 0) object["replay_window"] = replay_window;
-        if (!replay_window_time.isEmpty()) object["replay_window_time"] = replay_window_time;
-        if (!compression.isEmpty()) object["compression"] = compression;
-        if (!compression_lzo.isEmpty()) object["compression_lzo"] = compression_lzo;
-        if (!allow_compression.isEmpty()) object["allow_compression"] = allow_compression;
-        if (route_no_pull) object["route_no_pull"] = true;
-        if (!pull_filters.isEmpty()) {
-            QJsonArray filters;
-            for (const auto& filter : pull_filters) {
-                if (auto item = filter->Build().object; !item.isEmpty()) filters.append(item);
-            }
-            if (!filters.isEmpty()) object["pull_filters"] = filters;
-        }
-        if (!routes.isEmpty()) object["routes"] = QListStr2QJsonArray(routes);
-        if (!route_gateway.isEmpty()) object["route_gateway"] = route_gateway;
-        if (route_metric > 0) object["route_metric"] = route_metric;
-        if (redirect_gateway) object["redirect_gateway"] = true;
-        if (!redirect_gateway_flags.isEmpty()) object["redirect_gateway_flags"] = QListStr2QJsonArray(redirect_gateway_flags);
-        if (redirect_private) object["redirect_private"] = true;
-        if (block_ipv6) object["block_ipv6"] = true;
-        if (!ping_interval.isEmpty()) object["ping_interval"] = ping_interval;
-        if (!ping_restart.isEmpty()) object["ping_restart"] = ping_restart;
-        if (ping_restart_disabled) object["ping_restart_disabled"] = true;
-        if (!renegotiate_interval.isEmpty()) object["renegotiate_interval"] = renegotiate_interval;
-        if (renegotiate_disabled) object["renegotiate_disabled"] = true;
-        if (renegotiate_bytes > 0) object["renegotiate_bytes"] = renegotiate_bytes;
-        if (renegotiate_packets > 0) object["renegotiate_packets"] = renegotiate_packets;
-        if (!tls_timeout.isEmpty()) object["tls_timeout"] = tls_timeout;
-        if (!handshake_window.isEmpty()) object["handshake_window"] = handshake_window;
-        if (explicit_exit_notify > 0) object["explicit_exit_notify"] = explicit_exit_notify;
-        if (system) object["system"] = true;
-        if (!interface_name.isEmpty()) object["name"] = interface_name;
-        if (mtu > 0) object["mtu"] = mtu;
-        if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
-        if (!udp_mapping.isEmpty()) object["udp_mapping"] = udp_mapping;
-        if (!udp_filtering.isEmpty()) object["udp_filtering"] = udp_filtering;
-        if (udp_nat_max > 0) object["udp_nat_max"] = udp_nat_max;
         return {object, ""};
     }
 

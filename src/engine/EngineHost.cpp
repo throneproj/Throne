@@ -87,10 +87,6 @@ namespace Engine {
             target(__func__)->offerLeftoverTunAdapterRetry(error, std::move(answered));
         }
 
-        void stopFailed(const QString &error) override {
-            target(__func__)->stopFailed(error);
-        }
-
         SlowOperation slowOperation(SlowOperationKind kind, int delayMs) override {
             return target(__func__)->slowOperation(kind, delayMs);
         }
@@ -233,7 +229,9 @@ namespace Engine {
         connect(m_connection, &ConnectionManager::stopFinished, this, &EngineControl::stopFinished, Qt::DirectConnection);
         connect(m_connection, &ConnectionManager::connectionStateChanged, this, &EngineControl::connectionStateChanged, Qt::DirectConnection);
         m_vpnAuth = new VpnAuthController(policy(), this, this);
-        Lifecycle::SetStopHandler([c = m_connection](bool crash, bool block, bool manual, bool interactive) { c->stop({crash, block, manual, interactive}); });
+        Lifecycle::SetStopHandler([c = m_connection](bool crash, bool block, bool manual, bool interactive, const QList<int> &onlyIds) {
+            c->stop({.crash = crash, .block = block, .manual = manual, .interactive = interactive, .onlyIds = onlyIds});
+        });
         const auto state = m_connection->state();
         Lifecycle::SetStateHooks({
             [state] { return state->resumeTarget(); },
@@ -243,6 +241,7 @@ namespace Engine {
                 const auto running = state->running();
                 return running ? running->id : Configs::NoProfileId;
             },
+            [state] { return state->startingId(); },
         });
         m_tests = std::make_unique<TestRunner>(policy(), m_observer.get(), [c = m_connection] { return c->runningSnapshot(); });
         m_autoSelector = std::make_unique<AutoSelectorController>(this, m_tests.get());
@@ -253,17 +252,13 @@ namespace Engine {
         m_exit = new ExitController(policy(), m_connection, m_coreSupervisor, this);
         if (m_options.headless) m_exit->setShutdownOptions(ShutdownOptions::Headless());
 
-        connect(EngineEvents::instance(), &EngineEvents::subscriptionFinished, this, [](int importedCount, bool quiet) {
-            if (quiet) return;
-            // The job's own count: the global may already belong to the next job.
-            MW_show_log(MainWindowTr::tr("Imported %1 profile(s)").arg(importedCount >= 0 ? importedCount : Configs::dataManager->settingsRepo->imported_count));
-        });
         connect(EngineEvents::instance(), &EngineEvents::subscriptionReplacedRunning, this, [this](int profileId) {
             // Whatever the user started since the refresh stopped the old profile wins.
             if (connectionState() != ConnectionState::Idle) return;
             start(StartRequest{profileId, false});
         });
         connect(EngineEvents::instance(), &EngineEvents::routingRestartNeeded, this, [this] { noteRestartNeeded(RestartReason::Routing); });
+        connect(EngineEvents::instance(), &EngineEvents::profileRestartNeeded, this, [this] { noteRestartNeeded(RestartReason::Profile); });
         // Queued and connected before the window's model refresh, so posted-event order clears the cache first.
         auto *ipLists = Scanner::IpListUpdater::instance();
         connect(ipLists, &Scanner::IpListUpdater::listsChanged, this, [] { Configs::InvalidateEndpointDisplayCache(); }, Qt::QueuedConnection);
@@ -273,7 +268,7 @@ namespace Engine {
 
         runOnNewThread([] { GetDeviceDetails(); });
 
-        Subscription::updater()->SetUrlTester([this](const QList<int> &profileIDs, bool interactive, const Subscription::GroupUpdater::Finish &done) {
+        Subscription::updater()->SetUrlTester([this](const QList<int> &profileIDs, bool interactive, const Subscription::GroupUpdater::UrlFinish &done) {
             m_tests->queueUrlTests(profileIDs, done, interactive);
         });
         Subscription::updater()->SetCountryTester([this](const QList<int> &profileIDs, bool interactive, const Subscription::GroupUpdater::Finish &done) {
@@ -484,7 +479,7 @@ namespace Engine {
     }
 
     void EngineHost::queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) {
-        m_tests->queueUrlTests(profileIds, onFinished, false);
+        m_tests->queueUrlTests(profileIds, [onFinished](const Configs::PathKeys &) { onFinished(); }, false);
     }
 
     void EngineHost::stopTests() {

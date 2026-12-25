@@ -4,6 +4,9 @@
 
 namespace Configs
 {
+    // Xray outbounds that lead to no server.
+    bool IsXrayInfraProtocol(const QString& protocol);
+
     class Custom : public outbound
     {
     public:

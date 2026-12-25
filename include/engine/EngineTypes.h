@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QFlags>
+#include <QList>
 #include <QtGlobal>
 
 namespace Engine {
@@ -46,6 +47,8 @@ namespace Engine {
         bool skipTests = false;
         // A start's own stop of the previous profile: pending starts stay valid.
         bool keepIntent = false;
+        // Meant for these profiles only, so another one that runs by then stays up; empty = whatever runs.
+        QList<int> onlyIds;
     };
 
     struct ModeChange {

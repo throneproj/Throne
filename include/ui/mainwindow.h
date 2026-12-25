@@ -31,12 +31,10 @@
 #include <QSet>
 #include <QHash>
 #include <QIcon>
-#include <QPixmap>
 #include <QToolButton>
 #include <QCheckBox>
 #include <QSemaphore>
 #include <QMutex>
-#include <QThreadPool>
 
 #include "include/database/entities/GroupSort.h"
 #include "include/engine/EnginePolicy.h"
@@ -268,7 +266,6 @@ private:
     void setupTrayMenu();
     // DBusMenu may never send aboutToShow, so state changes call this instead.
     void refreshTrayMenu();
-    QThreadPool *parallelCoreCallPool = new QThreadPool(this);
     // Engine::host()'s objects, in mainwindow_engine_control.cpp.
     Engine::ConnectionManager *connection() const;
     Engine::CoreSupervisor *supervisor() const;
@@ -435,8 +432,6 @@ private:
 
     static QString restartReasonText(Engine::RestartReason reason);
 
-    QList<int> get_selected_or_group();
-
     void saveProfileFocusState();
 
     void restoreProfileFocusState(RefreshAnchor anchor);
@@ -450,8 +445,6 @@ private:
     // Switches to the profile's group, selects it, scrolls to it if needed and pulses its row.
     void show_profile(int profileId);
 
-    void clearUnavailableProfiles(bool confirm = true, QList<int> profileIDs = {});
-
     // Returns how many profiles it cleared.
     int clear_test_results(const QList<int> &profileIds);
 
@@ -459,9 +452,6 @@ private:
     void saveWindowState();
 
     void request_unattended_exit(ExitReason reason);
-
-    // Runs after the user confirmed; title heads the warning when Engine::GroupService refuses.
-    void delete_group(int gid, const QString &title);
 
     // Anchored to a strip scroll arrow, or under the strip when anchor is null.
     void show_group_list(QWidget *anchor = nullptr);
@@ -473,19 +463,20 @@ private:
     // The SettingsSchema Ui bits in effects, for a settings commit.
     void applySettingsUi(quint32 effects);
 
-    void handle_deeplink_impl(const QString &url);
+    // gid, here and below: the group that was open when the user gave the command. A subscription added meanwhile opens its own tab.
+    void handle_deeplink_impl(const QString &url, int gid);
 
     void handle_addsub(const QString &url, const QString &name);
 
-    void handle_import_route(const QString &url);
+    void handle_import_route(const QString &url, int gid);
 
     void handle_add_remote_routes(const QString &url);
 
     void openRouteProfileEditor(int routeId);
 
-    void import_or_handle_deeplink(const QString &text);
+    void import_or_handle_deeplink(const QString &text, int gid);
 
-    void import_text(const QString &text);
+    void import_text(const QString &text, int gid);
 
     void refresh_proxy_list_column_size();
 
@@ -507,9 +498,7 @@ private:
     // Replaces each server domain with the first address the core's dns-direct returns.
     void resolve_profile_domains(const QList<std::shared_ptr<Configs::Profile>> &profiles, const std::function<void()> &onFinished);
 
-    void parseQrImage(const QPixmap *image);
-
-    void importFromFiles(const QStringList &paths);
+    void importFromFiles(const QStringList &paths, int gid);
 
     void trayClickEvent();
 
@@ -613,7 +602,7 @@ private:
 
     QString routeRuleAppendBlocker() const;
 
-    enum class RuleToggle { Failed, Added, Moved, Removed };
+    enum class RuleToggle { Failed, ListOff, Added, Moved, Removed };
 
     // Adds rawRule to the target's rules in the current profile, or takes it out when it is already there.
     RuleToggle toggleRuleInCurrentRoute(const QString &rawRule, const Configs::SimpleTarget &target);
@@ -664,8 +653,6 @@ private:
     void offerCoreReset(const QString &error, std::function<void(bool reset)> answered) override;
 
     void offerLeftoverTunAdapterRetry(const QString &error, std::function<void(bool retry)> answered) override;
-
-    void stopFailed(const QString &error) override;
 
     Engine::SlowOperation slowOperation(Engine::SlowOperationKind kind, int delayMs) override;
 

@@ -54,8 +54,16 @@ namespace Engine {
         });
     }
 
+    int EngineState::startingId() const {
+        return m_startingId.load();
+    }
+
+    void EngineState::setStartingId(int profileId) {
+        m_startingId.store(profileId);
+    }
+
     ConnectionState EngineState::connectionState() const {
-        if (connecting) return ConnectionState::Connecting;
+        if (startingId() >= 0) return ConnectionState::Connecting;
         if (disconnecting) return ConnectionState::Stopping;
         return running() != nullptr ? ConnectionState::Running : ConnectionState::Idle;
     }

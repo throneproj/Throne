@@ -4,7 +4,6 @@
 #include <QWidget>
 #include "profile_editor.h"
 #include "ui_edit_openvpn.h"
-#include "include/configs/common/Pem.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -33,12 +32,10 @@ public:
     bool serverAddressOptional() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target);
-
     // The options the page does not show, as JSON; applied to the profile when the editor is accepted.
     void editAdvanced();
 
-    // Writes this page's input: into the live profile on save, into a copy when checking.
+    // Writes this page's input: into the profile on save, into a copy when checking.
     void saveInto(Configs::openvpn &outbound) const;
 
     std::shared_ptr<Configs::openvpn> withInput() const;

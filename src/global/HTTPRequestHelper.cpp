@@ -377,8 +377,8 @@ namespace Configs_network {
         QString error;
         int httpStatus = _reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QVariant contentLength = _reply->header(QNetworkRequest::ContentLengthHeader);
-        if (_reply->error() == QNetworkReply::NetworkError::OperationCanceledError) {
-            // Our own aborts follow a failed write, which AssetFile reports, so a cancel is the idle transfer timeout firing.
+        if (_reply->error() == QNetworkReply::NetworkError::TimeoutError || _reply->error() == QNetworkReply::NetworkError::OperationCanceledError) {
+            // Older Qt ends an idle transfer as a cancel; our own aborts follow a failed write, which AssetFile reports.
             error = QObject::tr("Download stalled: no data arrived for %1 seconds.").arg(kDownloadAssetIdleTimeoutMs / 1000);
         } else if (_reply->error() != QNetworkReply::NetworkError::NoError) {
             error = _reply->errorString();

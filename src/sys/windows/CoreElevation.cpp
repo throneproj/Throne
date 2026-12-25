@@ -387,13 +387,19 @@ namespace Sys::CoreElevation {
             return ok ? HelperOk : HelperRemoveFailed;
         }
 
+        // Runs a second time elevated when a plain user may not remove everything.
         int coreElevationUninstall() {
             const QString sid = coreElevationUserSid();
             if (sid.isEmpty()) return HelperOk;
             const CoreElevationInstall install = coreElevationLocalInstall(sid);
-            if (!coreElevationTaskExists(install.taskName) && !coreElevationExists(install.grantDir)) return HelperOk;
-            if (coreElevationIsElevated()) return coreElevationRevoke(install);
-            const int code = coreElevationLaunch({QStringLiteral("revoke"), sid});
+            const bool autoRunRemoved = AutoRun_RemoveTask(install.gui);
+            const bool granted = coreElevationTaskExists(install.taskName) || coreElevationExists(install.grantDir);
+            if (!granted && autoRunRemoved) return HelperOk;
+            if (coreElevationIsElevated()) {
+                const int code = granted ? coreElevationRevoke(install) : HelperOk;
+                return autoRunRemoved ? code : HelperRemoveFailed;
+            }
+            const int code = coreElevationLaunch({QStringLiteral("uninstall"), sid});
             return code == -1 ? HelperNotElevated : code;
         }
 
@@ -530,12 +536,6 @@ namespace Sys::CoreElevation {
         return code;
     }
 
-    int Revoke() {
-        const int code = coreElevationLaunch({QStringLiteral("revoke"), coreElevationUserSid()});
-        Invalidate();
-        return code;
-    }
-
     void GrantAsync(QObject *context, std::function<void(int code)> done) {
         const QPointer<QObject> target(context);
         runOnNewThread([target, done = std::move(done)] {
@@ -590,10 +590,10 @@ namespace Sys::CoreElevation {
         QCoreApplication app(argc, argv);
         const QStringList args = QCoreApplication::arguments().mid(2);
         const QString action = args.value(0);
-        if (action == QLatin1String("uninstall")) return args.size() == 1 ? coreElevationUninstall() : HelperBadArguments;
+        if (action == QLatin1String("uninstall") && args.size() == 1) return coreElevationUninstall();
 
         qsizetype minimum = 0;
-        if (action == QLatin1String("grant") || action == QLatin1String("revoke")) minimum = 2;
+        if (action == QLatin1String("grant") || action == QLatin1String("uninstall")) minimum = 2;
         else if (action == QLatin1String("run-updater")) minimum = 4;
         else if (action == QLatin1String("finish-update")) minimum = 5;
         if (minimum == 0 || args.size() < minimum) return HelperBadArguments;
@@ -603,7 +603,7 @@ namespace Sys::CoreElevation {
         if (sid.isEmpty() || sid.compare(coreElevationUserSid(), Qt::CaseInsensitive) != 0) return HelperWrongUser;
 
         if (action == QLatin1String("grant")) return coreElevationGrant(coreElevationLocalInstall(sid), args.value(2));
-        if (action == QLatin1String("revoke")) return coreElevationRevoke(coreElevationLocalInstall(sid));
+        if (action == QLatin1String("uninstall")) return coreElevationUninstall();
         bool ok = false;
         if (action == QLatin1String("run-updater")) {
             const qint64 guiPid = args.at(3).toLongLong(&ok);

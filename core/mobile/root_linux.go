@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	stdlog "log"
+	"maps"
 	"math"
 	"net"
 	"net/netip"
@@ -40,6 +41,8 @@ const (
 	// and wakeup bits, sing-tun's Android auto-redirect takes 21-23.
 	rootMarkTProxy   = 0x04000000
 	rootMarkRPFilter = 0x08000000
+	// Puts the hold behind rootRuleNop, where the new session's skips lead to it instead of over it.
+	rootHoldShift = 100
 )
 
 var (
@@ -312,7 +315,13 @@ func NewRootTun(optionsJSON string) (*RootTun, error) {
 	}
 	rootAccess.Lock()
 	defer rootAccess.Unlock()
-	if err = rootCleanupLocked(); err != nil {
+	held := false
+	if config.killSwitch {
+		if held, err = rootStartHold(config); err != nil {
+			return nil, E.Cause(err, "hold traffic")
+		}
+	}
+	if err = rootCleanupLocked(held); err != nil {
 		return nil, E.Cause(err, "clean up leftovers")
 	}
 	rootWarnings = nil
@@ -341,9 +350,15 @@ func NewRootTun(optionsJSON string) (*RootTun, error) {
 		return nil, err
 	}
 	if err = t.applyLocked(config); err != nil {
-		err = E.Errors(err, rootCleanupLocked())
+		err = E.Errors(err, rootCleanupLocked(held))
 		_ = t.closeFdLocked()
 		return nil, err
+	}
+	if held {
+		rootHeld = false
+		if err = rootRemoveBand(rootHoldShift); err != nil {
+			rootWarnf("end the hold: %v", err)
+		}
 	}
 	rootActive = t
 	t.startWatchLocked()
@@ -397,7 +412,7 @@ func (t *RootTun) Stop(keepBlock bool) error {
 		return t.closeFdLocked()
 	}
 	var holdErr error
-	if keepBlock && t.config.tproxyPort != 0 {
+	if keepBlock {
 		holdErr = E.Errors(t.holdLocked()...)
 	}
 	t.detachLocked()
@@ -405,7 +420,7 @@ func (t *RootTun) Stop(keepBlock bool) error {
 		rootHeld = true
 		return holdErr
 	}
-	return rootCleanupLocked()
+	return rootCleanupLocked(false)
 }
 
 func (t *RootTun) closeFdLocked() error {
@@ -478,12 +493,17 @@ func (t *RootTun) applyLocked(c *rootTunConfig) error {
 	return E.Errors(errs...)
 }
 
-// Loopback outlives the session, so its local routes go explicitly and the unreachables take over;
-// tethered traffic is no longer diverted to the missing listener, and redirected DNS goes to a
+// In TPROXY mode loopback outlives the session, so its local routes go explicitly and the unreachables
+// take over; tethered traffic is no longer diverted to the missing listener, and redirected DNS goes to a
 // privileged port nothing listens on instead of one any app could take over.
 func (t *RootTun) holdLocked() []error {
 	c := t.config
-	errs := t.applyRoutes(rootDesiredRoutes(c, true))
+	features, _ := rootRuleFeaturesLocked()
+	errs := t.applyRules(slices.AppendSeq(rootHoldDNSRules(c, features.dport), maps.Values(t.rules)))
+	if c.tproxyPort == 0 {
+		return errs
+	}
+	errs = append(errs, t.applyRoutes(rootDesiredRoutes(c, true))...)
 	for _, chains := range t.chains {
 		errs = append(errs, chains.divert.apply(nil)...)
 	}
@@ -499,23 +519,19 @@ func (t *RootTun) holdLocked() []error {
 func RootCleanup() error {
 	rootAccess.Lock()
 	defer rootAccess.Unlock()
-	return rootCleanupLocked()
+	return rootCleanupLocked(false)
 }
 
-func rootCleanupLocked() error {
+func rootCleanupLocked(keepHold bool) error {
 	if rootActive != nil {
 		rootActive.detachLocked()
 	}
-	rootHeld = false
+	rootHeld = keepHold
 	var errs []error
 	errs = append(errs, rootRemoveChains("nat", rootChainDNS)...)
-	for _, family := range rootFamilies {
-		errs = append(errs, rootDeleteBandRules(family))
-	}
-	for _, family := range rootFamilies {
-		for _, table := range []int{rootTableTun, rootTableDNS} {
-			errs = append(errs, rootFlushTable(family, table))
-		}
+	errs = append(errs, rootRemoveBand(0))
+	if !keepHold {
+		errs = append(errs, rootRemoveBand(rootHoldShift))
 	}
 	errs = append(errs, rootRemoveChains("mangle", rootChainPre, rootChainTether, rootChainDivert)...)
 	errs = append(errs, rootRemoveChains("filter", rootChainForward, rootChainInput, rootChainPortLock)...)

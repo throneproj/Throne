@@ -133,7 +133,8 @@ namespace Configs
 
     class Group {
     public:
-        QMutex mutex;
+        // Guards profiles, custom_order and pinned. Not recursive, and never held while a repository's lock is taken.
+        mutable QMutex mutex;
         int id = -1;
         bool archive = false;
         bool skip_auto_update = false;
@@ -179,8 +180,13 @@ namespace Configs
 
         [[nodiscard]] QList<int> Profiles() const;
 
-        // The rows as shown: the pins, then the other members in the sort's order or the arrangement. Does not lock.
+        [[nodiscard]] QList<int> Pins() const;
+
+        // The rows as shown: the pins, then the other members in the sort's order or the arrangement.
         [[nodiscard]] QList<int> DisplayedProfiles() const;
+
+        // Puts the members in `order` and makes that the arrangement. It adds and removes none: those `order` lacks go last.
+        void SetArrangement(const QList<int>& order);
 
         [[nodiscard]] bool SortReads(SortInput input) const;
 
@@ -202,15 +208,9 @@ namespace Configs
         // Moves just the changed profiles into place; the rest must still be sorted. Falls back to Resort when many changed.
         bool Reposition(const QList<int>& changed);
 
-        bool RemoveProfile(int ID);
-
         bool RemoveProfileBatch(const QList<int>& IDs);
 
-        bool AddProfile(int ID);
-
         bool AddProfileBatch(const QList<int>& IDs);
-
-        [[nodiscard]] bool HasProfile(int ID) const;
 
         // The rows the pins take: members, each once.
         [[nodiscard]] int PinnedCount() const;
@@ -231,7 +231,10 @@ namespace Configs
         bool NormalizePins();
 
     private:
+        // Both expect the mutex to be held.
         // Every member once, pinned ones included: the kept sort's order, else the custom arrangement.
         [[nodiscard]] QList<int> Arrangement() const;
+
+        [[nodiscard]] QList<int> Rows() const;
     };
 }// namespace Configs

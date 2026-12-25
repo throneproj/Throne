@@ -43,7 +43,7 @@ namespace Configs {
     }
 
     void IpScansRepo::createTables() const {
-        db.exec(R"(
+        db.execThrow(R"(
             CREATE TABLE IF NOT EXISTS ip_scans (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL DEFAULT '',
@@ -107,17 +107,6 @@ namespace Configs {
         return scan;
     }
 
-    int IpScansRepo::NewIpScanID() const {
-        std::lock_guard lock(db.WriteMutex());
-        try {
-            const auto query = db.queryThrow("UPDATE entity_ids SET ip_scan_last_id = ip_scan_last_id + 1 RETURNING ip_scan_last_id");
-            if (query->executeStep()) return query->getColumn(0).getInt();
-        } catch (const std::exception &e) {
-            NotifyError("IpScansRepo::NewIpScanID", e);
-        }
-        return 0;
-    }
-
     std::shared_ptr<IpScan> IpScansRepo::NewIpScan(IpScan::Kind kind) {
         auto scan = std::make_shared<IpScan>();
         scan->kind = kind;
@@ -127,11 +116,9 @@ namespace Configs {
 
     bool IpScansRepo::AddIpScan(std::shared_ptr<IpScan> &scan) {
         if (!scan || scan->id >= 0) return false;
-        std::lock_guard lock(db.WriteMutex());
         int id = 0;
-        const bool ok = db.transaction("IpScansRepo::AddIpScan", [&] {
-            id = NewIpScanID();
-            if (id <= 0) return false;
+        const bool ok = db.write("IpScansRepo::AddIpScan", [&] {
+            id = db.nextId("ip_scan_last_id");
             const auto stmt = db.queryThrow(
                 "INSERT INTO ip_scans (id, name, kind, base_list_id, result_list_id, config_json, status, mode, "
                 "snapshot_list_id, seed, cursor, total, spec_hash, rescan_snapshot_list_id, rescan_cursor, rescan_total, "
@@ -141,7 +128,6 @@ namespace Configs {
             stmt->bind(1, id);
             ipScansRepoBindColumns(*stmt, 2, *scan);
             stmt->exec();
-            return true;
         });
         if (!ok) return false;
         scan->id = id;
@@ -177,8 +163,8 @@ namespace Configs {
 
     bool IpScansRepo::Save(const std::shared_ptr<IpScan> &scan) {
         if (!scan || scan->id < 0) return false;
-        std::lock_guard lock(db.WriteMutex());
-        try {
+        int changed = 0;
+        const bool ok = db.write("IpScansRepo::Save", [&] {
             const auto stmt = db.queryThrow(
                 "UPDATE ip_scans SET name = ?, kind = ?, base_list_id = ?, result_list_id = ?, config_json = ?, status = ?, "
                 "mode = ?, snapshot_list_id = ?, seed = ?, cursor = ?, total = ?, spec_hash = ?, rescan_snapshot_list_id = ?, "
@@ -186,11 +172,9 @@ namespace Configs {
                 "updated_at = strftime('%s', 'now') WHERE id = ?");
             const int index = ipScansRepoBindColumns(*stmt, 1, *scan);
             stmt->bind(index, scan->id);
-            return stmt->exec() > 0;
-        } catch (const std::exception &e) {
-            NotifyError("IpScansRepo::Save", e);
-            return false;
-        }
+            changed = stmt->exec();
+        });
+        return ok && changed > 0;
     }
 
     void IpScansRepo::SaveProgress(int id, IpScan::Mode mode, quint64 cursor, quint64 total, int found, int removed) {

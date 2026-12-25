@@ -11,42 +11,43 @@ import (
 	"time"
 )
 
+// The JSON keys of this package follow libcore.proto; core/mobile exchanges them with the Android app.
 type ProbeRequest struct {
-	Spec          Spec
-	Cursor        uint64
-	MaxTargets    int
-	DNS           DNSOptions
-	WARP          WARPOptions
-	Concurrency   int
-	SpawnInterval time.Duration
+	Spec            Spec        `json:"spec"`
+	Cursor          uint64      `json:"cursor"`
+	MaxTargets      int         `json:"max_targets"`
+	DNS             DNSOptions  `json:"dns"`
+	WARP            WARPOptions `json:"warp"`
+	Concurrency     int         `json:"concurrency"`
+	SpawnIntervalMs int32       `json:"spawn_interval_ms"`
 }
 
 type Result struct {
-	Addr           netip.Addr
-	Port           uint16
-	Passed         bool
-	FailedPhase    string
-	Error          string
-	ProbePort      uint16
-	LocalFailure   bool
-	DNSMs          int32
-	DNSStage       string
-	DNSReason      string
-	ShortNamesOnly bool
-	Sent           int32
-	Answered       int32
-	HandshakeMs    int32
+	Addr           netip.Addr `json:"address"`
+	Port           uint16     `json:"port"`
+	Passed         bool       `json:"passed"`
+	FailedPhase    string     `json:"failed_phase"`
+	Error          string     `json:"error"`
+	ProbePort      uint16     `json:"probe_port"`
+	LocalFailure   bool       `json:"local_failure"`
+	DNSMs          int32      `json:"dns_ms"`
+	DNSStage       string     `json:"dns_stage"`
+	DNSReason      string     `json:"dns_reason"`
+	ShortNamesOnly bool       `json:"short_names_only"`
+	Sent           int32      `json:"sent"`
+	Answered       int32      `json:"answered"`
+	HandshakeMs    int32      `json:"handshake_ms"`
 
 	cause error
 }
 
 type ProbeResponse struct {
-	Total          uint64
-	NextCursor     uint64
-	Aborted        bool
-	Results        []Result
-	SampledEntries int
-	InvalidEntries int
+	Total          uint64   `json:"total"`
+	NextCursor     uint64   `json:"next_cursor"`
+	Aborted        bool     `json:"aborted"`
+	Results        []Result `json:"results"`
+	SampledEntries int      `json:"sampled_entries"`
+	InvalidEntries int      `json:"invalid_entries"`
 }
 
 const (
@@ -145,7 +146,7 @@ func Probe(ctx context.Context, session *Session, egress Egress, req ProbeReques
 		concurrency = defaultConcurrency
 	}
 	concurrency = min(concurrency, maxConcurrency)
-	spawnInterval := min(max(req.SpawnInterval, 0), maxSpawnInterval)
+	spawnInterval := min(max(time.Duration(req.SpawnIntervalMs)*time.Millisecond, 0), maxSpawnInterval)
 	slots := make(chan struct{}, concurrency)
 	var wg sync.WaitGroup
 launch:

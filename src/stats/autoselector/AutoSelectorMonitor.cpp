@@ -28,6 +28,18 @@ namespace Stats
             if (secs < 3600) return QObject::tr("%1m ago").arg(secs / 60);
             return QObject::tr("%1h ago").arg(secs / 3600);
         }
+
+        // On a worker: a stuck core holds the call for its whole timeout. done runs on the UI thread, with no error on success.
+        void autoSelectorAction(const QString &tag, const QString &action, const QString &member,
+                                const std::function<void(const QString &error)> &done)
+        {
+            runOnNewThread([=] {
+                bool ok = false;
+                auto error = API::defaultClient->AutoSelectorAction(&ok, tag, action, member);
+                if (!ok) error = QObject::tr("Could not reach the core.");
+                runOnUiThread([=] { done(error); });
+            });
+        }
     }
 
     QString AutoSelectorView::summary() const
@@ -112,10 +124,19 @@ namespace Stats
                 for (int i = 0; i <= bean->tiers.size(); i++) labels << bean->TierLabel(i);
             }
         }
+        // Before the lock, which the window also takes.
+        Configs::PathKeys keys;
+        QHash<int, QByteArray> otherHops;
+        if (!infos.isEmpty()) {
+            for (const auto &[tag, member] : infos.first().members) {
+                if (member != nullptr) keys.insert(member->id, Configs::PathKey(member, &otherHops));
+            }
+        }
 
         QMutexLocker lock(&mutex);
         tagToProfile.clear();
         tagToName.clear();
+        pathKeys = keys;
         tierLabels = labels;
         view = AutoSelectorView{};
         exhaustedSince = 0;
@@ -149,6 +170,7 @@ namespace Stats
     void AutoSelectorMonitor::PersistHealth()
     {
         QList<AutoSelectorMemberView> members;
+        Configs::PathKeys keys;
         {
             QMutexLocker lock(&mutex);
             if (!active || !view.valid) return;
@@ -156,11 +178,16 @@ namespace Stats
             // Measured through hops in front, a result says nothing about the profile on its own.
             if (view.suspended || view.upstream) return;
             members = view.members;
+            keys = pathKeys;
             lastHealthPersist = QDateTime::currentMSecsSinceEpoch();
         }
 
-        const auto now = QDateTime::currentSecsSinceEpoch();
-        QList<std::shared_ptr<Configs::Profile>> dirty;
+        struct Result {
+            std::shared_ptr<Configs::Profile> profile;
+            int latency;
+            bool carriesTraffic;
+        };
+        QList<Result> results;
         for (const auto &member : members) {
             if (member.profileID < 0 || member.probes == 0) continue;
             const bool carriesTraffic = member.selected || member.selectedUDP;
@@ -178,22 +205,32 @@ namespace Stats
             } else {
                 continue;
             }
-            auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
-            if (profile == nullptr || profile->latency == latency) continue;
-            // A stalling server passes the core's small probes, so only the traffic it carries clears it early.
-            if (latency > 0 && !carriesTraffic && profile->latency == Configs::kLatencyStalled
-                && now - profile->latency_at <= Configs::AutoSelectorResultValiditySecs(*profile)) {
-                continue;
-            }
-            profile->SetLatency(latency);
-            dirty << profile;
+            const auto profile = Configs::dataManager->profilesRepo->GetProfile(member.profileID);
+            if (profile != nullptr) results.append({profile, latency, carriesTraffic});
         }
-        if (dirty.isEmpty()) return;
-        Configs::dataManager->profilesRepo->SaveColumns(dirty, Configs::ProfileColumn::Latency);
-        Configs::RepositionLater(dirty, Configs::SortInput::TestResult);
-        QList<int> ids;
-        for (const auto &profile : dirty) ids << profile->id;
-        runOnUiThread([ids] {
+        if (results.isEmpty()) return;
+
+        runOnUiThread([results, keys] {
+            const auto now = QDateTime::currentSecsSinceEpoch();
+            QHash<int, QByteArray> otherHops;
+            QList<std::shared_ptr<Configs::Profile>> dirty;
+            QList<int> ids;
+            for (const auto &[profile, latency, carriesTraffic] : results) {
+                if (profile->latency == latency) continue;
+                // Changed since the start, so the core measures the settings it had before.
+                if (Configs::PathKey(profile, &otherHops) != keys.value(profile->id)) continue;
+                // A stalling server passes the core's small probes, so only the traffic it carries clears it early.
+                if (latency > 0 && !carriesTraffic && profile->latency == Configs::kLatencyStalled
+                    && now - profile->latency_at <= Configs::AutoSelectorResultValiditySecs(*profile)) {
+                    continue;
+                }
+                profile->SetLatency(latency);
+                dirty << profile;
+                ids << profile->id;
+            }
+            if (dirty.isEmpty()) return;
+            Configs::dataManager->profilesRepo->SaveColumns(dirty, Configs::ProfileColumn::Latency);
+            Configs::RepositionLater(dirty, Configs::SortInput::TestResult);
             if (auto *sink = CurrentStatsSink()) sink->onProfileRowsChanged(ids);
         });
     }
@@ -206,6 +243,7 @@ namespace Stats
         view = AutoSelectorView{};
         tagToProfile.clear();
         tagToName.clear();
+        pathKeys.clear();
         tierLabels.clear();
         exhaustedSince = 0;
         groupTag.clear();
@@ -225,46 +263,42 @@ namespace Stats
         return view;
     }
 
-    void AutoSelectorMonitor::RequestRecheck() const
+    void AutoSelectorMonitor::RequestRecheck(const std::function<void(const QString &error)> &done) const
     {
-        QString tag;
-        {
-            QMutexLocker lock(&mutex);
-            if (!active) return;
-            tag = groupTag;
-        }
-        bool ok = false;
-        API::defaultClient->AutoSelectorAction(&ok, tag, "recheck");
+        const auto running = Snapshot();
+        if (running.valid) autoSelectorAction(running.groupTag, "recheck", {}, done);
+        else done(QObject::tr("No auto selector is running."));
     }
 
-    QString AutoSelectorMonitor::RequestSelect(const QString &member)
+    void AutoSelectorMonitor::RequestSelect(const QString &member, const std::function<void(const QString &error)> &done)
     {
         QString tag;
+        QString refusal;
         int selectorID = -1;
         int memberID = -1;
         {
             QMutexLocker lock(&mutex);
-            if (!active) return QObject::tr("No auto selector is running.");
             tag = groupTag;
             selectorID = profileID;
-            if (!member.isEmpty()) {
-                memberID = tagToProfile.value(member, -1);
-                if (memberID < 0) return QObject::tr("That profile is not in the running pool.");
-            }
+            if (!member.isEmpty()) memberID = tagToProfile.value(member, -1);
+            if (!active) refusal = QObject::tr("No auto selector is running.");
+            else if (!member.isEmpty() && memberID < 0) refusal = QObject::tr("That profile is not in the running pool.");
         }
-        bool ok = false;
-        const auto error = API::defaultClient->AutoSelectorAction(&ok, tag, "select", member);
-        if (!ok) return QObject::tr("Could not reach the core.");
-        if (!error.isEmpty()) return error;
+        if (!refusal.isEmpty()) {
+            if (done) done(refusal);
+            return;
+        }
 
-        // Stored as a profile id, not a tag: tags are positional within one build and mean nothing to the next.
-        if (auto selector = Configs::dataManager->profilesRepo->GetProfile(selectorID); selector != nullptr) {
-            if (auto bean = selector->AutoSelector(); bean != nullptr && bean->pinnedID != memberID) {
+        autoSelectorAction(tag, "select", member, [=](const QString &error) {
+            const auto selector = error.isEmpty() ? Configs::dataManager->profilesRepo->GetProfile(selectorID) : nullptr;
+            const auto bean = selector != nullptr ? selector->AutoSelector() : nullptr;
+            // Stored as a profile id, not a tag: tags are positional within one build and mean nothing to the next.
+            if (bean != nullptr && bean->pinnedID != memberID) {
                 bean->pinnedID = memberID;
                 Configs::dataManager->profilesRepo->Save(selector);
             }
-        }
-        return {};
+            if (done) done(error);
+        });
     }
 
     void AutoSelectorMonitor::Loop()

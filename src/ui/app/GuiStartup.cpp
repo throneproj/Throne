@@ -136,13 +136,7 @@ namespace {
 #ifdef Q_OS_WIN
     // Flags carry over; the deeplink and files go last as absolute paths, since the working directory has moved since launch.
     QStringList ElevatedRelaunchArguments(const QStringList &arguments, const QString &deeplink, const QStringList &files) {
-        QStringList out;
-        for (qsizetype i = 1; i < arguments.size(); i++) {
-            const auto &arg = arguments.at(i);
-            if (!arg.startsWith('-')) continue;
-            out << arg;
-            if (arg == "-appdata" && i + 1 < arguments.size() && !arguments.at(i + 1).startsWith('-')) out << arguments.at(++i);
-        }
+        QStringList out = LaunchArgs_WithoutPayload(arguments).mid(1);
         out << QString("-wait_pid=%1").arg(QCoreApplication::applicationPid());
         if (!deeplink.isEmpty()) out << deeplink;
         return out + files;

@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 
-TAGS="with_clash_api,with_quic,with_wireguard,with_utls,with_dhcp,with_tailscale,with_openvpn,with_openconnect,with_ikev2,with_sstp,badlinkname,tfogo_checklinkname0"
+source "$(dirname "$0")/go_core.sh"
+TAGS="$CORE_DESKTOP_TAGS"
 
 rm -rf "$DEST"
 mkdir -p "$DEST"
@@ -62,8 +63,5 @@ if [[ "$GOOS" == "darwin" ]]; then
     cmp -s "$header" "$CRONET_LIB_INCLUDE/${header##*/}" || { echo "cronet-go binding and $CRONET_LIB differ in ${header##*/}" >&2; exit 1; }
   done
 fi
-VERSION_SINGBOX=$(go list -m -f '{{.Version}}' github.com/sagernet/sing-box)
-# tlsdemote256ecc=0: Go 1.27.5 moved the default TLS key share from X25519 to P-384; keep the ClientHello unchanged
-# x509sslcertoverrideplatform=0: since Go 1.27 SSL_CERT_FILE and SSL_CERT_DIR would replace the Windows and macOS certificate store
-go build -v -o "$DEST" -trimpath -ldflags "-w -s -X 'github.com/sagernet/sing-box/constant.Version=${VERSION_SINGBOX}' -X 'runtime.godebugDefault=multipathtcp=0,tlsdemote256ecc=0,x509sslcertoverrideplatform=0' -checklinkname=0" -tags "$TAGS"
+go build -v -o "$DEST" -trimpath -ldflags "$CORE_LDFLAGS" -tags "$TAGS"
 popd

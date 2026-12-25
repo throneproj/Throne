@@ -94,14 +94,6 @@ namespace Configs {
             return kept;
         }
 
-        // PEM text kept one line per item, whether sing-box wrote it as one string or as a list.
-        QStringList tlsPemLines(const QJsonValue& value, const QString& field)
-        {
-            QStringList lines;
-            for (const auto& item : JsonStringList(value, field)) lines << item.split('\n', Qt::SkipEmptyParts);
-            return lines;
-        }
-
         void tlsAdd(Validation::Issues& issues, Validation::Severity severity, const QString& field, const QString& message,
                     const QString& value = {})
         {
@@ -117,19 +109,11 @@ namespace Configs {
             return pcs.join(',');
         }
 
-        // Other clients write link switches as 1, true, yes or on, in any case.
-        bool tlsLinkFlag(const QString& value)
-        {
-            static const QStringList on = {"1", "true", "yes", "on"};
-            return on.contains(value.trimmed(), Qt::CaseInsensitive);
-        }
-
         // Before sing-box 1.15 the fragment was a flag: true is segment and false is off; nullopt for a value it ignores.
         std::optional<QString> tlsFragmentFromText(const QString& value, const QString& field)
         {
             const auto text = value.trimmed();
-            if (text == QLatin1String("true")) return tlsFragmentSegment;
-            if (text == QLatin1String("false")) return QString();
+            if (const auto on = LinkSwitch(text)) return *on ? tlsFragmentSegment : QString();
             if (!AcceptOptional(field, Checks::FragmentMethod(text), text)) return std::nullopt;
             return text;
         }
@@ -495,8 +479,9 @@ namespace Configs {
 
         if (query.hasQueryItem("ech")) {
             const QString echVal = query.queryItemValue("ech", QUrl::FullyDecoded).trimmed();
-            enabled = !echVal.isEmpty() && echVal != "0" && echVal != "false";
-            if (enabled && echVal != "1" && echVal != "true") {
+            const auto flag = LinkSwitch(echVal);
+            enabled = flag.value_or(!echVal.isEmpty());
+            if (enabled && !flag) {
                 if (echVal.contains("://") || echVal.contains('.')) {
                     SetQueryTarget(echVal);
                 } else {
@@ -505,7 +490,7 @@ namespace Configs {
             }
         }
 
-        if (query.hasQueryItem("ech_enabled")) enabled = query.queryItemValue("ech_enabled", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "ech_enabled", enabled);
         if (query.hasQueryItem("ech_config")) {
             config = NormalizeConfig(query.queryItemValue("ech_config", QUrl::FullyDecoded).split(",", Qt::SkipEmptyParts));
         }
@@ -517,7 +502,7 @@ namespace Configs {
     {
         if (object.isEmpty()) return false;
         if (object.contains("enabled")) enabled = object["enabled"].toBool();
-        if (object.contains("config")) config = NormalizeConfig(tlsPemLines(object["config"], "tls.ech.config"));
+        if (object.contains("config")) config = NormalizeConfig(JsonLines(object["config"], "tls.ech.config"));
         if (object.contains("config_path")) config_path = object["config_path"].toString();
         if (object.contains("query_server_name")) serverName = object["query_server_name"].toString();
         if (object.contains("resolver")) resolver = object["resolver"].toString();
@@ -574,10 +559,10 @@ namespace Configs {
         if (!url.isValid() && !url.errorString().startsWith("Invalid port")) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("pbk"))
+        if (const auto key = query.queryItemValue("pbk", QUrl::FullyDecoded).trimmed(); !key.isEmpty())
         {
             enabled = true;
-            public_key = ImportRealityPublicKey(query.queryItemValue("pbk", QUrl::FullyDecoded), "pbk");
+            public_key = ImportRealityPublicKey(key, "pbk");
             short_id = query.queryItemValue("sid", QUrl::FullyDecoded).trimmed();
             if (!query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty()) {
                 ParseDiag::Error("pqv", QCoreApplication::translate("Validation", "sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Only VLESS profiles running on Xray support it."));
@@ -587,8 +572,9 @@ namespace Configs {
     }
     bool Reality::ParseFromJson(const QJsonObject& object)
     {
-        if (object.isEmpty()) return false;
-        if (object.contains("enabled")) enabled = object["enabled"].toBool();
+        // sing-box ignores the rest of a block that is not enabled.
+        enabled = object["enabled"].toBool();
+        if (!enabled) return false;
         if (object.contains("public_key")) {
             const auto key = object["public_key"].toString();
             public_key = ParseDiag::Active() ? ImportRealityPublicKey(key, "tls.reality.public_key") : key.trimmed();
@@ -631,7 +617,7 @@ namespace Configs {
     {
         QJsonObject object;
         QString error;
-        if (!public_key.isEmpty() || enabled) {
+        if (enabled) {
             object["enabled"] = true;
             object["public_key"] = public_key;
             // The core hex-decodes short_id into an 8-byte array: a longer one panics it, an odd length fails.
@@ -653,33 +639,27 @@ namespace Configs {
         if (!url.isValid() && !url.errorString().startsWith("Invalid port")) return false;
         auto query = QUrlQuery(url.query());
 
-        // An empty security= counts as absent, so an sni still turns TLS on.
-        const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
-        const bool securityOff = security == "none" || security == "false" || security == "0";
-        if (!security.isEmpty()) enabled = security == "tls" || security == "true" || security == "1" || security == "reality";
-        if (query.hasQueryItem("disable_sni")) disable_sni = tlsLinkFlag(query.queryItemValue("disable_sni", QUrl::FullyDecoded));
+        const auto security = ReadLinkSecurity(query).security;
+        if (!security.isEmpty()) enabled = security == "tls" || security == "reality";
+        ReadQueryFlag(query, "disable_sni", disable_sni);
         if (query.hasQueryItem("sni")) server_name = query.queryItemValue("sni", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("peer")) server_name = query.queryItemValue("peer", QUrl::FullyDecoded).trimmed();
-        for (const auto* key : {"allowInsecure", "allow_insecure", "insecure"}) {
-            if (query.hasQueryItem(key)) insecure = tlsLinkFlag(query.queryItemValue(key, QUrl::FullyDecoded));
-        }
+        for (const auto* key : {"allowInsecure", "allow_insecure", "insecure"}) ReadQueryFlag(query, key, insecure);
         if (query.hasQueryItem("alpn")) alpn = tlsLinkList(query.queryItemValue("alpn", QUrl::FullyDecoded));
-        for (const auto& [key, target] : {std::pair{QStringLiteral("tls_min_version"), &min_version}, std::pair{QStringLiteral("tls_max_version"), &max_version}}) {
-            if (!query.hasQueryItem(key)) continue;
-            if (const auto version = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Checks::TlsVersion(version), version)) *target = version;
-        }
+        ReadChecked(query, "tls_min_version", min_version, Checks::TlsVersion);
+        ReadChecked(query, "tls_max_version", max_version, Checks::TlsVersion);
         if (query.hasQueryItem("tls_cipher_suites")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("tls_cipher_suites", QUrl::FullyDecoded)), "tls_cipher_suites");
         if (query.hasQueryItem("cs")) cipher_suites = ImportTlsCipherSuites(splitCipherSuites(query.queryItemValue("cs", QUrl::FullyDecoded)), "cs");
         if (query.hasQueryItem("tls_curve_preferences")) curve_preferences = tlsKnownCurves(query.queryItemValue("tls_curve_preferences", QUrl::FullyDecoded).split(","), "tls_curve_preferences");
-        if (query.hasQueryItem("tls_certificate")) certificate = query.queryItemValue("tls_certificate", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_certificate")) certificate = tlsLinkList(query.queryItemValue("tls_certificate", QUrl::FullyDecoded));
         if (query.hasQueryItem("tls_certificate_path")) certificate_path = query.queryItemValue("tls_certificate_path", QUrl::FullyDecoded);
         if (query.hasQueryItem("pcs")) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pcs", QUrl::FullyDecoded), "pcs");
         // Hysteria parses its own pinSHA256, which also takes base64 and dash-separated hex.
         else if (query.hasQueryItem("pinSHA256") && !QStringList{"hysteria", "hysteria2", "hy2"}.contains(url.scheme().toLower())) certificate_sha256 = certificateSha256FromPcs(query.queryItemValue("pinSHA256", QUrl::FullyDecoded), "pinSHA256");
         if (query.hasQueryItem("tls_certificate_public_key_sha256")) certificate_public_key_sha256 = tlsLinkList(query.queryItemValue("tls_certificate_public_key_sha256", QUrl::FullyDecoded));
-        if (query.hasQueryItem("tls_client_certificate")) client_certificate = query.queryItemValue("tls_client_certificate", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_client_certificate")) client_certificate = tlsLinkList(query.queryItemValue("tls_client_certificate", QUrl::FullyDecoded));
         if (query.hasQueryItem("tls_client_certificate_path")) client_certificate_path = query.queryItemValue("tls_client_certificate_path", QUrl::FullyDecoded);
-        if (query.hasQueryItem("tls_client_key")) client_key = query.queryItemValue("tls_client_key", QUrl::FullyDecoded).split(",");
+        if (query.hasQueryItem("tls_client_key")) client_key = tlsLinkList(query.queryItemValue("tls_client_key", QUrl::FullyDecoded));
         if (query.hasQueryItem("tls_client_key_path")) client_key_path = query.queryItemValue("tls_client_key_path", QUrl::FullyDecoded);
         fragment_method.clear();
         fragment_unspecified = true;
@@ -689,26 +669,18 @@ namespace Configs {
                 fragment_unspecified = false;
             }
         }
-        if (query.hasQueryItem("tls_fragment_fallback_delay")) {
-            const auto delay = query.queryItemValue("tls_fragment_fallback_delay", QUrl::FullyDecoded).trimmed();
-            if (AcceptOptional("tls_fragment_fallback_delay", Validation::Duration(delay), delay)) fragment_fallback_delay = delay;
-        }
-        if (query.queryItemValue("tls_record_fragment", QUrl::FullyDecoded) == "true") tlsMergeRecordFragment(*this, "tls_record_fragment");
+        ReadChecked(query, "tls_fragment_fallback_delay", fragment_fallback_delay, Validation::Rules::Duration());
+        if (IsLinkFlagOn(query.queryItemValue("tls_record_fragment", QUrl::FullyDecoded))) tlsMergeRecordFragment(*this, "tls_record_fragment");
         if (query.hasQueryItem("tls_spoof")) spoof = query.queryItemValue("tls_spoof", QUrl::FullyDecoded).trimmed();
-        if (query.hasQueryItem("tls_spoof_method")) {
-            const auto method = query.queryItemValue("tls_spoof_method", QUrl::FullyDecoded).trimmed();
-            if (AcceptOptional("tls_spoof_method", Checks::SpoofMethod(method), method)) spoof_method = method;
-        }
-        if (query.hasQueryItem("tls_spoof_enabled")) { spoof_enabled = query.queryItemValue("tls_spoof_enabled", QUrl::FullyDecoded) == "true"; spoof_unspecified = false; }
-        else spoof_unspecified = true;
-        if (query.hasQueryItem("tls_tricks")) { tls_tricks = query.queryItemValue("tls_tricks", QUrl::FullyDecoded) == "true"; tls_tricks_unspecified = false; }
-        else tls_tricks_unspecified = true;
-        if (!securityOff && !server_name.isEmpty()) enabled = true;
+        ReadChecked(query, "tls_spoof_method", spoof_method, Checks::SpoofMethod);
+        spoof_unspecified = !ReadQueryFlag(query, "tls_spoof_enabled", spoof_enabled);
+        tls_tricks_unspecified = !ReadQueryFlag(query, "tls_tricks", tls_tricks);
+        if (security != "none" && !server_name.isEmpty()) enabled = true;
         ech->ParseFromLink(link);
         utls->ParseFromLink(link);
         reality->ParseFromLink(link);
         // Without pbk Reality stays off and the profile would silently become plain TLS.
-        if (security == "reality" && !query.hasQueryItem("pbk")) {
+        if (security == "reality" && !reality->enabled) {
             ParseDiag::Error("pbk", QCoreApplication::translate("Validation", "REALITY needs the server's public key (43 characters, as printed by xray x25519)."));
         }
         return true;
@@ -726,11 +698,8 @@ namespace Configs {
             alpn = JsonStringList(object["alpn"], "tls.alpn");
             if (importing) alpn = tlsLinkList(alpn.join(','));
         }
-        for (const auto& [key, target] : {std::pair{QStringLiteral("min_version"), &min_version}, std::pair{QStringLiteral("max_version"), &max_version}}) {
-            if (!object.contains(key)) continue;
-            const auto version = object[key].toString().trimmed();
-            if (!importing || AcceptOptional("tls." + key, Checks::TlsVersion(version), version)) *target = version;
-        }
+        ReadChecked(object, "min_version", min_version, Checks::TlsVersion, "tls.");
+        ReadChecked(object, "max_version", max_version, Checks::TlsVersion, "tls.");
         if (object.contains("cipher_suites")) {
             cipher_suites = JsonStringList(object["cipher_suites"], "tls.cipher_suites");
             if (importing) cipher_suites = ImportTlsCipherSuites(cipher_suites, "tls.cipher_suites");
@@ -739,7 +708,7 @@ namespace Configs {
             curve_preferences = JsonStringList(object["curve_preferences"], "tls.curve_preferences");
             if (importing) curve_preferences = tlsKnownCurves(curve_preferences, "tls.curve_preferences");
         }
-        if (object.contains("certificate")) certificate = tlsPemLines(object["certificate"], "tls.certificate");
+        if (object.contains("certificate")) certificate = JsonLines(object["certificate"], "tls.certificate");
         if (object.contains("certificate_path")) certificate_path = object["certificate_path"].toString();
         if (object.contains("certificate_sha256")) {
             certificate_sha256 = JsonStringList(object["certificate_sha256"], "tls.certificate_sha256");
@@ -749,14 +718,11 @@ namespace Configs {
             certificate_public_key_sha256 = JsonStringList(object["certificate_public_key_sha256"], "tls.certificate_public_key_sha256");
             if (importing) certificate_public_key_sha256 = CertificatePinsFromHex(certificate_public_key_sha256);
         }
-        if (object.contains("client_certificate")) client_certificate = tlsPemLines(object["client_certificate"], "tls.client_certificate");
+        if (object.contains("client_certificate")) client_certificate = JsonLines(object["client_certificate"], "tls.client_certificate");
         if (object.contains("client_certificate_path")) client_certificate_path = object["client_certificate_path"].toString();
-        if (object.contains("client_key")) client_key = tlsPemLines(object["client_key"], "tls.client_key");
+        if (object.contains("client_key")) client_key = JsonLines(object["client_key"], "tls.client_key");
         if (object.contains("client_key_path")) client_key_path = object["client_key_path"].toString();
-        if (object.contains("handshake_timeout")) {
-            const auto timeout = object["handshake_timeout"].toString().trimmed();
-            if (!importing || AcceptOptional("tls.handshake_timeout", Validation::Duration(timeout), timeout)) handshake_timeout = timeout;
-        }
+        ReadChecked(object, "handshake_timeout", handshake_timeout, Validation::Rules::Duration(), "tls.");
         fragment_method.clear();
         fragment_unspecified = true;
         if (const auto value = object["fragment"]; value.isBool()) {
@@ -764,21 +730,15 @@ namespace Configs {
             fragment_unspecified = false;
         } else if (value.isString()) {
             const auto method = value.toString().trimmed();
-            if (!importing || AcceptOptional("tls.fragment", Checks::FragmentMethod(method), method)) {
+            if (KeepOnImport("tls.fragment", method, Checks::FragmentMethod)) {
                 fragment_method = method;
                 fragment_unspecified = false;
             }
         }
-        if (object.contains("fragment_fallback_delay")) {
-            const auto delay = object["fragment_fallback_delay"].toString().trimmed();
-            if (!importing || AcceptOptional("tls.fragment_fallback_delay", Validation::Duration(delay), delay)) fragment_fallback_delay = delay;
-        }
+        ReadChecked(object, "fragment_fallback_delay", fragment_fallback_delay, Validation::Rules::Duration(), "tls.");
         if (object["record_fragment"].toBool()) tlsMergeRecordFragment(*this, "tls.record_fragment");
         if (object.contains("spoof")) spoof = object["spoof"].toString();
-        if (object.contains("spoof_method")) {
-            const auto method = object["spoof_method"].toString().trimmed();
-            if (!importing || AcceptOptional("tls.spoof_method", Checks::SpoofMethod(method), method)) spoof_method = method;
-        }
+        ReadChecked(object, "spoof_method", spoof_method, Checks::SpoofMethod, "tls.");
         if (object.contains("spoof_enabled")) { spoof_enabled = object["spoof_enabled"].toBool(); spoof_unspecified = false; }
         else spoof_unspecified = true;
         if (object.contains("tls_tricks")) { tls_tricks = object["tls_tricks"].toObject()["mixedcase_sni"].toBool(); tls_tricks_unspecified = false; }
@@ -824,10 +784,9 @@ namespace Configs {
                 ParseDiag::Error(certificate.isEmpty() ? "certificate" : "private-key", Checks::ClientCertificatePair(!certificate.isEmpty(), !key.isEmpty()));
                 return;
             }
-            const auto pemLines = [](const QString& text) { return QString(text).remove('\r').split('\n', Qt::SkipEmptyParts); };
-            if (certificate.contains(QLatin1String("-----BEGIN"))) tls.client_certificate = pemLines(certificate);
+            if (certificate.contains(QLatin1String("-----BEGIN"))) tls.client_certificate = Validation::Items(certificate, Validation::Split::Newline);
             else tls.client_certificate_path = certificate;
-            if (key.contains(QLatin1String("-----BEGIN"))) tls.client_key = pemLines(key);
+            if (key.contains(QLatin1String("-----BEGIN"))) tls.client_key = Validation::Items(key, Validation::Split::Newline);
             else tls.client_key_path = key;
         }
 
@@ -913,42 +872,33 @@ namespace Configs {
         mergeUrlQuery(query, reality->ExportToLink());
         return query.toString();
     }
-    QJsonObject TLS::ExportToJson()
+    QJsonObject TLS::Fields() const
     {
         QJsonObject object;
-        if (!enabled) return object;
         object["enabled"] = enabled;
         if (disable_sni) object["disable_sni"] = disable_sni;
         if (!server_name.isEmpty()) object["server_name"] = toAceHost(server_name);
-        if (insecure) object["insecure"] = insecure;
-        if (!alpn.isEmpty()) {
-            object["alpn"] = QListStr2QJsonArray(alpn);
-        }
+        if (!alpn.isEmpty()) object["alpn"] = QListStr2QJsonArray(alpn);
         if (!min_version.isEmpty()) object["min_version"] = min_version;
         if (!max_version.isEmpty()) object["max_version"] = max_version;
-        if (!cipher_suites.isEmpty()) {
-            object["cipher_suites"] = QListStr2QJsonArray(cipher_suites);
-        }
-        if (!curve_preferences.isEmpty()) {
-            object["curve_preferences"] = QListStr2QJsonArray(curve_preferences);
-        }
-        if (!certificate.isEmpty()) {
-            object["certificate"] = QListStr2QJsonArray(certificate);
-        }
+        if (!cipher_suites.isEmpty()) object["cipher_suites"] = QListStr2QJsonArray(cipher_suites);
+        if (!curve_preferences.isEmpty()) object["curve_preferences"] = QListStr2QJsonArray(curve_preferences);
+        if (!certificate.isEmpty()) object["certificate"] = QListStr2QJsonArray(certificate);
         if (!certificate_path.isEmpty()) object["certificate_path"] = certificate_path;
-        if (!certificate_sha256.isEmpty()) {
-            object["certificate_sha256"] = QListStr2QJsonArray(certificate_sha256);
-        }
-        if (!certificate_public_key_sha256.isEmpty()) {
-            object["certificate_public_key_sha256"] = QListStr2QJsonArray(certificate_public_key_sha256);
-        }
+        if (!certificate_sha256.isEmpty()) object["certificate_sha256"] = QListStr2QJsonArray(certificate_sha256);
+        if (!certificate_public_key_sha256.isEmpty()) object["certificate_public_key_sha256"] = QListStr2QJsonArray(certificate_public_key_sha256);
         if (!client_certificate.isEmpty()) object["client_certificate"] = QListStr2QJsonArray(client_certificate);
         if (!client_certificate_path.isEmpty()) object["client_certificate_path"] = client_certificate_path;
-        if (!client_key.isEmpty()) {
-            object["client_key"] = QListStr2QJsonArray(client_key);
-        }
+        if (!client_key.isEmpty()) object["client_key"] = QListStr2QJsonArray(client_key);
         if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
         if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
+        return object;
+    }
+    QJsonObject TLS::ExportToJson()
+    {
+        if (!enabled) return {};
+        auto object = Fields();
+        if (insecure) object["insecure"] = insecure;
         // Tri-state: a method, "" = Off, key absent = Keep Default.
         if (!fragment_unspecified) object["fragment"] = fragment_method;
         if (!fragment_fallback_delay.isEmpty()) object["fragment_fallback_delay"] = fragment_fallback_delay;
@@ -980,40 +930,9 @@ namespace Configs {
     }
     BuildResult TLS::Build()
     {
-        QJsonObject object;
         if (!enabled) return {};
-        object["enabled"] = enabled;
-        if (disable_sni) object["disable_sni"] = disable_sni;
-        if (!server_name.isEmpty()) object["server_name"] = toAceHost(server_name);
+        auto object = Fields();
         if (insecure || Configs::dataManager->settingsRepo->skip_cert) object["insecure"] = true;
-        if (!alpn.isEmpty()) {
-            object["alpn"] = QListStr2QJsonArray(alpn);
-        }
-        if (!min_version.isEmpty()) object["min_version"] = min_version;
-        if (!max_version.isEmpty()) object["max_version"] = max_version;
-        if (!cipher_suites.isEmpty()) {
-            object["cipher_suites"] = QListStr2QJsonArray(cipher_suites);
-        }
-        if (!curve_preferences.isEmpty()) {
-            object["curve_preferences"] = QListStr2QJsonArray(curve_preferences);
-        }
-        if (!certificate.isEmpty()) {
-            object["certificate"] = QListStr2QJsonArray(certificate);
-        }
-        if (!certificate_path.isEmpty()) object["certificate_path"] = certificate_path;
-        if (!certificate_sha256.isEmpty()) {
-            object["certificate_sha256"] = QListStr2QJsonArray(certificate_sha256);
-        }
-        if (!certificate_public_key_sha256.isEmpty()) {
-            object["certificate_public_key_sha256"] = QListStr2QJsonArray(certificate_public_key_sha256);
-        }
-        if (!client_certificate.isEmpty()) object["client_certificate"] = QListStr2QJsonArray(client_certificate);
-        if (!client_certificate_path.isEmpty()) object["client_certificate_path"] = client_certificate_path;
-        if (!client_key.isEmpty()) {
-            object["client_key"] = QListStr2QJsonArray(client_key);
-        }
-        if (!client_key_path.isEmpty()) object["client_key_path"] = client_key_path;
-        if (!handshake_timeout.isEmpty()) object["handshake_timeout"] = handshake_timeout;
         // The "custom" fragment implementation stands in for segment at the dialer level in outbound::Build().
         if (const auto method = EffectiveFragment();
             !method.isEmpty() && (method != tlsFragmentSegment || Configs::dataManager->settingsRepo->fragment_implementation != "custom")) {
@@ -1022,7 +941,7 @@ namespace Configs {
         }
         const auto spoofPreset = Configs::dataManager->settingsRepo->tls_spoof.trimmed();
         // The global preset stays off where the core would refuse it; an empty server_name means the address, unknown here.
-        const bool presetRefused = reality->enabled || !reality->public_key.isEmpty() || disable_sni ||
+        const bool presetRefused = reality->enabled || disable_sni ||
                                    (!server_name.isEmpty() && !Checks::SpoofServerName(spoofPreset, toAceHost(server_name), false).isEmpty());
         if (SpoofEffectivelyOn() && (!spoof.isEmpty() || !presetRefused)) {
             if (const auto sni = spoof.isEmpty() ? spoofPreset : spoof; !sni.isEmpty()) {
@@ -1140,9 +1059,7 @@ namespace Configs {
 
         const auto ownSpoof = Checks::OwnSpoofOn(spoof, getSpoofState()) ? spoof.trimmed() : QString();
         if (!ownSpoof.isEmpty()) tlsAdd(issues, Severity::Error, "tls.spoof_method", Checks::SpoofMethod(spoof_method), spoof_method);
-        // Reality::Build's condition: a key alone turns it on.
-        const bool realityOn = reality->enabled || !reality->public_key.isEmpty();
-        if (realityOn) {
+        if (reality->enabled) {
             tlsAdd(issues, Severity::Error, "tls.reality.public_key", Checks::RealityPublicKey(reality->public_key, true));
             tlsAdd(issues, Severity::Error, "tls.reality.short_id", Checks::RealityShortId(reality->short_id));
             tlsAdd(issues, Severity::Error, "tls.reality", Checks::RealityConflict(ech->enabled, disable_sni, insecure, !ownSpoof.isEmpty()));

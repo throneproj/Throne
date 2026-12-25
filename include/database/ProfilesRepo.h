@@ -10,10 +10,8 @@
 #include <map>
 #include <optional>
 #include <QFlags>
-#include <QHash>
 #include <QSet>
 #include <QString>
-#include <QJsonObject>
 #include <QThreadPool>
 
 namespace Configs {
@@ -27,6 +25,7 @@ namespace Configs {
         ServiceChecks = 0x8, // service_checks
     };
     Q_DECLARE_FLAGS(ProfileColumns, ProfileColumn)
+    Q_DECLARE_OPERATORS_FOR_FLAGS(ProfileColumns)
 
     class ProfilesRepo {
     private:
@@ -34,32 +33,6 @@ namespace Configs {
         mutable std::mutex mutex;
         mutable std::map<int, std::weak_ptr<Profile>> identityMap;
         std::atomic<quint64> revision{0};
-
-        std::shared_ptr<Profile> profileFromJson(const QJsonObject& json) const;
-
-        void saveToDatabase(const Profile* profile, int id) const;
-
-        // Must stay column-compatible with saveToDatabase.
-        ProfileInsertRow profileToInsertRow(const Profile* profile, int id, int gid) const;
-
-        // Updates an existing row with saveToDatabase's columns; the rows it changed, or -1 after a reported error.
-        int updateRow(const ProfileInsertRow& row) const;
-
-        std::shared_ptr<Profile> loadFromDatabase(int id) const;
-        
-        // Must stay column-compatible with loadFromDatabase.
-        std::shared_ptr<Profile> profileFromRow(SQLite::Statement& stmt) const;
-
-        // Does not touch the identity map.
-        std::map<int, std::shared_ptr<Profile>> loadProfilesByIdsChunk(const QList<int>& ids) const;
-        
-        void createTables() const;
-
-        bool profilesColumnExists(const char* columnName) const;
-
-        int NewProfileID() const;
-        // Contiguous block starting at the returned id; atomic in the DB, so no lock is required.
-        int NewProfileIDRange(int n) const;
 
         // One thread, so queued writes land in the order they were queued; drained by the destructor.
         QThreadPool writer;
@@ -74,19 +47,27 @@ namespace Configs {
 
         // Not saved yet: id stays -1 until AddProfile.
         [[nodiscard]] static std::shared_ptr<Profile> NewProfile(const QString &type);
+
+        // A private copy under the same id, without the results and counters; nullptr for a type this version does not know.
+        [[nodiscard]] static std::shared_ptr<Profile> CloneProfile(const Profile &source);
+
+        // To the end of group gid. False when the group is gone or it could not be stored; its id is still -1 then.
+        bool AddProfile(std::shared_ptr<Profile>& profile, int gid);
         
-        bool AddProfile(std::shared_ptr<Profile>& profile, int gid = -1);
-        
-        bool AddProfileBatch(QList<std::shared_ptr<Profile>>& profiles, int gid = -1);
+        // AddProfile for those with id -1, all or none of them; leaves a kept sort to the caller.
+        bool AddProfileBatch(QList<std::shared_ptr<Profile>>& profiles, int gid);
+
+        // To the end of group gid, all or none of them. The moved ids; empty when the group is gone or nothing could be stored.
+        QList<int> MoveProfiles(const QList<std::shared_ptr<Profile>>& profiles, int gid);
         
         std::shared_ptr<Profile> GetProfile(int id) const;
 
         // The ids GetProfile would not find, without loading the others; nullopt after a reported database error.
         std::optional<QSet<int>> MissingIds(const QSet<int>& ids) const;
 
-        // The latency of each id found, without loading the profiles; a live profile answers from memory, so results still
-        // queued on the writer count. nullopt after a reported database error.
-        std::optional<QHash<int, int>> GetLatencies(const QList<int>& ids) const;
+        // Those of ids whose URL test failed, each once and in ids order. Loads no profile; a live one answers from memory, so
+        // results still queued on the writer count. Empty after a reported database error.
+        QList<int> UnavailableAmong(const QList<int>& ids) const;
 
         QList<std::shared_ptr<Profile>> GetProfileBatch(QList<int> ids);
 
@@ -106,12 +87,11 @@ namespace Configs {
 
         QList<std::pair<int, QString> > GetAllProfileIDNameMapped();
 
-        QStringList GetAllProfileNames();
-        
         // A running profile in ids is stopped (interactive per the flag) when stopRunningProfile, else dropped from ids.
-        // A missing group is skipped; groups lose the deleted ones as front/landing proxy. False when the rows could not be deleted.
+        // Their groups lose them from the lists and as front or landing proxy in the same step. False when nothing could be deleted.
+        // onlyIn: the group ids was read from; a profile moved to another one since is dropped from ids too.
         bool BatchDeleteProfiles(QList<int>& ids, bool stopRunningProfile = false, bool interactive = true,
-                                 QList<HopReference>* clearedHops = nullptr);
+                                 QList<HopReference>* clearedHops = nullptr, int onlyIn = -1);
 
         // Runs deleteRows under this repo's lock; when it returns true, the ids it filled leave the identity map, and once the lock
         // is released their Tailscale state folders go too. Lock order: this repo, then GroupsRepo.
@@ -121,10 +101,8 @@ namespace Configs {
 
         QList<int> GetProfileIdsByType(const QString& type) const;
 
-        // A cheap prefilter: needle is matched ASCII case-insensitively against the stored outbound JSON.
-        QList<int> GetProfileIdsByTypeContaining(const QString& type, const QString& needle) const;
-
-        // Updates the existing row only: false for id < 0 or a deleted id, which is not written back.
+        // Updates the existing row only: false for id < 0, for a deleted id, which is not written back, and when it could not
+        // be stored.
         bool Save(const std::shared_ptr<Profile>& profile);
 
         // Queued on the writer with the values of now; a deleted id matches no row.
@@ -132,11 +110,8 @@ namespace Configs {
 
         void SaveTrafficBatch(const QList<std::shared_ptr<Profile>>& profiles);
 
-        // Serialized and written on the writer, in one transaction; skips null profiles, id < 0 and deleted ids.
-        void SaveBatch(const QList<std::shared_ptr<Profile>>& profiles);
-
         // Only these columns, with the values of now, in one transaction on the writer; skips null profiles, id < 0 and
-        // deleted ids, and leaves the identity map alone. Holds the profiles until the commit, for GetLatencies.
+        // deleted ids, and leaves the identity map alone. Holds the profiles until the commit, for UnavailableAmong.
         void SaveColumns(const QList<std::shared_ptr<Profile>>& profiles, ProfileColumns columns);
 
         // Returns once the writes queued before the call have landed, false after timeoutMs. The repo is never destroyed, so
@@ -147,5 +122,3 @@ namespace Configs {
         quint64 Revision() const { return revision.load(); }
     };
 }
-
-Q_DECLARE_OPERATORS_FOR_FLAGS(Configs::ProfileColumns)

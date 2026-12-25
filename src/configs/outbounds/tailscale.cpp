@@ -39,18 +39,6 @@ namespace Configs {
         constexpr const char* kTailscaleNodeExtras[] = {"tailscaled.log.conf", "tailscaled.log1.txt", "tailscaled.log2.txt",
                                                        "certs", "tka-profiles", "profile-data"};
 
-        // Import only: a route the core would refuse is dropped with a warning; DB loads and clones keep it.
-        QStringList tailscaleKeepRoutes(const QStringList& routes)
-        {
-            QStringList kept;
-            for (const auto& raw : routes) {
-                const auto route = raw.trimmed();
-                if (route.isEmpty()) continue;
-                if (!ParseDiag::Active() || AcceptOptional("advertise_routes", Checks::TailscaleRoute(route), route)) kept << route;
-            }
-            return kept;
-        }
-
         // The core takes a bare host as a string and one with a port as an object.
         QJsonArray tailscaleDerpToJson(const QStringList& servers)
         {
@@ -58,21 +46,11 @@ namespace Configs {
             for (const auto& text : servers) {
                 QUrl url;
                 url.setAuthority(text);
-                if (url.port() > 0) array << QJsonObject{{"server", url.host()}, {"server_port", url.port()}};
+                // Without a host the port is the last group of a bare IPv6 address.
+                if (url.port() > 0 && !url.host().isEmpty()) array << QJsonObject{{"server", url.host()}, {"server_port", url.port()}};
                 else array << (text.startsWith(QLatin1Char('[')) ? text.mid(1, text.size() - 2) : text);
             }
             return array;
-        }
-
-        QStringList tailscaleKeepDerpServers(const QStringList& servers)
-        {
-            QStringList kept;
-            for (const auto& raw : servers) {
-                const auto server = raw.trimmed();
-                if (server.isEmpty()) continue;
-                if (!ParseDiag::Active() || AcceptOptional("derp_servers", Validation::HostPort(server, false), server)) kept << server;
-            }
-            return kept;
         }
 
         QStringList tailscaleDerpFromJson(const QJsonValue& value)
@@ -96,7 +74,7 @@ namespace Configs {
                 }
                 servers << host;
             }
-            return tailscaleKeepDerpServers(servers);
+            return KeepItemsOnImport("derp_servers", servers, Validation::Rules::HostPort(false));
         }
 
         bool tailscaleIsLink(const QFileInfo& info)
@@ -297,28 +275,27 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        outbound::ParseFromLink(link);
+        // The host is a fixed word: read as the server it would be the identity of every Tailscale profile.
+        if (url.hasFragment()) name = url.fragment(QUrl::FullyDecoded);
 
         if (query.hasQueryItem("auth_key")) auth_key = query.queryItemValue("auth_key", QUrl::FullyDecoded);
-        if (query.hasQueryItem("control_url")) control_url = query.queryItemValue("control_url", QUrl::FullyDecoded);
-        if (query.hasQueryItem("ephemeral")) ephemeral = query.queryItemValue("ephemeral", QUrl::FullyDecoded) == "true";
+        if (const auto text = query.queryItemValue("control_url", QUrl::FullyDecoded).trimmed(); !text.isEmpty()) control_url = text;
+        ReadQueryFlag(query, "ephemeral", ephemeral);
         if (query.hasQueryItem("hostname")) hostname = query.queryItemValue("hostname", QUrl::FullyDecoded);
-        if (query.hasQueryItem("accept_routes")) accept_routes = query.queryItemValue("accept_routes", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "accept_routes", accept_routes);
         if (query.hasQueryItem("exit_node")) exit_node = query.queryItemValue("exit_node", QUrl::FullyDecoded);
-        if (query.hasQueryItem("exit_node_allow_lan_access")) exit_node_allow_lan_access = query.queryItemValue("exit_node_allow_lan_access", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "exit_node_allow_lan_access", exit_node_allow_lan_access);
         if (query.hasQueryItem("advertise_routes")) {
-            advertise_routes = tailscaleKeepRoutes(SplitAndTrim(query.queryItemValue("advertise_routes", QUrl::FullyDecoded), ",", false));
+            advertise_routes = KeepItemsOnImport("advertise_routes", query.queryItemValue("advertise_routes", QUrl::FullyDecoded).split(','), Checks::TailscaleRoute);
         }
-        if (query.hasQueryItem("advertise_exit_node")) advertise_exit_node = query.queryItemValue("advertise_exit_node", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("globalDNS")) globalDNS = query.queryItemValue("globalDNS", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("global_dns")) globalDNS = query.queryItemValue("global_dns", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "advertise_exit_node", advertise_exit_node);
+        ReadQueryFlag(query, "globalDNS", globalDNS);
+        ReadQueryFlag(query, "global_dns", globalDNS);
         if (query.hasQueryItem("derp_region")) derp_region = qMax(0, query.queryItemValue("derp_region", QUrl::FullyDecoded).toInt());
         if (query.hasQueryItem("derp_servers")) {
-            derp_servers = tailscaleKeepDerpServers(SplitAndTrim(query.queryItemValue("derp_servers", QUrl::FullyDecoded), ",", false));
+            derp_servers = KeepItemsOnImport("derp_servers", query.queryItemValue("derp_servers", QUrl::FullyDecoded).split(','), Validation::Rules::HostPort(false));
         }
-        if (query.hasQueryItem("disable_control_derp_servers")) {
-            disable_control_derp_servers = query.queryItemValue("disable_control_derp_servers", QUrl::FullyDecoded) == "true";
-        }
+        ReadQueryFlag(query, "disable_control_derp_servers", disable_control_derp_servers);
 
         return true;
     }
@@ -328,14 +305,16 @@ namespace Configs {
         if (object.isEmpty() || object["type"].toString() != "tailscale") return false;
         outbound::ParseFromJson(object);
         if (object.contains("auth_key")) auth_key = object["auth_key"].toString();
-        if (object.contains("control_url")) control_url = object["control_url"].toString();
+        if (const auto url = object["control_url"].toString().trimmed(); !url.isEmpty()) control_url = url;
         if (object.contains("ephemeral")) ephemeral = object["ephemeral"].toBool();
         if (object.contains("hostname")) hostname = object["hostname"].toString();
         if (object.contains("accept_routes")) accept_routes = object["accept_routes"].toBool();
         if (object.contains("exit_node")) exit_node = object["exit_node"].toString();
         if (object.contains("exit_node_allow_lan_access")) exit_node_allow_lan_access = object["exit_node_allow_lan_access"].toBool();
         // Older editor saves stored [""] for an empty field, which the core rejects.
-        if (object.contains("advertise_routes")) advertise_routes = tailscaleKeepRoutes(QJsonArray2QListString(object["advertise_routes"].toArray()));
+        if (object.contains("advertise_routes")) {
+            advertise_routes = KeepItemsOnImport("advertise_routes", QJsonArray2QListString(object["advertise_routes"].toArray()), Checks::TailscaleRoute);
+        }
         if (object.contains("advertise_exit_node")) advertise_exit_node = object["advertise_exit_node"].toBool();
         if (object.contains("globalDNS")) globalDNS = object["globalDNS"].toBool();
         if (object.contains("derp_region")) derp_region = qMax(0, object["derp_region"].toInt());
@@ -385,11 +364,10 @@ namespace Configs {
         return url.toString(QUrl::FullyEncoded);
     }
 
-    QJsonObject tailscale::ExportToJson()
+    QJsonObject tailscale::Fields() const
     {
         QJsonObject object;
         object["type"] = "tailscale";
-        object["tag"] = name;
         if (!auth_key.isEmpty()) object["auth_key"] = auth_key;
         if (!control_url.isEmpty()) object["control_url"] = control_url;
         if (ephemeral) object["ephemeral"] = ephemeral;
@@ -402,28 +380,22 @@ namespace Configs {
         if (derp_region > 0) object["derp_region"] = derp_region;
         if (!derp_servers.isEmpty()) object["derp_servers"] = tailscaleDerpToJson(derp_servers);
         if (disable_control_derp_servers) object["disable_control_derp_servers"] = disable_control_derp_servers;
+        return object;
+    }
+
+    QJsonObject tailscale::ExportToJson()
+    {
+        auto object = Fields();
+        object["tag"] = name;
         if (globalDNS) object["globalDNS"] = globalDNS;
         return object;
     }
 
     BuildResult tailscale::Build()
     {
-        QJsonObject object;
-        object["type"] = "tailscale";
+        auto object = Fields();
         // An unsaved profile has no folder of its own and runs in the one the core falls back to.
         if (profile_id >= 0) object["state_directory"] = TailscaleStateFolder(profile_id);
-        if (!auth_key.isEmpty()) object["auth_key"] = auth_key;
-        if (!control_url.isEmpty()) object["control_url"] = control_url;
-        if (ephemeral) object["ephemeral"] = ephemeral;
-        if (!hostname.isEmpty()) object["hostname"] = hostname;
-        if (accept_routes) object["accept_routes"] = accept_routes;
-        if (!exit_node.isEmpty()) object["exit_node"] = exit_node;
-        if (exit_node_allow_lan_access) object["exit_node_allow_lan_access"] = exit_node_allow_lan_access;
-        if (!advertise_routes.isEmpty()) object["advertise_routes"] = QListStr2QJsonArray(advertise_routes);
-        if (advertise_exit_node) object["advertise_exit_node"] = advertise_exit_node;
-        if (derp_region > 0) object["derp_region"] = derp_region;
-        if (!derp_servers.isEmpty()) object["derp_servers"] = tailscaleDerpToJson(derp_servers);
-        if (disable_control_derp_servers) object["disable_control_derp_servers"] = disable_control_derp_servers;
         return {object, ""};
     }
 

@@ -40,8 +40,6 @@ namespace Configs {
         bool operator==(const RouteDns&) const = default;
     };
 
-    // Fixed underlying type so headers that only pass it around (mainwindow.h) can forward-declare it.
-    enum simpleAction : int {bypass, block, proxy, warpBypass};
     inline QString simpleActionToString(simpleAction action)
     {
         if (action == bypass) return {"direct"};
@@ -97,19 +95,22 @@ namespace Configs {
 
         RouteProfile(const RouteProfile& other);
 
+        // Whether other holds the same rules, default outbound, raw route, endpoints and DNS.
+        [[nodiscard]] bool SameRouting(const RouteProfile& other) const;
+
         // A rule with a key the desktop cannot store is dropped into *warnings; an array left with no rule fails.
         static QList<std::shared_ptr<RouteRule>> parseJsonArray(const QJsonArray& arr, QString* parseError, QString* warnings = nullptr);
 
         // sourceIndexes gets each returned rule's index in Rules, -1 for the injected adblock rule.
-        QJsonArray get_route_rules(bool forView = false, std::map<int, QString> outboundMap = {}, QList<int>* sourceIndexes = nullptr);
+        QJsonArray get_route_rules(bool forView = false, std::map<int, QString> outboundMap = {}, QList<int>* sourceIndexes = nullptr) const;
 
         // Endpoints travel as whole configs with credentials cleared; one that cannot is skipped into *warnings.
-        QJsonObject ToShareObject(QString* warnings = nullptr);
+        QJsonObject ToShareObject(QString* warnings = nullptr) const;
         // ToShareObject() compacted, base64url-encoded, wrapped as throne://route/<...>
-        QString ToShareLink(QString* warnings = nullptr);
-        // *wasOldArray = legacy bare rule array (no name / default outbound). materializeEndpoints=false creates no profile and skips shared endpoints, unless newEndpointProfiles asks how many it would create.
+        QString ToShareLink(QString* warnings = nullptr) const;
+        // *wasOldArray: a bare rule array. New profiles for shared endpoints go to endpointGroup; with -1 endpoints are skipped, or only counted in newEndpointProfiles.
         static std::shared_ptr<RouteProfile> FromShareInput(const QString& input, QString* fatalError, QString* warnings, bool* wasOldArray,
-                                                            bool materializeEndpoints = true, int* newEndpointProfiles = nullptr);
+                                                            int endpointGroup = -1, int* newEndpointProfiles = nullptr);
 
         // *wasRemoteRouteLink is true even when the payload is invalid; a non-remoteRoute input returns {} with it false so callers can fall through.
         static QList<std::shared_ptr<RouteProfile>> FromRemoteRoutesLink(const QString& input, bool* wasRemoteRouteLink, QString* error);
@@ -122,7 +123,7 @@ namespace Configs {
         // The positional placeholder paired with an endpoint, correlated by type + outboundID.
         static std::shared_ptr<RouteRule> MakeEndpointRule(int endpointProfileID);
 
-        // An empty simple rule of that type, as the Basic tab starts one; nullptr for a type that is not simple.
+        // An empty simple rule of that type; nullptr for a type that is not simple.
         static std::shared_ptr<RouteRule> NewSimpleRule(ruleType type);
 
         // Each listed endpoint, followed by its opened-up inner hops.
@@ -131,7 +132,7 @@ namespace Configs {
         // One endpointPreferredBy rule per endpointRuleTargets() entry; prunes orphans, appends missing. Raw: no-op.
         void SyncEndpointRules();
 
-        std::shared_ptr<QList<int>> get_used_outbounds();
+        std::shared_ptr<QList<int>> get_used_outbounds() const;
 
         // A rule's name in messages: its own, else "#" and its 1-based place in Rules.
         [[nodiscard]] QString RuleLabel(qsizetype index) const;
@@ -149,19 +150,15 @@ namespace Configs {
         // Everything but listed sites and addresses goes direct, and get_routed_sites() names every one of those sites.
         [[nodiscard]] bool ProxiesOnlyListedSites() const;
 
-        // Only from rules that hold on every network for every app: not inverted, no app or local network condition.
-        QStringList get_direct_ips();
+        // Only from rules that send all traffic to those addresses directly: a Tun route holds for every app, port and network.
+        QStringList get_direct_ips() const;
 
-        // CIDRs pulled away from a direct exit, so Tun knows which ranges it must carry; rule-sets aren't resolvable at build time and are left out.
-        QStringList get_hijacked_ips();
+        // CIDRs pulled away from a direct exit, so Tun knows which ranges it must carry; rule-set files aren't resolvable at build time and are left out.
+        QStringList get_hijacked_ips() const;
 
-        void ResetRules();
+        QString GetSimpleRules(simpleAction action) const;
 
-        void ResetSimpleRule(ruleType type);
-
-        QString GetSimpleRules(simpleAction action);
-
-        // label names the Basic-tab box in the returned reasons.
+        // The list then holds exactly these lines, also while it is off; a line it had stays in its rule unchecked. label: its name in the returned reasons.
         QString UpdateSimpleRules(const QString& content, simpleAction action, const QString& label = {});
 
         static RuleIssue CheckSimpleRule(const QString& line);
@@ -169,45 +166,44 @@ namespace Configs {
         // A server's own rules are custom route rules to it with nothing but address lists, process names or process paths,
         // so the editor shows them as ordinary rules. One the user built that way counts too.
 
-        // Adds one "prefix:value" line to the matching simple rule (or server rule), creating it if the profile has none yet.
-        bool AppendSimpleRule(const QString& rawRule, const SimpleTarget& target, QString* why = nullptr);
+        // Adds a "prefix:value" line to the target's rule or to a new one; false, with nothing changed, for a bad line or a list that IsSimpleListOff.
+        bool AppendSimpleRule(const QString& rawRule, const SimpleTarget& target);
+
+        // Whether the target is a quick list that has rules, all of them switched off. Never true for a server.
+        bool IsSimpleListOff(const SimpleTarget& target) const;
+
+        // Whether the next update from the profile's URL or subscription drops this rule.
+        [[nodiscard]] bool IsReplacedByUpdates(const RouteRule& rule) const;
+
+        // Whether a new line may join this rule of its target: updates leave it alone, and a quick-list rule does just what its list says.
+        [[nodiscard]] bool TakesNewLines(const RouteRule& rule) const;
+
+        // base, else "base 2", "base 3" and so on, whichever no rule has yet.
+        [[nodiscard]] QString UniqueRuleName(const QString& base) const;
 
         // Whether that "prefix:value" line already sits in the target's rules.
-        bool HasSimpleRule(const QString& rawRule, const SimpleTarget& target);
+        bool HasSimpleRule(const QString& rawRule, const SimpleTarget& target) const;
 
         // Drops that "prefix:value" line from the target's rules, and a rule it leaves empty along with it.
         bool RemoveSimpleRule(const QString& rawRule, const SimpleTarget& target);
 
         // The servers whose own rules hold that "prefix:value" line.
-        QList<int> ServersHoldingSimpleRule(const QString& rawRule);
+        QList<int> ServersHoldingSimpleRule(const QString& rawRule) const;
 
         // A line from another target's rules that already catches every host a suffix: or keyword: rawRule would,
         // and sits in a rule matched before the target's own, so rawRule there would never apply. Empty when there is none.
-        QString CoveringSimpleRule(const QString& rawRule, const SimpleTarget& target, SimpleTarget* coveringTarget);
-
-        void FilterEmptyRules();
+        QString CoveringSimpleRule(const QString& rawRule, const SimpleTarget& target, SimpleTarget* coveringTarget) const;
     private:
-        static QString add_simple_rule(const QString& content, const std::shared_ptr<RouteRule>& rule, ruleType type);
+        // Whether rule is a server rule of that kind.
+        static bool is_server_rule_for(const RouteRule& rule, SimpleKind kind);
 
-        static QString add_simple_address_rule(const QString& content, const std::shared_ptr<RouteRule>& rule);
+        // The rules of target a line of that kind goes in, in list order.
+        QList<std::shared_ptr<RouteRule>> rules_for(SimpleKind kind, const SimpleTarget& target) const;
 
-        static QString add_simple_process_rule(const QString& content, const std::shared_ptr<RouteRule>& rule);
+        // Which of a target's rules a new line joins: one that TakesNewLines, and switched on unless the whole list is off.
+        std::shared_ptr<RouteRule> rule_to_extend(const QList<std::shared_ptr<RouteRule>>& own, bool listOff) const;
 
-        // The list inside rule that a "prefix:value" line lives in, with the value split off into *value; nullptr for an unknown prefix.
-        static QList<QString>* simple_rule_values(const QString& content, RouteRule& rule, QString* value);
-
-        std::shared_ptr<RouteRule> get_simple_rule_by_type(ruleType type);
-
-        // Whether rule is a server rule of the kind (address or process) that line content goes in.
-        static bool is_server_rule_for(const RouteRule& rule, const QString& content);
-
-        // The rules of target a line like content goes in, in list order.
-        QList<std::shared_ptr<RouteRule>> rules_for(const QString& content, const SimpleTarget& target);
-
-        static ruleType get_rule_type(const QString& content, simpleAction action);
-
-        static QList<std::shared_ptr<RouteRule>> get_simple_rules();
-
-        static void reset_simple_rule(std::shared_ptr<RouteRule>& rule);
+        // rule_to_extend, else a new rule beside the target's others, for the caller to fill; null when its server is gone.
+        std::shared_ptr<RouteRule> rule_for_new_line(SimpleKind kind, const SimpleTarget& target);
     };
 } // namespace Configs

@@ -372,11 +372,19 @@ namespace Configs {
                 }
                 rawRouteObj = RouteProfile::TranslateRawOutbounds(rawRouteObj, routeDeps.outboundMap);
                 if (routeChain->preventModifications) {
-                    auto rawRules = rawRouteObj.value("rules").toArray();
+                    const auto ownRules = rawRouteObj.value("rules");
+                    auto rawRules = ownRules.toArray();
                     QList<RouteRuleOrigin> origins;
                     for (qsizetype i = 0; i < rawRules.size(); i++) origins.append({RouteRuleOriginKind::RawRule, static_cast<int>(i), {}});
-                    // The raw JSON is verbatim, but endpoint tags are internal so the user cannot name them.
-                    if (!vpnAuxTags.isEmpty()) {
+                    // The raw JSON is verbatim, but bridge and endpoint tags are internal so the user cannot name them.
+                    const auto bridgeRules = ctx.bridges.singRouteRules(BridgeTagScheme::ByIngress);
+                    // The core refuses rules that are no list; replaced by ours, they would be gone without a message.
+                    const bool extendable = ownRules.isUndefined() || ownRules.isNull() || ownRules.isArray();
+                    if (extendable && (!bridgeRules.isEmpty() || !vpnAuxTags.isEmpty())) {
+                        for (qsizetype i = 0; i < bridgeRules.size(); i++) {
+                            rawRules.insert(i, bridgeRules.at(i));
+                            origins.insert(i, {RouteRuleOriginKind::XrayBridge, -1, {}});
+                        }
                         for (const auto &auxTag : vpnAuxTags) {
                             rawRules.append(QJsonObject{
                                 {"preferred_by", QJsonArray{auxTag}},

@@ -9,6 +9,10 @@
 #include "include/engine/app/Bootstrap.h"
 #include "include/global/Logger.hpp"
 
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
+
 // Command line and environment of "Throne --headless" and its client modes.
 namespace Engine::HeadlessCli {
     enum class RestartMode { Auto, Exit, Exec };
@@ -77,6 +81,11 @@ namespace Engine::HeadlessCli {
     // Fills DataDir{wd, useAppdata = true, appdataDir = wd, configDir} and options->dataDirSource. 0 or ExitCode::Config.
     int ResolveDataDir(LaunchOptions *options, const QProcessEnvironment &env, bool create, Bootstrap::DataDir *out,
                        QString *error);
+
+#ifdef Q_OS_UNIX
+    // Who besides the owner can write to a dir, one reason each, from its lstat and its stat. A user private group does not count.
+    QStringList OpenToOthers(const struct stat &entry, const struct stat &target);
+#endif
 
     // bootParentPid is captured at RunHeadless entry; *why goes into the boot line.
     RestartMode EffectiveRestartMode(RestartMode requested, const QProcessEnvironment &env, qint64 bootParentPid, QString *why);

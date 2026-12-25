@@ -28,6 +28,8 @@ namespace Configs
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
         QString ExportToLink() override;
+        // The keys the stored form and the core's config spell alike.
+        QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
 

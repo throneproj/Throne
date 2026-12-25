@@ -29,19 +29,19 @@ const (
 )
 
 type Event struct {
-	Seq       int64
-	Kind      string
-	Phase     string
-	Target    string
-	LatencyMs int32
-	Error     string
+	Seq       int64  `json:"seq"`
+	Kind      string `json:"kind"`
+	Phase     string `json:"phase"`
+	Target    string `json:"target"`
+	LatencyMs int32  `json:"latency_ms"`
+	Error     string `json:"error"`
 }
 
 type Counters struct {
-	Probed      int64
-	ProbePassed int64
-	URLTested   int64
-	URLPassed   int64
+	Probed      int64 `json:"probed"`
+	ProbePassed int64 `json:"probe_passed"`
+	URLTested   int64 `json:"url_tested"`
+	URLPassed   int64 `json:"url_passed"`
 }
 
 type Session struct {

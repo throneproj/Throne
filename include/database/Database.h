@@ -4,34 +4,20 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <set>
 #include <string>
 #include <iostream>
+#include <variant>
 #include <vector>
 #include <utility>
 #include <type_traits>
 
+#include <QList>
 #include <QStringList>
 
 #include "include/global/Utils.hpp"
 
 namespace Configs {
-    struct ProfileInsertRow {
-        int id;
-        std::string type;
-        std::string name;
-        int gid;
-        int latency;
-        long long latency_at = 0;
-        std::string dl_speed;
-        std::string ul_speed;
-        std::string test_country;
-        std::string ip_out;
-        std::string outbound_json;
-        long long traffic_dl = 0;
-        long long traffic_up = 0;
-        std::string endpoint_json = "{}";
-        std::string service_checks;
-    };
     // icons is the icons/ folder, handled by the UI layer rather than the database.
     struct BackupParts {
         bool profiles = false;
@@ -43,6 +29,15 @@ namespace Configs {
 
         [[nodiscard]] bool anyDb() const { return profiles || routes || settings || otp || ipLists; }
         [[nodiscard]] bool any() const { return anyDb() || icons; }
+    };
+
+    struct RestoreResult {
+        // Route rules left out because this version does not know their condition.
+        int skippedRules = 0;
+        // Routing profiles named profiles by another device's ids, so those rules now use the proxy.
+        bool outboundsReset = false;
+        // Profiles named IP lists or OTP entries by another device's ids, so they name none now.
+        bool linksReset = false;
     };
 
     // Max bound parameters per statement (SQLite default SQLITE_MAX_VARIABLE_NUMBER is 999).
@@ -68,6 +63,12 @@ namespace Configs {
 
     DbError DescribeDbError(const std::exception& e);
 
+    // Says which file could not be opened.
+    struct DbOpenError : SQLite::Exception {
+        std::string path;
+        DbOpenError(const SQLite::Exception& e, const std::string& file) : SQLite::Exception(e), path(file) {}
+    };
+
     // Read-only, corrupt or not a database: the file itself is unusable and retrying cannot help.
     bool IsFatalDbError(const DbError& err);
 
@@ -90,16 +91,13 @@ namespace Configs {
         std::string path_;
         std::atomic<int> writeCount{0};
         std::recursive_mutex writeMutex_;
+        bool sealed_ = false; // guarded by writeMutex_
+        // Counts inside a transaction too, but runs only outside one: SQLite refuses a checkpoint there.
         void maybeCheckpoint(int count);
         void maybeVacuum();
-
-        void execDeleteByIdInChunk(const std::string& table, const std::string& idColumn, const std::vector<int>& ids);
-        bool execBatchSettingsReplaceChunk(const std::vector<std::pair<std::string, std::string>>& keyValues);
-        void execBatchInsertIntPairsChunk(const std::string& table, const std::string& colA, const std::string& colB,
-                                         const std::vector<int>& pairs);
-        void execBatchInsertProfilesChunk(const std::vector<ProfileInsertRow>& rows);
     public:
-        explicit Database(const std::string& path, bool incrementalVacuum = false)
+        // Throws DbOpenError.
+        explicit Database(const std::string& path, bool incrementalVacuum = false) try
             : db(path, SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE, BUSY_TIMEOUT_MS), path_(path) {
             // Must precede journal_mode: WAL writes the header, after which auto_vacuum no longer takes.
             if (incrementalVacuum) db.exec("PRAGMA auto_vacuum = INCREMENTAL");
@@ -107,6 +105,8 @@ namespace Configs {
             db.exec("PRAGMA journal_mode = WAL");
             db.exec("PRAGMA synchronous = NORMAL");
             db.exec("PRAGMA mmap_size = 67108864"); // 64MB
+        } catch (const SQLite::Exception& e) {
+            throw DbOpenError(e, path);
         }
 
         // Not safe from the constructor: a VACUUM there stalls startup.
@@ -116,6 +116,12 @@ namespace Configs {
 
         // Transactions span the connection: hold this to write, or to read rows a writer may be replacing. Take it after repo locks.
         std::recursive_mutex& WriteMutex() { return writeMutex_; }
+
+        // From now on every write is dropped without a report: execThrow changes no row, transaction() returns false.
+        void Seal() {
+            std::lock_guard lock(writeMutex_);
+            sealed_ = true;
+        }
 
     private:
 
@@ -144,172 +150,117 @@ namespace Configs {
         void bindArgs(SQLite::Statement& query, int index) {
         }
 
-        template<typename... Args>
-        void exec0(const std::string& sql, Args&&... args) {
-            SQLite::Statement query(db, sql);
-            bindArgs(query, 1, std::forward<Args>(args)...);
-            query.exec();
-            maybeCheckpoint(1);
-        }
-
         // Safe to call from any thread.
         void checkpointWal();
 
-        template<typename... Args>
-        std::unique_ptr<SQLite::Statement> query0(const std::string& sql, Args&&... args) {
-            auto query = std::make_unique<SQLite::Statement>(db, sql);
-            bindArgs(*query, 1, std::forward<Args>(args)...);
-            return query;
-        }
-
-        void execDeleteByIdIn0(const std::string& table, const std::string& idColumn, const std::vector<int>& ids) {
-            for (size_t off = 0; off < ids.size(); off += BATCH_LIMIT_WRITE) {
-                size_t end = std::min(off + BATCH_LIMIT_WRITE, ids.size());
-                std::vector<int> chunk(ids.begin() + static_cast<std::ptrdiff_t>(off), ids.begin() + static_cast<std::ptrdiff_t>(end));
-                execDeleteByIdInChunk(table, idColumn, chunk);
-            }
-        }
-
-        bool execBatchSettingsReplace0(const std::vector<std::pair<std::string, std::string>>& keyValues) {
-            const size_t chunkSize = BATCH_LIMIT_WRITE / 2;
-            for (size_t off = 0; off < keyValues.size(); off += chunkSize) {
-                size_t end = std::min(off + chunkSize, keyValues.size());
-                std::vector<std::pair<std::string, std::string>> chunk(keyValues.begin() + static_cast<std::ptrdiff_t>(off),
-                                                                       keyValues.begin() + static_cast<std::ptrdiff_t>(end));
-                if (!execBatchSettingsReplaceChunk(chunk)) return false;
-            }
-            return true;
-        }
-
-        void execBatchInsertIntPairs0(const std::string& table, const std::string& colA, const std::string& colB,
-                                     const std::vector<int>& pairs) {
-            if (pairs.size() < 2 || pairs.size() % 2 != 0) return;
-            const size_t chunkPairs = BATCH_LIMIT_WRITE / 2;
-            for (size_t off = 0; off < pairs.size() / 2; off += chunkPairs) {
-                size_t pairCount = std::min(chunkPairs, pairs.size() / 2 - off);
-                std::vector<int> chunk;
-                chunk.reserve(pairCount * 2);
-                for (size_t i = 0; i < pairCount; ++i) {
-                    size_t idx = (off + i) * 2;
-                    chunk.push_back(pairs[idx]);
-                    chunk.push_back(pairs[idx + 1]);
-                }
-                execBatchInsertIntPairsChunk(table, colA, colB, chunk);
-            }
-        }
-
-        // 15 bind params per row.
-        void execBatchInsertProfiles0(const std::vector<ProfileInsertRow>& rows) {
-            const size_t chunkSize = BATCH_LIMIT_WRITE / 15;
-            for (size_t off = 0; off < rows.size(); off += chunkSize) {
-                size_t end = std::min(off + chunkSize, rows.size());
-                std::vector<ProfileInsertRow> chunk(rows.begin() + static_cast<std::ptrdiff_t>(off),
-                                                    rows.begin() + static_cast<std::ptrdiff_t>(end));
-                execBatchInsertProfilesChunk(chunk);
-            }
-        }
-
     public:
-        template<typename... Args>
-        void exec(const std::string& sql, Args&&... args) {
+        // False after fn threw, which is reported as op.
+        template<typename Fn>
+        static bool attempt(const std::string& op, const Fn& fn) {
             try {
-                exec0(sql, std::forward<Args>(args)...);
-            } catch (std::exception& e) {
-                NotifyError(sql, e);
+                fn();
+                return true;
+            } catch (const std::exception& e) {
+                NotifyError(op, e);
+                return false;
             }
         }
 
-        // Throws instead of swallowing, so a caller's explicit transaction aborts as one unit.
+        // Throws instead of swallowing, so a caller's explicit transaction aborts as one unit. Returns the number of changed rows.
         template<typename... Args>
-        void execThrow(const std::string& sql, Args&&... args) {
-            exec0(sql, std::forward<Args>(args)...);
+        int execThrow(const std::string& sql, Args&&... args) {
+            // Without the lock it would join and share the fate of a transaction another thread has open.
+            std::lock_guard lock(writeMutex_);
+            if (sealed_) return 0;
+            SQLite::Statement query(db, sql);
+            bindArgs(query, 1, std::forward<Args>(args)...);
+            const int changes = query.exec();
+            maybeCheckpoint(1);
+            return changes;
         }
 
+        // The number of changed rows, -1 after an error.
         template<typename... Args>
         int execChanges(const std::string& sql, Args&&... args) {
-            try {
-                SQLite::Statement query(db, sql);
-                bindArgs(query, 1, std::forward<Args>(args)...);
-                const int changes = query.exec();
-                maybeCheckpoint(1);
-                return changes;
-            } catch (std::exception& e) {
-                NotifyError(sql, e);
-                return -1;
-            }
+            int changes = -1;
+            attempt(sql, [&] { changes = execThrow(sql, std::forward<Args>(args)...); });
+            return changes;
+        }
+
+        template<typename... Args>
+        void exec(const std::string& sql, Args&&... args) {
+            execChanges(sql, std::forward<Args>(args)...);
         }
 
         // BEGIN IMMEDIATE .. COMMIT under WriteMutex(); body returning false rolls back quietly, a throw rolls back and is reported as op.
         bool transaction(const std::string& op, const std::function<bool()>& body);
 
+        // transaction() for a body that gives up only by throwing. False when nothing was stored.
+        bool write(const std::string& op, const std::function<void()>& body) {
+            return transaction(op, [&body] { body(); return true; });
+        }
+
         template<typename... Args>
         std::unique_ptr<SQLite::Statement> queryThrow(const std::string& sql, Args&&... args) {
-            return query0(sql, std::forward<Args>(args)...);
+            auto query = std::make_unique<SQLite::Statement>(db, sql);
+            bindArgs(*query, 1, std::forward<Args>(args)...);
+            return query;
         }
 
-        // For a write run on a statement from queryThrow: counts it toward the WAL checkpoint, as execThrow does.
-        void countWrites(int count) { maybeCheckpoint(count); }
+        // The cells of one row, in the order a statement names them. A NULL is an empty text.
+        using Value = std::variant<int64_t, std::string>;
+        using Row = std::vector<Value>;
 
-        template<typename... Args>
-        std::unique_ptr<SQLite::Statement> query(const std::string& sql, Args&&... args) {
-            try {
-                auto query = query0(sql, std::forward<Args>(args)...);
-                return query;
-            } catch (std::exception& e) {
-                NotifyError(sql, e);
-                return nullptr;
+        // The row a SELECT stands on, as a copy.
+        static Row rowOf(SQLite::Statement& statement);
+
+        // Runs sql once with each row's cells and returns how many rows changed. Throws; for a transaction's body.
+        int writeRows(const std::string& sql, const std::vector<Row>& rows);
+
+        // Calls row(statement) for each result and throws on every error; row must not lock a repo.
+        template<typename Fn, typename... Args>
+        void read(const std::string& sql, const Fn& row, Args&&... args) {
+            // A SELECT left open makes another thread's write fail at once when the scan connection has written in between.
+            std::lock_guard lock(writeMutex_);
+            const auto statement = queryThrow(sql, std::forward<Args>(args)...);
+            while (statement->executeStep()) row(*statement);
+        }
+
+        // read() with a WHERE for the listed ids added; the rows come in no order.
+        template<typename Fn>
+        void readByIds(const std::string& select, const QList<int>& ids, const Fn& row) {
+            for (qsizetype off = 0; off < ids.size(); off += BATCH_LIMIT_READ) {
+                read(select + " WHERE id IN (" + IdList(ids.mid(off, BATCH_LIMIT_READ)) + ")", row);
             }
         }
 
-        void execDeleteByIdIn(const std::string& table, const std::string& idColumn, const std::vector<int>& ids) {
-            try {
-                execDeleteByIdIn0(table, idColumn, ids);
-            } catch (std::exception& e) {
-                NotifyError("execDeleteByIdIn for " + table, e);
-            }
-        }
+        // "1,2,3"
+        static std::string IdList(const QList<int>& ids);
 
-        // Throws instead of swallowing, so a caller's explicit transaction aborts as one unit.
-        void execDeleteByIdInThrow(const std::string& table, const std::string& idColumn, const std::vector<int>& ids);
+        // Throws; for a transaction's body.
+        void deleteByIds(const std::string& table, const QList<int>& ids);
 
-        bool execBatchSettingsReplace(const std::vector<std::pair<std::string, std::string>>& keyValues) {
-            try {
-                return execBatchSettingsReplace0(keyValues);
-            } catch (std::exception& e) {
-                NotifyError("execBatchSettingsReplace", e);
-                return false;
-            }
-        }
+        // The first of n new ids of an entity_ids counter. Throws; for the transaction that stores the rows.
+        int nextId(const std::string& counter, int n = 1);
 
-        void execBatchInsertIntPairs(const std::string& table, const std::string& colA, const std::string& colB,
-                                     const std::vector<int>& pairs) {
-            try {
-                execBatchInsertIntPairs0(table, colA, colB, pairs);
-            } catch (std::exception& e) {
-                NotifyError("execBatchInsertIntPairs for " + table, e);
-            }
-        }
+        std::set<std::string> columnNames(const std::string& table);
 
-        void execBatchInsertProfiles(const std::vector<ProfileInsertRow>& rows) {
-            try {
-                execBatchInsertProfiles0(rows);
-            } catch (std::exception& e) {
-                NotifyError("execBatchInsertProfiles", e);
-            }
-        }
+        // Creates the table, or adds the columns that one of an older database lacks and returns their names. Throws.
+        std::set<std::string> createTable(const std::string& table, const std::vector<std::pair<std::string, std::string>>& nameAndDdl,
+                                          const std::string& constraints = {});
 
-        // Throws std::exception on failure. Caller must delete destPath if it already exists.
-        void backupTo(const std::string& destPath);
-        // Throws std::exception on failure.
-        void restoreFrom(const std::string& srcPath);
+        // createTable for a table that is there.
+        std::set<std::string> addMissingColumns(const std::string& table, const std::vector<std::pair<std::string, std::string>>& nameAndDdl);
+
+        bool execBatchSettingsReplace(const std::vector<std::pair<std::string, std::string>>& keyValues);
 
         // entity_ids is always retained so restored IDs stay consistent; caller must delete destPath first. Throws on failure.
         // excludedSettingKeys (DB key names) are left out of a settings backup.
         void backupSelective(const std::string& destPath, const BackupParts& parts, const QStringList& excludedSettingKeys = {});
 
-        // Only columns present in both schemas are copied, so cross-version backups still restore; a route rule with data
-        // in a column this schema lacks is skipped instead. Returns the number of skipped route rules. Throws on failure.
+        // Copies the columns both schemas have, but skips a route rule with data in one this schema lacks. Throws on failure.
         // preservedSettingKeys (DB key names) keep this database's values when settings are restored.
-        int restoreSelective(const std::string& srcPath, const BackupParts& parts, const QStringList& preservedSettingKeys = {});
+        RestoreResult restoreSelective(const std::string& srcPath, const BackupParts& parts, const QStringList& preservedSettingKeys,
+                                       bool otherDevice);
     };
 }

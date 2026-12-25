@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <string_view>
+#include <utility>
 
 // Allocation-free scanning over a subscription body; items are views into the caller's buffer.
 namespace Subscription::scan {
@@ -177,11 +178,11 @@ namespace Subscription::scan {
         return urlSafe;
     }
 
-    // A single base64 body wrapped at a fixed column, as `base64` and MIME emit it; several pasted blobs have ragged widths.
+    // A single base64 body wrapped at a fixed column, as `base64` and MIME emit it: only its last line is shorter or padded.
     inline bool looksLikeWrappedBase64(std::string_view s) {
         std::size_t width = 0;
         std::size_t lines = 0;
-        bool sawShort = false;
+        bool sawLast = false;
         bool ok = true;
         forEachLine(s, [&](std::string_view raw) {
             auto line = raw;
@@ -194,15 +195,12 @@ namespace Subscription::scan {
                 }
             }
             ++lines;
-            if (width == 0) {
-                width = line.size();
-                return true;
-            }
-            if (line.size() > width || sawShort) {
+            if (width == 0) width = line.size();
+            if (line.size() > width || sawLast) {
                 ok = false;
                 return false;
             }
-            if (line.size() < width) sawShort = true;
+            sawLast = line.size() < width || line.back() == '=';
             return true;
         });
         return ok && lines >= 2 && width % 4 == 0;
@@ -212,5 +210,19 @@ namespace Subscription::scan {
         const auto raw = QByteArray::fromRawData(s.data(), static_cast<qsizetype>(s.size()));
         const auto result = QByteArray::fromBase64Encoding(raw, options | QByteArray::AbortOnBase64DecodingErrors);
         return result ? result.decoded : QByteArray();
+    }
+
+    // What a base64 blob without line breaks holds, in the standard or the URL-safe alphabet; empty for any other text.
+    inline QByteArray decodeBlob(std::string_view s) {
+        if (looksLikeBase64(s)) return decodeBase64(s);
+        if (looksLikeUrlSafeBase64(s)) return decodeBase64(s, QByteArray::Base64UrlEncoding);
+        return {};
+    }
+
+    // Trims a document, and decodes one that is a single base64 blob, be it wrapped or not.
+    inline void unwrapDocument(QByteArray &body) {
+        trimInPlace(body);
+        auto decoded = looksLikeWrappedBase64(view(body)) ? QByteArray::fromBase64(body) : decodeBlob(view(body));
+        if (!decoded.isEmpty()) body = std::move(decoded);
     }
 }

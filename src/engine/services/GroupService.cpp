@@ -28,18 +28,6 @@ namespace Engine::GroupService {
         ServiceError groupServiceUnknown(int groupId) {
             return {404, QStringLiteral("not_found"), QStringLiteral("Unknown group %1").arg(groupId)};
         }
-
-        // Tab-ordered groups that still exist; ghost groups (no tab) are left out.
-        QList<int> groupServiceTabGroups() {
-            QList<int> ids;
-            QSet<int> seen;
-            for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
-                if (seen.contains(gid)) continue;
-                seen.insert(gid);
-                if (Configs::dataManager->groupsRepo->GetGroup(gid) != nullptr) ids.append(gid);
-            }
-            return ids;
-        }
     } // namespace
 
     std::optional<ServiceError> Add(const NewGroup &spec, int *groupId) {
@@ -84,7 +72,10 @@ namespace Engine::GroupService {
     std::optional<ServiceError> Save(const std::shared_ptr<Configs::Group> &group, bool restartNeeded) {
         ENGINE_CHECK_MAIN_THREAD();
         if (!Configs::dataManager->groupsRepo->Save(group)) {
-            return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Group %1 was deleted meanwhile").arg(group->id)};
+            if (Configs::dataManager->groupsRepo->GetGroup(group->id) == nullptr) {
+                return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Group %1 was deleted meanwhile").arg(group->id)};
+            }
+            return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the group")};
         }
         if (auto *engine = host(); engine != nullptr && restartNeeded) engine->noteRestartNeeded(RestartReason::Group);
         EngineEvents::GroupsChanged();
@@ -113,7 +104,7 @@ namespace Engine::GroupService {
     QList<int> UpdateAll(const UpdateAllDone &done) {
         ENGINE_CHECK_MAIN_THREAD();
         QList<int> queued;
-        for (const int gid : groupServiceTabGroups()) {
+        for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
             const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
             if (group == nullptr || group->url.isEmpty() || group->archive) continue;
             queued.append(gid);
@@ -148,7 +139,7 @@ namespace Engine::GroupService {
         ENGINE_CHECK_MAIN_THREAD();
         const auto group = Configs::dataManager->groupsRepo->GetGroup(groupId);
         if (group == nullptr) return groupServiceUnknown(groupId);
-        if (const auto tabGroups = groupServiceTabGroups(); tabGroups.size() == 1 && tabGroups.first() == groupId) {
+        if (const auto groups = Configs::dataManager->groupsRepo->GetGroupsTabOrder(); groups.size() == 1 && groups.first() == groupId) {
             return ServiceError{409, QStringLiteral("last_group"), QStringLiteral("Throne needs at least one group")};
         }
         if (Subscription::updater()->IsBusy(groupId)) {
@@ -185,7 +176,7 @@ namespace Engine::GroupService {
         // The tab before it takes over, or the one after when it is the first.
         int neighbour = -1;
         {
-            const auto tabGroups = groupServiceTabGroups();
+            const auto tabGroups = Configs::dataManager->groupsRepo->GetGroupsTabOrder();
             const auto index = tabGroups.indexOf(groupId);
             if (index > 0) neighbour = tabGroups.at(index - 1);
             else if (index == 0 && tabGroups.size() > 1) neighbour = tabGroups.at(1);
@@ -194,8 +185,8 @@ namespace Engine::GroupService {
             return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not delete the group")};
         }
         // The routing profiles its subscription imported go with it; the repo moves the global choice off them.
-        if (const auto ownedRoutes = Configs::dataManager->routesRepo->OwnedBy(groupId); !ownedRoutes.isEmpty()) {
-            Configs::dataManager->routesRepo->DeleteRouteProfiles(ownedRoutes);
+        if (const auto ownedRoutes = Configs::dataManager->routesRepo->OwnedBy(groupId);
+            !ownedRoutes.isEmpty() && Configs::dataManager->routesRepo->DeleteRouteProfiles(ownedRoutes)) {
             MW_show_log(QStringLiteral("[Groups] %1: deleted the routing profile(s) its subscription provided").arg(group->name));
         }
 
@@ -204,7 +195,7 @@ namespace Engine::GroupService {
         if (const int target = Lifecycle::ResumeTargetId(); deletedProfiles.contains(target)) Lifecycle::ForgetResumeTarget(target);
         if (settings->current_group == groupId) {
             if (neighbour < 0) {
-                const auto tabGroups = groupServiceTabGroups();
+                const auto tabGroups = Configs::dataManager->groupsRepo->GetGroupsTabOrder();
                 neighbour = tabGroups.isEmpty() ? -1 : tabGroups.first();
             }
             settings->current_group = neighbour;

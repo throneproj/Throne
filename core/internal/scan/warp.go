@@ -14,10 +14,10 @@ const (
 )
 
 type WARPOptions struct {
-	Enabled    bool
-	ConfigJSON string
-	Attempts   int
-	Timeout    time.Duration
+	Enabled    bool   `json:"enabled"`
+	ConfigJSON string `json:"config_json"`
+	Attempts   int    `json:"attempts"`
+	TimeoutMs  int32  `json:"timeout_ms"`
 }
 
 type warpPlan struct {
@@ -38,7 +38,7 @@ func newWARPPlan(ctx context.Context, options WARPOptions) (*warpPlan, error) {
 	return &warpPlan{
 		prober:   prober,
 		attempts: min(attempts, maxWARPAttempts),
-		timeout:  clampTimeout(options.Timeout, time.Second),
+		timeout:  clampTimeout(time.Duration(options.TimeoutMs)*time.Millisecond, time.Second),
 	}, nil
 }
 

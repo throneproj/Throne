@@ -5,7 +5,6 @@
 #include <QJsonDocument>
 #include <QUrlQuery>
 #include "include/database/entities/RouteProfile.h"
-#include <array>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -15,6 +14,7 @@
 
 #include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/OutboundFactory.h"
+#include "include/configs/common/utils.h"
 #include "include/configs/generate.h"
 #include "include/global/Configs.hpp"
 #include "include/global/RunningProfiles.hpp"
@@ -131,61 +131,16 @@ namespace Configs {
         return remapRawOutboundsByNameRec(route, names, warnings).toObject();
     }
 
-    QList<std::shared_ptr<RouteRule>> RouteProfile::get_simple_rules() {
-        struct RuleConfig {
-            ruleType type;
-            QStringView action;
-            std::optional<int> outboundID;
-        };
-
-        static constexpr std::array kConfigs = {
-            RuleConfig{simpleAddressProxy, u"route", proxyID},
-            RuleConfig{simpleAddressBypass, u"route", directID},
-            RuleConfig{simpleAddressBlock, u"reject", std::nullopt},
-
-            RuleConfig{simpleProcessNameProxy, u"route", proxyID},
-            RuleConfig{simpleProcessNameBypass, u"route", directID},
-            RuleConfig{simpleProcessNameBlock, u"reject", std::nullopt},
-
-            RuleConfig{simpleProcessPathProxy, u"route", proxyID},
-            RuleConfig{simpleProcessPathBypass, u"route", directID},
-            RuleConfig{simpleProcessPathBlock, u"reject", std::nullopt},
-
-            RuleConfig{simpleAddressWarpBypass, u"route", warpBypassID},
-            RuleConfig{simpleProcessNameWarpBypass, u"route", warpBypassID},
-            RuleConfig{simpleProcessPathWarpBypass, u"route", warpBypassID},
-        };
-
-        QList<std::shared_ptr<RouteRule>> rules;
-        rules.reserve(kConfigs.size());
-        for (const auto &config : kConfigs) {
-            auto rule = std::make_shared<RouteRule>();
-            rule->type = config.type;
-            rule->action = config.action.toString();
-            rule->name = ruleTypeToString(config.type);
-            if (config.outboundID) rule->outboundID = *config.outboundID;
-            rules.append(std::move(rule));
-        }
-        return rules;
-    }
-
     std::shared_ptr<RouteRule> RouteProfile::NewSimpleRule(ruleType type) {
-        for (auto &rule : get_simple_rules()) {
-            if (rule->type == type) return rule;
-        }
-        return nullptr;
-    }
-
-    void RouteProfile::reset_simple_rule(std::shared_ptr<RouteRule>& rule) {
-        auto cleanRules = get_simple_rules();
-        for (auto &r : cleanRules) {
-            if (r->type == rule->type) {
-                r->disabled = rule->disabled;
-                r->remote = rule->remote;
-                rule = std::move(r);
-                return;
-            }
-        }
+        const auto* simple = simpleTypeOf(type);
+        if (simple == nullptr) return nullptr;
+        auto rule = std::make_shared<RouteRule>();
+        rule->type = type;
+        rule->name = simple->name;
+        if (simple->action == block) rule->action = "reject";
+        else if (simple->action == proxy) rule->outboundID = proxyID;
+        else if (simple->action == warpBypass) rule->outboundID = warpBypassID;
+        return rule;
     }
 
     RouteProfile::RouteProfile(const RouteProfile& other) {
@@ -207,6 +162,21 @@ namespace Configs {
         innerHopEndpointIDs = other.innerHopEndpointIDs;
         customDns = other.customDns;
         dns = other.dns;
+    }
+
+    bool RouteProfile::SameRouting(const RouteProfile& other) const {
+        // Older versions stored a route to block or dns_out as the reject or hijack-dns rule it is built as.
+        const auto sameRule = [](const std::shared_ptr<RouteRule>& mine, const std::shared_ptr<RouteRule>& theirs) {
+            auto a = *mine;
+            auto b = *theirs;
+            a.action = a.effective_action();
+            b.action = b.effective_action();
+            return a == b;
+        };
+        return defaultOutboundID == other.defaultOutboundID && isRaw == other.isRaw && rawRoute == other.rawRoute &&
+               preventModifications == other.preventModifications && endpointProfileIDs == other.endpointProfileIDs &&
+               innerHopEndpointIDs == other.innerHopEndpointIDs && ActiveDns() == other.ActiveDns() &&
+               std::equal(Rules.cbegin(), Rules.cend(), other.Rules.cbegin(), other.Rules.cend(), sameRule);
     }
 
     RouteDns RouteDns::Global() {
@@ -293,18 +263,13 @@ namespace Configs {
         return static_cast<double>(whole) == val.toDouble() ? QString::number(whole) : QString::number(val.toDouble());
     }
 
-    // name, type, outbound and disabled, plus exactly the keys RouteRule::set_field_value stores.
+    // Every attribute whatever the OS, the rule's own fields, and the older names RouteRule::set_field_value still stores.
     static bool isStorableRuleKey(const QString& key) {
-        static const QSet<QString> keys = {
-            "name", "type", "outbound", "disabled",
-            "ip_version", "network", "protocol", "inbound", "domain", "domain_suffix", "domain_keyword", "domain_regex",
-            "source_ip_cidr", "source_ip_is_private", "ip_cidr", "ip_is_private", "source_port", "source_port_range",
-            "port", "port_range", "process_name", "process_path", "process_path_regex", "package_name",
-            "wifi_ssid", "wifi_bssid", "gateway_mac_address", "rule_set", "invert", "action", "method", "reject_method", "no_drop",
-            "override_address", "override_port", "tls_fragment", "tls_fragment_fallback_delay", "tls_record_fragment",
-            "tls_spoof", "tls_spoof_method", "override_destination", "strategy", "route_only",
-            "sniffers",
-        };
+        static const QSet<QString> keys = [] {
+            QSet<QString> all = {"name", "type", "disabled", "sniffers", "reject_method", "tls_record_fragment"};
+            for (const auto& attr: RouteRule::attribute_table()) all << attr.name;
+            return all;
+        }();
         return keys.contains(key);
     }
 
@@ -377,9 +342,12 @@ namespace Configs {
             appendWarning(warnings, QString("rule \"%1\" dropped: unsupported field \"%2\"").arg(label, key));
             return nullptr;
         }
+        const auto type = tokenToRuleType(obj.value("type").toString());
         auto rule = std::make_shared<RouteRule>();
-        // The caller sets it too; validation needs it now, since simple rules have fixed actions.
-        rule->type = tokenToRuleType(obj.value("type").toString());
+        rule->type = type;
+        // A quick-list rule that names no outbound does what its list says, unless it names another action.
+        const auto list = obj.contains("outbound") ? nullptr : RouteProfile::NewSimpleRule(type);
+        if (list != nullptr) rule->action = list->action;
         if (obj.value("tls_fragment").toBool() && obj.value("tls_record_fragment").toBool()) {
             appendWarning(warnings, QCoreApplication::translate("Validation", "Rule \"%1\": tls_fragment and tls_record_fragment cannot both be on, so tls_record_fragment was ignored.").arg(label));
         }
@@ -442,6 +410,7 @@ namespace Configs {
             }
             rule->set_field_value(key, items);
         }
+        if (list != nullptr && RouteRule::action_scope("outbound").contains(rule->action)) rule->outboundID = list->outboundID;
         if (rule->type == endpointPreferredBy) return rule;
         if (!routeProfileCheckImportedRule(*rule, label, warnings)) return nullptr;
         return rule;
@@ -537,12 +506,18 @@ namespace Configs {
         return arr;
     }
 
-    static QString routeProfileIdentityKey(const std::shared_ptr<Profile>& ent) {
-        return ent->type + "|" + QString::fromUtf8(QJsonDocument(ent->outbound->ExportIdentity()).toJson(QJsonDocument::Compact));
+    // A shared endpoint arrives without its credentials, so none count here, and neither does the name.
+    static QByteArray routeProfileIdentityKey(const std::shared_ptr<Profile>& ent) {
+        if (!ent->outbound->SupportsCredentialStrip()) return ent->IdentityKey();
+        auto config = routeProfileStrippedConfig(ent);
+        config.remove("tag");
+        const auto bare = ProfilesRepo::NewProfile(ent->type);
+        bare->outbound->ParseFromJson(config);
+        return bare->IdentityKey();
     }
 
     static int routeProfileMatchLocal(const std::shared_ptr<Profile>& candidate) {
-        const QString key = routeProfileIdentityKey(candidate);
+        const auto key = routeProfileIdentityKey(candidate);
         for (const int id: Configs::dataManager->profilesRepo->GetProfileIdsByType(candidate->type)) {
             const auto ent = Configs::dataManager->profilesRepo->GetProfile(id);
             if (ent == nullptr || ent->outbound == nullptr) continue;
@@ -551,13 +526,13 @@ namespace Configs {
         return -1;
     }
 
-    // A dry run creates none: a config it would create gets a placeholder id above any real one, and a repeat the same id, as materializing would match it to the first.
+    // Without a group it creates none: a config it would create gets a placeholder id above any real one, and a repeat the same id, as materializing would match it to the first.
     struct RouteProfileAdoption {
-        bool dryRun = false;
+        int gid = -1;
         int created = 0;
-        QHash<QString, int> placeholders;
+        QHash<QByteArray, int> placeholders;
 
-        int placeholderFor(const QString& identityKey) {
+        int placeholderFor(const QByteArray& identityKey) {
             if (!placeholders.contains(identityKey)) {
                 placeholders.insert(identityKey, std::numeric_limits<int>::max() - created);
                 ++created;
@@ -566,7 +541,7 @@ namespace Configs {
         }
 
         [[nodiscard]] bool isPlaceholder(int id) const {
-            return dryRun && id > std::numeric_limits<int>::max() - created;
+            return gid < 0 && id > std::numeric_limits<int>::max() - created;
         }
     };
 
@@ -625,15 +600,8 @@ namespace Configs {
                 issues << issue;
             }
         }
-        for (const auto& issue: issues) {
-            const auto message = issue.severity == Validation::Severity::Error
-                ? QCoreApplication::translate("Validation", "The shared endpoint %1 was not imported: %2")
-                : QCoreApplication::translate("Validation", "The shared endpoint %1 was imported with a warning: %2");
-            const auto text = issue.field.isEmpty() ? issue.message : QCoreApplication::translate("Validation", "%1: %2").arg(issue.field, issue.message);
-            appendWarning(warnings, message.arg(ent->outbound->DisplayTypeAndName(), text));
-        }
-        if (Validation::HasError(issues)) return -1;
-        if (const auto ch = ent->Chain(); ch != nullptr) {
+        const bool refused = Validation::HasError(issues);
+        if (const auto ch = ent->Chain(); ch != nullptr && !refused) {
             QList<int> mapped;
             for (const int hopID: ch->list) {
                 if (hopMap == nullptr || !hopMap->contains(hopID)) return -1;
@@ -641,9 +609,17 @@ namespace Configs {
             }
             ch->list = mapped;
         }
-        if (const int existing = routeProfileMatchLocal(ent); existing >= 0) return existing;
-        if (adoption.dryRun) return adoption.placeholderFor(routeProfileIdentityKey(ent));
-        if (!Configs::dataManager->profilesRepo->AddProfile(ent)) {
+        if (const int existing = refused ? -1 : routeProfileMatchLocal(ent); existing >= 0) return existing;
+        for (const auto& issue: issues) {
+            const auto message = issue.severity == Validation::Severity::Error
+                ? QCoreApplication::translate("Validation", "The shared endpoint %1 was not imported: %2")
+                : QCoreApplication::translate("Validation", "The shared endpoint %1 was imported with a warning: %2");
+            const auto text = issue.field.isEmpty() ? issue.message : QCoreApplication::translate("Validation", "%1: %2").arg(issue.field, issue.message);
+            appendWarning(warnings, message.arg(ent->outbound->DisplayTypeAndName(), text));
+        }
+        if (refused) return -1;
+        if (adoption.gid < 0) return adoption.placeholderFor(routeProfileIdentityKey(ent));
+        if (!Configs::dataManager->profilesRepo->AddProfile(ent, adoption.gid)) {
             appendWarning(warnings, QString("could not create endpoint profile \"%1\"").arg(ent->outbound->DisplayName()));
             return -1;
         }
@@ -704,7 +680,7 @@ namespace Configs {
         return ids;
     }
 
-    QJsonObject RouteProfile::ToShareObject(QString* warnings) {
+    QJsonObject RouteProfile::ToShareObject(QString* warnings) const {
         QJsonObject root;
         root["kind"] = "throne-route-profile";
         root["v"] = 1;
@@ -752,14 +728,14 @@ namespace Configs {
         return root;
     }
 
-    QString RouteProfile::ToShareLink(QString* warnings) {
+    QString RouteProfile::ToShareLink(QString* warnings) const {
         const auto json = QJsonDocument(ToShareObject(warnings)).toJson(QJsonDocument::Compact);
         const auto b64 = json.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
         return QStringLiteral("throne://route/") + QString::fromLatin1(b64);
     }
 
     std::shared_ptr<RouteProfile> RouteProfile::FromShareInput(const QString& input, QString* fatalError, QString* warnings, bool* wasOldArray,
-                                                               bool materializeEndpoints, int* newEndpointProfiles) {
+                                                               int endpointGroup, int* newEndpointProfiles) {
         if (wasOldArray) *wasOldArray = false;
         if (newEndpointProfiles) *newEndpointProfiles = 0;
         QString text = input.trimmed();
@@ -798,8 +774,8 @@ namespace Configs {
                 fatalError->append("Unrecognized route object");
                 return nullptr;
             }
-            RouteProfileAdoption adoption{.dryRun = !materializeEndpoints};
-            RouteProfileAdoption* const endpointAdoption = materializeEndpoints || newEndpointProfiles != nullptr ? &adoption : nullptr;
+            RouteProfileAdoption adoption{.gid = endpointGroup};
+            RouteProfileAdoption* const endpointAdoption = endpointGroup >= 0 || newEndpointProfiles != nullptr ? &adoption : nullptr;
             if (root.value("raw").toBool()) {
                 auto profile = std::make_shared<RouteProfile>();
                 profile->id = -1;
@@ -839,7 +815,6 @@ namespace Configs {
                 // Shared as {name, type, outbound} it is never dropped, and SyncEndpointRules re-pairs one that is.
                 auto rule = parse_rule_object(ro, position, type == endpointPreferredBy ? nullptr : warnings);
                 if (!rule) continue;
-                rule->type = type;
                 if (type == endpointPreferredBy) {
                     rule->outboundID = endpointIDMap.value(ro.value("outbound").toInt(INVALID_ID), INVALID_ID);
                 }
@@ -886,7 +861,8 @@ namespace Configs {
             if (error) *error = "Deep link has no data";
             return {};
         }
-        const QString data = DecodeB64IfValid(base64);
+        QString data = DecodeB64IfValid(base64);
+        if (data.isEmpty()) data = DecodeB64IfValid(base64, QByteArray::Base64UrlEncoding);
         if (data.isEmpty()) {
             if (error) *error = "Base64 is invalid.";
             return {};
@@ -911,7 +887,7 @@ namespace Configs {
         return res;
     }
 
-    QJsonArray RouteProfile::get_route_rules(bool forView, std::map<int, QString> outboundMap, QList<int>* sourceIndexes) {
+    QJsonArray RouteProfile::get_route_rules(bool forView, std::map<int, QString> outboundMap, QList<int>* sourceIndexes) const {
         QJsonArray res;
         if (sourceIndexes) sourceIndexes->clear();
         bool added_adblock = false;
@@ -965,7 +941,7 @@ namespace Configs {
         auto rule = std::make_shared<RouteRule>();
         rule->type = endpointPreferredBy;
         rule->outboundID = endpointProfileID;
-        rule->name = ruleTypeToString(endpointPreferredBy);
+        rule->name = QObject::tr("Endpoint");
         if (const auto prof = Configs::dataManager->profilesRepo->GetProfile(endpointProfileID);
             prof != nullptr && prof->outbound != nullptr)
             rule->name = QObject::tr("%1 route prefer").arg(prof->outbound->DisplayName());
@@ -1009,7 +985,7 @@ namespace Configs {
         return defaultChain;
     }
 
-    std::shared_ptr<QList<int>> RouteProfile::get_used_outbounds() {
+    std::shared_ptr<QList<int>> RouteProfile::get_used_outbounds() const {
         auto res = std::make_shared<QList<int>>();
         if (isRaw) {
             // Raw ids must be collected too, so their servers get built and their domains added to direct DNS.
@@ -1072,12 +1048,6 @@ namespace Configs {
         return any(rule.process_name) || any(rule.process_path) || any(rule.process_path_regex) || any(rule.package_name);
     }
 
-    // A DNS rule sees only the query and a Tun route holds for every process: an inverted rule's values are what it does
-    // NOT match, and neither can see the app or the network behind the later connection.
-    static bool routeRuleUnconditional(const RouteRule& rule) {
-        return !rule.invert && !routeRuleMatchesByApp(rule) && routeRuleNetworkConditions(rule).isEmpty();
-    }
-
     QList<RouteProfile::RoutedSites> RouteProfile::get_routed_sites() const {
         QList<RoutedSites> res;
         for (const auto& item: Rules) {
@@ -1106,11 +1076,11 @@ namespace Configs {
         });
     }
 
-    QStringList RouteProfile::get_direct_ips()
+    QStringList RouteProfile::get_direct_ips() const
     {
         auto res = QStringList();
         for (const auto& item: Rules) {
-            if (!item->disabled && item->outboundID == directID && item->action == "route" && routeRuleUnconditional(*item)) {
+            if (!item->disabled && item->outboundID == directID && item->action == "route" && item->matches_by_destination_only()) {
                 for (const auto& entry: item->rule_set) {
                     if (const QString e = entry.trimmed(); e.startsWith("geoip-")) res << "ruleset:" + e;
                 }
@@ -1120,266 +1090,245 @@ namespace Configs {
         return res;
     }
 
-    QStringList RouteProfile::get_hijacked_ips()
+    // Traffic outside the Tun goes direct whatever a rule says, which is what a bypass asks for.
+    static bool routeActionNeedsTun(const QString& action, bool direct) {
+        return action.isEmpty() || action == "route" ? !direct : action == "reject" || action == "hijack-dns";
+    }
+
+    // Logical rules and inline rule-sets hold their addresses in rules of their own. Under an invert they are the ones left alone.
+    static void addRawRuleIps(QStringList& out, const QJsonObject& rule, const QJsonArray& sets, bool inverted = false) {
+        const auto list = [](const QJsonValue& value) { return value.isString() ? QStringList{value.toString()} : QJsonArray2QListString(value.toArray()); };
+        inverted = inverted != rule["invert"].toBool();
+        if (!inverted) {
+            if (rule["ip_is_private"].toBool()) addPrefixedSites(out, {}, dataManager->settingsRepo->vpn_private_ranges);
+            addPrefixedSites(out, {}, list(rule["ip_cidr"]));
+        }
+        for (const auto& part: rule["rules"].toArray()) addRawRuleIps(out, part.toObject(), sets, inverted);
+        const auto tags = rule["rule_set_ip_cidr_match_source"].toBool() ? QStringList{} : list(rule["rule_set"]);
+        for (const auto& value: sets) {
+            if (const auto set = value.toObject(); tags.contains(list(set["tag"]).value(0))) addRawRuleIps(out, set, {}, inverted);
+        }
+    }
+
+    QStringList RouteProfile::get_hijacked_ips() const
     {
         auto res = QStringList();
+        if (isRaw) {
+            const auto route = TranslateRawOutbounds(QString2QJsonObject(rawRoute), {{directID, "direct"}});
+            for (const auto& value: route["rules"].toArray()) {
+                const auto rule = value.toObject();
+                if (routeActionNeedsTun(rule["action"].toString(), OutboundReferenceTag(rule["outbound"]) == "direct")) addRawRuleIps(res, rule, route["rule_set"].toArray());
+            }
+            return res;
+        }
         for (const auto& item: Rules) {
-            if (item->disabled || (item->action == "route" && item->outboundID == directID)) continue;
-            if (item->action != "route" && item->action != "reject") continue;
+            if (item->disabled || item->invert || !routeActionNeedsTun(item->effective_action(), item->outboundID == directID)) continue;
             // ip_is_private covers every range the Tun bypass carves out, so it hijacks all of them at once.
-            if (item->ip_is_private) res << dataManager->settingsRepo->vpn_private_ranges;
-            for (const auto& cidr: item->ip_cidr) res << cidr;
+            if (item->ip_is_private) addPrefixedSites(res, {}, dataManager->settingsRepo->vpn_private_ranges);
+            addPrefixedSites(res, {}, item->ip_cidr);
         }
         return res;
     }
 
-    void RouteProfile::ResetRules() {
-        Rules.clear();
-    }
-
-    void RouteProfile::ResetSimpleRule(ruleType type) {
-        for (std::shared_ptr<RouteRule> &item: Rules) {
-            if (item->type == type) {
-                reset_simple_rule(item);
-                return;
-            }
-        }
-        auto cleanRules = get_simple_rules();
-        for (std::shared_ptr<RouteRule> &item: cleanRules) {
-            if (item->type == type) {
-                Rules << item;
-                return;
-            }
-        }
-    }
-
-    QString RouteProfile::GetSimpleRules(simpleAction action)
+    QString RouteProfile::GetSimpleRules(simpleAction action) const
     {
-        QList<int> types;
-        if (action == proxy) {
-            types << simpleAddressProxy;
-            types << simpleProcessNameProxy;
-            types << simpleProcessPathProxy;
-        } else if (action == bypass) {
-            types << simpleAddressBypass;
-            types << simpleProcessNameBypass;
-            types << simpleProcessPathBypass;
-        } else if (action == warpBypass) {
-            types << simpleAddressWarpBypass;
-            types << simpleProcessNameWarpBypass;
-            types << simpleProcessPathWarpBypass;
-        } else {
-            types << simpleAddressBlock;
-            types << simpleProcessNameBlock;
-            types << simpleProcessPathBlock;
-        }
         QString res;
-        for (const auto& item: Rules)
-        {
-            if (types.contains(item->type))
-            {
-                for (const auto& domain : item->domain) res += QString("domain:" + domain + "\n");
-                for (const auto& domain_suffix : item->domain_suffix) res += QString("suffix:" + domain_suffix + "\n");
-                for (const auto& domain_keyword : item->domain_keyword) res += QString("keyword:" + domain_keyword + "\n");
-                for (const auto& domain_regex : item->domain_regex) res += QString("regex:" + domain_regex + "\n");
-                for (const auto& rule_set : item->rule_set) res += QString("ruleset:" + rule_set + "\n");
-                for (const auto& ip_cidr : item->ip_cidr) res += QString("ip:" + ip_cidr + "\n");
-                for (const auto& process_name : item->process_name) res += QString("processName:" + process_name + "\n");
-                for (const auto& process_path : item->process_path) res += QString("processPath:" + process_path + "\n");
+        for (const auto& rule : Rules) {
+            const auto* simple = simpleTypeOf(rule->type);
+            if (simple == nullptr || simple->action != action) continue;
+            for (const auto& prefix : simplePrefixes) {
+                for (const auto& value : std::as_const((*rule).*prefix.values)) res += SimpleLine{&prefix, value}.text() + "\n";
             }
         }
         return res;
     }
-
 
     QString RouteProfile::UpdateSimpleRules(const QString& content, simpleAction action, const QString& label)
     {
+        // A stored value can carry capitals or blanks, so entries compare as the lines they make.
+        const auto stored = [](const SimplePrefix& prefix, const QString& value) { return parseSimpleLine(SimpleLine{&prefix, value}.text()); };
+
+        QList<std::shared_ptr<RouteRule>> own;
+        QSet<QString> held;
+        for (const auto& rule : std::as_const(Rules)) {
+            const auto* simple = simpleTypeOf(rule->type);
+            if (simple == nullptr || simple->action != action) continue;
+            own << rule;
+            for (const auto& prefix : simplePrefixes) {
+                // A process entry in an address rule, or the other way round, is not held: it moves to a rule of its own kind.
+                if (prefix.kind != simple->kind) continue;
+                for (const auto& value : std::as_const((*rule).*prefix.values)) held << stored(prefix, value).text();
+            }
+        }
+
         QString res;
-        auto items = content.split("\n");
-        QList<ruleType> types;
-        if (action == proxy) {
-            types << simpleAddressProxy;
-            types << simpleProcessNameProxy;
-            types << simpleProcessPathProxy;
-        } else if (action == bypass) {
-            types << simpleAddressBypass;
-            types << simpleProcessNameBypass;
-            types << simpleProcessPathBypass;
-        } else if (action == warpBypass) {
-            types << simpleAddressWarpBypass;
-            types << simpleProcessNameWarpBypass;
-            types << simpleProcessPathWarpBypass;
-        } else {
-            types << simpleAddressBlock;
-            types << simpleProcessNameBlock;
-            types << simpleProcessPathBlock;
-        }
-        for (auto t : types) {
-            ResetSimpleRule(t);
-        }
+        QSet<QString> wanted;
+        QList<SimpleLine> added;
+        const auto items = content.split("\n");
         for (qsizetype i = 0; i < items.size(); ++i) {
-            const QString raw = items[i].trimmed();
-            if (raw.isEmpty()) continue;
-            const auto reject = [&](const QString& reason) {
-                res += QCoreApplication::translate("Validation", "Line %1 of the %2 rules (\"%3\"): %4")
-                           .arg(QString::number(i + 1), label.isEmpty() ? simpleActionToString(action) : label, raw, reason) + "\n";
-            };
-            auto type = get_rule_type(raw, action);
-            if (type == custom) {
-                reject(CheckSimpleRule(raw).message);
-                continue;
+            const auto line = parseSimpleLine(items[i]);
+            const QString text = line.text();
+            if (!held.contains(text) && !wanted.contains(text)) {
+                if (const auto issue = CheckSimpleRule(items[i]); issue.severity == Validation::Severity::Error && !issue.message.isEmpty()) {
+                    res += QCoreApplication::translate("Validation", "Line %1 of the %2 rules (\"%3\"): %4")
+                               .arg(QString::number(i + 1), label.isEmpty() ? simpleActionToString(action) : label, items[i].trimmed(), issue.message) + "\n";
+                    continue;
+                }
+                if (line.prefix == nullptr) continue;
+                added << line;
             }
-            auto rule = get_simple_rule_by_type(type);
-            if (!rule) {
-                res += "internal error, failed to get rule for: " + ruleTypeToString(type) + "\n";
-                continue;
-            }
-            if (const auto reason = add_simple_rule(raw, rule, type); !reason.isEmpty()) reject(reason);
+            wanted << text;
         }
-        FilterEmptyRules();
+
+        for (const auto& rule : std::as_const(own)) {
+            const auto* simple = simpleTypeOf(rule->type);
+            // An imported rule can hold another target than its list's.
+            const auto clean = NewSimpleRule(simple->type);
+            rule->action = clean->action;
+            rule->outboundID = clean->outboundID;
+            for (const auto& prefix : simplePrefixes) {
+                QStringList kept;
+                for (const auto& value : std::as_const((*rule).*prefix.values)) {
+                    const auto line = stored(prefix, value);
+                    if (prefix.kind == simple->kind && wanted.contains(line.text())) kept << line.value;
+                }
+                kept.removeDuplicates();
+                (*rule).*prefix.values = kept;
+            }
+        }
+        for (const auto kind : {SimpleKind::Address, SimpleKind::ProcessName, SimpleKind::ProcessPath}) {
+            std::shared_ptr<RouteRule> rule;
+            for (const auto& line : std::as_const(added)) {
+                if (line.prefix->kind != kind) continue;
+                if (rule == nullptr) rule = rule_for_new_line(kind, {action});
+                ((*rule).*line.prefix->values).append(line.value);
+            }
+        }
+        Rules.removeIf([&own](const auto& rule) { return rule->isEmpty() && own.contains(rule); });
         return res;
     }
 
     RuleIssue RouteProfile::CheckSimpleRule(const QString& rawLine) {
-        const QString line = rawLine.trimmed();
-        if (line.isEmpty()) return {};
-        static const QHash<QString, QString> attrs = {
-            {"domain", "domain"}, {"suffix", "domain_suffix"}, {"keyword", "domain_keyword"}, {"regex", "domain_regex"},
-            {"ruleset", "rule_set"}, {"ip", "ip_cidr"}, {"processName", "process_name"}, {"processPath", "process_path"},
-        };
-        const auto colon = line.indexOf(':');
-        const QString prefix = colon < 0 ? QString() : line.left(colon).trimmed();
-        const auto attr = attrs.constFind(prefix);
-        if (attr == attrs.constEnd()) {
+        if (rawLine.trimmed().isEmpty()) return {};
+        const auto line = parseSimpleLine(rawLine);
+        if (line.prefix == nullptr) {
             return {Validation::Severity::Error, {},
                     QCoreApplication::translate("Validation", "Start the line with domain:, suffix:, keyword:, regex:, ruleset:, ip:, processName: or processPath:."),
                     {}, {}};
         }
-        QString value = line.mid(colon + 1).trimmed();
-        if (value.isEmpty())
-            return {Validation::Severity::Error, *attr, QCoreApplication::translate("Validation", "Add a value after \"%1:\".").arg(prefix), {}, {}};
-        // Stored lowercased by add_simple_address_rule.
-        if (prefix == "domain" || prefix == "suffix" || prefix == "keyword") value = value.toLower();
-        return RouteRule::check_value(*attr, value);
+        const QString attr = line.prefix->attr;
+        if (line.value.isEmpty())
+            return {Validation::Severity::Error, attr, QCoreApplication::translate("Validation", "Add a value after \"%1:\".").arg(line.prefix->prefix), {}, {}};
+        return RouteRule::check_value(attr, line.value);
     }
 
-    void RouteProfile::FilterEmptyRules() {
-        QList<std::shared_ptr<RouteRule>> newRules;
-        for (const auto& rule : Rules) {
-            if (!rule->isEmpty()) newRules.append(rule);
-        }
-        Rules = newRules;
-    }
-
-    bool RouteProfile::AppendSimpleRule(const QString& rawRule, const SimpleTarget& target, QString* why) {
-        const QString raw = rawRule.trimmed();
-        if (raw.isEmpty()) return false;
-
-        auto type = get_rule_type(raw, target.action);
-        if (type == custom) {
-            if (why != nullptr) *why = CheckSimpleRule(raw).message;
-            return false;
-        }
-
-        const auto own = rules_for(raw, target);
-        auto rule = own.isEmpty() ? nullptr : own.first();
-        const bool isNewRule = rule == nullptr;
-        if (isNewRule && target.isServer()) {
-            const auto server = Configs::dataManager->profilesRepo->GetProfile(target.serverID);
-            if (!server) return false;
-            rule = std::make_shared<RouteRule>();
-            rule->outboundID = target.serverID;
-            // Named as the server list names it, so an unnamed profile still gives its type and address.
-            const QString serverName = server->name.trimmed().isEmpty() && server->outbound ? server->outbound->DisplayTypeAndName() : server->name;
-            // Names stay unique, or the editor renames the rule to rule_<random>.
-            const auto kind = get_rule_type(raw, proxy);
-            const QString base = QString(kind == simpleAddressProxy ? "%1 (address)" : kind == simpleProcessNameProxy ? "%1 (process)" : "%1 (process path)")
-                                     .arg(serverName);
-            rule->name = base;
-            for (int n = 2; std::any_of(Rules.cbegin(), Rules.cend(), [&rule](const auto& r) { return r->name == rule->name; }); ++n)
-                rule->name = QString("%1 %2").arg(base, QString::number(n));
-        } else if (isNewRule) {
-            for (auto &item : get_simple_rules()) {
-                if (item->type == type) {
-                    rule = item;
-                    break;
-                }
-            }
-        }
-        if (!rule) return false;
-
-        if (const auto reason = add_simple_rule(raw, rule, type); !reason.isEmpty()) {
-            if (why != nullptr) *why = reason;
-            return false;
-        }
-        // Published only once the value stuck, so a rejected line needs no FilterEmptyRules() sweep to undo it.
-        if (isNewRule) Rules.append(rule);
+    bool RouteProfile::AppendSimpleRule(const QString& rawRule, const SimpleTarget& target) {
+        const auto line = parseSimpleLine(rawRule);
+        if (line.prefix == nullptr || IsSimpleListOff(target)) return false;
+        if (const auto issue = CheckSimpleRule(rawRule); issue.severity == Validation::Severity::Error && !issue.message.isEmpty()) return false;
+        const auto rule = rule_for_new_line(line.prefix->kind, target);
+        if (rule == nullptr) return false;
+        if (auto& values = (*rule).*line.prefix->values; !values.contains(line.value)) values.append(line.value);
         return true;
     }
 
-    bool RouteProfile::HasSimpleRule(const QString& rawRule, const SimpleTarget& target) {
-        const QString raw = rawRule.trimmed();
-        for (const auto& rule : rules_for(raw, target)) {
-            QString value;
-            const auto* values = simple_rule_values(raw, *rule, &value);
-            if (values && values->contains(value)) return true;
+    bool RouteProfile::IsSimpleListOff(const SimpleTarget& target) const {
+        if (target.isServer()) return false;
+        bool found = false;
+        for (const auto& rule : Rules) {
+            const auto* simple = simpleTypeOf(rule->type);
+            if (simple == nullptr || simple->action != target.action) continue;
+            if (!rule->disabled) return false;
+            found = true;
         }
-        return false;
+        return found;
+    }
+
+    bool RouteProfile::IsReplacedByUpdates(const RouteRule& rule) const {
+        return rule.remote && (isRemote || source_gid >= 0);
+    }
+
+    // Address, process name and process path conditions in one rule must all match, so each kind keeps a rule of its own.
+    static bool routeRuleHoldsOnly(const RouteRule& rule, SimpleKind kind) {
+        const auto own = [kind](const QString& attr) {
+            return std::ranges::any_of(simplePrefixes, [&](const SimplePrefix& prefix) { return prefix.kind == kind && attr == QLatin1String(prefix.attr); });
+        };
+        return std::ranges::all_of(RouteRule::attribute_table(), [&](const RouteRuleAttribute& attr) {
+            return attr.name == "outbound" || own(attr.name) || RouteRule::is_attribute_at_default(rule, attr.name);
+        });
+    }
+
+    bool RouteProfile::TakesNewLines(const RouteRule& rule) const {
+        if (IsReplacedByUpdates(rule)) return false;
+        const auto* simple = simpleTypeOf(rule.type);
+        if (simple == nullptr) return true;
+        const auto clean = NewSimpleRule(simple->type);
+        const bool sameTarget = rule.effective_action() == clean->action && (clean->action != "route" || rule.outboundID == clean->outboundID);
+        return sameTarget && routeRuleHoldsOnly(rule, simple->kind);
+    }
+
+    QString RouteProfile::UniqueRuleName(const QString& base) const {
+        QString ruleName = base;
+        for (int n = 2; std::any_of(Rules.cbegin(), Rules.cend(), [&ruleName](const auto& rule) { return rule->name == ruleName; }); ++n)
+            ruleName = base + QLatin1Char(' ') + QString::number(n);
+        return ruleName;
+    }
+
+    bool RouteProfile::HasSimpleRule(const QString& rawRule, const SimpleTarget& target) const {
+        const auto line = parseSimpleLine(rawRule);
+        if (line.prefix == nullptr || line.value.isEmpty()) return false;
+        const auto rules = rules_for(line.prefix->kind, target);
+        return std::any_of(rules.cbegin(), rules.cend(), [&line](const auto& rule) { return ((*rule).*line.prefix->values).contains(line.value); });
     }
 
     bool RouteProfile::RemoveSimpleRule(const QString& rawRule, const SimpleTarget& target) {
-        const QString raw = rawRule.trimmed();
+        const auto line = parseSimpleLine(rawRule);
+        if (line.prefix == nullptr || line.value.isEmpty()) return false;
 
         // Every rule of the target, not just the first: an imported profile may carry duplicates, and a toggle must really switch off.
         bool removed = false;
-        for (const auto& rule : rules_for(raw, target)) {
-            QString value;
-            auto* values = simple_rule_values(raw, *rule, &value);
-            if (!values || values->removeAll(value) == 0) continue;
+        for (const auto& rule : rules_for(line.prefix->kind, target)) {
+            if (((*rule).*line.prefix->values).removeAll(line.value) == 0) continue;
             removed = true;
-            // Only the rule just emptied: a FilterEmptyRules() sweep would take unrelated empty rules with it.
             // A server rule's outbound makes isEmpty() see it as set, but with no condition left it would catch all traffic.
             if (target.isServer() ? !rule->has_match_conditions() : rule->isEmpty()) Rules.removeOne(rule);
         }
         return removed;
     }
 
-    QList<int> RouteProfile::ServersHoldingSimpleRule(const QString& rawRule) {
-        const QString raw = rawRule.trimmed();
+    QList<int> RouteProfile::ServersHoldingSimpleRule(const QString& rawRule) const {
+        const auto line = parseSimpleLine(rawRule);
         QList<int> servers;
+        if (line.prefix == nullptr || line.value.isEmpty()) return servers;
         for (const auto& rule : Rules) {
-            if (servers.contains(rule->outboundID) || !is_server_rule_for(*rule, raw)) continue;
-            QString value;
-            const auto* values = simple_rule_values(raw, *rule, &value);
-            if (values && values->contains(value)) servers << rule->outboundID;
+            if (servers.contains(rule->outboundID) || !is_server_rule_for(*rule, line.prefix->kind)) continue;
+            if (((*rule).*line.prefix->values).contains(line.value)) servers << rule->outboundID;
         }
         return servers;
     }
 
-    QString RouteProfile::CoveringSimpleRule(const QString& rawRule, const SimpleTarget& target, SimpleTarget* coveringTarget) {
-        const QString raw = rawRule.trimmed();
-        const auto colonIdx = raw.indexOf(':');
-        if (colonIdx == -1) return {};
-        const QString prefix = raw.left(colonIdx).trimmed();
-        const QString value = raw.mid(colonIdx + 1).trimmed().toLower();
-        if (value.isEmpty() || (prefix != "suffix" && prefix != "keyword")) return {};
+    QString RouteProfile::CoveringSimpleRule(const QString& rawRule, const SimpleTarget& target, SimpleTarget* coveringTarget) const {
+        const auto line = parseSimpleLine(rawRule);
+        if (line.prefix == nullptr || line.value.isEmpty()) return {};
+        const QString prefix = line.prefix->prefix;
+        const QString& value = line.value;
+        if (prefix != "suffix" && prefix != "keyword") return {};
 
-        const auto addressTarget = [&raw](const RouteRule& rule) -> std::optional<SimpleTarget> {
-            switch (rule.type) {
-                case simpleAddressProxy: return SimpleTarget{proxy};
-                case simpleAddressBypass: return SimpleTarget{bypass};
-                case simpleAddressBlock: return SimpleTarget{block};
-                case simpleAddressWarpBypass: return SimpleTarget{warpBypass};
-                default: break;
-            }
-            if (is_server_rule_for(rule, raw)) return SimpleTarget{proxy, rule.outboundID};
+        const auto addressTarget = [](const RouteRule& rule) -> std::optional<SimpleTarget> {
+            if (const auto* simple = simpleTypeOf(rule.type); simple != nullptr && simple->kind == SimpleKind::Address) return SimpleTarget{simple->action};
+            if (is_server_rule_for(rule, SimpleKind::Address)) return SimpleTarget{proxy, rule.outboundID};
             return std::nullopt;
         };
 
-        // Rules match in list order, and a rule the target does not have yet gets appended at the end.
-        const auto own = rules_for(raw, target);
+        // Rules match in list order, so the line counts at the rule that applies it, else where a new one would go.
+        const auto own = rules_for(line.prefix->kind, target);
+        const auto holder = std::find_if(own.cbegin(), own.cend(), [&](const auto& rule) {
+            return !rule->disabled && ((*rule).*line.prefix->values).contains(value);
+        });
+        auto place = holder != own.cend() ? *holder : rule_to_extend(own, IsSimpleListOff(target));
+        if (place == nullptr && !own.isEmpty()) place = own.last();
         for (const auto& rule : Rules) {
-            if (!own.isEmpty() && rule == own.first()) break;
+            if (rule == place) break;
             const auto other = addressTarget(*rule);
             if (!other || *other == target || rule->disabled) continue;
 
@@ -1405,147 +1354,48 @@ namespace Configs {
         return {};
     }
 
-    bool RouteProfile::is_server_rule_for(const RouteRule& rule, const QString& content) {
+    bool RouteProfile::is_server_rule_for(const RouteRule& rule, SimpleKind kind) {
         // A disabled rule routes nothing, so a target in it is not routed through the server.
-        if (rule.type != custom || rule.disabled || rule.action != "route" || rule.outboundID < 0 || !rule.has_match_conditions()) return false;
-        const auto type = get_rule_type(content, proxy);
-        if (type == custom) return false;
-        // Address, process name and process path conditions in one rule must all match, so each kind keeps a rule of its own.
-        static const QStringList addressAttrs = {"domain", "domain_suffix", "domain_keyword", "domain_regex", "rule_set", "ip_cidr"};
-        static const QStringList processNameAttrs = {"process_name"};
-        static const QStringList processPathAttrs = {"process_path"};
-        const auto& own = type == simpleAddressProxy ? addressAttrs : type == simpleProcessNameProxy ? processNameAttrs : processPathAttrs;
-        // Checked for every rule on each dialog refresh, so built once.
-        static const auto attrs = RouteRule::get_attributes();
-        return std::all_of(attrs.cbegin(), attrs.cend(), [&](const QString& attr) {
-            return attr == "outbound" || own.contains(attr) || RouteRule::is_attribute_at_default(rule, attr);
-        });
+        return rule.type == custom && !rule.disabled && rule.action == "route" && rule.outboundID >= 0 && rule.has_match_conditions() && routeRuleHoldsOnly(rule, kind);
     }
 
-    QList<std::shared_ptr<RouteRule>> RouteProfile::rules_for(const QString& content, const SimpleTarget& target) {
+    QList<std::shared_ptr<RouteRule>> RouteProfile::rules_for(SimpleKind kind, const SimpleTarget& target) const {
         QList<std::shared_ptr<RouteRule>> rules;
-        const auto type = get_rule_type(content, target.action);
-        if (type == custom) return rules;
+        const auto type = simpleTypeFor(target.action, kind);
         for (const auto& rule : Rules) {
-            if (target.isServer() ? rule->outboundID == target.serverID && is_server_rule_for(*rule, content) : rule->type == type)
+            if (target.isServer() ? rule->outboundID == target.serverID && is_server_rule_for(*rule, kind) : rule->type == type)
                 rules << rule;
         }
         return rules;
     }
 
-    QList<QString>* RouteProfile::simple_rule_values(const QString& content, RouteRule& rule, QString* value)
-    {
-        const auto colonIdx = content.indexOf(':');
-        if (colonIdx == -1) return nullptr;
-        *value = content.mid(colonIdx + 1).trimmed();
-        if (value->isEmpty()) return nullptr;
-
-        const QString prefix = content.left(colonIdx).trimmed();
-        // Stored lowercased by add_simple_address_rule, so looked up the same way.
-        if (prefix == "domain" || prefix == "suffix" || prefix == "keyword") *value = value->toLower();
-        if (prefix == "domain") return &rule.domain;
-        if (prefix == "suffix") return &rule.domain_suffix;
-        if (prefix == "keyword") return &rule.domain_keyword;
-        if (prefix == "regex") return &rule.domain_regex;
-        if (prefix == "ruleset") return &rule.rule_set;
-        if (prefix == "ip") return &rule.ip_cidr;
-        if (prefix == "processName") return &rule.process_name;
-        if (prefix == "processPath") return &rule.process_path;
+    std::shared_ptr<RouteRule> RouteProfile::rule_to_extend(const QList<std::shared_ptr<RouteRule>>& own, bool listOff) const {
+        for (const auto& rule : own) {
+            if (rule->disabled == listOff && TakesNewLines(*rule)) return rule;
+        }
         return nullptr;
     }
 
-    QString RouteProfile::add_simple_rule(const QString& content, const std::shared_ptr<RouteRule>& rule, ruleType type)
-    {
-        if (const auto issue = CheckSimpleRule(content); issue.severity == Validation::Severity::Error && !issue.message.isEmpty())
-            return issue.message;
-        if (type == simpleAddressProxy || type == simpleAddressBypass || type == simpleAddressBlock || type == simpleAddressWarpBypass) return add_simple_address_rule(content, rule);
-        else return add_simple_process_rule(content, rule);
-    }
-
-    QString RouteProfile::add_simple_address_rule(const QString& content, const std::shared_ptr<RouteRule>& rule)
-    {
-        const auto notAddress = [] {
-            return QCoreApplication::translate("Validation", "Start the line with domain:, suffix:, keyword:, regex:, ruleset: or ip:.");
-        };
-        auto colonIdx = content.indexOf(':');
-        if (colonIdx == -1) return notAddress();
-        const QString address = content.mid(colonIdx+1).trimmed();
-        if (address.isEmpty()) return notAddress();
-        const QString subType = content.left(colonIdx).trimmed();
-        // sing-box lowercases the host before matching but takes these values as written, so a capital letter here never matches.
-        const QString lowered = address.toLower();
-        if (subType == "domain") {
-            if (!rule->domain.contains(lowered)) rule->domain.append(lowered);
-        } else if (subType == "suffix") {
-            if (!rule->domain_suffix.contains(lowered)) rule->domain_suffix.append(lowered);
-        } else if (subType == "keyword") {
-            if (!rule->domain_keyword.contains(lowered)) rule->domain_keyword.append(lowered);
-        } else if (subType == "regex") {
-            // Left as written: it is matched against the lowercased host too, but lowercasing a pattern can change it (\D is not \d).
-            if (!rule->domain_regex.contains(address)) rule->domain_regex.append(address);
-        } else if (subType == "ruleset") {
-            if (!rule->rule_set.contains(address)) rule->rule_set.append(address);
-        } else if (subType == "ip") {
-            if (!rule->ip_cidr.contains(address)) rule->ip_cidr.append(address);
+    std::shared_ptr<RouteRule> RouteProfile::rule_for_new_line(SimpleKind kind, const SimpleTarget& target) {
+        const auto own = rules_for(kind, target);
+        const bool listOff = IsSimpleListOff(target);
+        auto rule = rule_to_extend(own, listOff);
+        if (rule != nullptr) return rule;
+        if (target.isServer()) {
+            const auto server = Configs::dataManager->profilesRepo->GetProfile(target.serverID);
+            if (!server) return nullptr;
+            rule = std::make_shared<RouteRule>();
+            rule->outboundID = target.serverID;
+            // Named as the server list names it, so an unnamed profile still gives its type and address.
+            const QString serverName = server->name.trimmed().isEmpty() && server->outbound ? server->outbound->DisplayTypeAndName() : server->name;
+            rule->name = QString(kind == SimpleKind::Address ? "%1 (address)" : kind == SimpleKind::ProcessName ? "%1 (process)" : "%1 (process path)")
+                             .arg(serverName);
         } else {
-            return notAddress();
+            rule = NewSimpleRule(simpleTypeFor(target.action, kind));
+            rule->disabled = listOff;
         }
-        return {};
-    }
-
-    QString RouteProfile::add_simple_process_rule(const QString& content, const std::shared_ptr<RouteRule>& rule)
-    {
-        const auto notProcess = [] {
-            return QCoreApplication::translate("Validation", "Start the line with processName: or processPath:.");
-        };
-        if (!content.contains(":")) return notProcess();
-        const QString prefix = content.first(content.indexOf(':')).trimmed();
-        const QString address = content.section(':', 1).trimmed();
-        if (address.isEmpty()) return notProcess();
-        if (prefix == "processPath")
-        {
-            if (!rule->process_path.contains(address)) rule->process_path.append(address);
-        } else if (prefix == "processName")
-        {
-            if (!rule->process_name.contains(address)) rule->process_name.append(address);
-        } else
-        {
-            return notProcess();
-        }
-        return {};
-    }
-
-    std::shared_ptr<RouteRule> RouteProfile::get_simple_rule_by_type(ruleType type) {
-        for (const auto &r : Rules) {
-            if (r->type == type) return r;
-        }
-        return nullptr;
-    }
-
-    ruleType RouteProfile::get_rule_type(const QString& content, simpleAction action) {
-        if (content.startsWith("domain") ||
-            content.startsWith("suffix") ||
-            content.startsWith("keyword") ||
-            content.startsWith("regex") ||
-            content.startsWith("ruleset") ||
-            content.startsWith("ip")) {
-            if (action == proxy) return simpleAddressProxy;
-            if (action == bypass) return simpleAddressBypass;
-            if (action == warpBypass) return simpleAddressWarpBypass;
-            return simpleAddressBlock;
-        }
-        if (content.startsWith("processName")) {
-            if (action == proxy) return simpleProcessNameProxy;
-            if (action == bypass) return simpleProcessNameBypass;
-            if (action == warpBypass) return simpleProcessNameWarpBypass;
-            return simpleProcessNameBlock;
-        }
-        if (content.startsWith("processPath")) {
-            if (action == proxy) return simpleProcessPathProxy;
-            if (action == bypass) return simpleProcessPathBypass;
-            if (action == warpBypass) return simpleProcessPathWarpBypass;
-            return simpleProcessPathBlock;
-        }
-        return custom;
+        rule->name = UniqueRuleName(rule->name);
+        Rules.insert(own.isEmpty() ? Rules.size() : Rules.indexOf(own.last()) + 1, rule);
+        return rule;
     }
 }

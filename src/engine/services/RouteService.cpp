@@ -264,9 +264,11 @@ namespace Engine::RouteService {
                     if (const auto expected = routeServiceDecodeValue(it.key(), it.value(), &values)) {
                         return bad(QStringLiteral("\"%1\" must be %2").arg(it.key(), *expected));
                     }
-                    // A simple rule keeps its fixed action and outbound.
-                    if (rule->canEditAttr(it.key())) rule->set_field_value(it.key(), values);
+                    rule->set_field_value(it.key(), values);
                 }
+                // As the import does: the outbound of a simple rule's list is only for an action that uses one.
+                if (!routeServicePresent(attributes, QStringLiteral("outbound")) &&
+                    !RouteRule::action_scope(QStringLiteral("outbound")).contains(rule->action)) rule->outboundID = Configs::directID;
             }
             if (disabled && type != Configs::endpointPreferredBy) rule->disabled = *disabled;
             // Echoed back from a read, it keeps the rule replaced by the next update.
@@ -284,7 +286,7 @@ namespace Engine::RouteService {
             return QJsonObject2QString(route, false);
         }
 
-        // FilterEmptyRules, as the window's editor applies it on OK, naming the custom rules it drops.
+        // Drops the empty rules as the window's editor does on OK, naming the custom ones.
         void routeServiceDropEmptyRules(RouteProfile &route, QStringList *warnings) {
             QList<std::shared_ptr<RouteRule>> kept;
             for (const auto &rule : std::as_const(route.Rules)) {
@@ -339,7 +341,10 @@ namespace Engine::RouteService {
             for (const auto &[key, action] : kRouteServiceSimpleKeys) {
                 const QString label = QLatin1String(key);
                 if (!routeServicePresent(simple, label)) continue;
-                const auto rejected = route.UpdateSimpleRules(simple.value(label).toString(), action, label);
+                const QString text = simple.value(label).toString();
+                // Replacing a list resets where its rules lead, so one sent back unchanged is left alone.
+                if (text == route.GetSimpleRules(action)) continue;
+                const auto rejected = route.UpdateSimpleRules(text, action, label);
                 for (const auto &line : rejected.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
                     problems->append(QStringLiteral("simple: %1").arg(line.trimmed()));
                 }
@@ -350,7 +355,10 @@ namespace Engine::RouteService {
         // Laid over the profile's stored DNS (else the global settings), and typed by the keys and values RouteDns::ToJson writes.
         std::optional<ServiceError> routeServiceReadDns(const QJsonValue &value, const RouteProfile &route, Configs::RouteDns *out) {
             if (!value.isObject()) return routeServiceBad(QStringLiteral("\"dns\" must be an object of DNS settings"));
-            auto merged = route.dns.value_or(Configs::RouteDns::Global()).ToJson();
+            const auto dns = route.dns.value_or(Configs::RouteDns::Global());
+            auto merged = dns.ToJson();
+            // ToJson leaves out "auto".
+            merged.insert(QStringLiteral("dns_final_out"), dns.dns_final_out);
             const auto patch = value.toObject();
             for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
                 const auto current = merged.value(it.key());
@@ -515,9 +523,18 @@ namespace Engine::RouteService {
             for (qsizetype i = 0; i < route.Rules.size(); ++i) {
                 const auto &rule = *route.Rules[i];
                 for (const auto &issue : rule.validate()) {
-                    (issue.severity == Validation::Severity::Error ? *problems : *warnings) << routeServiceIssueLine(i + 1, rule, issue);
+                    // A disabled rule stays out of the config.
+                    const bool refused = issue.severity == Validation::Severity::Error && !rule.disabled;
+                    (refused ? *problems : *warnings) << routeServiceIssueLine(i + 1, rule, issue);
                 }
             }
+        }
+
+        // Asked before route is stored. An instance edited in place has nothing left to compare with, so it counts as changed.
+        bool routeServiceNeedsRestart(const std::shared_ptr<RouteProfile> &route) {
+            if (route->id != Configs::ActiveRouteId()) return false;
+            const auto stored = Configs::dataManager->routesRepo->GetRouteProfile(route->id);
+            return stored == nullptr || stored == route || !stored->SameRouting(*route);
         }
     } // namespace
 
@@ -545,7 +562,7 @@ namespace Engine::RouteService {
         };
     }
 
-    QJsonObject DetailJson(Configs::RouteProfile &route) {
+    QJsonObject DetailJson(const Configs::RouteProfile &route) {
         QJsonArray rules;
         for (const auto &rule : std::as_const(route.Rules)) rules.append(routeServiceRuleJson(*rule));
         QJsonArray endpoints;
@@ -644,7 +661,9 @@ namespace Engine::RouteService {
         }
         // Read before the delete moves current_route_id elsewhere.
         const bool active = routeId == Configs::ActiveRouteId();
-        Configs::dataManager->routesRepo->DeleteRouteProfile(routeId);
+        if (!Configs::dataManager->routesRepo->DeleteRouteProfiles({routeId})) {
+            return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not delete the routing profile")};
+        }
         if (auto *engine = host(); engine != nullptr && active) engine->noteRestartNeeded(RestartReason::Routing);
         EngineEvents::RoutesChanged();
         return std::nullopt;
@@ -652,8 +671,7 @@ namespace Engine::RouteService {
 
     std::optional<ServiceError> Add(const std::shared_ptr<Configs::RouteProfile> &route) {
         ENGINE_CHECK_MAIN_THREAD();
-        auto added = route;
-        if (!Configs::dataManager->routesRepo->AddRouteProfile(added)) {
+        if (!Configs::dataManager->routesRepo->AddRouteProfile(route)) {
             return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the routing profile")};
         }
         EngineEvents::RoutesChanged();
@@ -666,10 +684,11 @@ namespace Engine::RouteService {
         if (route == nullptr || !Configs::dataManager->routesRepo->GetAllRouteProfileIds().contains(route->id)) {
             return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("The routing profile was deleted meanwhile")};
         }
+        const bool restart = routeServiceNeedsRestart(route);
         if (!Configs::dataManager->routesRepo->Save(route)) {
             return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the routing profile")};
         }
-        if (auto *engine = host(); engine != nullptr && route->id == Configs::ActiveRouteId()) engine->noteRestartNeeded(RestartReason::Routing);
+        if (auto *engine = host(); engine != nullptr && restart) engine->noteRestartNeeded(RestartReason::Routing);
         EngineEvents::RoutesChanged();
         return std::nullopt;
     }
@@ -677,21 +696,16 @@ namespace Engine::RouteService {
     std::optional<ServiceError> Commit(const QList<std::shared_ptr<Configs::RouteProfile>> &changed, const QList<int> &removedIds,
                                        const QList<std::shared_ptr<Configs::RouteProfile>> &order) {
         ENGINE_CHECK_MAIN_THREAD();
-        const bool edited = !changed.isEmpty() || !removedIds.isEmpty();
-        if (!edited && order.isEmpty()) return std::nullopt;
-        // Read before a delete moves current_route_id elsewhere.
-        const int activeId = Configs::ActiveRouteId();
-        const bool active = removedIds.contains(activeId) ||
-                            std::any_of(changed.cbegin(), changed.cend(), [activeId](const std::shared_ptr<RouteProfile> &route) {
-                                return route->id == activeId;
-                            });
-        if (edited) Configs::dataManager->routesRepo->UpdateRouteProfiles(changed, removedIds);
-        // After the save, which gives the new ones their ids.
         QList<int> orderIds;
         for (const auto &route : order) orderIds << route->id;
-        const bool reordered = !orderIds.isEmpty() && Configs::dataManager->routesRepo->SetRouteProfilesOrder(orderIds);
-        if (!edited && !reordered) return std::nullopt;
-        if (auto *engine = host(); engine != nullptr && active) engine->noteRestartNeeded(RestartReason::Routing);
+        const bool edited = !changed.isEmpty() || !removedIds.isEmpty();
+        if (!edited && (order.isEmpty() || orderIds == Configs::dataManager->routesRepo->GetAllRouteProfileIds())) return std::nullopt;
+        // Read before a delete moves current_route_id elsewhere.
+        const bool restart = removedIds.contains(Configs::ActiveRouteId()) || std::any_of(changed.cbegin(), changed.cend(), routeServiceNeedsRestart);
+        if (!Configs::dataManager->routesRepo->UpdateRouteProfiles(changed, removedIds, order)) {
+            return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the routing profiles")};
+        }
+        if (auto *engine = host(); engine != nullptr && restart) engine->noteRestartNeeded(RestartReason::Routing);
         EngineEvents::RoutesChanged();
         return std::nullopt;
     }

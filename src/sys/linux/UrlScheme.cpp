@@ -1,13 +1,12 @@
 #include "include/sys/UrlScheme.hpp"
 
-#include <QApplication>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
-#include <QTextStream>
+#include "include/global/Configs.hpp"
+#include "include/sys/linux/DesktopEntry.h"
 
 // Both associations live in this one entry, told apart by its MimeType list.
 static const QString kDesktopId = "throne-url-handler.desktop";
@@ -19,19 +18,13 @@ static const QStringList &typesOf(Association a) {
     return a == Association::Links ? kLinkTypes : kConfigTypes;
 }
 
-// AppImage: point at the outer image ($APPIMAGE), not the extracted binary, which disappears after exit.
-static QString execTarget() {
-#ifdef NKR_DESKTOP_EXEC
-    return QStringLiteral(NKR_DESKTOP_EXEC);
-#else
-    auto env = QProcessEnvironment::systemEnvironment();
-    if (env.contains("APPIMAGE")) return env.value("APPIMAGE");
-    return QApplication::applicationFilePath();
-#endif
+// A data folder named at start has to be named for a link too, or the link reaches a Throne with other data.
+static QStringList namedDataDir() {
+    return Configs::dataManager->settingsRepo->appdataDir.isEmpty() ? QStringList() : Configs::DataDirArguments();
 }
 
 static QString execLine() {
-    return "Exec=\"" + execTarget() + "\" %U";
+    return DesktopEntry_ExecLine(QStringList{"%U"} + namedDataDir());
 }
 
 static QString appsDir() {
@@ -51,24 +44,18 @@ static QString iconTarget() {
     return QFile::copy(":/Throne/Throne.png", path) ? path : QStringLiteral("throne");
 }
 
-struct DesktopEntry {
+struct LinkEntry {
     bool current = false;
     QStringList types;
 };
 
 // iconTarget() has side effects, so the entry is parsed rather than regenerated to compare it; types we no longer claim are dropped.
-static DesktopEntry readEntry() {
-    DesktopEntry entry;
-    QFile f(desktopFilePath());
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return entry;
-    const QString exec = execLine();
-    while (!f.atEnd()) {
-        const QString line = QString::fromUtf8(f.readLine()).trimmed();
-        if (line == exec) entry.current = true;
-        if (!line.startsWith("MimeType=")) continue;
-        for (const QString &type : line.mid(9).split(';', Qt::SkipEmptyParts)) {
-            if (kLinkTypes.contains(type) || kConfigTypes.contains(type)) entry.types << type;
-        }
+static LinkEntry readEntry() {
+    const auto keys = DesktopEntry_Read(desktopFilePath());
+    LinkEntry entry;
+    entry.current = "Exec=" + keys.value("Exec") == execLine();
+    for (const QString &type : keys.value("MimeType").split(';', Qt::SkipEmptyParts)) {
+        if (kLinkTypes.contains(type) || kConfigTypes.contains(type)) entry.types << type;
     }
     return entry;
 }
@@ -81,21 +68,15 @@ static void writeEntry(const QStringList &types) {
         QFile::remove(dataDir + "/throne.png");
         QDir().rmdir(dataDir);
     } else {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile f(path);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            QTextStream ts(&f);
-            ts << "[Desktop Entry]\n"
-               << "Type=Application\n"
-               << "Name=Throne\n"
-               << "Icon=" << iconTarget() << "\n"
-               << execLine() << "\n"
-               << "MimeType=" << types.join(';') << ";\n"
-               << "Terminal=false\n"
-               << "NoDisplay=true\n";
-            ts.flush();
-            f.close();
-        }
+        DesktopEntry_Write(path, {
+            "Type=Application",
+            "Name=Throne",
+            "Icon=" + iconTarget(),
+            execLine(),
+            "MimeType=" + types.join(';') + ';',
+            "Terminal=false",
+            "NoDisplay=true",
+        });
     }
 
     // mimeinfo.cache alone makes the association resolve; `xdg-mime default` is deliberately not called, it only ever wrote us into the shared mimeapps.list.
@@ -104,7 +85,7 @@ static void writeEntry(const QStringList &types) {
 }
 
 QString UrlScheme_DesiredState(Association a) {
-    return (a == Association::Links ? "v4|" : "v1|") + execTarget();
+    return (a == Association::Links ? "v4|" : "v1|") + (QStringList{DesktopEntry_Program()} + namedDataDir()).join(' ');
 }
 
 // The deb, the rpm and install_linux.py each install a Throne.desktop that launches this binary; a zip copy has none pointing at itself.
@@ -112,21 +93,15 @@ bool UrlScheme_AutoRegisterByDefault() {
 #ifdef NKR_DESKTOP_EXEC
     return true;
 #else
-    const QString target = execTarget();
     for (const QString &path : QStandardPaths::locateAll(QStandardPaths::ApplicationsLocation, "Throne.desktop")) {
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
-        while (!f.atEnd()) {
-            const QString line = QString::fromUtf8(f.readLine()).trimmed();
-            if (line.startsWith("Exec=") && line.contains(target)) return true;
-        }
+        if (DesktopEntry_StartsThisCopy(DesktopEntry_Read(path).value("Exec"))) return true;
     }
     return false;
 #endif
 }
 
 bool UrlScheme_IsCurrent(Association a) {
-    const DesktopEntry entry = readEntry();
+    const LinkEntry entry = readEntry();
     return entry.current && entry.types.contains(typesOf(a).first());
 }
 

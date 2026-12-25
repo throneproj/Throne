@@ -36,6 +36,7 @@ DialogEditOtp::DialogEditOtp(QWidget *parent, std::shared_ptr<Configs::OtpProfil
     ui->digits->setValue(profile->digits);
     ui->period->setValue(profile->period);
     ui->counter->setValue(static_cast<int>(std::clamp<qint64>(profile->counter, 0, INT_MAX)));
+    shownCounter = ui->counter->value();
 
     connect(ui->show_secret, &QToolButton::toggled, this, [this](const bool on) {
         ui->secret->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
@@ -104,9 +105,8 @@ QString DialogEditOtp::collect(Configs::OtpProfile &out) const {
     out.algorithm = static_cast<OTP::Algorithm>(ui->algorithm->currentIndex());
     out.digits = ui->digits->value();
     out.period = ui->period->value();
-    // The spin box tops out at INT_MAX; a larger stored counter is kept while the field still shows that cap.
-    const bool counterCapped = profile->counter > ui->counter->maximum() && ui->counter->value() == ui->counter->maximum();
-    out.counter = counterCapped ? profile->counter : ui->counter->value();
+    // A field left alone keeps the stored counter: a sign-in may have taken a code meanwhile, or it is past the end of the spin box.
+    out.counter = ui->counter->value() == shownCounter ? profile->counter : ui->counter->value();
 
     if (out.name.isEmpty()) return tr("Name cannot be empty");
     if (ui->secret->text().trimmed().isEmpty()) return tr("Secret is empty");

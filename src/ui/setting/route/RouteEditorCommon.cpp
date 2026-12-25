@@ -126,8 +126,7 @@ namespace RouteEditor {
         // The rule items sing-box ORs together; every other item must match on its own.
         const QList<OrGroup>& orGroups() {
             static const QList<OrGroup> groups = {
-                {QT_TRANSLATE_NOOP("RouteEditor", "Destination"),
-                 {"domain", "domain_suffix", "domain_keyword", "domain_regex", "ip_cidr", "ip_is_private", "rule_set"}},
+                {QT_TRANSLATE_NOOP("RouteEditor", "Destination"), Configs::RouteRule::destination_attributes()},
                 {QT_TRANSLATE_NOOP("RouteEditor", "Destination port"), {"port", "port_range"}},
                 {QT_TRANSLATE_NOOP("RouteEditor", "Source"), {"source_ip_cidr", "source_ip_is_private"}},
                 {QT_TRANSLATE_NOOP("RouteEditor", "Source port"), {"source_port", "source_port_range"}},
@@ -218,54 +217,12 @@ namespace RouteEditor {
     }
 
     bool IsQuickListType(int type) {
-        return type >= Configs::simpleAddressProxy && type <= Configs::simpleProcessPathWarpBypass;
+        return Configs::simpleTypeOf(type) != nullptr;
     }
 
     Configs::simpleAction ListOfType(int type) {
-        switch (type) {
-            case Configs::simpleAddressBypass:
-            case Configs::simpleProcessNameBypass:
-            case Configs::simpleProcessPathBypass: return Configs::bypass;
-            case Configs::simpleAddressBlock:
-            case Configs::simpleProcessNameBlock:
-            case Configs::simpleProcessPathBlock: return Configs::block;
-            case Configs::simpleAddressWarpBypass:
-            case Configs::simpleProcessNameWarpBypass:
-            case Configs::simpleProcessPathWarpBypass: return Configs::warpBypass;
-            default: return Configs::proxy;
-        }
-    }
-
-    EntryKind KindOfType(int type) {
-        switch (type) {
-            case Configs::simpleProcessNameProxy:
-            case Configs::simpleProcessNameBypass:
-            case Configs::simpleProcessNameBlock:
-            case Configs::simpleProcessNameWarpBypass: return EntryKind::ProcessName;
-            case Configs::simpleProcessPathProxy:
-            case Configs::simpleProcessPathBypass:
-            case Configs::simpleProcessPathBlock:
-            case Configs::simpleProcessPathWarpBypass: return EntryKind::ProcessPath;
-            default: return EntryKind::Address;
-        }
-    }
-
-    Configs::ruleType QuickListType(Configs::simpleAction list, EntryKind kind) {
-        switch (list) {
-            case Configs::bypass:
-                return kind == EntryKind::Address ? Configs::simpleAddressBypass
-                     : kind == EntryKind::ProcessName ? Configs::simpleProcessNameBypass : Configs::simpleProcessPathBypass;
-            case Configs::block:
-                return kind == EntryKind::Address ? Configs::simpleAddressBlock
-                     : kind == EntryKind::ProcessName ? Configs::simpleProcessNameBlock : Configs::simpleProcessPathBlock;
-            case Configs::warpBypass:
-                return kind == EntryKind::Address ? Configs::simpleAddressWarpBypass
-                     : kind == EntryKind::ProcessName ? Configs::simpleProcessNameWarpBypass : Configs::simpleProcessPathWarpBypass;
-            case Configs::proxy:
-            default:
-                return kind == EntryKind::Address ? Configs::simpleAddressProxy
-                     : kind == EntryKind::ProcessName ? Configs::simpleProcessNameProxy : Configs::simpleProcessPathProxy;
-        }
+        const auto* simple = Configs::simpleTypeOf(type);
+        return simple != nullptr ? simple->action : Configs::proxy;
     }
 
     Then ThenOf(const Configs::RouteRule& rule) {
@@ -555,7 +512,7 @@ namespace RouteEditor {
 
     QList<ConditionGroup> ConditionMenu() {
         QList<ConditionGroup> groups = {
-            {tr("Destination"), {"domain", "domain_suffix", "domain_keyword", "domain_regex", "ip_cidr", "ip_is_private", "rule_set"}},
+            {tr("Destination"), Configs::RouteRule::destination_attributes()},
             {tr("Ports"), {"port", "port_range", "source_port", "source_port_range"}},
             {tr("Source"), {"source_ip_cidr", "source_ip_is_private"}},
             {tr("App"), {"process_name", "process_path", "process_path_regex"}},

@@ -1,10 +1,8 @@
 #include "include/configs/outbounds/trojan.h"
 
-#include <QCoreApplication>
 #include <QUrlQuery>
 #include <include/global/Utils.hpp>
 
-#include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/utils.h"
 
 namespace Configs {
@@ -18,30 +16,22 @@ namespace Configs {
         // subconverter writes the password unescaped, so QUrl splits it at its first ':'.
         password = url.password().isEmpty() ? url.userName() : url.userName() + ':' + url.password();
         if (server_port == 0) server_port = 443;
-        if (query.hasQueryItem("pbk") && !query.queryItemValue("pqv", QUrl::FullyDecoded).trimmed().isEmpty()) {
-            ParseDiag::Error("pqv", QCoreApplication::translate("Validation", "sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.").arg("Trojan"));
-            return false;
-        }
         tls->ParseFromLink(link);
         // subconverter and trojan-gfw links leave security out; the core then takes the server address as the SNI.
         if (!tls->enabled && query.queryItemValue("security", QUrl::FullyDecoded).trimmed().isEmpty()) tls->enabled = true;
         transport->ParseFromLink(link);
         // subconverter's only WebSocket marker; mihomo sends the SNI as the Host, the core the server address.
-        if (const auto ws = query.queryItemValue("ws", QUrl::FullyDecoded); !query.hasQueryItem("type") && (ws == "1" || ws == "true")) {
+        if (!query.hasQueryItem("type") && IsLinkFlagOn(query.queryItemValue("ws", QUrl::FullyDecoded))) {
             transport->type = "ws";
             if (query.hasQueryItem("wspath")) transport->path = query.queryItemValue("wspath", QUrl::FullyDecoded);
-            if (!query.hasQueryItem("host")) transport->host = tls->server_name;
+            MoveHostHeader(transport->headers, transport->host);
+            if (!query.hasQueryItem("host") && transport->host.isEmpty()) transport->host = tls->server_name;
             transport->TakeWsEarlyData();
         }
         multiplex->ParseFromLink(link);
         // Xray reads vcn only under TLS.
         ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Tcp, tls->enabled && !tls->reality->enabled ? QStringList{} : QStringList{"vcn"});
-        const auto linkType = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
-        const bool rawHttp = (linkType.isEmpty() || linkType == "tcp" || linkType == "raw") && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
-        // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
-        if (rawHttp && transport->type == "http" && tls->enabled) {
-            ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS, and Throne runs %1 only on sing-box.").arg("Trojan"));
-        }
+        ReportRawHttpOverTls(IsRawHttpLink(query), *transport, tls->enabled, "Trojan");
         return true;
     }
     bool Trojan::ParseFromJson(const QJsonObject& object)
@@ -49,7 +39,7 @@ namespace Configs {
         if (object.isEmpty() || object["type"].toString() != "trojan") return false;
         outbound::ParseFromJson(object);
         if (object.contains("password")) password = object["password"].toString();
-        if (object.contains("network")) network = ParseDiag::Active() ? ImportOutboundNetwork(object["network"]) : object["network"].toString();
+        if (object.contains("network")) network = ImportOutboundNetwork(object["network"]);
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (object.contains("transport")) transport->ParseFromJson(object["transport"].toObject());
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
@@ -60,8 +50,7 @@ namespace Configs {
         if (object.type != "trojan" || clash::ReportTlsWrapper(object, "Trojan")) return false;
         outbound::ParseFromClash(object);
         password = QString::fromStdString(object.password);
-        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
-        if (!object.udp && object.has_udp) network = "tcp";
+        if (object.TcpOnly()) network = "tcp";
 
         tls->ParseFromClash(object);
         tls->enabled = true;

@@ -158,9 +158,8 @@ void DataViewGenerator::addTestProgress(const Engine::TestOutcome &outcome) {
     }
     if (outcome.verdict == Verdict::Stalled) {
         ++counts.stalled;
-        // A stall can come without a poll having counted the pass, so nothing drops below zero.
-        counts.passed = qMax(0, counts.passed - 1);
-        if (band != nullptr) *band = qMax(0, *band - 1);
+        --counts.passed;
+        if (band != nullptr) --*band;
         return;
     }
     ++counts.tested;

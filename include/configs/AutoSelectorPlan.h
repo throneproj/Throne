@@ -5,6 +5,8 @@
 #include <QString>
 #include <memory>
 
+#include "include/configs/HopPath.h"
+
 namespace Configs
 {
     class Profile;
@@ -26,6 +28,8 @@ namespace Configs
         ServiceFilter,
         ServiceUnchecked,
         XrayFullChained,
+        DirectChained,
+        GroupProxy,
     };
 
     QString AutoSelectorSkipReason(AutoSelectorSkip skip);
@@ -58,6 +62,8 @@ namespace Configs
         QList<int> tierEligible;
 
         QString error;
+        // error only says that no profile qualifies at the moment.
+        bool noMembers = false;
 
         [[nodiscard]] int skippedCount() const
         {
@@ -68,12 +74,11 @@ namespace Configs
     };
 
     // Any thread: plans from a normalised copy of ent's settings and never writes ent.
-    AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent);
+    // outerGid: the started profile's group, whose proxies go around the whole selector; ent's own when negative.
+    AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid = -1);
 
     // PlanAutoSelector, then, when the plan needs no sweep, RerankAutoSelectorPool from the plan's read of the members.
-    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent);
-
-    QList<int> AutoSelectorRankingCandidates(const std::shared_ptr<Profile> &ent);
+    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid = -1);
 
     // `stale` = members whose stored result no longer reflects reality; they are re-measured.
     // `working`, when set, receives how many of the other candidates already count as working (see AutoSelectorMemberWorks).
@@ -91,7 +96,7 @@ namespace Configs
 
     // RerankAutoSelectorPool into `ranked`, then whether the build the new pool takes would drop a member of lastBuilt or add
     // one that works, from the same read of the members.
-    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, QList<int> *ranked);
+    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, int outerGid, QList<int> *ranked);
 
     // `untrusted` members rank as untested whatever their stored result says.
     QList<int> RerankAutoSelectorPool(const std::shared_ptr<Profile> &ent, const QList<int> &untrusted = {});
@@ -99,8 +104,8 @@ namespace Configs
     // Persists plan's pool, ent's own, with `members` moved behind the rest, so the next build tries the others first.
     void DemoteAutoSelectorMembers(const std::shared_ptr<Profile> &ent, const AutoSelectorPlan &plan, const QList<int> &members);
 
-    // The auto selector a started profile runs: the profile itself, or the selector hop of a chain.
-    std::shared_ptr<Profile> RunningSelectorOf(const std::shared_ptr<Profile> &ent);
+    // The auto selector a started profile runs: the profile itself, or the selector hop of a chain. A build passes its getProfile.
+    std::shared_ptr<Profile> RunningSelectorOf(const std::shared_ptr<Profile> &ent, const ProfileGetter &getProfile = {});
 
     // True when every group the selector tracks is gid: its members are then tested behind that group's front proxy too.
     bool SelectorDrawsOnlyFrom(const std::shared_ptr<Profile> &selectorEnt, int gid);

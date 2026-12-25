@@ -25,7 +25,7 @@ namespace Configs {
     }
 
     void SettingsRepo::createTables() const {
-        db.exec(R"(
+        db.execThrow(R"(
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -34,9 +34,8 @@ namespace Configs {
     }
 
     void SettingsRepo::loadAllSettings() {
-        auto query = db.query("SELECT key, value FROM settings");
-        if (!query) return;
-
+        // Throws: after a silent return the constructor would write defaults over the stored settings.
+        const auto query = db.queryThrow("SELECT key, value FROM settings");
         bool legacyWarp = false;
         bool legacyWarpApiFragment = false;
         bool legacyWarpApiRecordFragment = false;

@@ -95,6 +95,17 @@ namespace Configs
         // Compact usage history, newest first: see HistoryEntry.
         QJsonArray history;
 
+        // The six fields above are written while the selector runs, also behind an open editor.
+        void TakeRunState(const autoSelector &live)
+        {
+            pool = live.pool;
+            poolRankedAt = live.poolRankedAt;
+            pinnedID = live.pinnedID;
+            lastBuilt = live.lastBuilt;
+            lastBuiltAt = live.lastBuiltAt;
+            history = live.history;
+        }
+
         QString DisplayType() override { return QObject::tr("Auto Selector"); }
 
         // The tracked groups' names; defined in the .cpp because it reaches the group repository.

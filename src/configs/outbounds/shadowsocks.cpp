@@ -2,7 +2,6 @@
 
 #include <QCoreApplication>
 #include <QHash>
-#include <QJsonArray>
 #include <QRegularExpression>
 #include <QUrlQuery>
 #include <algorithm>
@@ -29,6 +28,20 @@ namespace Configs {
             return name;
         }
 
+        // The plugin's name as the core registers it: simple-obfs and Clash's obfs are obfs-local, xray-plugin is v2ray-plugin.
+        QString shadowsocksPluginName(const QString &plugin) {
+            const QString name = plugin.trimmed();
+            if (name == "simple-obfs" || name == "obfs") return QStringLiteral("obfs-local");
+            if (name == "xray-plugin") return QStringLiteral("v2ray-plugin");
+            return name;
+        }
+
+        // SIP003 clients also write "name;options" in place of the two values.
+        void shadowsocksReadPlugin(const QString &text, QString &plugin, QString &opts) {
+            plugin = shadowsocksPluginName(SubStrBefore(text, ";"));
+            if (text.contains(u';')) opts = SubStrAfter(text, ";").trimmed();
+        }
+
         QString shadowsocksShadowTlsSteps() {
             return QCoreApplication::translate("Validation", "Throne runs Shadowsocks over ShadowTLS as a chain: add a ShadowTLS profile for this server, then a chain with that profile first and a Shadowsocks profile with this method and password second.");
         }
@@ -44,34 +57,6 @@ namespace Configs {
             if (const auto header = value("headerType"); header == "http") return refuse("headerType", header);
             if (const auto security = value("security"); !security.isEmpty() && security != "none") return refuse("security", security);
             return true;
-        }
-
-        // udp_over_tcp is a bool or {enabled, version}; the core knows versions 1 and 2.
-        void shadowsocksUot(const QJsonValue &value, bool &enabled, int &version) {
-            if (value.isBool()) enabled = value.toBool();
-            if (!value.isObject()) return;
-            const auto object = value.toObject();
-            enabled = object["enabled"].toBool();
-            version = object["version"].toInt();
-            if (version < 0 || version > 2) {
-                ParseDiag::Warn("udp_over_tcp.version", QCoreApplication::translate("Validation", "Unknown UDP over TCP version, so version 2 was used. Use 1 or 2."), QString::number(version));
-                version = 0;
-            }
-        }
-
-        // The core takes tcp, udp or a list of them; both means the empty default.
-        QString shadowsocksNetwork(const QJsonValue &value) {
-            QStringList items;
-            if (value.isArray()) {
-                for (const auto &item : value.toArray()) items << item.toString().trimmed().toLower();
-                items.removeAll(QString());
-            } else {
-                items = Validation::Items(value.toString().toLower(), Validation::Split::Comma);
-            }
-            if (std::all_of(items.begin(), items.end(), [](const QString &item) { return item == "tcp" || item == "udp"; }))
-                return items.contains("tcp") && items.contains("udp") ? QString() : items.value(0);
-            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so both TCP and UDP are used. Use tcp or udp."), items.join(','));
-            return {};
         }
 
         // sing-box transport/sip003/args.go ParsePluginOptions: ';'-separated key[=value], backslash escapes, first value wins.
@@ -129,13 +114,6 @@ namespace Configs {
                 return QCoreApplication::translate("Validation", "Must not contain spaces.");
             return Validation::Base64Key(key, bytes);
         }
-    }
-
-    QString ShadowsocksPluginName(const QString &plugin) {
-        const QString name = plugin.trimmed();
-        if (name == "simple-obfs" || name == "obfs") return QStringLiteral("obfs-local");
-        if (name == "xray-plugin") return QStringLiteral("v2ray-plugin");
-        return name;
     }
 
     namespace Checks {
@@ -241,9 +219,7 @@ namespace Configs {
         }
         method = shadowsocksMethodName(method);
 
-        const auto pluginSpec = query.queryItemValue("plugin", QUrl::FullyDecoded);
-        plugin = ShadowsocksPluginName(SubStrBefore(pluginSpec, ";"));
-        plugin_opts = pluginSpec.contains(';') ? SubStrAfter(pluginSpec, ";").trimmed() : QString();
+        shadowsocksReadPlugin(query.queryItemValue("plugin", QUrl::FullyDecoded), plugin, plugin_opts);
         if (query.hasQueryItem("plugin-opts")) plugin_opts = query.queryItemValue("plugin-opts", QUrl::FullyDecoded).trimmed();
         if (plugin.isEmpty() && !shadowsocksPlainStream(query)) return false;
         QJsonObject finalmask;
@@ -251,7 +227,7 @@ namespace Configs {
         // Xray masks the UDP relay's packets as well.
         if (finalmask.contains("udp")) usable = ReportXrayOnlyLinkKeys(query, XrayOnlyLinkLayer::Udp, {"vcn"}) && usable;
         if (!usable) return false;
-        if (query.hasQueryItem("uot")) uot = query.queryItemValue("uot", QUrl::FullyDecoded) == "true" || query.queryItemValue("uot", QUrl::FullyDecoded).toInt() > 0;
+        ReadLinkUdpOverTcp(query, uot);
         multiplex->ParseFromLink(link);
 
         return !server.isEmpty();
@@ -261,16 +237,12 @@ namespace Configs {
     {
         if (object.isEmpty() || object["type"].toString() != "shadowsocks") return false;
         outbound::ParseFromJson(object);
-        if (object.contains("method")) method = object["method"].toString();
+        if (object.contains("method")) method = shadowsocksMethodName(object["method"].toString());
         if (object.contains("password")) password = object["password"].toString();
-        if (object.contains("plugin")) plugin = object["plugin"].toString();
-        if (object.contains("plugin_opts")) plugin_opts = object["plugin_opts"].toString();
-        if (ParseDiag::Active()) {
-            method = shadowsocksMethodName(method);
-            plugin = ShadowsocksPluginName(plugin);
-        }
-        if (object.contains("udp_over_tcp")) shadowsocksUot(object["udp_over_tcp"], uot, uot_version);
-        if (object.contains("network")) network = shadowsocksNetwork(object["network"]);
+        if (object.contains("plugin_opts")) plugin_opts = object["plugin_opts"].toString().trimmed();
+        if (object.contains("plugin")) shadowsocksReadPlugin(object["plugin"].toString(), plugin, plugin_opts);
+        if (object.contains("udp_over_tcp")) ReadUdpOverTcp(object["udp_over_tcp"], uot, uot_version);
+        if (object.contains("network")) network = ImportOutboundNetwork(object["network"]);
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
         return true;
     }
@@ -281,8 +253,7 @@ namespace Configs {
         outbound::ParseFromClash(object);
         method = shadowsocksMethodName(QString::fromStdString(object.cipher));
         password = QString::fromStdString(object.password);
-        // Only an explicit udp: false turns UDP off; see clash::Proxies::has_udp.
-        if (!object.udp && object.has_udp) network = "tcp";
+        if (object.TcpOnly()) network = "tcp";
         bool usable = true;
         const auto refuse = [&usable](const QString& field, const QString& message, const QString& value = {}) {
             ParseDiag::Error(field, message, value);
@@ -349,14 +320,14 @@ namespace Configs {
                 if (!plugin_config.mode.empty()) ssPlugin << "mode=" + shadowsocksPluginValue(QString::fromStdString(plugin_config.mode));
                 // mihomo's mux defaults to on, as the core's does.
                 if (plugin_config.mux) ssPlugin << (*plugin_config.mux ? QStringLiteral("mux") : QStringLiteral("mux=0"));
-                plugin_opts = ssPlugin.join(";");
+                plugin_opts = ssPlugin.join(";").trimmed();
             } else if (object.plugin == "obfs") {
                 plugin = "obfs-local";
                 QStringList ssPlugin;
                 const auto& plugin_config = object.plugin_opts;
                 if (!plugin_config.mode.empty()) ssPlugin << "obfs=" + shadowsocksPluginValue(QString::fromStdString(plugin_config.mode));
                 ssPlugin << "obfs-host=" + shadowsocksPluginValue(clashPluginHost(plugin_config.host));
-                plugin_opts = ssPlugin.join(";");
+                plugin_opts = ssPlugin.join(";").trimmed();
             }
         }
 
@@ -376,9 +347,9 @@ namespace Configs {
         if (object.contains("remarks")) name = object["remarks"].toString();
         if (object.contains("method")) method = shadowsocksMethodName(object["method"].toString());
         if (object.contains("password")) password = object["password"].toString();
-        if (object.contains("plugin")) plugin = ShadowsocksPluginName(object["plugin"].toString());
         if (object.contains("plugin_opts")) plugin_opts = object["plugin_opts"].toString().trimmed();
-        if (object.contains("uot")) shadowsocksUot(object["uot"], uot, uot_version);
+        if (object.contains("plugin")) shadowsocksReadPlugin(object["plugin"].toString(), plugin, plugin_opts);
+        if (object.contains("uot")) ReadUdpOverTcp(object["uot"], uot, uot_version);
         if (object.contains("multiplex")) multiplex->ParseFromJson(object["multiplex"].toObject());
         return !server.isEmpty();
     }
@@ -436,10 +407,6 @@ namespace Configs {
 
     BuildResult shadowsocks::Build()
     {
-        if (plugin.contains(";")) {
-            plugin_opts = SubStrAfter(plugin, ";");
-            plugin = SubStrBefore(plugin, ";");
-        }
         QJsonObject object;
         object["type"] = "shadowsocks";
         const auto base = outbound::Build();
@@ -455,6 +422,13 @@ namespace Configs {
         if (!muxResult.error.isEmpty()) return {{}, muxResult.error};
         if (!muxResult.object.isEmpty()) object["multiplex"] = muxResult.object;
         return {object, ""};
+    }
+
+    void shadowsocks::NamePluginHost(const QString &host)
+    {
+        QHash<QString, QString> args;
+        if (plugin != "v2ray-plugin" || !shadowsocksPluginArgs(plugin_opts, args).isEmpty()) return;
+        if (args.contains("tls") && !args.contains("host")) plugin_opts.prepend("host=" + shadowsocksPluginValue(host) + ";");
     }
 
     QString shadowsocks::DisplayType()
@@ -475,15 +449,12 @@ namespace Configs {
         } else if (auto message = Checks::ShadowsocksPassword(method, password); !message.isEmpty()) {
             issues.append({Severity::Error, "password", message});
         }
-        // Build() still splits a legacy "name;opts" plugin value.
-        const QString pluginName = SubStrBefore(plugin, ";");
-        const QString opts = plugin.contains(';') ? SubStrAfter(plugin, ";") : plugin_opts;
-        if (pluginName == "shadow-tls") {
-            issues.append({Severity::Error, "plugin", shadowsocksShadowTlsSteps(), pluginName});
-        } else if (auto message = Validation::OneOf(pluginName, shadowsocksPlugins); !message.isEmpty()) {
-            issues.append({Severity::Error, "plugin", message, pluginName});
-        } else if (auto message = Checks::ShadowsocksPluginOpts(pluginName, opts); !message.isEmpty()) {
-            issues.append({Severity::Error, "plugin_opts", message, opts});
+        if (plugin == "shadow-tls") {
+            issues.append({Severity::Error, "plugin", shadowsocksShadowTlsSteps(), plugin});
+        } else if (auto message = Validation::OneOf(plugin, shadowsocksPlugins); !message.isEmpty()) {
+            issues.append({Severity::Error, "plugin", message, plugin});
+        } else if (auto message = Checks::ShadowsocksPluginOpts(plugin, plugin_opts); !message.isEmpty()) {
+            issues.append({Severity::Error, "plugin_opts", message, plugin_opts});
         }
         static const QStringList networks = {"", "tcp", "udp"};
         if (auto message = Validation::OneOf(network, networks); !message.isEmpty()) issues.append({Severity::Error, "network", message, network});

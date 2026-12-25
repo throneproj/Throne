@@ -44,11 +44,12 @@ cat >"$WORK/Throne.desktop" <<-EOF
 [Desktop Entry]
 Name=Throne
 Comment=Qt based cross-platform GUI proxy configuration manager (backend: sing-box)
-Exec=sh -c "PATH=/opt/Throne:\$PATH /opt/Throne/Throne -appdata"
+Exec=sh -c "PATH=/opt/Throne:\$PATH exec /opt/Throne/Throne -appdata"
 Icon=/opt/Throne/Throne.png
 Terminal=false
 Type=Application
 Categories=Network;Application;
+StartupWMClass=Throne
 EOF
 
 # Scriptlets: POSIX sh, never fail the transaction, never enable or start throne.service or throne-web.service, and

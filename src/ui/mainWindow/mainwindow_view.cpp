@@ -108,10 +108,8 @@ void MainWindow::UpdateDataView(bool force)
         }
         return;
     }
-    auto content = dataViewGenerator_.build();
-    runOnUiThread([content = std::move(content), this] {
-        ui->data_view->setContent(content);
-    }, true);
+    const auto content = dataViewGenerator_.build();
+    runOnUiThreadAndWait([&] { ui->data_view->setContent(content); });
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
 
@@ -157,11 +155,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             // Service icons show in the Exit IP column only while the group includes them.
             if (kind == Engine::TestKind::Service && !group->show_services) continue;
             if (tested.isEmpty()) tested = QSet<int>(profileIds.cbegin(), profileIds.cend());
-            QList<int> members;
-            {
-                QMutexLocker lock(&group->mutex);
-                members = group->profiles;
-            }
+            const auto members = group->Profiles();
             if (std::ranges::none_of(members, [&tested](int id) { return tested.contains(id); })) continue;
             group->visible_columns |= 1 << column;
             Configs::dataManager->groupsRepo->SaveView(group);

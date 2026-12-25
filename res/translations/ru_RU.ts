@@ -1621,6 +1621,14 @@ Throne will restart to complete the restore.</source>
         <source>TLS engine</source>
         <translation>Движок TLS</translation>
     </message>
+    <message>
+        <source>Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.</source>
+        <translation>Правила маршрутизации, указывавшие на профиль, теперь используют прокси, а конечные точки удалены, так как резервная копия сделана на другом устройстве.</translation>
+    </message>
+    <message>
+        <source>Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles&apos; settings.</source>
+        <translation>Профили, использовавшие список IP или запись OTP, больше их не используют, так как резервная копия сделана на другом устройстве. Выберите их снова в настройках профилей.</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -2094,6 +2102,10 @@ Throne will restart to complete the restore.</source>
     <message>
         <source>SSTP</source>
         <translation>SSTP</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -5985,6 +5997,18 @@ Close without saving?</source>
         <source>Hop %1 uses TLS fragment Disorder, which works only on the top hop.</source>
         <translation>Звено %1 использует фрагментацию TLS «Перестановка», которая работает только на верхнем звене.</translation>
     </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>Цепочка не может быть звеном другой цепочки.</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>Автовыбор нельзя использовать как звено: это не постоянный сервер.</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>Профиль «Напрямую» может быть только последним звеном; переместите его в начало списка.</translation>
+    </message>
 </context>
 <context>
     <name>EditCustom</name>
@@ -6572,10 +6596,6 @@ Close without saving?</source>
     <message>
         <source>Strict</source>
         <translation>Строго</translation>
-    </message>
-    <message>
-        <source>Already set</source>
-        <translation>Уже задано</translation>
     </message>
     <message>
         <source>Advanced: %1</source>
@@ -7255,10 +7275,6 @@ Close without saving?</source>
         <translation>%1 заменяется при подключении</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Уже задано</translation>
-    </message>
-    <message>
         <source>This protocol does not accept the reported OS &quot;%1&quot; set under Advanced.</source>
         <translation>Этот протокол не принимает значение «Сообщаемая ОС» «%1», заданное в разделе «Дополнительно».</translation>
     </message>
@@ -7925,10 +7941,6 @@ Close without saving?</source>
         <translation>Ключ защиты управляющего канала</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Уже задано</translation>
-    </message>
-    <message>
         <source>Control Channel Wrap Type</source>
         <translation>Тип защиты управляющего канала</translation>
     </message>
@@ -8011,10 +8023,6 @@ Close without saving?</source>
         <translation>Дополнительно: %1</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Уже задано</translation>
-    </message>
-    <message>
         <source>Authentication</source>
         <translation>Аутентификация</translation>
     </message>
@@ -8087,8 +8095,8 @@ Close without saving?</source>
         <translation>Идентификатор EAP. Пусто: имя пользователя, иначе берётся из клиентского сертификата.</translation>
     </message>
     <message>
-        <source>Host header of the SSTP request. Empty: the server address.</source>
-        <translation>Заголовок Host запроса SSTP. Пусто: адрес сервера.</translation>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>Заголовок Host запроса SSTP. Пусто: имя сервера TLS или адрес.</translation>
     </message>
 </context>
 <context>
@@ -8881,6 +8889,18 @@ Close without saving?</source>
         <source>Another application or a system shortcut already uses it.</source>
         <translation>Это сочетание уже занято другим приложением или системой.</translation>
     </message>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>Соединение с композитором Wayland потеряно.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>Среда рабочего стола не разрешает использовать эту клавишу.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>Среда рабочего стола не разрешает использовать эту клавишу: %1</translation>
+    </message>
 </context>
 <context>
     <name>GroupItem</name>
@@ -8911,14 +8931,6 @@ Close without saving?</source>
     <message>
         <source>Last update: %1</source>
         <translation>Последнее обновление: %1</translation>
-    </message>
-    <message>
-        <source>Confirmation</source>
-        <translation>Подтверждение</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>Удалить %1?</translation>
     </message>
     <message>
         <source>This group was deleted while you were editing it.</source>
@@ -9646,10 +9658,6 @@ URL: %2</translation>
         <translation>Тест выходного IP завершен!</translation>
     </message>
     <message>
-        <source>Failed to build batch test config: </source>
-        <translation>Не удалось собрать тестовую конфигурацию для пакета профилей: </translation>
-    </message>
-    <message>
         <source>a required category</source>
         <translation>обязательная категория</translation>
     </message>
@@ -10058,10 +10066,6 @@ Please try again.</source>
         <translation>Попытка запустить конфигурацию, но ядро не слушает порт RPC — перезапуск ядра...</translation>
     </message>
     <message>
-        <source>Stop return error</source>
-        <translation>Ошибка остановки</translation>
-    </message>
-    <message>
         <source>Copy</source>
         <translation>Копировать</translation>
     </message>
@@ -10214,10 +10218,6 @@ Name: %1</source>
     <message>
         <source>Failed to close connections: %1</source>
         <translation>Не удалось закрыть подключения: %1</translation>
-    </message>
-    <message>
-        <source>IPC error</source>
-        <translation>Ошибка IPC</translation>
     </message>
     <message>
         <source>Collapse all</source>
@@ -10606,10 +10606,6 @@ Start the core again, or restart Throne as administrator to use Tun mode and the
         <translation>Выключено</translation>
     </message>
     <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>Загрузка %1: %2 %3</translation>
-    </message>
-    <message>
         <source>Exit IP test failed: %1</source>
         <translation>Не удалось выполнить тест выходного IP: %1</translation>
     </message>
@@ -10973,6 +10969,14 @@ Error: %2</source>
         <source>Search logs</source>
         <translation>Поиск по логам</translation>
     </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>Домены уже разрешаются; повторите попытку после завершения.</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>Список «%1» отключён в этом профиле маршрутизации; включите его и повторите попытку.</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -11206,10 +11210,6 @@ How to update?</source>
     <message>
         <source>Removed %1 invalid profiles:</source>
         <translation>Удалено недействительных профилей (%1):</translation>
-    </message>
-    <message>
-        <source>The running profile was kept.</source>
-        <translation>Запущенный профиль сохранён.</translation>
     </message>
     <message>
         <source>Removed %1 unavailable profiles:</source>
@@ -12330,14 +12330,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Настройки</translation>
     </message>
     <message>
-        <source> · %1 found</source>
-        <translation> · найдено: %1</translation>
-    </message>
-    <message>
-        <source>+%1 more</source>
-        <translation>и еще %1</translation>
-    </message>
-    <message>
         <source>Scanning %1</source>
         <translation>Сканирование %1</translation>
     </message>
@@ -12533,16 +12525,12 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>Plaintext Replies</source>
         <translation>Ответы без шифрования</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>Профиль маршрутизации направляет трафик в %1, где есть автовыбор; такую цепочку можно только запустить, но не использовать в правилах маршрутизации</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[Автовыбор] Исключён %n профиль, недоступный через звенья перед автовыбором (пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
-            <numerusform>[Автовыбор] Исключено %n профиля, недоступных через звенья перед автовыбором (пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
-            <numerusform>[Автовыбор] Исключено %n профилей, недоступных через звенья перед автовыбором (пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
+            <numerusform>[Автовыбор] Исключён %n профиль, недоступный через звенья перед автовыбором (профили «Напрямую», пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
+            <numerusform>[Автовыбор] Исключено %n профиля, недоступных через звенья перед автовыбором (профили «Напрямую», пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
+            <numerusform>[Автовыбор] Исключено %n профилей, недоступных через звенья перед автовыбором (профили «Напрямую», пользовательские конфигурации Xray или слишком много переключений между %1 и Xray).</numerusform>
         </translation>
     </message>
     <message>
@@ -12556,10 +12544,6 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
         <translation>Группа автовыбора не может использовать профиль с доп. ядром или пользовательскую конфигурацию как фронт-прокси или выходной прокси</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>Фронт-прокси или выходной прокси группы больше не существует</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -12937,6 +12921,46 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>Record</source>
         <translation>Запись</translation>
     </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>Не удалось сохранить изменения.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>Группа «%1» не может использовать «%2» как фронт-прокси; выберите другой в настройках группы.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>Группа «%1» не может использовать «%2» как выходной прокси; выберите другой в настройках группы.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>«%1» не работает с фронт-прокси или выходным прокси своей группы «%2». %3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>К «%1» можно подключаться только напрямую, поэтому он не может работать за фронт-прокси своей группы «%2».</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>за прокси группы, который нельзя использовать</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[Автовыбор] %1 исключён: остальные профили уже работают через него.</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>он был изменён или удалён во время загрузки</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>%1 исключён: без раздела env ядро его не принимает, а этот раздел используется только при запуске самого профиля: %2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>профиль «Напрямую» за фронт-прокси группы</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -13031,8 +13055,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>Название</translation>
     </message>
     <message>
-        <source>Use the route object as written, without Throne&apos;s DNS and Xray additions.</source>
-        <translation>Использовать объект route как есть, без добавлений Throne для DNS и Xray.</translation>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>Использовать объект route как есть; Throne добавляет только правила, нужные профилям Xray и конечным точкам.</translation>
     </message>
     <message>
         <source>Format JSON</source>
@@ -16057,14 +16081,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Добавьте значение после «%1:».</translation>
     </message>
     <message>
-        <source>Start the line with domain:, suffix:, keyword:, regex:, ruleset: or ip:.</source>
-        <translation>Начните строку с domain:, suffix:, keyword:, regex:, ruleset: или ip:.</translation>
-    </message>
-    <message>
-        <source>Start the line with processName: or processPath:.</source>
-        <translation>Начните строку с processName: или processPath:.</translation>
-    </message>
-    <message>
         <source>Write only the domain, without a scheme such as https://; as written, this never matches.</source>
         <translation>Укажите только домен, без схемы вроде https://; в таком виде правило никогда не сработает.</translation>
     </message>
@@ -17237,10 +17253,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box не может запустить эту маску Xray, а она нужна серверу. Вместо этого импортируйте конфигурацию Xray сервера.</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>sing-box не может проверить ключ REALITY ML-DSA-65, а его игнорирование ослабило бы проверку сервера. Throne запускает %1 только на sing-box.</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>sing-box не читает настройки QUIC из Xray, поэтому они отброшены.</translation>
     </message>
@@ -17507,6 +17519,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
         <translation>Регион DERP относится к управляющему серверу; очистите его, чтобы использовать свои серверы.</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>В правилах маршрутизации нельзя использовать цепочку «%1». %2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>Xray не может отправить сертификат клиента, поэтому сервер, которому он нужен, отклонит подключение.</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>Похоже, это адрес подписки, поэтому он не добавлен как профиль.</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>Xray нужна конфигурация ECH или DNS-сервер, чтобы ее получить, поэтому ECH не включен.</translation>
     </message>
 </context>
 <context>

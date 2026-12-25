@@ -3,6 +3,9 @@ package servicecheck
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -17,9 +20,10 @@ type Options struct {
 	Concurrency int
 }
 
+// Result's JSON keys follow libcore.proto; core/mobile hands it to the Android app.
 type Result struct {
-	Checks []Outcome
-	IPInfo []IPInfo
+	Checks []Outcome `json:"checks"`
+	IPInfo []IPInfo  `json:"ip_info"`
 }
 
 const (
@@ -151,6 +155,13 @@ func Run(ctx context.Context, defs *Definitions, client *Client, opts Options) (
 		go func(job int) {
 			defer wg.Done()
 			defer func() { <-limiter }()
+			// The caller's recover does not reach this goroutine.
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					log.Printf("panic in a service check: %v\n%s", recovered, debug.Stack())
+					interrupted(fmt.Errorf("service check panicked: %v", recovered))
+				}
+			}()
 			if job < len(providers) {
 				lookup(job)
 			} else {

@@ -74,10 +74,6 @@ void DialogManageGroups::refreshGroups() {
     }
 }
 
-std::optional<Engine::ServiceError> DialogManageGroups::deleteGroup(int groupId, bool checkOnly) {
-    return checkOnly ? Engine::GroupService::CheckDelete(groupId) : Engine::GroupService::Delete(groupId);
-}
-
 void DialogManageGroups::on_add_clicked() {
     auto ent = Configs::dataManager->groupsRepo->NewGroup();
     auto dialog = new DialogEditGroup(ent, this);
@@ -86,7 +82,7 @@ void DialogManageGroups::on_add_clicked() {
 
     // The row comes from refreshGroups(), queued on the groupsChanged that Add emits.
     if (ret == QDialog::Accepted) {
-        if (const auto error = Engine::GroupService::Add(ent)) MW_show_log(error->message);
+        if (const auto error = Engine::GroupService::Add(ent)) MessageBoxWarning(software_name, SaveRefusalText(*error));
     }
 }
 

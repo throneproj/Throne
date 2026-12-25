@@ -1,8 +1,11 @@
 #include "include/engine/services/ProfileService.h"
 
+#include <QCoreApplication>
 #include <QHash>
 #include <QSet>
+#include <QTimer>
 
+#include <algorithm>
 #include <utility>
 
 #include "include/configs/ParseDiagnostics.h"
@@ -24,12 +27,6 @@
 
 namespace Engine::ProfileService {
     namespace {
-        // The base outbound answers with a bare query string for the types that have no link format.
-        QString profileServiceLink(Configs::outbound &outbound) {
-            const QString link = outbound.ExportToLink();
-            return link.contains(QStringLiteral("://")) ? link : QString();
-        }
-
         QString profileServiceIssueLine(const Validation::Issue &issue) {
             return issue.field.isEmpty() ? issue.message : QStringLiteral("%1: %2").arg(issue.field, issue.message);
         }
@@ -76,6 +73,28 @@ namespace Engine::ProfileService {
             }
         }
 
+        // Address and port as they are stored: a live profile can still hold them as they were typed.
+        std::pair<QString, QString> profileServiceServer(const Configs::Profile &profile) {
+            const auto stored = Configs::ProfilesRepo::CloneProfile(profile);
+            return {stored->outbound->GetAddress(), stored->outbound->GetPort()};
+        }
+
+        // The stored test results describe the old server. Nothing changes when the profile cannot be saved.
+        std::optional<ServiceError> profileServiceSwap(const std::shared_ptr<Configs::Profile> &live, const Configs::Profile &draft) {
+            const auto before = *live;
+            live->type = draft.type;
+            live->endpoint = draft.endpoint;
+            live->outbound = draft.outbound;
+            live->outbound->profile_id = live->id;
+            live->name = live->outbound->name;
+            if (profileServiceServer(*live) != profileServiceServer(before)) live->ClearTestResults();
+            auto refusal = Save({live});
+            if (refusal) *live = before;
+            // A job on another thread may still read it through a plain pointer.
+            QTimer::singleShot(2 * 60 * 1000, QCoreApplication::instance(), [replaced = refusal ? draft.outbound : before.outbound] {});
+            return refusal;
+        }
+
         std::optional<ServiceError> profileServiceEditing(const QList<int> &profileIds) {
             if (!IsBeingEdited(EditTarget::Profile)) return std::nullopt;
             for (const int id : profileIds) {
@@ -107,7 +126,10 @@ namespace Engine::ProfileService {
         if (requested.isEmpty()) return std::nullopt;
 
         if (options.stopRunning) {
-            if (requested.contains(Lifecycle::ResumeTargetId())) Lifecycle::StopRunningProfile(false, true, false, options.interactive);
+            const auto held = Lifecycle::HeldProfileIds();
+            if (std::any_of(held.cbegin(), held.cend(), [&](int id) { return requested.contains(id); })) {
+                Lifecycle::StopRunningProfile(false, true, false, options.interactive, requested);
+            }
         } else if (auto *engine = host(); engine != nullptr) {
             if (const auto running = engine->runningSnapshot(); running != nullptr && groupOf.contains(running->id)) {
                 return ServiceError{409, QStringLiteral("busy"), QStringLiteral("One of the profiles is running")};
@@ -168,51 +190,55 @@ namespace Engine::ProfileService {
         return std::nullopt;
     }
 
+    std::optional<ServiceError> Commit(const std::shared_ptr<Configs::Profile> &draft) {
+        ENGINE_CHECK_MAIN_THREAD();
+        const auto live = Configs::dataManager->profilesRepo->GetProfile(draft->id);
+        if (live == nullptr) {
+            return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Profile %1 was deleted meanwhile").arg(draft->id)};
+        }
+        if (auto *edited = draft->AutoSelector(), *running = live->AutoSelector(); edited != nullptr && running != nullptr) edited->TakeRunState(*running);
+        return profileServiceSwap(live, *draft);
+    }
+
     std::optional<ServiceError> Save(const QList<std::shared_ptr<Configs::Profile>> &profiles) {
         ENGINE_CHECK_MAIN_THREAD();
-        const int startedId = Lifecycle::ResumeTargetId();
+        const auto held = Lifecycle::HeldProfileIds();
         QList<std::shared_ptr<Configs::Profile>> saved;
         QList<int> savedIds;
-        std::optional<ServiceError> missing;
+        std::optional<ServiceError> failure;
         bool usedByRunning = false;
         for (const auto &profile : profiles) {
             if (profile == nullptr) continue;
             if (!Configs::dataManager->profilesRepo->Save(profile)) {
-                if (!missing) missing = ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Profile %1 was deleted meanwhile").arg(profile->id)};
+                if (failure) continue;
+                failure = Configs::dataManager->profilesRepo->GetProfile(profile->id) == nullptr
+                              ? ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Profile %1 was deleted meanwhile").arg(profile->id)}
+                              : ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the profile")};
                 continue;
             }
             saved.append(profile);
             savedIds.append(profile->id);
-            if (profile->id == startedId || Configs::RunningUsesProfile(profile->id)) usedByRunning = true;
+            if (held.contains(profile->id) || Configs::RunningUsesProfile(profile->id)) usedByRunning = true;
         }
-        if (saved.isEmpty()) return missing;
+        if (saved.isEmpty()) return failure;
 
         Configs::RepositionLater(saved, Configs::SortInput::Config);
         if (auto *engine = host(); engine != nullptr && usedByRunning) engine->noteRestartNeeded(RestartReason::Profile);
         EngineEvents::ProfilesChanged(savedIds);
-        return missing;
+        return failure;
     }
 
-    int RemoveUnavailable(QList<int> profileIds) {
+    int RemoveUnavailable(const QList<int> &profileIds) {
         ENGINE_CHECK_MAIN_THREAD();
-        const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
-        if (!group) return 0;
-
-        if (profileIds.isEmpty()) profileIds = group->Profiles();
-
-        const auto latencies = Configs::dataManager->profilesRepo->GetLatencies(profileIds);
-        if (!latencies) return 0;
-        QList<int> del_ids;
-        for (const int id : std::as_const(profileIds)) {
-            if (const auto it = latencies->constFind(id); it != latencies->cend() && Configs::Profile::IsUnavailable(*it)) del_ids += id;
-        }
-        if (del_ids.isEmpty()) return 0;
-
-        // Strips the resume target from del_ids, so the running profile survives.
-        if (!Configs::dataManager->profilesRepo->BatchDeleteProfiles(del_ids)) return 0;
-        if (del_ids.isEmpty()) return 0;
-        EngineEvents::ProfilesRemoved(del_ids);
-        return static_cast<int>(del_ids.size());
+        auto *profiles = Configs::dataManager->profilesRepo.get();
+        auto doomed = profiles->UnavailableAmong(profileIds);
+        doomed.removeIf([](int id) { return IsBeingEdited(EditTarget::Profile, id); });
+        // Strips the held profiles from doomed, so the running one survives.
+        if (!profiles->BatchDeleteProfiles(doomed) || doomed.isEmpty()) return 0;
+        const bool usedByRunning = std::any_of(doomed.cbegin(), doomed.cend(), [](int id) { return Configs::RunningUsesProfile(id); });
+        if (auto *engine = host(); engine != nullptr && usedByRunning) engine->noteRestartNeeded(RestartReason::Profile);
+        EngineEvents::ProfilesRemoved(doomed);
+        return static_cast<int>(doomed.size());
     }
 
     std::optional<ServiceError> MoveToGroup(const QList<int> &profileIds, int targetGid, int *moved) {
@@ -223,7 +249,6 @@ namespace Engine::ProfileService {
 
         auto *profiles = Configs::dataManager->profilesRepo.get();
         QList<std::shared_ptr<Configs::Profile>> moving;
-        QList<int> movingIds;
         QSet<int> seen;
         QList<int> sources;
         QHash<int, QList<int>> leaving;
@@ -231,39 +256,23 @@ namespace Engine::ProfileService {
             if (profile->gid == targetGid || seen.contains(profile->id)) continue;
             seen.insert(profile->id);
             moving.append(profile);
-            movingIds.append(profile->id);
             if (!leaving.contains(profile->gid)) sources.append(profile->gid);
             leaving[profile->gid].append(profile->id);
         }
         if (moving.isEmpty()) return std::nullopt;
-        // A refresh rewrites its group's listing from a snapshot, which would bring a moved profile back or delete it.
+        // A refresh deletes by the member list it read earlier, so it could delete a profile moved meanwhile.
         const QList<int> touched = QList<int>(sources) << targetGid;
         for (const int gid : touched) {
             if (Subscription::updater()->IsBusy(gid)) return ServiceError{409, QStringLiteral("busy"), QStringLiteral("The group's subscription is updating")};
         }
 
-        // Target listing, then source listings, then gid: a crash in between leaves a profile listed twice, never unlisted.
-        auto *groups = Configs::dataManager->groupsRepo.get();
-        const auto target = groups->GetGroup(targetGid);
-        target->AddProfileBatch(movingIds);
-        if (!groups->Save(target)) {
-            return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Group %1 was deleted meanwhile").arg(targetGid)};
-        }
-        for (const int gid : std::as_const(sources)) {
-            const auto source = groups->GetGroup(gid);
-            if (source == nullptr) continue;
-            source->RemoveProfileBatch(leaving.value(gid));
-            groups->Save(source);
-        }
+        const auto movedIds = profiles->MoveProfiles(moving, targetGid);
+        if (movedIds.isEmpty()) return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not move the profiles")};
 
-        const int startedId = Lifecycle::ResumeTargetId();
-        QList<int> movedIds;
+        const auto held = Lifecycle::HeldProfileIds();
         bool usedByRunning = false;
-        for (const auto &profile : std::as_const(moving)) {
-            profile->gid = targetGid;
-            if (!profiles->Save(profile)) continue;
-            movedIds.append(profile->id);
-            if (profile->id == startedId || Configs::RunningUsesProfile(profile->id)) usedByRunning = true;
+        for (const int id : movedIds) {
+            if (held.contains(id) || Configs::RunningUsesProfile(id)) usedByRunning = true;
         }
         if (moved != nullptr) *moved = static_cast<int>(movedIds.size());
 
@@ -281,27 +290,37 @@ namespace Engine::ProfileService {
         if (groupIds != nullptr) groupIds->clear();
         const auto ents = Configs::dataManager->profilesRepo->GetProfileBatch(profileIds);
         if (ents.empty()) return 0;
+        using Configs::ProfileColumn;
+        Configs::ProfileColumns cleared = ProfileColumn::Latency | ProfileColumn::ExitIp | ProfileColumn::Speed | ProfileColumn::ServiceChecks;
         QSet<int> gids;
         for (const auto &ent: ents) {
             if (!kind) {
                 ent->ClearTestResults();
             } else {
                 switch (*kind) {
-                    case TestKind::Latency: ent->SetLatency(0); break;
+                    case TestKind::Latency:
+                        ent->SetLatency(0);
+                        cleared = ProfileColumn::Latency;
+                        break;
                     case TestKind::Ip:
                         ent->ip_out.clear();
                         ent->test_country.clear();
+                        cleared = ProfileColumn::ExitIp;
                         break;
                     case TestKind::Speed:
                         ent->dl_speed.clear();
                         ent->ul_speed.clear();
+                        cleared = ProfileColumn::Speed;
                         break;
-                    case TestKind::Service: ent->service_checks.clear(); break;
+                    case TestKind::Service:
+                        ent->service_checks.clear();
+                        cleared = ProfileColumn::ServiceChecks;
+                        break;
                 }
             }
             gids.insert(ent->gid);
         }
-        Configs::dataManager->profilesRepo->SaveBatch(ents);
+        Configs::dataManager->profilesRepo->SaveColumns(ents, cleared);
         if (groupIds != nullptr) *groupIds = gids.values();
         return static_cast<int>(ents.size());
     }
@@ -314,7 +333,7 @@ namespace Engine::ProfileService {
         config.type = profile->type;
         config.name = profile->outbound->name;
         config.outbound = profile->outbound->ExportToJson();
-        config.link = profileServiceLink(*profile->outbound);
+        config.link = profile->outbound->ExportToLink();
         config.notEditable = profileServiceForeignReason(profile);
         return config;
     }
@@ -340,7 +359,7 @@ namespace Engine::ProfileService {
         if (auto refusal = CheckConfigEdit(profileId)) return refusal;
         const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
         const QString type = profile->type;
-        if (input.link && profileServiceLink(*profile->outbound).isEmpty()) {
+        if (input.link && profile->outbound->ExportToLink().isEmpty()) {
             return profileServiceInvalid(QStringLiteral("%1 profiles have no share link; send the outbound instead").arg(type), {});
         }
 
@@ -398,10 +417,8 @@ namespace Engine::ProfileService {
         }
         if (!errors.isEmpty()) return profileServiceInvalid(QStringLiteral("The profile is not valid"), errors);
 
-        outbound->profile_id = profile->id;
-        profile->outbound = outbound;
-        profile->name = outbound->name;
-        if (auto refusal = Save({profile})) return refusal;
+        parsedProfile->endpoint = profile->endpoint;
+        if (auto refusal = profileServiceSwap(profile, *parsedProfile)) return refusal;
         if (applied != nullptr) applied->warnings = warnings;
         return std::nullopt;
     }

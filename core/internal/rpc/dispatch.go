@@ -134,7 +134,6 @@ var handlers = map[string]handlerFn{
 	"GetDefaultInterface":  handle(globalServer.GetDefaultInterface),
 	"SpeedTest":            handle(globalServer.SpeedTest),
 	"QuerySpeedTest":       handle(globalServer.QuerySpeedTest),
-	"QueryCountryTest":     handle(globalServer.QueryCountryTest),
 	"GenWgKeyPair":         handle(globalServer.GenWgKeyPair),
 	"WarpRegister":         handle(globalServer.WarpRegister),
 	"GenQuicSignature":     handle(globalServer.GenQuicSignature),

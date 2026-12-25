@@ -29,13 +29,13 @@ namespace Subscription {
     struct ParseSink {
         std::function<void(std::shared_ptr<Configs::Profile>)> profile;
         std::function<void(const ParseReport &)> report;
+        // For text the user pasted or opened: a web address among its lines is reported as a subscription, not read as an HTTP proxy.
+        bool offerAddresses = false;
     };
 
     // Profiles are handed to the sink in document order; the body is consumed in place.
     // fileName names the profile of a file that holds just one and gives it no name of its own.
     void ParseDocument(QByteArray body, const ParseSink &sink, const QString &fileName = {});
-
-    void ParseText(const QString &text, const ParseSink &sink);
 
     // The first "<scheme>://routing/..." line of a subscription body (base64 or plain), or empty.
     QString ShippedRoutingLink(QByteArray body);

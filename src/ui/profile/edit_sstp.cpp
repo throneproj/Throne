@@ -14,10 +14,12 @@ EditSSTP::EditSSTP(QWidget *parent) : QWidget(parent), ui(new Ui::EditSSTP) {
     ui->tunnel_dns->addItem(tr("Prefer"), QString(Configs::kTunnelDnsPrefer));
     ui->tunnel_dns->addItem(tr("Strict"), QString(Configs::kTunnelDnsStrict));
 
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey); });
+    const auto pemChanged = [this] {
+        if (editor_cache_updated) editor_cache_updated();
+        revalidateInput();
+    };
+    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
+    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
     // The sign-in methods chosen in Advanced depend on which credentials are filled in.
     for (auto *edit: {ui->username, ui->password}) {
         connect(edit, &QLineEdit::textChanged, this, [this] {
@@ -39,13 +41,6 @@ EditSSTP::EditSSTP(QWidget *parent) : QWidget(parent), ui(new Ui::EditSSTP) {
 
 EditSSTP::~EditSSTP() {
     delete ui;
-}
-
-void EditSSTP::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
-    if (!EditPemText(this, title, kind, target)) return;
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 QList<QPair<QPushButton *, QString>> EditSSTP::get_editor_cached() {

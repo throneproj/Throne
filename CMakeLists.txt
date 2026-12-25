@@ -496,8 +496,6 @@ set(PROJECT_SOURCES
         src/ui/setting/OtpItem.cpp
         include/ui/setting/OtpItem.h
         include/ui/setting/OtpItem.ui
-        src/ui/setting/OtpListWidget.cpp
-        include/ui/setting/OtpListWidget.h
 
         include/ui/utils/ReorderListWidget.h
         src/ui/utils/ReorderListWidget.cpp
@@ -707,6 +705,8 @@ set(PROJECT_SOURCES
         src/configs/outbounds/autoselector.cpp
         include/configs/AutoSelectorPlan.h
         src/configs/AutoSelectorPlan.cpp
+        include/configs/HopPath.h
+        src/configs/HopPath.cpp
         include/stats/autoselector/AutoSelectorMonitor.hpp
         src/stats/autoselector/AutoSelectorMonitor.cpp
         include/ui/stats/dialog_auto_selector.h
@@ -729,6 +729,7 @@ set(PROJECT_SOURCES
         src/ui/profile/edit_direct.cpp
 
         include/database/Database.h
+        include/database/EntityTable.h
         src/database/Database.cpp
         include/database/ProfilesRepo.h
         include/database/GroupsRepo.h
@@ -968,7 +969,8 @@ set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 # Listed mid-way, they would regroup every MSVC unity batch after them.
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
-             src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
+             src/configs/HopPath.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

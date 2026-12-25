@@ -21,14 +21,14 @@ EditIKEv2::EditIKEv2(QWidget *parent) : QWidget(parent), ui(new Ui::EditIKEv2) {
     ui->tunnel_dns->addItem(tr("Prefer"), QString(Configs::kTunnelDnsPrefer));
     ui->tunnel_dns->addItem(tr("Strict"), QString(Configs::kTunnelDnsStrict));
 
-    connect(ui->certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey); });
-    connect(ui->eap_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->eap_certificate, tr("EAP CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.eapCertificate); });
+    const auto pemChanged = [this] {
+        if (editor_cache_updated) editor_cache_updated();
+        revalidateInput();
+    };
+    SetupPemButton(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate, pemChanged);
+    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
+    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
+    SetupPemButton(ui->eap_certificate, tr("EAP CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.eapCertificate, pemChanged);
 
     connect(ui->auth, &QComboBox::currentIndexChanged, this, [this] {
         updateControls();
@@ -59,13 +59,6 @@ EditIKEv2::EditIKEv2(QWidget *parent) : QWidget(parent), ui(new Ui::EditIKEv2) {
 
 EditIKEv2::~EditIKEv2() {
     delete ui;
-}
-
-void EditIKEv2::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
-    if (!EditPemText(this, title, kind, target)) return;
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 QList<QPair<QPushButton *, QString>> EditIKEv2::get_editor_cached() {

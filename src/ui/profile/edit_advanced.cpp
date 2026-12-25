@@ -265,6 +265,7 @@ void EditAdvanced::loadEndpoint() {
     connect(ui->endpoint_mode, &QComboBox::currentIndexChanged, this, [this] { syncEndpoint(); });
     connect(ui->endpoint_list, &QComboBox::currentIndexChanged, this, [this] { syncEndpoint(); });
     syncEndpoint();
+    loadedEndpoint = endpointFromUi();
 }
 
 Configs::EndpointSource EditAdvanced::endpointFromUi() const {
@@ -355,7 +356,8 @@ void EditAdvanced::accept() {
         *fields.udp_nat_max = ui->udp_nat_max->text().trimmed().toInt();
     }
 
-    if (!ui->endpoint_box->isHidden()) ent->endpoint = endpointFromUi();
+    // The WARP finder can have switched the profile to its own address meanwhile; only a choice made here overrides that.
+    if (const auto source = endpointFromUi(); source != loadedEndpoint) ent->endpoint = source;
     QDialog::accept();
 }
 

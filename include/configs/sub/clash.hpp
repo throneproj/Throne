@@ -314,6 +314,8 @@ struct Proxies {
     // Set when udp holds a valid value. mihomo's default, off, passes the proxy's UDP on to later rules, which sing-box
     // cannot do, so only an explicit false turns UDP off.
     bool has_udp = false;
+    // Reads udp first: a mistyped value is reported when it is read, and leaves has_udp off.
+    [[nodiscard]] bool TcpOnly() const { return !udp && has_udp; }
     MyBool tls;
     MyBool skip_cert_verify;
     std::string servername;

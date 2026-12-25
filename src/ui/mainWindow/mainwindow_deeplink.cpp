@@ -9,6 +9,7 @@
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QStringConverter>
+#include <QTimer>
 #include <QUrl>
 
 #include "3rdparty/QrDecoder.h"
@@ -16,7 +17,6 @@
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/configs/sub/RouteUpdater.hpp"
 #include "include/database/GroupsRepo.h"
-#include "include/database/RoutesRepo.h"
 #include "include/database/SettingsSchema.h"
 #include "include/engine/EditLocks.h"
 #include "include/engine/EngineEvents.h"
@@ -24,7 +24,6 @@
 #include "include/engine/ThreadCheck.h"
 #include "include/engine/app/ExitController.h"
 #include "include/engine/connection/ConnectionManager.h"
-#include "include/engine/services/GroupService.h"
 #include "include/engine/services/ImportService.h"
 #include "include/engine/services/RouteService.h"
 #include "include/global/Logger.hpp"
@@ -33,6 +32,7 @@
 #include "include/sys/KillSwitch.hpp"
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/ui/setting/Icon.hpp"
+#include "include/ui/setting/dialog_manage_routes.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 
 namespace {
@@ -60,24 +60,31 @@ bool decodeImportedText(const QByteArray &bytes, QString &out) {
     return true;
 }
 
-// The updater files a gid -1 import under the current group, as ProfilesRepo::AddProfile does a route import's endpoints.
-bool importTargetAccepted(const QString &title = software_name) {
-    const auto refusal = Engine::ImportService::CheckTarget(Configs::dataManager->settingsRepo->current_group);
+// Several lines are a document, unless they are one routing profile link that a mail program broke.
+bool isOneLink(const QString &text) {
+    return !text.contains('\n') || (text.startsWith("throne://route/", Qt::CaseInsensitive) && text.count("://") == 1);
+}
+
+bool importTargetAccepted(int gid, const QString &title = software_name) {
+    const auto refusal = Engine::ImportService::CheckTarget(gid);
     if (refusal) MessageBoxWarning(title, ImportTargetRefusalText(*refusal));
     return !refusal;
 }
 
-// Main thread; route is the copy a worker fetched the remote rules into.
-void commitRemoteRouteUpdate(const std::shared_ptr<Configs::RouteProfile> &route) {
-    QString error;
-    if (Engine::IsBeingEdited(Engine::EditTarget::Routes, route->id)) error = QObject::tr("the routing profiles are open for editing");
-    else if (const auto refusal = Engine::RouteService::Save(route)) error = refusal->message;
-    if (!error.isEmpty()) MW_show_log(QObject::tr("Remote routing profile %1 failed: %2").arg(route->remoteURL, error));
+// Main thread. Waits for an open editor to close: without its first download the added profile has no rules.
+void commitRemoteRouteUpdate(const std::shared_ptr<Configs::RouteProfile> &original, const std::shared_ptr<Configs::RouteProfile> &fetched) {
+    if (Engine::IsBeingEdited(Engine::EditTarget::Routes, fetched->id)) {
+        QTimer::singleShot(1000, qApp, [original, fetched] { commitRemoteRouteUpdate(original, fetched); });
+        return;
+    }
+    const QString error = RouteUpdate::CommitFetched(original, fetched);
+    if (error.isEmpty()) Engine::EngineEvents::RoutesChanged();
+    else MW_show_log(QObject::tr("Remote routing profile %1 failed: %2").arg(fetched->remoteURL, error));
 }
 
 } // namespace
 
-void MainWindow::importFromFiles(const QStringList &paths)
+void MainWindow::importFromFiles(const QStringList &paths, int gid)
 {
     QList<Subscription::ImportFile> payloads;
     QStringList problems;
@@ -133,30 +140,25 @@ void MainWindow::importFromFiles(const QStringList &paths)
     QList<Subscription::ImportFile> batch;
     for (const auto &payload : payloads) {
         const auto &text = payload.text;
-        if (text.startsWith("http://") || text.startsWith("https://")) {
-            import_text(text);
-        } else if (text.startsWith("throne://") && !text.contains('\n')) {
-            import_or_handle_deeplink(text);
-        } else if (!Subscription::UnwrapSubscriptionLink(text).none()) {
-            import_text(text);
-        } else {
-            batch << payload;
-        }
+        const bool link = isOneLink(text) && (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("throne://") ||
+                                              !Subscription::UnwrapSubscriptionLink(text).none());
+        if (link) import_or_handle_deeplink(text, gid);
+        else batch << payload;
     }
-    if (!batch.isEmpty() && importTargetAccepted()) Subscription::updater()->ImportFiles(batch);
+    if (!batch.isEmpty() && importTargetAccepted(gid)) Subscription::updater()->ImportFiles(gid, batch);
 
     if (payloads.isEmpty() && !problems.isEmpty()) {
         MessageBoxWarning(software_name, tr("Nothing could be imported:") + "\n" + problems.join("\n"));
     }
 }
 
-void MainWindow::handle_deeplink_impl(const QString &url) {
+void MainWindow::handle_deeplink_impl(const QString &url, int gid) {
     const QUrl u(url);
     // QUrl lowercases the host, so "throne://AddSub/" arrives with host "addsub".
     const QString cmd = u.host();
 
     if (cmd.compare("add", Qt::CaseInsensitive) == 0) {
-        import_text(url);
+        import_text(url, gid);
         return;
     }
 
@@ -185,18 +187,18 @@ void MainWindow::handle_deeplink_impl(const QString &url) {
     }
 
     if (cmd.compare("route", Qt::CaseInsensitive) == 0) {
-        handle_import_route(base64);
+        handle_import_route(base64, gid);
         return;
     }
 
     MW_show_log(tr("Ignored deep link with unknown command: %1").arg(cmd));
 }
 
-void MainWindow::handle_import_route(const QString &url) {
+void MainWindow::handle_import_route(const QString &url, int gid) {
     QString fatal, warnings;
     bool wasOldArray = false;
     int newEndpoints = 0;
-    auto profile = Configs::RouteProfile::FromShareInput(url, &fatal, &warnings, &wasOldArray, false, &newEndpoints);
+    auto profile = Configs::RouteProfile::FromShareInput(url, &fatal, &warnings, &wasOldArray, -1, &newEndpoints);
     if (!profile) {
         MessageBoxWarning(tr("Import routing profile"), tr("The link could not be parsed:\n") + fatal);
         return;
@@ -204,11 +206,12 @@ void MainWindow::handle_import_route(const QString &url) {
     const auto name = profile->name.trimmed().isEmpty() ? tr("Imported profile") : profile->name;
 
     ActivateWindow(this);
-    if (newEndpoints > 0 && !importTargetAccepted(tr("Import routing profile"))) return;
+    if (newEndpoints > 0 && !importTargetAccepted(gid, tr("Import routing profile"))) return;
 
     auto prompt = tr("Add this routing profile?\n\nName: %1").arg(name);
+    if (const auto dns = profile->ActiveDns()) prompt += "\n\n" + DialogManageRoutes::DnsNote(*dns);
     if (newEndpoints > 0) {
-        const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
+        const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
         prompt += "\n\n" + tr("Its endpoints will be added as %n new profile(s) to the group \"%1\".", nullptr, newEndpoints)
                                .arg(group != nullptr ? group->name : QString());
     }
@@ -218,11 +221,15 @@ void MainWindow::handle_import_route(const QString &url) {
     box.setTextFormat(Qt::PlainText);
     if (box.exec() != QMessageBox::Yes) return;
 
-    if (newEndpoints > 0) profile = Configs::RouteProfile::FromShareInput(url, &fatal, &warnings, &wasOldArray);
+    if (newEndpoints > 0) {
+        // The API can delete the group while the question is open.
+        if (!importTargetAccepted(gid, tr("Import routing profile"))) return;
+        profile = Configs::RouteProfile::FromShareInput(url, &fatal, &warnings, &wasOldArray, gid);
+    }
     if (profile == nullptr) return;
     profile->name = name;
-    if (const auto error = Engine::RouteService::Add(profile)) MW_show_log(error->message);
-    // FromShareInput adds the endpoint profiles to the current group itself, so no ProfilesChanged refreshes the list.
+    if (const auto error = Engine::RouteService::Add(profile)) MessageBoxWarning(tr("Import routing profile"), SaveRefusalText(*error));
+    // FromShareInput adds the endpoint profiles itself, so no ProfilesChanged refreshes the list.
     if (newEndpoints > 0) refresh_proxy_list({}, true);
 }
 
@@ -249,7 +256,11 @@ void MainWindow::handle_add_remote_routes(const QString &url) {
         return;
     }
 
-    QList<std::shared_ptr<Configs::RouteProfile>> updates;
+    struct Download {
+        std::shared_ptr<Configs::RouteProfile> added;
+        std::shared_ptr<Configs::RouteProfile> copy;
+    };
+    QList<Download> downloads;
     for (auto &profile : profiles) {
         profile->autoUpdate = autoUpdate;
         if (const auto error = Engine::RouteService::Add(profile)) {
@@ -257,24 +268,25 @@ void MainWindow::handle_add_remote_routes(const QString &url) {
             continue;
         }
         // The added profile is live, so the worker fetches into a copy.
-        updates << std::make_shared<Configs::RouteProfile>(*profile);
+        downloads << Download{profile, std::make_shared<Configs::RouteProfile>(*profile)};
     }
-    if (updates.isEmpty()) return;
+    if (downloads.isEmpty()) return;
 
-    runOnNewThread([updates] {
+    runOnNewThread([downloads] {
         int ok = 0;
-        for (const auto &p : updates) {
+        for (const auto &download : downloads) {
+            const auto &p = download.copy;
             QString warnings;
             const QString err = RouteUpdate::UpdateProfile(p, &warnings);
             if (err.isEmpty()) {
                 ok++;
                 if (!warnings.isEmpty()) MW_show_log(p->name + ": " + warnings);
-                runOnUiThread([p] { commitRemoteRouteUpdate(p); });
+                runOnUiThread([download] { commitRemoteRouteUpdate(download.added, download.copy); });
             } else {
                 MW_show_log(QObject::tr("Remote routing profile %1 failed: %2").arg(p->remoteURL, err));
             }
         }
-        MW_show_log(QObject::tr("Added remote routing profiles: %1 of %2 fetched").arg(ok).arg(updates.size()));
+        MW_show_log(QObject::tr("Added remote routing profiles: %1 of %2 fetched").arg(ok).arg(downloads.size()));
     });
 }
 
@@ -294,27 +306,18 @@ void MainWindow::handle_addsub(const QString &url, const QString &name) {
         return;
     }
 
-    auto group = Configs::GroupsRepo::NewGroup();
-    group->name = groupName;
-    group->url = url;
-    group->skip_auto_update = !autoUpdate;
-    if (const auto error = Engine::GroupService::Add(group)) {
-        MW_show_log(error->message);
-        return;
-    }
-    Engine::EngineEvents::SubscriptionNewGroup(group->id);
-    Subscription::updater()->RefreshGroup(group->id, nullptr, Subscription::GroupUpdater::Surface::Report);
+    Subscription::updater()->SubscribeUrl(url, groupName, autoUpdate);
 }
 
-void MainWindow::import_or_handle_deeplink(const QString &text) {
-    if (const QString trimmed = text.trimmed(); trimmed.startsWith("throne://")) {
-        handle_deeplink_impl(trimmed);
+void MainWindow::import_or_handle_deeplink(const QString &text, int gid) {
+    if (const QString trimmed = text.trimmed(); trimmed.startsWith("throne://") && isOneLink(trimmed)) {
+        handle_deeplink_impl(trimmed, gid);
         return;
     }
-    import_text(text);
+    import_text(text, gid);
 }
 
-void MainWindow::import_text(const QString &text) {
+void MainWindow::import_text(const QString &text, int gid) {
     const auto content = text.trimmed();
     // Another app's subscription link (happ://add/..., *://install-config?url=...) is added like throne://addsub.
     if (const auto wrapped = Subscription::UnwrapSubscriptionLink(content); !wrapped.none()) {
@@ -325,7 +328,7 @@ void MainWindow::import_text(const QString &text) {
         handle_addsub(wrapped.url, wrapped.name);
         return;
     }
-    if (content.startsWith("http://") || content.startsWith("https://")) {
+    if ((content.startsWith("http://") || content.startsWith("https://")) && isOneLink(content)) {
         const QStringList items{
             QObject::tr("Add profiles to this group"),
             QObject::tr("Create new subscription group"),
@@ -337,7 +340,7 @@ void MainWindow::import_text(const QString &text) {
         if (!ok) return;
         switch (items.indexOf(choice)) {
             case 0:
-                if (importTargetAccepted()) Subscription::updater()->ImportUrl(content);
+                if (importTargetAccepted(gid)) Subscription::updater()->ImportUrl(gid, content);
                 return;
             case 1:
                 Subscription::updater()->SubscribeUrl(content);
@@ -346,7 +349,7 @@ void MainWindow::import_text(const QString &text) {
                 break;
         }
     }
-    if (importTargetAccepted()) Subscription::updater()->ImportText(content);
+    if (importTargetAccepted(gid)) Subscription::updater()->ImportText(gid, content);
 }
 
 void MainWindow::applySettingsUi(quint32 effects) {

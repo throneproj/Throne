@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QXmlStreamReader>
 
+#include "include/configs/common/utils.h"
 #include "include/configs/generate.h"
 #include "include/configs/outbounds/openconnect.h"
 #include "include/configs/outbounds/openvpn.h"
@@ -734,7 +735,7 @@ namespace Configs {
         }
         // `server`/`server_port` and `servers` conflict in the core.
         if (remotes.size() == 1) {
-            out.server = remotes[0].host;
+            out.server = toAceHost(remotes[0].host);
             out.server_port = remotes[0].port;
             if (!remotes[0].network.isEmpty()) out.network = remotes[0].network;
         } else {
@@ -742,7 +743,7 @@ namespace Configs {
             out.server_port = 0;
             for (const auto& remote : remotes) {
                 auto entry = std::make_shared<OpenVPNRemote>();
-                entry->server = remote.host;
+                entry->server = toAceHost(remote.host);
                 entry->server_port = remote.port;
                 entry->network = remote.network;
                 out.servers += entry;

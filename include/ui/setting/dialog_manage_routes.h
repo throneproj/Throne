@@ -28,6 +28,9 @@ public:
 
     ~DialogManageRoutes() override;
 
+    // For import prompts: those servers would see every query made while the profile is in use.
+    static QString DnsNote(const Configs::RouteDns& dns);
+
 private:
     Ui::DialogManageRoutes *ui;
 

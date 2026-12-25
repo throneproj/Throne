@@ -25,7 +25,7 @@ public:
     // Runs a scheduled refresh now.
     void flush();
 
-    // Text an open "Edit as text" box rejected, for the dialog's Form.
+    // Text a list rejected, for the dialog's Form. Entries being edited are put back first.
     QList<Validation::FormIssue> issues();
 
 signals:

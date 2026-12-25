@@ -305,18 +305,7 @@ namespace Engine {
         // A running teardown already wrote last_exit (terminate() wrote the stop override); no recorded code: another teardown owns it.
         if (m_terminating || m_exitCode < 0 || headlessRuntimeExiting()) return;
         // The queued runTerminate returns at once; the caller runs the teardown.
-        m_terminating = true;
-        if (m_stableTimer != nullptr) m_stableTimer->stop();
-        if (m_coreRetryTimer != nullptr) m_coreRetryTimer->stop();
-        if (m_watchdogTimer != nullptr) m_watchdogTimer->stop();
-        const int code = exitCode(m_exitCode);
-        m_guard->noteExit(code, m_exitReason);
-        const auto line = QStringLiteral("EXIT %1: %2").arg(code).arg(m_exitReason);
-        if (code == ExitCode::Ok || code == ExitCode::Restart) {
-            LOG_INFO(line);
-        } else {
-            LOG_WARN(line);
-        }
+        noteTermination();
     }
 
     void HeadlessRuntime::beforeExec() {
@@ -435,12 +424,7 @@ namespace Engine {
         QMetaObject::invokeMethod(this, [this] { runTerminate(); }, Qt::QueuedConnection);
     }
 
-    void HeadlessRuntime::runTerminate() {
-        if (m_terminating) return;
-        if (headlessRuntimeExiting()) {
-            LOG_INFO(QStringLiteral("Exit %1 (%2) dropped: a shutdown is already running.").arg(m_exitCode).arg(m_exitReason));
-            return;
-        }
+    void HeadlessRuntime::noteTermination() {
         m_terminating = true;
         if (m_stableTimer != nullptr) m_stableTimer->stop();
         if (m_coreRetryTimer != nullptr) m_coreRetryTimer->stop();
@@ -453,9 +437,18 @@ namespace Engine {
         } else {
             LOG_WARN(line);
         }
+    }
+
+    void HeadlessRuntime::runTerminate() {
+        if (m_terminating) return;
+        if (headlessRuntimeExiting()) {
+            LOG_INFO(QStringLiteral("Exit %1 (%2) dropped: a shutdown is already running.").arg(m_exitCode).arg(m_exitReason));
+            return;
+        }
+        noteTermination();
         // exit() ends every nested loop on this thread, so it only follows a finished teardown.
         if (auto *engine = host()) engine->shutdown(false);
-        QCoreApplication::exit(exitCode(code));
+        QCoreApplication::exit(exitCode(m_exitCode));
     }
 
     int HeadlessRuntime::exitCode(int execResult) const {

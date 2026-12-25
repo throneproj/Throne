@@ -104,15 +104,6 @@ static QString routeItemUniqueRuleName(const QString& base, const QSet<QString>&
     return name;
 }
 
-static std::shared_ptr<Configs::RouteRule> routeItemMakeEndpointRule(int profileId) {
-    auto rule = std::make_shared<Configs::RouteRule>();
-    rule->type = Configs::endpointPreferredBy;
-    rule->outboundID = profileId;
-    // Nothing on it is user-editable; seeding attribute tabs from it would only offer edits.
-    rule->uiAttributeTabsSeeded = true;
-    return rule;
-}
-
 // Unnamed custom rules become "Rule N"; with dedupe, a repeated name also gets " (2)", " (3)".
 static void routeItemNameRules(Configs::RouteProfile& profile, bool dedupe) {
     QSet<QString> taken;
@@ -141,7 +132,7 @@ static QJsonArray routeItemIds(const QList<int>& ids) {
 }
 
 // to_share_json(), except for a rule to a deleted profile, which to_share_json() logs about and drops.
-static QJsonObject routeItemRuleJson(Configs::RouteRule& rule) {
+static QJsonObject routeItemRuleJson(const Configs::RouteRule& rule) {
     const bool toProfile = rule.type != Configs::endpointPreferredBy && rule.outboundID >= 0 &&
                            (rule.action == QLatin1String("route") || rule.action == QLatin1String("bypass"));
     const auto ent = toProfile ? Configs::dataManager->profilesRepo->GetProfile(rule.outboundID) : nullptr;
@@ -536,7 +527,7 @@ void RouteItem::syncEndpointRules() {
     chain->Rules = kept;
 
     for (const int id : targets) {
-        if (!paired.contains(id)) chain->Rules << routeItemMakeEndpointRule(id);
+        if (!paired.contains(id)) chain->Rules << Configs::RouteProfile::MakeEndpointRule(id);
     }
 
     for (const auto& rule : chain->Rules) {

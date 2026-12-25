@@ -15,34 +15,9 @@
 namespace {
     constexpr auto kEditWireguardWarpHostSuffix = ".cloudflareclient.com";
 
-    // The Amnezia Options labels, translated in that dialog's context.
     QString editWireguardAmneziaLabel(const QString &field) {
-        static const QList<std::pair<const char *, const char *>> labels = {
-            {"s1", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Init Packet Junk Size (S1)")},
-            {"s2", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Response Packet Junk Size (S2)")},
-            {"s3", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Cookie Reply Packet Junk Size (S3)")},
-            {"s4", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Transport Packet Junk Size (S4)")},
-            {"h1", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Init Packet Magic Header (H1)")},
-            {"h2", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Response Packet Magic Header (H2)")},
-            {"h3", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Cookie Reply Packet Magic Header (H3)")},
-            {"h4", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Transport Packet Magic Header (H4)")},
-            {"i1", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I1)")},
-            {"i2", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I2)")},
-            {"i3", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I3)")},
-            {"i4", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I4)")},
-            {"i5", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Signature Packet (I5)")},
-            {"header_protection_key", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Header Protection Key")},
-            {"content_padding_addition", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Content Padding Addition")},
-            {"rekey_after_time", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Rekey After Time")},
-            {"rekey_timeout", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Rekey Timeout")},
-            {"reject_after_time", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Reject After Time")},
-            {"keepalive_timeout", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Keepalive Timeout")},
-            {"max_handshake_attempts", QT_TRANSLATE_NOOP("EditWireguardAmnezia", "Max Handshake Attempts")},
-        };
-        for (const auto &[key, label]: labels) {
-            if (field == QLatin1String(key)) return QCoreApplication::translate("EditWireguardAmnezia", label);
-        }
-        return field;
+        const auto *option = Configs::FindAmneziaOption(field);
+        return option != nullptr ? QCoreApplication::translate("EditWireguardAmnezia", option->label) : field;
     }
 }
 
@@ -133,11 +108,6 @@ void EditWireguard::onStart(std::shared_ptr<Configs::Profile> _ent) {
     updateWarpFind();
 }
 
-bool EditWireguard::retarget(const std::shared_ptr<Configs::Profile> &profile) {
-    ent = profile;
-    return true;
-}
-
 bool EditWireguard::onEnd() {
     auto outbound = this->ent->Wireguard();
 
@@ -149,7 +119,7 @@ bool EditWireguard::onEnd() {
     outbound->mtu = ui->mtu->text().trimmed().toInt();
     outbound->system = ui->sys_ifc->isChecked();
     outbound->address = SplitAndTrim(ui->local_addr->text(), ",", false);
-    outbound->FixAddress();
+    outbound->address = Configs::HostPrefixed(outbound->address);
     outbound->worker_count = ui->workers->text().trimmed().toInt();
 
     outbound->enable_amnezia = ui->enable_amnezia->isChecked();
@@ -209,11 +179,7 @@ void EditWireguard::applyWarpEndpoint(const Configs::IpListEntry &entry, bool ju
     if (set_edit_text_serverAddress) set_edit_text_serverAddress(entry.cidr);
     if (set_edit_text_serverPort && entry.port > 0) set_edit_text_serverPort(QString::number(entry.port));
     if (junk && !ui->enable_amnezia->isChecked()) {
-        // Values go into ent as Amnezia Options writes them; the switch waits in the checkbox, so a cancel leaves it off.
-        auto *wireguard = ent->Wireguard();
-        const bool enabled = wireguard->enable_amnezia;
-        Scanner::ApplyWarpJunk(*wireguard);
-        wireguard->enable_amnezia = enabled;
+        Scanner::ApplyWarpJunk(*ent->Wireguard());
         ui->enable_amnezia->setChecked(true);
         if (form) form->revalidate(ui->enable_amnezia);
     }

@@ -66,6 +66,8 @@ private:
     std::shared_ptr<Configs::Profile> ent;
     // The profile editor's Fragment choice, which it saves only with the profile.
     QString fragmentMethod;
+    // What the endpoint source box showed at first.
+    Configs::EndpointSource loadedEndpoint;
 
     QStringList m_systemInterfaces;
     QStringList m_systemIpv4Addresses;

@@ -19,15 +19,10 @@ void EditShadowSocks::onStart(std::shared_ptr<Configs::Profile> _ent) {
     this->ent = _ent;
     auto outbound = this->ent->ShadowSocks();
 
-    if (outbound->plugin.contains(";")) {
-        outbound->plugin_opts = SubStrAfter(outbound->plugin, ";");
-        outbound->plugin = SubStrBefore(outbound->plugin, ";");
-    }
     ui->method->setCurrentText(outbound->method);
     ui->uot->setChecked(outbound->uot);
     ui->password->setText(outbound->password);
-    // Older entries may hold the obfs-local plugin under its simple-obfs or Clash name.
-    ui->plugin->setCurrentText(Configs::ShadowsocksPluginName(outbound->plugin));
+    ui->plugin->setCurrentText(outbound->plugin);
     ui->plugin_opts->setText(outbound->plugin_opts);
 }
 

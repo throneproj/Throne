@@ -11,6 +11,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <utility>
+
 #include "include/ui/utils/NativeFileDialog.h"
 
 namespace {
@@ -60,4 +62,10 @@ bool EditPemText(QWidget *parent, const QString &title, Configs::Pem::Kind kind,
     if (dialog.exec() != QDialog::Accepted) return false;
     lines = text->toPlainText().split(u'\n', Qt::SkipEmptyParts);
     return true;
+}
+
+void SetupPemButton(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &lines, std::function<void()> changed) {
+    QObject::connect(button, &QPushButton::clicked, button, [button, title, kind, &lines, changed = std::move(changed)] {
+        if (EditPemText(button->window(), title, kind, lines)) changed();
+    });
 }

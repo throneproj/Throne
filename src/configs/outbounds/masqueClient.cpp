@@ -11,7 +11,6 @@
 #include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/utils.h"
 #include "include/configs/outbounds/http.h"
-#include "include/configs/outbounds/masque.h"
 #include "include/configs/outbounds/naive.h"
 
 namespace Configs {
@@ -19,11 +18,6 @@ namespace Configs {
         const QStringList kMasqueClientVersions = {"0", "1", "2", "3"};
         const QStringList kMasqueClientConnectModes = {"extended", "plain"};
         const QStringList kMasqueClientDroppedKeys = {"system", "name", "advertise_routes", "on_demand"};
-
-        bool masqueClientKeep(const QString& field, const QString& value, const Validation::Rule& rule)
-        {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
 
         void masqueClientReport(Validation::Issues& issues, Validation::Severity severity, const QString& field, const QString& message,
                                 const QString& value = {})
@@ -183,10 +177,9 @@ namespace Configs {
         // TLS would read alpn as its own; here it picks the HTTP version.
         tls->ParseFromLink(link);
         tls->alpn.clear();
-        const auto security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
-        if (security == "none" || security == "false" || security == "0") ParseDiag::Warn("security", masqueClientTlsOnly(), security);
+        if (ReadLinkSecurity(query).security == "none") ParseDiag::Warn("security", masqueClientTlsOnly(), query.queryItemValue("security", QUrl::FullyDecoded).trimmed());
         tls->enabled = true;
-        if (tls->reality->enabled || !tls->reality->public_key.isEmpty()) {
+        if (tls->reality->enabled) {
             ParseDiag::Warn("pbk", QCoreApplication::translate("Validation", "MASQUE does not run over REALITY, so its settings were ignored."));
             tls->reality = std::make_shared<Reality>();
         }
@@ -210,31 +203,15 @@ namespace Configs {
             const auto map = object["headers"].toObject();
             for (auto it = map.constBegin(); it != map.constEnd(); ++it) headers << it.key() << masqueClientHeaderValue(it.value());
         }
-        if (object.contains("version")) {
-            const int value = object["version"].toInt();
-            if (masqueClientKeep("version", QString::number(value), Validation::Rules::OneOf(kMasqueClientVersions))) version = value;
-        }
+        ReadChecked(object, "version", version, Validation::Rules::OneOf(kMasqueClientVersions));
         if (object.contains("disable_version_fallback")) disable_version_fallback = object["disable_version_fallback"].toBool();
-        if (object.contains("connection_rotation_interval")) {
-            const auto value = object["connection_rotation_interval"].toString().trimmed();
-            if (masqueClientKeep("connection_rotation_interval", value, Validation::Rules::Duration())) connection_rotation_interval = value;
-        }
-        if (object.contains("http2_connect_mode")) {
-            const auto value = object["http2_connect_mode"].toString().trimmed();
-            if (masqueClientKeep("http2_connect_mode", value, Validation::Rules::OneOf(kMasqueClientConnectModes))) http2_connect_mode = value;
-        }
+        ReadChecked(object, "connection_rotation_interval", connection_rotation_interval, Validation::Rules::Duration());
+        ReadChecked(object, "http2_connect_mode", http2_connect_mode, Validation::Rules::OneOf(kMasqueClientConnectModes));
         // The key sing-box replaced in 1.15.0-beta.5; saved profiles may still carry it.
         if (object.contains("capsule_include_context_id")) capsule_include_context_id = object["capsule_include_context_id"].toBool(true);
         if (object.contains("disable_capsule_context_id")) capsule_include_context_id = !object["disable_capsule_context_id"].toBool();
         // Listable: the core accepts a bare string as well as an array.
-        if (object.contains("address")) address = masque::HostPrefixed(JsonStringList(object["address"], "address"));
-        if (ParseDiag::Active()) {
-            QStringList kept;
-            for (const auto& item : std::as_const(address)) {
-                if (AcceptOptional("address", Validation::Cidr(item), item)) kept << item;
-            }
-            address = kept;
-        }
+        if (object.contains("address")) address = HostPrefixed(JsonStringList(object["address"], "address"));
         if (object.contains("mtu")) mtu = object["mtu"].toInt();
 
         const auto tlsObject = object["tls"].toObject();

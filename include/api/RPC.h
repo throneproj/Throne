@@ -45,7 +45,7 @@ namespace API {
         QString Start(bool *rpcOK, const libcore::LoadConfigReq &request);
 
         // timeoutMs 0 = the channel default.
-        QString Stop(bool *rpcOK, int timeoutMs = 0);
+        void Stop(bool *rpcOK, int timeoutMs = 0);
 
         libcore::QueryStatsResp QueryStats();
 

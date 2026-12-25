@@ -21,16 +21,10 @@ namespace Configs {
             return mode == "native" || mode == "quic" ? mode : QString();
         }
 
-        // Without a diagnostics scope (DB loads, clones) a parse keeps every value as it always did.
-        bool tuicKeep(const QString& field, const QString& value, const Validation::Rule& rule)
-        {
-            return !ParseDiag::Active() || AcceptOptional(field, rule(value), value);
-        }
-
         QString tuicImportCongestion(const QString& raw)
         {
             const auto value = canonicalTuicCongestion(raw);
-            return value.isEmpty() || tuicKeep("congestion_control", value, Validation::Rules::OneOf(ccAlgorithms)) ? value : QString();
+            return value.isEmpty() || KeepOnImport("congestion_control", value, Validation::Rules::OneOf(ccAlgorithms)) ? value : QString();
         }
 
         // The core treats an unknown mode as native, so it is dropped with a note.
@@ -41,12 +35,6 @@ namespace Configs {
                 AcceptOptional("udp_relay_mode", Validation::OneOf(raw.trimmed(), {"native", "quic"}), raw);
             }
             return mode;
-        }
-
-        QString tuicImportHeartbeat(const QString& raw)
-        {
-            const auto value = raw.trimmed();
-            return tuicKeep("heartbeat", value, Validation::Rules::Duration()) ? value : QString();
         }
     }
 
@@ -61,9 +49,9 @@ namespace Configs {
 
         if (query.hasQueryItem("congestion_control")) congestion_control = tuicImportCongestion(query.queryItemValue("congestion_control", QUrl::FullyDecoded));
         if (query.hasQueryItem("udp_relay_mode")) udp_relay_mode = tuicImportRelayMode(query.queryItemValue("udp_relay_mode", QUrl::FullyDecoded));
-        if (query.hasQueryItem("udp_over_stream")) udp_over_stream = query.queryItemValue("udp_over_stream", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("zero_rtt_handshake")) zero_rtt_handshake = query.queryItemValue("zero_rtt_handshake", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("heartbeat")) heartbeat = tuicImportHeartbeat(query.queryItemValue("heartbeat", QUrl::FullyDecoded));
+        ReadQueryFlag(query, "udp_over_stream", udp_over_stream);
+        ReadQueryFlag(query, "zero_rtt_handshake", zero_rtt_handshake);
+        ReadChecked(query, "heartbeat", heartbeat, Validation::Rules::Duration());
         
         tls->ParseFromLink(link);
         tls->enabled = true; // TUIC always uses tls
@@ -84,7 +72,7 @@ namespace Configs {
         if (object.contains("udp_relay_mode")) udp_relay_mode = tuicImportRelayMode(object["udp_relay_mode"].toString());
         if (object.contains("udp_over_stream")) udp_over_stream = object["udp_over_stream"].toBool();
         if (object.contains("zero_rtt_handshake")) zero_rtt_handshake = object["zero_rtt_handshake"].toBool();
-        if (object.contains("heartbeat")) heartbeat = tuicImportHeartbeat(object["heartbeat"].toString());
+        ReadChecked(object, "heartbeat", heartbeat, Validation::Rules::Duration());
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         quic->ParseFromJson(object);
         return true;
@@ -105,7 +93,7 @@ namespace Configs {
         udp_over_stream = object.udp_over_stream;
         zero_rtt_handshake = object.reduce_rtt;
         if (object.heartbeat_interval > 0) heartbeat = QString::number(object.heartbeat_interval) + "ms";
-        if (!object.ip.empty()) server = QString::fromStdString(object.ip);
+        if (!object.ip.empty()) server = toAceHost(QString::fromStdString(object.ip));
 
         tls->ParseFromClash(object);
         tls->enabled = true;

@@ -21,45 +21,9 @@ type ServiceTestHandler interface {
 	OnDone()
 }
 
-type serviceOutcomeJSON struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Status   string `json:"status"`
-	Region   string `json:"region"`
-	Note     string `json:"note"`
-}
-
-type serviceIPInfoJSON struct {
-	Provider    string   `json:"provider"`
-	IP          string   `json:"ip"`
-	CountryCode string   `json:"country_code"`
-	ASN         string   `json:"asn"`
-	Org         string   `json:"org"`
-	Type        string   `json:"type"`
-	RiskScore   int      `json:"risk_score"`
-	Flags       []string `json:"flags"`
-	Error       string   `json:"error"`
-}
-
-type serviceResultJSON struct {
-	Checks []serviceOutcomeJSON `json:"checks"`
-	IPInfo []serviceIPInfoJSON  `json:"ip_info"`
-}
-
 func serviceResultString(result servicecheck.Result) string {
-	out := serviceResultJSON{Checks: []serviceOutcomeJSON{}, IPInfo: []serviceIPInfoJSON{}}
-	for _, c := range result.Checks {
-		out.Checks = append(out.Checks, serviceOutcomeJSON{c.ID, c.Name, c.Category, c.Status, c.Region, c.Note})
-	}
-	for _, info := range result.IPInfo {
-		flags := info.Flags
-		if flags == nil {
-			flags = []string{}
-		}
-		out.IPInfo = append(out.IPInfo, serviceIPInfoJSON{info.Provider, info.IP, info.CountryCode, info.ASN, info.Org, info.Type, info.RiskScore, flags, info.Error})
-	}
-	data, _ := json.Marshal(out)
+	result.Checks, result.IPInfo = notNull(result.Checks), notNull(result.IPInfo)
+	data, _ := json.Marshal(result)
 	return string(data)
 }
 
@@ -90,13 +54,13 @@ func startServiceTest(current *Instance, platform PlatformInterface, request *Te
 		}
 	}
 	testCurrent := current != nil
-	env, err := prepareTestEnv(current, testCurrent, platform, request)
-	if err != nil {
-		return err
-	}
 	testCtx := probe.TestContext()
 	if testCurrent {
 		testCtx = probe.LiveInstance(testCtx)
+	}
+	env, err := prepareTestEnv(current, testCurrent, platform, request)
+	if err != nil {
+		return err
 	}
 	timeout := time.Duration(request.TimeoutMs) * time.Millisecond
 	go func() {

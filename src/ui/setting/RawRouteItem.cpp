@@ -1,15 +1,16 @@
 #include "include/ui/setting/RawRouteItem.h"
 
+#include "include/configs/HopPath.h"
 #include "include/global/Configs.hpp"
-#include "include/database/ProfilesRepo.h"
-#include "include/database/GroupsRepo.h"
 #include "include/ui/widget/json/JsonIssueList.h"
 #include "include/ui/widget/json/SchemaStore.h"
 #include "include/ui/setting/RouteDnsEditor.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/setting/route/RouteEditorCommon.h"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <QAbstractItemView>
+#include <QAbstractProxyModel>
 #include <QCheckBox>
 #include <QCompleter>
 #include <QDialogButtonBox>
@@ -19,7 +20,6 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -37,16 +37,16 @@ RawRouteEdit::RawRouteEdit(QWidget* parent) : JsonCodeEdit(parent) {
     completer->setCompletionMode(QCompleter::PopupCompletion);
     completer->setCaseSensitivity(Qt::CaseInsensitive);
     completer->setFilterMode(Qt::MatchContains);
-    connect(completer, static_cast<void (QCompleter::*)(const QString&)>(&QCompleter::activated),
+    connect(completer, qOverload<const QModelIndex&>(&QCompleter::activated),
             this, &RawRouteEdit::insertOutboundCompletion);
 }
 
-void RawRouteEdit::setOutboundItems(const QList<QPair<QString, QString>>& items) {
+void RawRouteEdit::setOutboundItems(const QList<QPair<QString, int>>& items) {
     QStringList display;
-    outboundIdByDisplay.clear();
+    outboundIds.clear();
     for (const auto& [text, id] : items) {
         display << text;
-        outboundIdByDisplay.insert(text, id);
+        outboundIds << id;
     }
     completer->setModel(new QStringListModel(display, completer));
 }
@@ -62,10 +62,10 @@ bool RawRouteEdit::outboundContext(QString* partial) const {
     return true;
 }
 
-void RawRouteEdit::insertOutboundCompletion(const QString& completion) {
-    // completion is the popup display text (e.g. "[Group] Name"); insert its mapped id.
-    const QString id = outboundIdByDisplay.value(completion);
-    if (id.isEmpty()) return;
+void RawRouteEdit::insertOutboundCompletion(const QModelIndex& index) {
+    if (!index.isValid()) return;
+    const auto* matches = static_cast<QAbstractProxyModel*>(completer->completionModel());
+    const auto id = QString::number(outboundIds.at(matches->mapToSource(index).row()));
     QTextCursor tc = textCursor();
     tc.movePosition(QTextCursor::Left, QTextCursor::KeepAnchor, completer->completionPrefix().length());
     tc.removeSelectedText();
@@ -108,6 +108,7 @@ void RawRouteEdit::keyPressEvent(QKeyEvent* e) {
 }
 
 RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::RouteProfile>& routeChain) : QDialog(parent) {
+    RouteEditor::EditorOpened();
     setWindowTitle(tr("Raw Routing Profile"));
     chain = std::make_shared<Configs::RouteProfile>(*routeChain);
     chain->isRaw = true;
@@ -129,7 +130,7 @@ RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::Route
 
     preventCheck = new QCheckBox(tr("Prevent modifications"), this);
     preventCheck->setChecked(chain->preventModifications);
-    preventCheck->setToolTip(tr("Use the route object as written, without Throne's DNS and Xray additions."));
+    preventCheck->setToolTip(tr("Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need."));
     routeLayout->addWidget(preventCheck);
 
     jsonEdit = new RawRouteEdit(this);
@@ -154,20 +155,10 @@ RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::Route
         : chain->rawRoute);
     routeLayout->addWidget(jsonEdit, 1);
 
-    QList<QPair<QString, QString>> items;
-    items.append({QStringLiteral("proxy"), QString::number(-1)});
-    items.append({QStringLiteral("direct"), QString::number(-2)});
-    items.append({QStringLiteral("warp-bypass"), QString::number(Configs::warpBypassID)});
-    QMap<int, QString> idToName;
-    for (const auto& [pid, pname] : Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped())
-        idToName.insert(pid, pname);
-    for (int groupID : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
-        auto group = Configs::dataManager->groupsRepo->GetGroup(groupID);
-        if (!group) continue;
-        for (int profileID : group->DisplayedProfiles()) {
-            if (!idToName.contains(profileID)) continue;
-            items.append({QString("[%1] %2").arg(group->name, idToName[profileID]), QString::number(profileID)});
-        }
+    QList<QPair<QString, int>> items{{QStringLiteral("proxy"), -1}, {QStringLiteral("direct"), -2}, {QStringLiteral("warp-bypass"), Configs::warpBypassID}};
+    const auto unroutable = Configs::UnroutableProfiles();
+    for (const auto& choice : RouteEditor::ProfileChoices()) {
+        if (!unroutable.contains(choice.second)) items << choice;
     }
     jsonEdit->setOutboundItems(items);
 
@@ -207,6 +198,10 @@ RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::Route
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     resize(640, 520);
+}
+
+RawRouteItem::~RawRouteItem() {
+    RouteEditor::EditorClosed();
 }
 
 void RawRouteItem::accept() {

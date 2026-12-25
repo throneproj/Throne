@@ -158,6 +158,7 @@ namespace Configs {
 
         outbound::ParseFromLink(link);
         uuid = url.userName();
+        if (server_port == 0) server_port = 443;
         encryption = xrayVlessImportEncryption(GetQueryValue(query, "encryption", "none"));
         flow = xrayVlessImportFlow(query.queryItemValue("flow", QUrl::FullyDecoded));
         if (!streamSetting->ParseFromLink(link)) return false;
@@ -170,7 +171,7 @@ namespace Configs {
         if (object.isEmpty() || object["protocol"].toString() != "vless") return false;
         if (object.contains("tag")) name = object["tag"].toString();
         if (auto settingsObj = object["settings"].toObject(); !settingsObj.isEmpty()) {
-            if (settingsObj.contains("address")) server = settingsObj["address"].toString();
+            if (settingsObj.contains("address")) server = toAceHost(settingsObj["address"].toString());
             if (settingsObj.contains("port")) server_port = settingsObj["port"].toInt();
             if (settingsObj.contains("flow")) flow = settingsObj["flow"].toString();
             if (settingsObj.contains("id")) uuid = settingsObj["id"].toString();
@@ -317,20 +318,11 @@ namespace Configs {
 
     // The XHTTP download leg is a whole Xray stream kept as written, so it can carry a TLS key log and the source's dialer settings.
     void xrayVless::StripForeignState(Validation::Issues &issues) {
-        auto &x = *streamSetting->xhttp;
-        const QString at = QStringLiteral("streamSettings.xhttpSettings.extra.");
-        const auto strip = [&](QJsonObject &download, const QString &downloadAt) {
-            const bool keyLog = StripXrayStreamKeyLog(download, downloadAt, issues);
-            return StripXrayDialerState(download) || keyLog;
-        };
-        if (auto download = QString2QJsonObject(x.downloadSettings);
-            !download.isEmpty() && strip(download, at + QStringLiteral("downloadSettings."))) {
-            x.downloadSettings = QJsonObject2QString(download, true);
-        }
-        for (const auto &key : x.rawExtra.keys()) {
-            if (key.compare(QLatin1String("downloadSettings"), Qt::CaseInsensitive) != 0) continue;
-            auto download = x.rawExtra.value(key).toObject();
-            if (strip(download, at + key + QLatin1Char('.'))) x.rawExtra[key] = download;
+        auto &extra = streamSetting->xhttp->extra;
+        if (auto download = extra.value("downloadSettings").toObject(); !download.isEmpty()) {
+            StripXrayStreamKeyLog(download, QStringLiteral("streamSettings.xhttpSettings.extra.downloadSettings."), issues);
+            StripXrayDialerState(download);
+            extra["downloadSettings"] = download;
         }
         StripXrayFinalmaskKeyLog(streamSetting->finalmask, QStringLiteral("streamSettings.finalmask."), issues);
     }

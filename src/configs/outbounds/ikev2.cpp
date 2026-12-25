@@ -50,43 +50,6 @@ namespace Configs {
             return match.hasMatch() ? match.captured(1) : QString();
         }
 
-        // sing-box listables accept a bare string as well as an array; the editors keep PEM as lines.
-        QStringList ikev2Pem(const QJsonValue& value, const QString& field)
-        {
-            QStringList lines;
-            for (const auto& item : JsonStringList(value, field)) {
-                for (const auto& line : item.split('\n', Qt::SkipEmptyParts)) {
-                    if (const auto trimmed = line.trimmed(); !trimmed.isEmpty()) lines << trimmed;
-                }
-            }
-            return lines;
-        }
-
-        QStringList ikev2Items(const QJsonValue& value, const QString& field)
-        {
-            QStringList items;
-            for (const auto& item : JsonStringList(value, field)) {
-                if (const auto trimmed = item.trimmed(); !trimmed.isEmpty()) items << trimmed;
-            }
-            return items;
-        }
-
-        // Import only: an optional value the core would refuse is dropped with a warning; DB loads and clones keep it.
-        void ikev2ReadChecked(const QJsonObject& object, const QString& key, QString& target, const Validation::Rule& rule)
-        {
-            if (!object.contains(key)) return;
-            const auto value = object[key].toString().trimmed();
-            if (!ParseDiag::Active() || AcceptOptional(key, rule(value), value)) target = value;
-        }
-
-        void ikev2ReadCheckedInt(const QJsonObject& object, const QString& key, int& target, const Validation::Rule& rule)
-        {
-            if (!object.contains(key)) return;
-            const auto value = object[key].toInt();
-            const auto text = QString::number(value);
-            if (!ParseDiag::Active() || AcceptOptional(key, rule(text), text)) target = value;
-        }
-
         QString ikev2OptionalPort(const QString& port)
         {
             return port == "0" ? QString() : Validation::Port(port);
@@ -259,19 +222,19 @@ namespace Configs {
         // An absent port is the transport's default, so the constructor's 500 must not survive a tcp import.
         server_port = object["server_port"].toInt();
 
-        ikev2ReadChecked(object, "transport", transport, [](const QString& value) { return Validation::OneOf(value, kIKEv2Transports); });
-        ikev2ReadCheckedInt(object, "nat_traversal_port", nat_traversal_port, ikev2OptionalPort);
+        ReadChecked(object, "transport", transport, Validation::Rules::OneOf(kIKEv2Transports));
+        ReadChecked(object, "nat_traversal_port", nat_traversal_port, ikev2OptionalPort);
         if (object.contains("tcp_fallback")) tcp_fallback = object["tcp_fallback"].toBool();
-        ikev2ReadCheckedInt(object, "tcp_fallback_port", tcp_fallback_port, ikev2OptionalPort);
-        ikev2ReadChecked(object, "local_id", local_id, Checks::IKEv2Identity);
-        ikev2ReadChecked(object, "remote_id", remote_id, Checks::IKEv2Identity);
-        if (object.contains("certificate")) certificate = ikev2Pem(object["certificate"], "certificate");
+        ReadChecked(object, "tcp_fallback_port", tcp_fallback_port, ikev2OptionalPort);
+        ReadChecked(object, "local_id", local_id, Checks::IKEv2Identity);
+        ReadChecked(object, "remote_id", remote_id, Checks::IKEv2Identity);
+        if (object.contains("certificate")) certificate = JsonLines(object["certificate"], "certificate");
 
         if (object.contains("pre_shared_key")) pre_shared_key = object["pre_shared_key"].toString();
         if (object.contains("username")) username = object["username"].toString();
         if (object.contains("password")) password = object["password"].toString();
-        if (object.contains("client_certificate")) client_certificate = ikev2Pem(object["client_certificate"], "client_certificate");
-        if (object.contains("client_key")) client_key = ikev2Pem(object["client_key"], "client_key");
+        if (object.contains("client_certificate")) client_certificate = JsonLines(object["client_certificate"], "client_certificate");
+        if (object.contains("client_key")) client_key = JsonLines(object["client_key"], "client_key");
         const bool topLevelCertificate = !client_certificate.isEmpty() || !client_key.isEmpty() ||
                                          !object["client_certificate_path"].toString().trimmed().isEmpty() ||
                                          !object["client_key_path"].toString().trimmed().isEmpty();
@@ -279,20 +242,19 @@ namespace Configs {
         const auto eap = object["eap_tls"].toObject();
         if (hasEapTls) {
             if (eap.contains("identity")) eap_identity = eap["identity"].toString().trimmed();
-            ikev2ReadChecked(eap, "server_name", eap_server_name, Checks::ServerName);
-            if (eap.contains("certificate")) eap_certificate = ikev2Pem(eap["certificate"], "eap_tls.certificate");
-            if (eap.contains("client_certificate")) client_certificate = ikev2Pem(eap["client_certificate"], "eap_tls.client_certificate");
-            if (eap.contains("client_key")) client_key = ikev2Pem(eap["client_key"], "eap_tls.client_key");
+            ReadChecked(eap, "server_name", eap_server_name, Checks::ServerName, "eap_tls.");
+            if (eap.contains("certificate")) eap_certificate = JsonLines(eap["certificate"], "eap_tls.certificate");
+            if (eap.contains("client_certificate")) client_certificate = JsonLines(eap["client_certificate"], "eap_tls.client_certificate");
+            if (eap.contains("client_key")) client_key = JsonLines(eap["client_key"], "eap_tls.client_key");
         }
 
-        if (object.contains("ike_proposals")) ike_proposals = ikev2Items(object["ike_proposals"], "ike_proposals");
-        if (object.contains("esp_proposals")) esp_proposals = ikev2Items(object["esp_proposals"], "esp_proposals");
-        ikev2ReadChecked(object, "post_quantum", post_quantum, [](const QString& value) { return Validation::OneOf(value, {"preferred", "required"}); });
-        ikev2ReadCheckedInt(object, "mtu", mtu, [](const QString& value) { return Validation::Int(value, 0, 65535); });
-        const auto duration = [](const QString& value) { return Validation::Duration(value); };
-        ikev2ReadChecked(object, "dpd_interval", dpd_interval, duration);
-        ikev2ReadChecked(object, "ike_lifetime", ike_lifetime, duration);
-        ikev2ReadChecked(object, "child_lifetime", child_lifetime, duration);
+        if (object.contains("ike_proposals")) ike_proposals = JsonLines(object["ike_proposals"], "ike_proposals");
+        if (object.contains("esp_proposals")) esp_proposals = JsonLines(object["esp_proposals"], "esp_proposals");
+        ReadChecked(object, "post_quantum", post_quantum, Validation::Rules::OneOf({"preferred", "required"}));
+        ReadChecked(object, "mtu", mtu, Validation::Rules::Int(0, 65535));
+        ReadChecked(object, "dpd_interval", dpd_interval, Validation::Rules::Duration());
+        ReadChecked(object, "ike_lifetime", ike_lifetime, Validation::Rules::Duration());
+        ReadChecked(object, "child_lifetime", child_lifetime, Validation::Rules::Duration());
 
         // An elevated core would read any file it is pointed at, so only inline material is taken.
         QStringList paths;

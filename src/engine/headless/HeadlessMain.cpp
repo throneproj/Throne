@@ -15,12 +15,9 @@
 #include <QLocalServer>
 #include <QProcessEnvironment>
 
-#include <3rdparty/SQLiteCpp/include/sqlite3.h>
-
 #include "NkrVersion.h"
 #include "include/api/RPC.h"
 #include "include/api/remote/Overlay.hpp"
-#include "include/database/Database.h"
 #include "include/engine/EngineHost.h"
 #include "include/engine/RuntimeOptions.h"
 #include "include/engine/app/DataDirLock.h"
@@ -98,21 +95,6 @@ namespace Engine {
             if (overlay.enabled.has_value() && !*overlay.enabled) return "off (" + source + ")";
             if (overlay.port.has_value()) return "listener from the " + source;
             return QStringLiteral("from the settings, else 127.0.0.1:9095");
-        }
-
-        int headlessMainDbPrimary(const Configs::DbError &error) {
-            return (error.extended > 0 ? error.extended : error.code) & 0xff;
-        }
-
-        // For an unusable database: READONLY or CANTOPEN (permissions), CORRUPT or NOTADB.
-        QString headlessMainDbAdvice(const Configs::DbError &error, const QString &dbPath) {
-            const int primary = headlessMainDbPrimary(error);
-            if (primary == SQLITE_READONLY || primary == SQLITE_CANTOPEN) {
-                return QStringLiteral("make %1 and its -wal and -shm files writable by the user Throne runs as").arg(dbPath);
-            }
-            return QStringLiteral("move %1 and its -wal and -shm files aside to start with an empty database, or restore them from a "
-                                  "file backup; if the API listener came from the settings, pass --api-listen until the restore")
-                .arg(dbPath);
         }
 
         // A return before exec() never emits aboutToQuit: without this the socket file stays, the next boot reports a crash,
@@ -530,31 +512,15 @@ namespace Engine {
         try {
             Bootstrap::OpenDataDir(dataDir, options.openDataDirArgs);
         } catch (const std::exception &e) {
-            const auto error = Configs::DescribeDbError(e);
-            const int primary = headlessMainDbPrimary(error);
-            const QDir configDir(dataDir.configDir);
-            QString dbFile = configDir.absoluteFilePath(QStringLiteral("throne.db"));
-            bool denied = false;
-            if (primary == SQLITE_CANTOPEN || primary == SQLITE_READONLY) {
-                // The stats DB recreates itself unless it cannot even be moved aside (a Windows ACL denying DELETE).
-                for (const QString &name : {QStringLiteral("throne.db"), QStringLiteral("throne_stats.db")}) {
-                    if (const QString file = configDir.absoluteFilePath(name); Configs::DbFilesDenied(file)) {
-                        dbFile = file;
-                        denied = true;
-                        break;
-                    }
-                }
+            using Cause = Bootstrap::DatabaseFailure::Cause;
+            const auto failure = Bootstrap::DescribeDatabaseFailure(dataDir, e);
+            // Restarting cannot fix the file itself, so only the rest gets the restart-worthy 1.
+            const int code = failure.cause == Cause::Other ? ExitCode::Fatal : ExitCode::Config;
+            LOG_ERROR(QString("EXIT %1: ").arg(code) + failure.text);
+            if (failure.cause == Cause::Damaged) {
+                LOG_ERROR("if the API listener came from the settings, pass --api-listen until the database is restored");
             }
-            // Restarting cannot fix the file itself, so these are not the restart-worthy 1.
-            if (Configs::IsFatalDbError(error) || (primary == SQLITE_CANTOPEN && denied)) {
-                const QString dbPath = QDir::toNativeSeparators(dbFile);
-                LOG_ERROR(QString("EXIT 78: the database %1 is unusable (%2); %3")
-                              .arg(dbPath, QString::fromLocal8Bit(e.what()), headlessMainDbAdvice(error, dbPath)));
-                return ExitCode::Config;
-            }
-            LOG_ERROR(QString("EXIT 1: could not open the database in %1: %2")
-                          .arg(QDir::toNativeSeparators(dataDir.configDir), QString::fromLocal8Bit(e.what())));
-            return ExitCode::Fatal;
+            return code;
         }
         Sys::ServiceManager::NotifyStartProgress();
         Bootstrap::PrepareRuntime();

@@ -87,9 +87,7 @@ namespace Configs {
         QString trustTunnelImportCongestion(const QString& value, const QString& field = QStringLiteral("quic_congestion_control"))
         {
             const auto congestion = canonicalTrustTunnelCongestion(value);
-            const auto message = Validation::OneOf(congestion, trustTunnelCongestionControls);
-            if (!ParseDiag::Active() || AcceptOptional(field, message, congestion)) return congestion;
-            return {};
+            return KeepOnImport(field, congestion, Validation::Rules::OneOf(trustTunnelCongestionControls)) ? congestion : QString();
         }
 
         // mihomo's names: new_reno is reno, and bbr_meta_v1 / bbr_meta_v2 are its BBR variants.
@@ -289,7 +287,7 @@ namespace Configs {
         username = url.userName();
         password = url.password();
         
-        if (query.hasQueryItem("health_check")) health_check = query.queryItemValue("health_check", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "health_check", health_check);
         if (query.hasQueryItem("congestion_control")) {
             quic = true;
             congestion_control = trustTunnelImportCongestion(query.queryItemValue("congestion_control", QUrl::FullyDecoded));

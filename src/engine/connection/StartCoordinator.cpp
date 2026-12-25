@@ -29,7 +29,6 @@
 #include <QHostAddress>
 #include <QJsonObject>
 #include <QPointer>
-#include <QSemaphore>
 #include <QThread>
 
 #include <algorithm>
@@ -81,16 +80,8 @@ namespace {
         QMetaObject::invokeMethod(context, job, Qt::QueuedConnection);
     }
 
-    // Ops thread: runs teardown on the main thread and waits for it without an event loop; returns at once without an app.
-    void startCoordinatorRunOnMain(const std::function<void()> &teardown) {
-        auto *app = QCoreApplication::instance();
-        if (app == nullptr) return;
-        const auto returned = std::make_shared<QSemaphore>();
-        QMetaObject::invokeMethod(app, [teardown, returned] {
-            teardown();
-            returned->release();
-        }, Qt::QueuedConnection);
-        returned->acquire();
+    bool startCoordinatorStopMeans(const Engine::StopOptions &options, int profileId) {
+        return options.onlyIds.isEmpty() || options.onlyIds.contains(profileId);
     }
 } // namespace
 
@@ -104,6 +95,13 @@ namespace Engine {
         m_tests = tests;
         m_autoSelector = autoSelector;
         m_vpnAuth = vpnAuth;
+        // A path through a VPN carries the lookup only once the tunnel is up, which a sign-in can delay far past the start.
+        connect(m_vpnAuth, &VpnAuthController::endpointConnected, this, [this] {
+            const auto ent = m_state->running();
+            if (ent == nullptr || !ent->runningCountryInfo.isEmpty()) return;
+            // A VPN that holds the "proxy" tag is the exit itself, and "Only route advertised network" rejects this probe.
+            if (Stats::VpnEndpointProfileID(QStringLiteral("proxy")) < 0) lookupExitCountry(ent);
+        });
     }
 
     void StartCoordinator::requestStart(const StartRequest &request) {
@@ -193,7 +191,7 @@ namespace Engine {
             return;
         }
         // The previous start's body has ended, but its end has still to run on this thread.
-        if (m_state->connecting) {
+        if (m_state->startingId() >= 0) {
             m_startInFlight = false;
             failStart(resolved, StartOutcome::Busy, QStringLiteral("Throne"), MainWindowTr::tr("Another profile is starting..."));
             return;
@@ -207,7 +205,7 @@ namespace Engine {
         // Restart reasons noted after this point are newer than the config this start runs.
         const quint64 hintEpoch = m_state->restartEpoch;
         // Claimed through the build as through the body: another start is refused and a stop is held.
-        m_state->connecting = true;
+        m_state->setStartingId(ent->id);
         syncState();
         emit busyChanged();
         runOnNewThread([=, this] {
@@ -237,6 +235,11 @@ namespace Engine {
             runOnUiThread([=, this] { emit startFinished(resolved.serial, resolved.profileId, outcome, error); });
         };
         auto profile_start_stage2 = [=, this](const Engine::SlowOperation &slowStart) {
+            // Before the core starts, so that a change to any of them meanwhile gets its restart hint.
+            Configs::SetRunningProfiles(result->involvedProfiles);
+            Configs::SetRunningRoute(result->routeId);
+            Configs::SetRunningRouteRules({result->routeRuleOrigins, result->outboundNames, result->vpnEndpointProfiles});
+
             libcore::LoadConfigReq req;
             req.core_config = QJsonObject2QString(result->coreConfig, true).toStdString();
             req.tun_ipv4_cidr = result->tunIPv4CIDR.toStdString();
@@ -282,6 +285,9 @@ namespace Engine {
             // Queued ahead of every dialog below, so none of them can be shown over the prompt.
             runOnUiThread([slowStart] { slowStart.dismiss(); });
             if (!rpcOK) {
+                // A start that only ran out of time still finishes in the core; this Stop waits behind it there.
+                bool stopped;
+                API::defaultClient->Stop(&stopped, 5000);
                 finish(StartOutcome::CoreUnavailable, {});
                 return false;
             }
@@ -333,15 +339,10 @@ namespace Engine {
 
             m_state->setResumeTarget(ent->id, true);
             // Must land after the stop this start may have run first: that stop clears the map.
-            Stats::SetVpnEndpointProfiles(result->vpnEndpointProfiles);
+            Stats::SetVpnEndpointProfiles(result->vpnEndpointProfiles, result->vpnExitTag);
             m_stats->setOutboundNames(result->outboundNames);
-            Configs::SetRunningProfiles(result->involvedProfiles);
-            Configs::SetRunningRoute(result->routeId);
-            Configs::SetRunningRouteRules({result->routeRuleOrigins, result->outboundNames, result->vpnEndpointProfiles});
             m_state->setRunning(ent, !result->tunIPv4CIDR.isEmpty());
             if (Configs::dataManager->settingsRepo->spmode_system_proxy) m_hooks.applySystemProxy(true);
-
-            const bool exitIsEndpoint = Stats::VpnExitEndpoint(ent) != nullptr;
 
             runOnUiThread([=, this] {
                 m_geoRetriedProfile = -1;
@@ -353,10 +354,8 @@ namespace Engine {
                 emit profileRowsChanged({ent->id});
                 emit startFinished(resolved.serial, resolved.profileId, StartOutcome::Started, {});
 
-                // "Only route advertised network" rejects this probe.
-                if (exitIsEndpoint) return;
-
-                if (m_options.exitCountryLookup && Configs::dataManager->settingsRepo->exit_country_lookup) lookupExitCountry(ent);
+                // A started VPN is still connecting here; see attach().
+                if (Stats::VpnExitEndpoint(ent) == nullptr) lookupExitCountry(ent);
             });
 
             return true;
@@ -390,6 +389,15 @@ namespace Engine {
             return;
         }
 
+        // The core came up while the config was built, too late to be asked about every member of the auto selector.
+        // Not with a stop pending: ending this start lets it go, and the next one would bring the profile back.
+        if (result->membersUnchecked && !stopPending() && API::defaultClient->IsConnected()) {
+            m_startInFlight = false;
+            endStart(false);
+            requestStart(resolved);
+            return;
+        }
+
         if (kStartCoordinatorLinux && m_options.headless && Configs::dataManager->settingsRepo->spmode_vpn) startCoordinatorWarnTunApiReach();
 
         // Wintun spends 15 s on a leftover adapter before failing; a restart from the prompt inside that window strands a new one.
@@ -406,6 +414,7 @@ namespace Engine {
             MW_show_log(">>>>>>>> " + MainWindowTr::tr("Starting profile %1").arg(ent->outbound->DisplayTypeAndName()));
             const bool started = profile_start_stage2(slowStart);
             if (!started) {
+                Configs::ClearRunningProfiles();
                 MW_show_log("<<<<<<<< " + MainWindowTr::tr("Failed to start profile %1").arg(ent->outbound->DisplayTypeAndName()));
             }
             m_startInFlight = false;
@@ -418,7 +427,7 @@ namespace Engine {
 
     void StartCoordinator::endStart(bool clearReasons) {
         ENGINE_CHECK_MAIN_THREAD();
-        m_state->connecting = false;
+        m_state->setStartingId(Configs::NoProfileId);
         // Before syncState(), so the state goes from Connecting straight to Stopping.
         if (auto held = std::exchange(m_heldStop, std::nullopt)) {
             std::function<void()> done;
@@ -429,7 +438,7 @@ namespace Engine {
             }
             decideStop(held->options, done);
         }
-        if (clearReasons) clearRestartNeeded();
+        if (clearReasons || m_state->resumeTarget() < 0) clearRestartNeeded();
         syncState();
         emit busyChanged();
     }
@@ -468,11 +477,11 @@ namespace Engine {
     }
 
     bool StartCoordinator::stopPending() const {
-        return m_heldStop.has_value();
+        return m_heldStop.has_value() && startCoordinatorStopMeans(m_heldStop->options, m_state->startingId());
     }
 
     bool StartCoordinator::startInFlight() const {
-        return m_startInFlight.load() || m_state->connecting;
+        return m_startInFlight.load() || m_state->startingId() >= 0;
     }
 
     void StartCoordinator::decideStop(const StopOptions &options, const std::function<void()> &done) {
@@ -484,7 +493,8 @@ namespace Engine {
         }
         // Also with nothing running: a crashed profile may wait for the restarted core.
         if (userStop) applyUserStop();
-        if (m_state->running() == nullptr) {
+        // A held stop can find that the start has replaced the profile it was meant for.
+        if (const auto running = m_state->running(); running == nullptr || !startCoordinatorStopMeans(options, running->id)) {
             if (done) done();
             return;
         }
@@ -502,19 +512,22 @@ namespace Engine {
     }
 
     void StartCoordinator::holdStop(const StopOptions &options, const std::function<void()> &done, bool userStop) {
-        const bool first = !m_heldStop.has_value();
-        if (first) {
+        const bool wasPending = stopPending();
+        if (!m_heldStop.has_value()) {
             m_heldStop = HeldStop{options, {}};
         } else {
-            m_heldStop->options.manual = m_heldStop->options.manual || options.manual;
-            m_heldStop->options.interactive = m_heldStop->options.interactive || options.interactive;
+            auto &held = m_heldStop->options;
+            held.manual = held.manual || options.manual;
+            held.interactive = held.interactive || options.interactive;
+            if (options.onlyIds.isEmpty()) held.onlyIds.clear();
+            else if (!held.onlyIds.isEmpty()) held.onlyIds << options.onlyIds;
         }
         if (done) m_heldStop->done.append(done);
         if (userStop) {
             m_heldStop->user = true;
             applyUserStop();
         }
-        if (!first) return;
+        if (wasPending || !stopPending()) return;
         MW_show_log(MainWindowTr::tr("Stop requested; the profile stops once its start finishes."));
         emit busyChanged();
     }
@@ -542,23 +555,13 @@ namespace Engine {
                 API::defaultClient->StopTests(&ok);
                 if (!ok) MW_show_log("Failed to stop profile tests!");
             }
+            bool stopped = true;
             if (!crash) {
-                bool rpcOK;
-                const QString error = API::defaultClient->Stop(&rpcOK, rpcTimeoutMs);
+                API::defaultClient->Stop(&stopped, rpcTimeoutMs);
                 runOnUiThread([slowStop] { slowStop.dismiss(); });
-                if (rpcOK && !error.isEmpty()) {
-                    if (interactive) {
-                        runOnUiThread([=,this] { policy()->stopFailed(error); });
-                    } else {
-                        MW_show_log(MainWindowTr::tr("Stop return error") + ": " + error);
-                    }
-                    return false;
-                } else if (!rpcOK) {
-                    return false;
-                }
             }
             if (Configs::dataManager->settingsRepo->spmode_system_proxy) m_hooks.applySystemProxy(false);
-            return true;
+            return stopped;
         };
 
         m_stopInFlight = true;
@@ -596,7 +599,8 @@ namespace Engine {
             m_stats->setOutboundNames({});
             m_state->setRunning(nullptr, false);
 
-            startCoordinatorRunOnMain([=, this] {
+            // No limit: a stop that never got here would leave the state at Stopping.
+            runOnUiThreadAndWait([=, this] {
                 slowStop.dismiss();
                 m_state->disconnecting = false;
                 // A switch leaves the reasons to its start.
@@ -610,7 +614,7 @@ namespace Engine {
                 emit stopFinished(id);
                 if (done) done();
                 for (const auto &joined : std::exchange(m_stopWaiters, {})) joined();
-            });
+            }, -1);
         });
     }
 
@@ -625,6 +629,8 @@ namespace Engine {
     }
 
     void StartCoordinator::applyPendingRestart() {
+        // The start in flight has to end first; the hint stays until then.
+        if (startInFlight()) return;
         // A requested restart leaves the hint to the start: it stays unless that start covers it.
         if (!restart(m_state->resumeTarget(), true, 0)) clearRestartNeeded();
     }
@@ -780,7 +786,9 @@ namespace Engine {
 
     void StartCoordinator::lookupExitCountry(const std::shared_ptr<Configs::Profile> &ent) {
         ENGINE_CHECK_MAIN_THREAD();
-        const QString provider = Configs::dataManager->settingsRepo->exit_lookup_provider;
+        const auto &settings = Configs::dataManager->settingsRepo;
+        if (!m_options.exitCountryLookup || !settings->exit_country_lookup) return;
+        const QString provider = settings->exit_lookup_provider;
         // Off the UI thread: HttpGet spins a nested event loop that would re-enter API dispatch.
         runOnNewThread([=, this] {
             QString error;

@@ -2,6 +2,7 @@
 
 #include "include/engine/tests/ServiceChecks.h"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/MenuStayOpen.h"
 #include "include/ui/utils/ServiceIcons.h"
 
@@ -113,7 +114,7 @@ void ServiceCheckSelector::populate(const Engine::ServiceChecks::Definitions &de
             } else if (column % kServiceSelectorColumns == 0) {
                 ++row;
             }
-            auto *box = new QCheckBox(QString(check.name).replace(QLatin1Char('&'), QLatin1String("&&")), this);
+            auto *box = new QCheckBox(EscapeMnemonic(check.name), this);
             box->setIconSize(QSize(kServiceSelectorIconSize, kServiceSelectorIconSize));
             box->setChecked(!disabled_.contains(check.id));
             grid_->addWidget(box, row, 1 + column % kServiceSelectorColumns);
@@ -208,7 +209,7 @@ void ServiceCheckPicker::populate(const Engine::ServiceChecks::Definitions &defi
             if ((labels.contains(check.category) ? check.category : QString()) != key) continue;
             if (!headed) menu()->addSection(labels.value(key));
             headed = true;
-            auto *action = menu()->addAction(QString(check.name).replace(QLatin1Char('&'), QLatin1String("&&")));
+            auto *action = menu()->addAction(EscapeMnemonic(check.name));
             action->setCheckable(true);
             action->setChecked(chosen_.contains(check.id));
             connect(action, &QAction::toggled, this, [this] {
@@ -248,7 +249,7 @@ void ServiceCheckPicker::syncText() {
     const int padding = style()->sizeFromContents(QStyle::CT_PushButton, &option, probe, this).width() - probe.width();
     const int room = width() - padding - style()->pixelMetric(QStyle::PM_MenuButtonIndicator, &option, this) - fontMetrics().averageCharWidth();
     const QString shown = fontMetrics().elidedText(full, Qt::ElideRight, qMax(room, 0));
-    setText(QString(shown).replace(QLatin1Char('&'), QLatin1String("&&")));
+    setText(EscapeMnemonic(shown));
     setToolTip(shown == full ? QString() : full);
 }
 

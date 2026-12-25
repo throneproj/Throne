@@ -227,10 +227,25 @@ void RouteRulesPage::selectRule(const std::shared_ptr<Configs::RouteRule>& rule)
 }
 
 QList<Validation::FormIssue> RouteRulesPage::issues() {
-    // Save's focus-out can have just applied the quick-list text box, which may have added a rule after its row.
+    quickListEditor->finishEdit();
+    // That, or Save's focus-out from the quick-list text box, may have added a rule after its row.
     runQuickListRebuild();
     QList<Validation::FormIssue> out;
     const QPointer<RouteRulesPage> self(this);
+    // Rejected text is not in the list yet, and saving would drop it. A list whose only entry is being edited has no row.
+    if (const Configs::RuleIssue pending = quickListEditor->pendingIssue(); !pending.message.isEmpty()) {
+        Validation::FormIssue item;
+        item.severity = pending.severity;
+        item.label = tr("%1 list").arg(RouteEditor::ListName(RouteEditor::ListOfType(quickListEditor->rule()->type)));
+        item.message = QStringLiteral("\"%1\": %2").arg(RouteEditor::ElideValue(pending.value), pending.message);
+        item.reveal = [self]() -> QWidget* {
+            if (self.isNull()) return nullptr;
+            self->selectRule(self->quickListEditor->rule());
+            self->showPage(self->quickListEditor);
+            return self->quickListEditor->revealPending();
+        };
+        out << item;
+    }
     const auto& rows = list->rows();
     for (int row = 0; row < rows.size(); ++row) {
         const RouteEditor::Row& current = rows.at(row);
@@ -258,21 +273,6 @@ QList<Validation::FormIssue> RouteRulesPage::issues() {
                 out << item;
             }
         } else if (current.kind == RouteEditor::RowKind::QuickList) {
-            // Text rejected in the editor's text box is not in the list yet, and saving would drop it.
-            if (const auto first = profile->Rules.at(current.first); first == selectedRule() && stack->currentWidget() == quickListEditor) {
-                if (const Configs::RuleIssue pending = quickListEditor->pendingIssue(); !pending.message.isEmpty()) {
-                    Validation::FormIssue item;
-                    item.severity = pending.severity;
-                    item.label = tr("%1 list").arg(RouteEditor::ListName(current.list));
-                    item.message = QStringLiteral("\"%1\": %2").arg(RouteEditor::ElideValue(pending.value), pending.message);
-                    item.reveal = [self, first]() -> QWidget* {
-                        if (self.isNull()) return nullptr;
-                        self->selectRule(first);
-                        return self->quickListEditor->revealPending();
-                    };
-                    out << item;
-                }
-            }
             const auto entries = QuickLists::Entries(*profile, current.first, current.count);
             for (int i = 0; i < entries.size(); ++i) {
                 const QuickLists::Entry& entry = entries.at(i);
@@ -410,7 +410,7 @@ void RouteRulesPage::rowEdited(int row) {
 void RouteRulesPage::scheduleQuickListRebuild() {
     if (quickListRebuildQueued) return;
     quickListRebuildQueued = true;
-    quickListEdited = selectedRule();
+    quickListEdited = quickListEditor->rule();
     // Later: the editor emits from its own handlers, and a rule it added after its row reshapes the rows.
     QTimer::singleShot(0, this, [this] { runQuickListRebuild(); });
 }
@@ -482,6 +482,7 @@ void RouteRulesPage::deleteSelected() {
             gone << firstRuleOf(row);
             continue;
         }
+        if (firstRuleOf(row) == quickListEditor->rule()) quickListEditor->clearField();
         // A quick list's rules stay, empty: saving drops them.
         for (int i = qMax(0, current.first); i < current.first + current.count && i < profile->Rules.size(); ++i) {
             const auto& rule = profile->Rules.at(i);

@@ -2,6 +2,7 @@
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
+#include "include/configs/HopPath.h"
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
@@ -31,6 +32,7 @@
 #endif
 
 #include <algorithm>
+#include <cstring>
 #include <optional>
 #include <string_view>
 
@@ -114,13 +116,39 @@ namespace Configs {
 #endif
         }
 
-        bool prefixesOverlap(const QString &lhs, const QString &rhs) {
-            const auto a = QHostAddress::parseSubnet(lhs);
-            const auto b = QHostAddress::parseSubnet(rhs);
-            if (a.second < 0 || b.second < 0) return false;
-            if (a.first.protocol() != b.first.protocol()) return false;
-            return a.second <= b.second ? b.first.isInSubnet(a.first, a.second)
-                                        : a.first.isInSubnet(b.first, b.second);
+        using Subnet = QPair<QHostAddress, int>;
+
+        // Two subnets are nested or apart. False when one is invalid.
+        bool subnetsOverlap(const Subnet &lhs, const Subnet &rhs) {
+            return lhs.second <= rhs.second ? rhs.first.isInSubnet(lhs) : lhs.first.isInSubnet(rhs);
+        }
+
+        // By address, the wider one first where two start alike.
+        bool subnetBefore(const Subnet &lhs, const Subnet &rhs) {
+            if (lhs.first.protocol() != rhs.first.protocol()) return lhs.first.protocol() < rhs.first.protocol();
+            const auto a = lhs.first.toIPv6Address();
+            const auto b = rhs.first.toIPv6Address();
+            if (const int order = std::memcmp(a.c, b.c, sizeof(a.c)); order != 0) return order < 0;
+            return lhs.second < rhs.second;
+        }
+
+        // Sorted, without the invalid ones and those inside another.
+        QList<Subnet> outermostSubnets(const QStringList &cidrs) {
+            QList<Subnet> all;
+            for (const auto &cidr : cidrs) all << QHostAddress::parseSubnet(cidr);
+            std::sort(all.begin(), all.end(), subnetBefore);
+            QList<Subnet> outermost;
+            for (const auto &subnet : std::as_const(all)) {
+                if (subnet.second >= 0 && (outermost.isEmpty() || !subnetsOverlap(outermost.last(), subnet))) outermost << subnet;
+            }
+            return outermost;
+        }
+
+        // Only the two neighbours of a range can overlap it, so lists of thousands stay cheap.
+        bool overlapsAny(const QList<Subnet> &outermost, const QString &cidr) {
+            const auto range = QHostAddress::parseSubnet(cidr);
+            const auto next = std::lower_bound(outermost.cbegin(), outermost.cend(), range, subnetBefore);
+            return (next != outermost.cend() && subnetsOverlap(range, *next)) || (next != outermost.cbegin() && subnetsOverlap(range, *std::prev(next)));
         }
 
         QList<int> groupProxyIDs(int gid)
@@ -153,18 +181,9 @@ namespace Configs {
 
     namespace gen {
 
-        std::shared_ptr<Profile> chainSelectorHop(const std::shared_ptr<Profile> &ent) {
-            const auto *chain = ent != nullptr ? ent->Chain() : nullptr;
-            if (chain == nullptr) return nullptr;
-            for (int id : chain->list) {
-                if (auto hop = getProfile(id); hop != nullptr && hop->type == "autoselector") return hop;
-            }
-            return nullptr;
-        }
-
         AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt) {
             if (const auto it = ctx.selectorPlans.constFind(selectorEnt->id); it != ctx.selectorPlans.cend()) return *it;
-            const auto plan = PlanAutoSelector(selectorEnt);
+            const auto plan = PlanAutoSelector(selectorEnt, ctx.ent->gid);
             ctx.selectorPlans.insert(selectorEnt->id, plan);
             return plan;
         }
@@ -200,11 +219,13 @@ namespace Configs {
             return usesXrayCore(ent);
         }
 
+        QList<int> unwrapChain(int entID) {
+            return OwnHops(getProfile(entID));
+        }
+
     } // namespace
 
     namespace gen {
-
-        QList<int> unwrapChain(int entID);
 
         void calculatePrerequisites(BuildContext &ctx) {
             const auto &settings = *dataManager->settingsRepo;
@@ -243,64 +264,9 @@ namespace Configs {
                     ctx.error = "The routing profile is referencing outbounds that no longer exist, consider revising your settings";
                     return;
                 }
-                if ((neededEnt->outbound != nullptr && neededEnt->outbound->IsExtraCore()) || isCustomFullConfig(neededEnt)) {
-                    ctx.error = "Outbounds used in routing profile cannot use an extra core or be a custom full config";
-                    return;
-                }
-                // Only rules saved before the editor refused selectors, or raw routes, get here.
-                if (neededEnt->type == "autoselector") {
-                    ctx.error = QCoreApplication::translate("Validation", "Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.");
-                    return;
-                }
-                QList<int> hopIDs;
-                if (neededEnt->type == "chain") {
-                    auto chain = neededEnt->Chain();
-                    if (chain == nullptr || chain->list.isEmpty()) {
-                        ctx.error = "Chain outbound in routing profile is empty or corrupted";
-                        return;
-                    }
-                    for (int hopID : chain->list) {
-                        auto hopEnt = getProfile(hopID);
-                        if (hopEnt == nullptr) {
-                            ctx.error = "Chain outbound in routing profile contains a missing profile";
-                            return;
-                        }
-                        if ((hopEnt->outbound != nullptr && hopEnt->outbound->IsExtraCore()) || isCustomFullConfig(hopEnt) || isXrayFullConfig(hopEnt) || hopEnt->type == "chain") {
-                            ctx.error = "Chain hops in routing profile cannot use an extra core, a custom full config, or be of type chain";
-                            return;
-                        }
-                        if (hopEnt->type == "autoselector") {
-                            ctx.error = QObject::tr("The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules")
-                                            .arg(neededEnt->outbound->DisplayTypeAndName());
-                            return;
-                        }
-                        if (usesXrayCore(hopEnt)) ctx.proxyUsesXray = true;
-                    }
-                    // Reversed to match the main-chain build order: outer hop first.
-                    hopIDs = {chain->list.rbegin(), chain->list.rend()};
-                } else {
-                    if (usesXrayCore(neededEnt)) ctx.proxyUsesXray = true;
-                    hopIDs = {item};
-                }
+                if (ctx.error = RouteOutboundProblem(neededEnt, getProfile).text; !ctx.error.isEmpty()) return;
                 // Wrapped in its own group's landing/front, as when the profile is started on its own.
-                if (const auto group = dataManager->groupsRepo->GetGroup(neededEnt->gid); group != nullptr) {
-                    if (isXrayFullConfig(neededEnt) && (group->front_proxy_id >= 0 || group->landing_proxy_id >= 0)) {
-                        ctx.error = QCoreApplication::translate("Validation", "An Xray full config used in a routing rule cannot have a group front or landing proxy.");
-                        return;
-                    }
-                    for (const int proxyID : {group->landing_proxy_id, group->front_proxy_id}) {
-                        const auto proxyEnt = proxyID >= 0 ? getProfile(proxyID) : nullptr;
-                        if (proxyEnt == nullptr) continue;
-                        // No extra core starts for a route chain, and a full config would take over the shared Xray config.
-                        if ((proxyEnt->outbound != nullptr && proxyEnt->outbound->IsExtraCore()) || isCustomFullConfig(proxyEnt) || isXrayFullConfig(proxyEnt)) {
-                            ctx.error = QObject::tr("Group \"%1\" has a front or landing proxy that uses an extra core or is a full config, so its profiles cannot be routing rule outbounds").arg(group->name);
-                            return;
-                        }
-                        if (usesXrayCore(proxyEnt)) ctx.proxyUsesXray = true;
-                    }
-                    if (group->landing_proxy_id >= 0) hopIDs.prepend(group->landing_proxy_id);
-                    if (group->front_proxy_id >= 0) hopIDs.append(group->front_proxy_id);
-                }
+                const auto hopIDs = WithGroupHops(OwnHops(neededEnt), dataManager->groupsRepo->GetGroup(neededEnt->gid));
                 preReqs.routing.outboundMap[item] = hopTag(tags::routeChainPrefix, suffix);
                 preReqs.routing.routeOutboundGroups << RoutingDeps::RouteOutboundGroup{hopIDs, neededEnt->type == "chain" ? neededEnt : nullptr, neededEnt};
                 suffix += static_cast<int>(hopIDs.size());
@@ -314,7 +280,7 @@ namespace Configs {
                 const auto entHopIDs = unwrapChain(ctx.ent->id);
                 for (int hopID : entHopIDs) usedProfileIDs << hopID;
                 auto entGroupProxyIDs = groupProxyIDs(ctx.ent->gid);
-                if (const auto selectorEnt = ctx.ent->type == "autoselector" ? ctx.ent : chainSelectorHop(ctx.ent); selectorEnt != nullptr)
+                if (const auto selectorEnt = RunningSelectorOf(ctx.ent, getProfile); selectorEnt != nullptr)
                     entGroupProxyIDs << memberGroupProxyIDs(selectorPlan(ctx, selectorEnt).build);
                 for (int proxyID : entGroupProxyIDs) usedProfileIDs << proxyID;
                 int auxSuffix = 0;
@@ -407,14 +373,16 @@ namespace Configs {
                 if (auto pe = getProfile(id); pe != nullptr && usesXrayCore(pe)) ctx.proxyUsesXray = true;
             }
 
-            parseSelectorList(routeChain->get_direct_ips(), {
+            // sing-tun keeps an excluded range out of the Tun entirely, so a rule aimed at one never fires (#1741).
+            const auto hijacked = outermostSubnets(routeChain->get_hijacked_ips());
+            auto directIPs = routeChain->get_direct_ips();
+            directIPs.removeIf([&hijacked](const QString &entry) { return entry.startsWith("ip:") && overlapsAny(hijacked, entry.mid(3)); });
+            parseSelectorList(directIPs, {
                 .ruleSets = &preReqs.tun.directIPSets,
                 .ipCIDRs = &preReqs.tun.directIPCIDRs,
             });
 
             if (!settings.disable_private_range_bypass) {
-                const auto hijackedIPs = routeChain->get_hijacked_ips();
-                // sing-tun keeps an excluded range out of the Tun entirely, so a rule aimed at one never fires (#1741).
                 for (const auto &saved : settings.vpn_private_ranges) {
                     if (saved.trimmed().isEmpty()) continue;
                     const auto range = routeExcludePrefix(saved);
@@ -422,9 +390,7 @@ namespace Configs {
                         if (ctx.tunEnabled) MW_show_log(QObject::tr("Skipped the Tun private range \"%1\": it is not a valid IP address or CIDR.").arg(saved.trimmed()));
                         continue;
                     }
-                    const bool hijacked = std::any_of(hijackedIPs.cbegin(), hijackedIPs.cend(),
-                        [&range](const QString &cidr) { return prefixesOverlap(range, cidr); });
-                    if (!hijacked) preReqs.tun.bypassedPrivateRanges << range;
+                    if (!overlapsAny(hijacked, range)) preReqs.tun.bypassedPrivateRanges << range;
                 }
                 // A rule-set exclude is checked after auto_redirect's DNS hijack in every sing-tun order (#1895); a verbatim raw route cannot host the set.
                 preReqs.tun.privateRangesAsRuleSet = ctx.tunEnabled && ctx.os == Linux && settings.vpn_auto_redirect &&
@@ -445,20 +411,6 @@ namespace Configs {
             extraCoreData.args = outbound->extraCoreArgs;
             extraCoreData.config = outbound->extraCoreConf;
             extraCoreData.noLog = outbound->noLogs;
-        }
-
-        QList<int> unwrapChain(int entID) {
-            auto ent = getProfile(entID);
-            if (ent == nullptr)
-            {
-                return {};
-            }
-            if (ent->type == "chain") {
-                auto chain = ent->Chain();
-                if (chain == nullptr) return {};
-                return {chain->list.rbegin(), chain->list.rend()};
-            }
-            return {entID};
         }
 
     } // namespace gen

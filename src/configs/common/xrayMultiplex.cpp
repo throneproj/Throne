@@ -3,7 +3,6 @@
 #include <QCoreApplication>
 #include <QUrlQuery>
 
-#include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/utils.h"
 
 namespace Configs {
@@ -15,29 +14,23 @@ namespace Configs {
             if (const auto value = Validation::ToInt(text)) target = static_cast<int>(*value);
         }
 
-        // ParseFromJson is also the DB loader: only an import drops values.
         void readJsonCount(const QJsonObject& object, const QString& key, std::optional<int>& target) {
             if (!object.contains(key)) return;
             const auto value = object[key].toInt();
-            const auto text = QString::number(value);
-            if (ParseDiag::Active() && !AcceptOptional("mux." + key, Validation::Int(text, -1, kXrayMuxMaxCount), text)) return;
-            target = value;
+            if (KeepOnImport("mux." + key, QString::number(value), Validation::Rules::Int(-1, kXrayMuxMaxCount))) target = value;
         }
 
         // Xray refuses a negative count in settings.multiplex; cores before 26.12.22 read it under the older name.
         int readMultiplexCount(const QJsonObject& object, const QString& name, const QString& older = {}) {
             const auto& key = older.isEmpty() || object.contains(name) ? name : older;
             const auto value = object.value(key).toInt();
-            const auto text = QString::number(value);
-            if (ParseDiag::Active() && !AcceptOptional("settings.multiplex." + key, Validation::Int(text, 0, kXrayMuxMaxCount), text)) return 0;
-            return value;
+            return KeepOnImport("settings.multiplex." + key, QString::number(value), Validation::Rules::Int(0, kXrayMuxMaxCount)) ? value : 0;
         }
 
         // Xray decodes a reuse limit into an int32 and takes 0 for its default.
         std::optional<int> readReuseTimes(const QJsonObject& object, const QString& at, const QString& key) {
             const auto value = object.value(key).toInt();
-            const auto text = QString::number(value);
-            if (ParseDiag::Active() && !AcceptOptional(at + key, Validation::Int(text, 0, INT_MAX), text)) return std::nullopt;
+            if (!KeepOnImport(at + key, QString::number(value), Validation::Rules::Int(0, INT_MAX))) return std::nullopt;
             return value > 0 ? std::optional(value) : std::nullopt;
         }
     }
@@ -52,16 +45,13 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("mux")) enabled = query.queryItemValue("mux", QUrl::FullyDecoded).replace("1", "true") == "true", useDefault = false;
+        if (ReadQueryFlag(query, "mux", enabled)) useDefault = false;
         readQueryCount(query, "mux_concurrency", concurrency);
         readQueryCount(query, "mux_max_connections", maxConnections);
         readQueryCount(query, "mux_xudp_concurrency", xudpConcurrency);
         readQueryCount(query, "mux_max_reuse_times", maxReuseTimes, 1, INT_MAX);
         readQueryCount(query, "mux_xudp_max_reuse_times", xudpMaxReuseTimes, 1, INT_MAX);
-        if (query.hasQueryItem("mux_xudp_proxy_udp443")) {
-            const auto value = query.queryItemValue("mux_xudp_proxy_udp443", QUrl::FullyDecoded).trimmed();
-            if (AcceptOptional("mux_xudp_proxy_udp443", Checks::XrayXudpProxyUDP443(value), value)) xudpProxyUDP443 = value;
-        }
+        ReadChecked(query, "mux_xudp_proxy_udp443", xudpProxyUDP443, Checks::XrayXudpProxyUDP443);
         dropLegacyXudpDefault();
         return true;
     }
@@ -74,10 +64,7 @@ namespace Configs {
         readJsonCount(object, "xudpConcurrency", xudpConcurrency);
         maxReuseTimes = readReuseTimes(object, "mux.", "maxReuseTimes");
         xudpMaxReuseTimes = readReuseTimes(object, "mux.", "xudpMaxReuseTimes");
-        if (object.contains("xudpProxyUDP443")) {
-            const auto value = object["xudpProxyUDP443"].toString();
-            if (!ParseDiag::Active() || AcceptOptional("mux.xudpProxyUDP443", Checks::XrayXudpProxyUDP443(value), value)) xudpProxyUDP443 = value;
-        }
+        ReadChecked(object, "xudpProxyUDP443", xudpProxyUDP443, Checks::XrayXudpProxyUDP443, "mux.");
         dropLegacyXudpDefault();
         return true;
     }
@@ -88,11 +75,9 @@ namespace Configs {
         settings.concurrency = tcp > 0 ? tcp : -1;
         settings.xudp_concurrency = readMultiplexCount(object, "xudpMaxInnerConns", "xudpConcurrency");
         settings.max_connections = readMultiplexCount(object, "maxConnections");
-        if (object.contains("xudpProxyUDP443")) {
-            const auto value = object["xudpProxyUDP443"].toString();
-            if (!ParseDiag::Active() || AcceptOptional("settings.multiplex.xudpProxyUDP443", Checks::XrayXudpProxyUDP443(value), value)) {
-                if (!value.isEmpty()) settings.xudp_proxy_udp443 = value;
-            }
+        if (const auto mode = object["xudpProxyUDP443"].toString().trimmed();
+            !mode.isEmpty() && KeepOnImport("settings.multiplex.xudpProxyUDP443", mode, Checks::XrayXudpProxyUDP443)) {
+            settings.xudp_proxy_udp443 = mode;
         }
         useDefault = false;
         enabled = tcp > 0 || settings.xudp_concurrency > 0;

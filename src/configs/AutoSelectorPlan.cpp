@@ -9,6 +9,7 @@
 #include "include/database/ProfilesRepo.h"
 #include "include/database/entities/Group.h"
 #include "include/database/entities/Profile.h"
+#include "include/global/Utils.hpp"
 
 #include <QDateTime>
 #include <QHash>
@@ -128,30 +129,17 @@ namespace Configs
             return AutoSelectorSkip::None;
         }
 
-        // Mirrors entIDListtoEntList's budget: a chain may hand off sing-box <-> Xray at most once.
-        int coreTransitions(const std::shared_ptr<Profile> &landing,
-                            const std::shared_ptr<Profile> &member,
-                            const std::shared_ptr<Profile> &front)
+        // One member whose path the build refuses would fail the whole start.
+        AutoSelectorSkip pathSkip(std::optional<HopKind> landing, HopKind member, std::optional<HopKind> front)
         {
-            int transitions = 0;
-            bool inXray = false;
-            for (const auto &hop : {landing, member, front}) {
-                if (hop == nullptr || hop->outbound == nullptr) continue;
-                const bool xray = hop->outbound->IsXray();
-                if (xray != inXray) transitions++;
-                inXray = xray;
-            }
-            return transitions;
-        }
-
-        // chainScanError's rules per member: hitting them in buildOutboundChain fails the whole build.
-        bool xrayFullConfigFitsChain(const std::shared_ptr<Profile> &landing,
-                                     const std::shared_ptr<Profile> &front)
-        {
-            if (front != nullptr) return false;
-            if (landing == nullptr || landing->outbound == nullptr) return true;
-            return !landing->outbound->IsXray() && !landing->outbound->IsXrayFullConfig()
-                   && !landing->outbound->IsExtraCore();
+            QList<HopKind> path{member};
+            if (landing) path.prepend(*landing);
+            if (front) path.append(*front);
+            const auto problem = ScanHops(path).problem;
+            if (problem == HopProblem::None) return AutoSelectorSkip::None;
+            if (problem == HopProblem::TooManySwitches) return AutoSelectorSkip::CoreTransitions;
+            if (problem == HopProblem::DirectNotFinal && member == HopKind::Direct && front) return AutoSelectorSkip::DirectChained;
+            return member == HopKind::XrayFullConfig ? AutoSelectorSkip::XrayFullChained : AutoSelectorSkip::GroupProxy;
         }
 
         // Same test as the core's qualifies(): at or over the cap, a member is only a fallback.
@@ -205,7 +193,9 @@ namespace Configs
         // GetProfileBatch holds the repo lock for the whole call, and a main-thread GetProfile waits on it.
         constexpr qsizetype kMemberLoadChunk = 512;
 
-        MemberSnapshot eligibleMembers(const std::shared_ptr<Profile> &ent, const autoSelector *selector, qint64 now,
+        // outerGid: the group whose landing goes around the whole selector and whose extra core a start runs; -1 judges
+        // every member as its own test builds it.
+        MemberSnapshot eligibleMembers(const std::shared_ptr<Profile> &ent, const autoSelector *selector, qint64 now, int outerGid,
                                        AutoSelectorPlan *plan)
         {
             MemberSnapshot members;
@@ -226,16 +216,17 @@ namespace Configs
                 return members;
             }
             const auto filters = buildFilters(selector);
+            const auto kindOf = [](int id) { return HopKindOf(dataManager->profilesRepo->GetProfile(id)); };
             QMap<AutoSelectorSkip, int> skips;
             QSet<int> seen;
             for (const auto &group : groups) {
-                // Each member is wrapped in its own group's proxies, so the chain checks run per group.
-                const auto landing = group->landing_proxy_id >= 0
-                                         ? dataManager->profilesRepo->GetProfile(group->landing_proxy_id)
-                                         : nullptr;
-                const auto front = group->front_proxy_id >= 0
-                                       ? dataManager->profilesRepo->GetProfile(group->front_proxy_id)
-                                       : nullptr;
+                // Each member is wrapped in its own group's proxies, so the path checks run per group.
+                const bool outerGroup = group->id == outerGid;
+                std::optional<HopKind> landing, front;
+                if (group->landing_proxy_id >= 0 && !outerGroup) landing = kindOf(group->landing_proxy_id);
+                if (group->front_proxy_id >= 0) front = kindOf(group->front_proxy_id);
+                // A start runs one extra core only.
+                if (front == HopKind::ExtraCore && !outerGroup) front = HopKind::Missing;
                 QList<int> ids;
                 for (int id : group->DisplayedProfiles()) {
                     if (id == ent->id || seen.contains(id)) continue;
@@ -252,18 +243,10 @@ namespace Configs
                     }
                     for (int id : chunk) {
                         const auto member = loaded.value(id);
-                        const auto skip = eligibilityOf(member, filters);
+                        auto skip = eligibilityOf(member, filters);
+                        if (skip == AutoSelectorSkip::None) skip = pathSkip(landing, HopKindOf(member), front);
                         if (skip != AutoSelectorSkip::None) {
                             skips[skip]++;
-                            continue;
-                        }
-                        if (member->outbound->IsXrayFullConfig()) {
-                            if (!xrayFullConfigFitsChain(landing, front)) {
-                                skips[AutoSelectorSkip::XrayFullChained]++;
-                                continue;
-                            }
-                        } else if (coreTransitions(landing, member, front) > 2) {
-                            skips[AutoSelectorSkip::CoreTransitions]++;
                             continue;
                         }
                         if (plan != nullptr && selector->Prioritized()) plan->tierOf.insert(id, memberTierOf(member, filters));
@@ -363,6 +346,7 @@ namespace Configs
         {
             plan.eligible = static_cast<int>(members.ids.size());
             if (members.ids.isEmpty()) {
+                plan.noMembers = true;
                 plan.error = QObject::tr("Auto selector has no usable members");
                 QStringList reasons;
                 for (const auto &[skip, count] : std::as_const(plan.skipped)) {
@@ -402,14 +386,27 @@ namespace Configs
             }
         }
 
-        MemberSnapshot planSelector(AutoSelectorPlan &plan, const std::shared_ptr<Profile> &ent, const autoSelector *selector)
+        MemberSnapshot planSelector(AutoSelectorPlan &plan, const std::shared_ptr<Profile> &ent, const autoSelector *selector, int outerGid)
         {
             plan.poolCapUsed = autoSelector::kPoolCap;
             plan.buildLimitUsed = selector->buildLimit;
 
-            auto members = eligibleMembers(ent, selector, QDateTime::currentSecsSinceEpoch(), &plan);
+            auto members = eligibleMembers(ent, selector, QDateTime::currentSecsSinceEpoch(), outerGid >= 0 ? outerGid : ent->gid, &plan);
             if (plan.error.isEmpty()) planMembers(plan, members, selector);
             return members;
+        }
+
+        // The UI thread writes and saves the pool: it also drops deleted members from it, and a save from here could undo an edit.
+        // rankedAt 0 keeps the stored time.
+        void storePool(const std::shared_ptr<Profile> &ent, const QList<int> &pool, qint64 rankedAt = 0)
+        {
+            runOnUiThreadAndWait([&] {
+                auto *selector = ent->AutoSelector();
+                if (selector == nullptr) return;
+                selector->pool = pool;
+                if (rankedAt > 0) selector->poolRankedAt = rankedAt;
+                dataManager->profilesRepo->Save(ent);
+            });
         }
 
         // A copy: the caller's snapshot keeps the stored latencies.
@@ -422,10 +419,7 @@ namespace Configs
             sortByLatency(members.ids, members.latency, settings);
             if (members.ids.size() > autoSelector::kPoolCap) members.ids = members.ids.mid(0, autoSelector::kPoolCap);
 
-            auto *selector = ent->AutoSelector();
-            selector->pool = members.ids;
-            selector->poolRankedAt = QDateTime::currentSecsSinceEpoch();
-            dataManager->profilesRepo->Save(ent);
+            storePool(ent, members.ids, QDateTime::currentSecsSinceEpoch());
             return members.ids;
         }
     } // namespace
@@ -453,11 +447,13 @@ namespace Configs
             case AutoSelectorSkip::ServiceUnchecked: return QObject::tr("not checked for the chosen services");
             case AutoSelectorSkip::XrayFullChained:
                 return QObject::tr("Xray full config cannot be combined with the group's proxies");
+            case AutoSelectorSkip::DirectChained: return QObject::tr("Direct profile behind the group's front proxy");
+            case AutoSelectorSkip::GroupProxy: return QObject::tr("behind a group proxy that cannot be used");
             default: return {};
         }
     }
 
-    AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent)
+    AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid)
     {
         AutoSelectorPlan plan;
         if (ent == nullptr) {
@@ -469,25 +465,18 @@ namespace Configs
             plan.error = "Profile is not an auto selector, data is corrupted";
             return plan;
         }
-        planSelector(plan, ent, &*settings);
+        planSelector(plan, ent, &*settings, outerGid);
         return plan;
     }
 
-    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent)
+    AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid)
     {
         const auto settings = normalizedSettings(ent);
         if (!settings) return PlanAutoSelector(ent);
         AutoSelectorPlan plan;
-        auto members = planSelector(plan, ent, &*settings);
+        auto members = planSelector(plan, ent, &*settings, outerGid);
         if (plan.error.isEmpty() && !plan.needsRanking) rerankPool(ent, &*settings, std::move(members), {});
         return plan;
-    }
-
-    QList<int> AutoSelectorRankingCandidates(const std::shared_ptr<Profile> &ent)
-    {
-        const auto settings = normalizedSettings(ent);
-        if (!settings) return {};
-        return eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), nullptr).ids;
     }
 
     QList<int> AutoSelectorUnmeasuredCandidates(const std::shared_ptr<Profile> &ent, const QList<int> &stale, int *working)
@@ -496,7 +485,7 @@ namespace Configs
         const auto settings = normalizedSettings(ent);
         if (!settings) return {};
 
-        const auto candidates = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), nullptr);
+        const auto candidates = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), -1, nullptr);
         const QSet<int> staleSet(stale.begin(), stale.end());
         QList<int> needed;
         for (int id : candidates.ids) {
@@ -524,12 +513,12 @@ namespace Configs
         return settings ? settings->ActiveSize() : 0;
     }
 
-    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, QList<int> *ranked)
+    bool RerankAutoSelectorPoolBuildChanged(const std::shared_ptr<Profile> &ent, int outerGid, QList<int> *ranked)
     {
         auto settings = normalizedSettings(ent);
         if (!settings) return false;
         AutoSelectorPlan plan;
-        const auto members = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), &plan);
+        const auto members = eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), outerGid, &plan);
         settings->pool = rerankPool(ent, &*settings, members, {});
         if (ranked != nullptr) *ranked = settings->pool;
         if (plan.error.isEmpty()) planMembers(plan, members, &*settings);
@@ -551,31 +540,29 @@ namespace Configs
     {
         const auto settings = normalizedSettings(ent);
         if (!settings) return {};
-        return rerankPool(ent, &*settings, eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), nullptr),
+        return rerankPool(ent, &*settings, eligibleMembers(ent, &*settings, QDateTime::currentSecsSinceEpoch(), ent->gid, nullptr),
                           untrusted);
     }
 
     void DemoteAutoSelectorMembers(const std::shared_ptr<Profile> &ent, const AutoSelectorPlan &plan, const QList<int> &members)
     {
-        if (ent == nullptr || members.isEmpty() || !plan.error.isEmpty()) return;
-        auto selector = ent->AutoSelector();
-        if (selector == nullptr) return;
+        if (ent == nullptr || ent->AutoSelector() == nullptr || members.isEmpty() || !plan.error.isEmpty()) return;
         const QSet<int> demoted(members.begin(), members.end());
         QList<int> pool;
         QList<int> tail;
         for (int id : plan.pool) (demoted.contains(id) ? tail : pool) << id;
-        selector->pool = pool << tail;
-        dataManager->profilesRepo->Save(ent);
+        storePool(ent, pool << tail);
     }
 
-    std::shared_ptr<Profile> RunningSelectorOf(const std::shared_ptr<Profile> &ent)
+    std::shared_ptr<Profile> RunningSelectorOf(const std::shared_ptr<Profile> &ent, const ProfileGetter &getProfile)
     {
         if (ent == nullptr) return nullptr;
         if (ent->type == "autoselector") return ent;
         const auto *chain = ent->Chain();
         if (chain == nullptr) return nullptr;
         for (int id : chain->list) {
-            if (auto hop = dataManager->profilesRepo->GetProfile(id); hop != nullptr && hop->type == "autoselector") return hop;
+            auto hop = getProfile ? getProfile(id) : dataManager->profilesRepo->GetProfile(id);
+            if (hop != nullptr && hop->type == "autoselector") return hop;
         }
         return nullptr;
     }

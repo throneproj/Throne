@@ -21,12 +21,13 @@ EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    connect(ui->certificate_authority, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate_authority, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificateAuthority); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey); });
+    const auto pemChanged = [this] {
+        if (editor_cache_updated) editor_cache_updated();
+        revalidateInput();
+    };
+    SetupPemButton(ui->certificate_authority, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificateAuthority, pemChanged);
+    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
+    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
 
     connect(ui->advanced_button, &QPushButton::clicked, this, [=, this] {
         if (ent == nullptr) return;
@@ -42,13 +43,6 @@ EditOpenConnect::EditOpenConnect(QWidget *parent) : QWidget(parent), ui(new Ui::
 
 EditOpenConnect::~EditOpenConnect() {
     delete ui;
-}
-
-void EditOpenConnect::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
-    if (!EditPemText(this, title, kind, target)) return;
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 QList<QPair<QPushButton *, QString>> EditOpenConnect::get_editor_cached() {

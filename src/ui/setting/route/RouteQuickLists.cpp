@@ -36,45 +36,12 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
-#include <array>
 #include <functional>
 
 namespace {
-    struct QuickAttr {
-        const char* prefix;
-        const char* attr;
-        QList<QString> Configs::RouteRule::* member;
-    };
-
-    const std::array<QuickAttr, 8>& quickAttrs() {
-        static const std::array<QuickAttr, 8> attrs = {{
-            {"domain", "domain", &Configs::RouteRule::domain},
-            {"suffix", "domain_suffix", &Configs::RouteRule::domain_suffix},
-            {"keyword", "domain_keyword", &Configs::RouteRule::domain_keyword},
-            {"regex", "domain_regex", &Configs::RouteRule::domain_regex},
-            {"ruleset", "rule_set", &Configs::RouteRule::rule_set},
-            {"ip", "ip_cidr", &Configs::RouteRule::ip_cidr},
-            {"processName", "process_name", &Configs::RouteRule::process_name},
-            {"processPath", "process_path", &Configs::RouteRule::process_path},
-        }};
-        return attrs;
-    }
-
-    const QuickAttr* quickAttr(const QString& prefix) {
-        for (const auto& attr : quickAttrs()) {
-            if (prefix == QLatin1String(attr.prefix)) return &attr;
-        }
-        return nullptr;
-    }
-
-    bool storedLowercase(const QString& prefix) {
-        return prefix == QLatin1String("domain") || prefix == QLatin1String("suffix") || prefix == QLatin1String("keyword");
-    }
-
-    RouteEditor::EntryKind kindOfPrefix(const QString& prefix) {
-        if (prefix == QLatin1String("processName")) return RouteEditor::EntryKind::ProcessName;
-        if (prefix == QLatin1String("processPath")) return RouteEditor::EntryKind::ProcessPath;
-        return RouteEditor::EntryKind::Address;
+    const Configs::SimplePrefix* quickPrefix(const QString& prefix) {
+        const auto row = std::ranges::find_if(Configs::simplePrefixes, [&prefix](const auto& entry) { return prefix == QLatin1String(entry.prefix); });
+        return row != std::end(Configs::simplePrefixes) ? row : nullptr;
     }
 
     bool inList(const std::shared_ptr<Configs::RouteRule>& rule, Configs::simpleAction list) {
@@ -115,10 +82,10 @@ namespace {
 
     void appendEntries(QList<QuickLists::Entry>& entries, const std::shared_ptr<Configs::RouteRule>& rule) {
         if (rule == nullptr || !RouteEditor::IsQuickListType(rule->type)) return;
-        for (const auto& attr : quickAttrs()) {
-            const QString prefix = QString::fromLatin1(attr.prefix);
-            for (const QString& value : std::as_const((*rule).*(attr.member))) {
-                entries.append({prefix, value, rule, QString::fromLatin1(attr.attr),
+        for (const auto& row : Configs::simplePrefixes) {
+            const QString prefix = QString::fromLatin1(row.prefix);
+            for (const QString& value : std::as_const((*rule).*(row.values))) {
+                entries.append({prefix, value, rule, QString::fromLatin1(row.attr),
                                 Configs::RouteProfile::CheckSimpleRule(prefix + QLatin1Char(':') + value)});
             }
         }
@@ -158,65 +125,53 @@ namespace {
         return QCoreApplication::translate("QuickLists", "Already in this list.");
     }
 
-    // Entries compare by this: domain, suffix and keyword are stored lowercased.
-    QString entryKey(const QString& prefix, const QString& value) {
-        return prefix + QLatin1Char(':') + (storedLowercase(prefix) ? value.toLower() : value);
-    }
-
-    // The key of a "prefix:value" line; empty when it has no known prefix.
+    // Lines compare by this: domain, suffix and keyword are stored lowercased. Empty for a line without a known prefix.
     QString lineKey(const QString& line) {
-        const qsizetype colon = line.indexOf(QLatin1Char(':'));
-        const QString prefix = colon > 0 ? line.left(colon).trimmed() : QString();
-        return quickAttr(prefix) != nullptr ? entryKey(prefix, line.mid(colon + 1).trimmed()) : QString();
+        return Configs::parseSimpleLine(line).text();
     }
 
     QString lineOf(const QuickLists::Entry& entry) {
         return entry.prefix + QLatin1Char(':') + entry.value;
     }
 
-    QString uniqueRuleName(const Configs::RouteProfile& profile, const QString& base) {
-        QSet<QString> taken;
-        for (const auto& rule : profile.Rules) taken.insert(rule->name);
-        QString name = base;
-        for (int n = 2; taken.contains(name); ++n) name = base + QLatin1Char(' ') + QString::number(n);
-        return name;
-    }
-
     // scope: the indexes of the rules a value may join; a new rule goes in at insertAt.
     bool insertLine(Configs::RouteProfile& profile, Configs::simpleAction list, const QList<int>& scope, int insertAt, const QString& line,
-                    QString* error) {
+                    const std::shared_ptr<Configs::RouteRule>& from, QString* error) {
         QString problem;
         const QString canonical = QuickLists::Canonical(line, &problem);
         if (error != nullptr) *error = problem;
         if (canonical.isEmpty()) return false;
-        const qsizetype colon = canonical.indexOf(QLatin1Char(':'));
-        const QString prefix = canonical.left(colon);
-        const QuickAttr* attr = quickAttr(prefix);
-        if (attr == nullptr) return false;
-        QString value = canonical.mid(colon + 1);
-        if (storedLowercase(prefix)) value = value.toLower();
-        const auto type = RouteEditor::QuickListType(list, kindOfPrefix(prefix));
+        const auto entry = Configs::parseSimpleLine(canonical);
+        if (entry.prefix == nullptr) return false;
+        const auto values = entry.prefix->values;
+        const auto type = Configs::simpleTypeFor(list, entry.prefix->kind);
         for (const auto& rule : std::as_const(profile.Rules)) {
-            if (rule->type == type && ((*rule).*(attr->member)).contains(value)) {
+            if (rule->type == type && ((*rule).*values).contains(entry.value)) {
                 if (error != nullptr) *error = alreadyInList();
                 return false;
             }
         }
+        // The row counts as on while any of its rules is, so an entry in a switched-off one would have no effect.
+        const bool allOff = !scope.isEmpty() && std::ranges::all_of(scope, [&profile](int index) { return profile.Rules.at(index)->disabled; });
         std::shared_ptr<Configs::RouteRule> target;
-        bool allOff = !scope.isEmpty();
         for (const int index : scope) {
             const auto& rule = profile.Rules.at(index);
-            if (!rule->disabled) allOff = false;
-            if (target == nullptr && rule->type == type) target = rule;
+            if (rule->type != type) continue;
+            // An edited line keeps what its rule holds beside the entries, which the list does not show.
+            if (rule == from && !profile.IsReplacedByUpdates(*rule)) {
+                target = rule;
+                break;
+            }
+            if (target == nullptr && rule->disabled == allOff && profile.TakesNewLines(*rule)) target = rule;
         }
         if (target == nullptr) {
             target = Configs::RouteProfile::NewSimpleRule(type);
             if (target == nullptr) return false;
             target->disabled = allOff;
-            target->name = uniqueRuleName(profile, target->name);
+            target->name = profile.UniqueRuleName(target->name);
             profile.Rules.insert(qBound(0, insertAt, static_cast<int>(profile.Rules.size())), target);
         }
-        ((*target).*(attr->member)).append(value);
+        ((*target).*values).append(entry.value);
         return true;
     }
 } // namespace
@@ -226,12 +181,8 @@ namespace QuickLists {
         QList<Entry> entries;
         const int end = qMin(first + count, static_cast<int>(profile.Rules.size()));
         for (int i = qMax(0, first); i < end; ++i) appendEntries(entries, profile.Rules.at(i));
-        const auto rank = [](const QString& prefix) {
-            const auto& attrs = quickAttrs();
-            return std::find_if(attrs.cbegin(), attrs.cend(), [&prefix](const QuickAttr& attr) { return prefix == QLatin1String(attr.prefix); }) - attrs.cbegin();
-        };
-        std::stable_sort(entries.begin(), entries.end(), [&rank](const Entry& a, const Entry& b) {
-            if (a.prefix != b.prefix) return rank(a.prefix) < rank(b.prefix);
+        std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+            if (a.prefix != b.prefix) return quickPrefix(a.prefix) < quickPrefix(b.prefix);
             return naturalLess(a.value, b.value);
         });
         return entries;
@@ -249,7 +200,7 @@ namespace QuickLists {
             }
             const qsizetype colon = line.indexOf(QLatin1Char(':'));
             const QString prefix = colon > 0 ? line.left(colon).trimmed() : QString();
-            if (quickAttr(prefix) != nullptr) {
+            if (quickPrefix(prefix) != nullptr) {
                 const QString rest = line.mid(colon + 1);
                 if (wholeValue(prefix)) {
                     lines << prefix + QLatin1Char(':') + RouteEditor::Unquote(rest, false);
@@ -259,7 +210,7 @@ namespace QuickLists {
                 // A bare prefix still reaches Canonical, which says what is missing.
                 if (words.isEmpty()) lines << prefix + QLatin1Char(':') + rest.trimmed();
                 for (const QString& word : words) {
-                    const bool prefixed = word.contains(QLatin1Char(':')) && quickAttr(word.section(QLatin1Char(':'), 0, 0)) != nullptr;
+                    const bool prefixed = word.contains(QLatin1Char(':')) && quickPrefix(word.section(QLatin1Char(':'), 0, 0)) != nullptr;
                     lines << (prefixed ? word : prefix + QLatin1Char(':') + word);
                 }
                 continue;
@@ -284,7 +235,7 @@ namespace QuickLists {
         QString result;
         const qsizetype colon = text.indexOf(QLatin1Char(':'));
         const QString prefix = colon > 0 ? text.left(colon).trimmed() : QString();
-        if (quickAttr(prefix) != nullptr) {
+        if (quickPrefix(prefix) != nullptr) {
             result = prefix + QLatin1Char(':') + text.mid(colon + 1).trimmed();
         } else if (RouteEditor::IpShape(text)) {
             result = QStringLiteral("ip:") + text;
@@ -319,24 +270,25 @@ namespace QuickLists {
         return result;
     }
 
-    bool Add(Configs::RouteProfile& profile, const RouteEditor::Row& row, const QString& line, QString* error) {
+    bool Add(Configs::RouteProfile& profile, const RouteEditor::Row& row, const QString& line, QString* error,
+             const std::shared_ptr<Configs::RouteRule>& from) {
         QList<int> scope;
         const int end = qMin(row.first + row.count, static_cast<int>(profile.Rules.size()));
         for (int i = qMax(0, row.first); i < end; ++i) scope << i;
-        return insertLine(profile, row.list, scope, end, line, error);
+        return insertLine(profile, row.list, scope, end, line, from, error);
     }
 
     void Remove(const Entry& entry) {
         if (entry.rule == nullptr) return;
-        if (const QuickAttr* attr = quickAttr(entry.prefix)) ((*entry.rule).*(attr->member)).removeOne(entry.value);
+        if (const auto* prefix = quickPrefix(entry.prefix)) ((*entry.rule).*(prefix->values)).removeOne(entry.value);
     }
 
     void EnsureLists(Configs::RouteProfile& profile) {
         for (const auto list : RouteEditor::QuickListOrder()) {
             if (std::any_of(profile.Rules.cbegin(), profile.Rules.cend(), [list](const auto& rule) { return inList(rule, list); })) continue;
-            auto rule = Configs::RouteProfile::NewSimpleRule(RouteEditor::QuickListType(list, RouteEditor::EntryKind::Address));
+            auto rule = Configs::RouteProfile::NewSimpleRule(Configs::simpleTypeFor(list, Configs::SimpleKind::Address));
             if (rule == nullptr) continue;
-            rule->name = uniqueRuleName(profile, rule->name);
+            rule->name = profile.UniqueRuleName(rule->name);
             profile.Rules << rule;
         }
     }
@@ -446,22 +398,27 @@ namespace QuickListsDetail {
 
     // The row of the entry a canonical line was stored as, -1 when none.
     int entryRow(const QList<QuickLists::Entry>& entries, const QString& canonical) {
-        const qsizetype colon = canonical.indexOf(QLatin1Char(':'));
-        if (colon < 0) return -1;
-        const QString prefix = canonical.left(colon);
-        QString value = canonical.mid(colon + 1);
-        if (storedLowercase(prefix)) value = value.toLower();
+        const QString key = lineKey(canonical);
         for (int i = 0; i < entries.size(); ++i) {
-            if (entries.at(i).prefix == prefix && entries.at(i).value == value) return i;
+            if (lineOf(entries.at(i)) == key) return i;
+        }
+        return -1;
+    }
+
+    // The row of that very entry, -1 when it is not listed.
+    int entryRow(const QList<QuickLists::Entry>& entries, const QuickLists::Entry& entry) {
+        for (int i = 0; i < entries.size(); ++i) {
+            const auto& shown = entries.at(i);
+            if (shown.rule == entry.rule && shown.prefix == entry.prefix && shown.value == entry.value) return i;
         }
         return -1;
     }
 
     // Adds each value of the field; values that fail stay in it, and the first failure shows under it.
-    bool submitLines(QLineEdit* input, QLabel* errorLabel, const std::function<bool(const QString&, QString*)>& add, QString* lastAdded) {
+    bool submitLines(QLineEdit* input, QLabel* errorLabel, bool leaving, const std::function<bool(const QString&, QString*)>& add, QString* lastAdded) {
         const QStringList lines = QuickLists::SplitLines(input->text());
-        // Pasted lists repeat values; only a single typed duplicate gets a word.
-        const bool bulk = lines.size() > 1;
+        // Pasted lists repeat values; only a single duplicate entered with Enter gets a word.
+        const bool bulk = leaving || lines.size() > 1;
         QStringList failed;
         QString firstError;
         bool added = false;
@@ -480,13 +437,6 @@ namespace QuickListsDetail {
         errorLabel->setText(firstError);
         errorLabel->setVisible(!firstError.isEmpty());
         return added;
-    }
-
-    void putLine(QLineEdit* input, const QString& line) {
-        const QString text = input->text().trimmed();
-        input->setText(text.isEmpty() ? line : text + QLatin1Char('\n') + line);
-        input->setFocus(Qt::OtherFocusReason);
-        input->end(false);
     }
 
     void copyLines(const QStringList& lines) {
@@ -571,7 +521,7 @@ namespace QuickListsDetail {
             m.line = fm.height();
             m.chipHeight = qMin(m.line, sm.height() + 2);
             int widest = 0;
-            for (const auto& attr : quickAttrs()) widest = qMax(widest, sm.horizontalAdvance(QuickLists::TypeLabel(QString::fromLatin1(attr.prefix))));
+            for (const auto& attr : Configs::simplePrefixes) widest = qMax(widest, sm.horizontalAdvance(QuickLists::TypeLabel(QString::fromLatin1(attr.prefix))));
             m.chipWidth = widest + m.pad * 2;
             m.messageHeight = sm.height();
             metricsFont = font;
@@ -971,15 +921,17 @@ struct QuickListEditor::Private {
     QPushButton* textButton = nullptr;
     EntryText* text = nullptr;
     bool textMode = false;
-    // The entry an edit moved into the field.
-    QString movedLine;
+    // The entry an edit moved into the field, until the field is empty again. Once a part of the edit is added, only its rule counts.
+    QuickLists::Entry moved;
     // The first line the last apply rejected.
     Configs::RuleIssue textIssue;
 
     void refreshRow() {
         rows = RouteEditor::BuildRows(*profile);
-        const int at = RouteEditor::RowOfRule(rows, static_cast<int>(profile->Rules.indexOf(firstRule)));
-        if (at >= 0) row = rows.at(at);
+        // The list's only entry can be in the field.
+        const auto all = RouteEditor::BuildRows(*profile, true);
+        const int at = RouteEditor::RowOfRule(all, static_cast<int>(profile->Rules.indexOf(firstRule)));
+        if (at >= 0) row = all.at(at);
     }
 
     [[nodiscard]] bool allOff() const {
@@ -1054,13 +1006,27 @@ QuickListEditor::QuickListEditor(std::shared_ptr<Configs::RouteProfile> profile,
         d->addError->clear();
         d->addError->hide();
     });
+    connect(d->input, &QLineEdit::textChanged, this, [this] {
+        if (hasPendingEntry()) return;
+        d->moved = {};
+        d->addError->clear();
+        d->addError->hide();
+    });
     layout->addWidget(d->addError);
 }
 
 QuickListEditor::~QuickListEditor() = default;
 
+std::shared_ptr<Configs::RouteRule> QuickListEditor::rule() const {
+    return d->firstRule;
+}
+
 bool QuickListEditor::hasPendingEntry() const {
     return !d->input->text().trimmed().isEmpty();
+}
+
+void QuickListEditor::clearField() {
+    d->input->clear();
 }
 
 void QuickListEditor::setCompact(bool compact) {
@@ -1071,16 +1037,17 @@ void QuickListEditor::setCompact(bool compact) {
 void QuickListEditor::setRow(const RouteEditor::Row& row, const QList<RouteEditor::Row>& rows) {
     const auto first = row.first >= 0 && row.first < d->profile->Rules.size() ? d->profile->Rules.at(row.first) : nullptr;
     const bool same = first != nullptr && first == d->firstRule;
+    if (!same) {
+        closeText();
+        finishEdit();
+        // A correction that failed is dropped, but not its entry.
+        returnMoved();
+    }
     d->row = row;
     d->rows = rows;
     d->firstRule = first;
-    if (!same) {
-        closeText();
-        d->input->clear();
-        d->movedLine.clear();
-        d->addError->clear();
-        d->addError->hide();
-    }
+    // The correction can have added a rule before this row.
+    if (!same) d->refreshRow();
     reload(same ? d->view->currentIndex().row() : -1, same ? d->view->verticalScrollBar()->value() : 0);
 }
 
@@ -1094,14 +1061,7 @@ QWidget* QuickListEditor::revealEntry(const QuickLists::Entry& entry) {
         }
         return d->text;
     }
-    const auto& entries = d->model->entries;
-    for (int i = 0; i < entries.size(); ++i) {
-        const auto& shown = entries.at(i);
-        if (shown.rule == entry.rule && shown.prefix == entry.prefix && shown.value == entry.value) {
-            d->view->selectRow(i);
-            break;
-        }
-    }
+    d->view->selectRow(entryRow(d->model->entries, entry));
     return d->view;
 }
 
@@ -1130,23 +1090,51 @@ void QuickListEditor::reload(int current, int scroll) {
     d->model->setEntries(QuickLists::Entries(*d->profile, d->row.first, d->row.count));
     d->view->keepPosition(current, scroll);
     // Undo put the entry back in the list, so it leaves the field.
-    if (!d->movedLine.isEmpty() && entryRow(d->model->entries, d->movedLine) >= 0) {
-        if (d->input->text() == d->movedLine) d->input->setText({});
-        d->movedLine.clear();
+    if (entryRow(d->model->entries, d->moved) >= 0) {
+        if (d->input->text() == lineOf(d->moved)) d->input->clear();
+        d->moved = {};
     }
 }
 
-void QuickListEditor::submit() {
+void QuickListEditor::submit(bool leaving) {
     QString lastAdded;
-    const bool added = submitLines(d->input, d->addError, [this](const QString& line, QString* error) {
-        if (!QuickLists::Add(*d->profile, d->row, line, error)) return false;
+    const bool added = submitLines(d->input, d->addError, leaving, [this](const QString& line, QString* error) {
+        if (!QuickLists::Add(*d->profile, d->row, line, error, d->moved.rule)) return false;
         // A new rule after the row joins it, and the next line must find it there.
         d->refreshRow();
         return true;
     }, &lastAdded);
     if (!added) return;
+    d->moved.prefix.clear();
     reload(-1, 0);
     d->view->selectRow(entryRow(d->model->entries, lastAdded));
+    emit changed();
+}
+
+void QuickListEditor::submitPending() {
+    if (d->textMode || !hasPendingEntry()) return;
+    d->refreshRow();
+    if (d->input->text() == lineOf(d->moved)) returnMoved();
+    else submit(true);
+}
+
+void QuickListEditor::finishEdit() {
+    if (!d->profile->Rules.contains(d->firstRule)) {
+        // An update replaced the rules, and the list shown here with them.
+        closeText();
+        returnMoved();
+    } else if (d->moved.rule != nullptr) {
+        submitPending();
+    }
+}
+
+void QuickListEditor::returnMoved() {
+    const auto entry = std::exchange(d->moved, {});
+    d->input->clear();
+    const auto* prefix = quickPrefix(entry.prefix);
+    if (prefix == nullptr || !d->profile->Rules.contains(entry.rule)) return;
+    auto& values = (*entry.rule).*(prefix->values);
+    if (!values.contains(entry.value)) values.append(entry.value);
     emit changed();
 }
 
@@ -1166,10 +1154,19 @@ void QuickListEditor::removeEntries(QList<int> rows) {
 void QuickListEditor::editEntry(int row) {
     if (row < 0 || row >= d->model->entries.size()) return;
     const auto entry = d->model->entries.at(row);
+    if (hasPendingEntry()) {
+        // One at a time: each goes back to its own rule.
+        submitPending();
+        if (hasPendingEntry()) d->input->setFocus(Qt::OtherFocusReason);
+        // Later, so that undoing the edit leaves the one before it in the list.
+        else QTimer::singleShot(0, this, [this, entry] { editEntry(entryRow(d->model->entries, entry)); });
+        return;
+    }
     QuickLists::Remove(entry);
     reload(-1, d->view->verticalScrollBar()->value());
-    d->movedLine = lineOf(entry);
-    putLine(d->input, d->movedLine);
+    d->moved = entry;
+    d->input->setText(lineOf(entry));
+    d->input->setFocus(Qt::OtherFocusReason);
     emit changed();
 }
 
@@ -1239,7 +1236,7 @@ bool QuickListEditor::applyText(bool focus) {
     if (!d->textMode) return false;
     const auto entries = QuickLists::Entries(*d->profile, d->row.first, d->row.count);
     QSet<QString> existing;
-    for (const auto& entry : entries) existing.insert(entryKey(entry.prefix, entry.value));
+    for (const auto& entry : entries) existing.insert(lineKey(lineOf(entry)));
     QSet<QString> keep;
     QStringList fresh;
     QList<int> failedBlocks;
@@ -1294,7 +1291,7 @@ bool QuickListEditor::applyText(bool focus) {
 
     bool edited = false;
     for (const auto& entry : entries) {
-        if (keep.contains(entryKey(entry.prefix, entry.value))) continue;
+        if (keep.contains(lineKey(lineOf(entry)))) continue;
         QuickLists::Remove(entry);
         edited = true;
     }
@@ -1313,15 +1310,19 @@ bool QuickListEditor::applyText(bool focus) {
 }
 
 Configs::RuleIssue QuickListEditor::pendingIssue() const {
-    if (!d->textMode || d->textIssue.message.isEmpty()) return {};
     Configs::RuleIssue issue = d->textIssue;
-    // A turned-off list never blocks saving.
-    issue.severity = d->allOff() ? Validation::Severity::Warning : Validation::Severity::Error;
+    if (!d->textMode && d->moved.rule != nullptr) {
+        issue.value = QuickLists::SplitLines(d->input->text()).value(0);
+        issue.message = d->addError->text();
+    }
+    if (issue.message.isEmpty()) return {};
+    // A turned-off list never blocks saving, unless an entry would get lost.
+    issue.severity = d->allOff() && d->moved.rule == nullptr ? Validation::Severity::Warning : Validation::Severity::Error;
     return issue;
 }
 
 QWidget* QuickListEditor::revealPending() {
-    if (!d->textMode) return d->view;
+    if (!d->textMode) return hasPendingEntry() ? static_cast<QWidget*>(d->input) : d->view;
     if (const auto marks = d->text->extraSelections(); !marks.isEmpty()) {
         QTextCursor cursor = marks.first().cursor;
         cursor.clearSelection();

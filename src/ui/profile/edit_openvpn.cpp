@@ -318,26 +318,19 @@ EditOpenVPN::EditOpenVPN(QWidget *parent) : QWidget(parent), ui(new Ui::EditOpen
                                       .arg(Configs::kOtpPlaceholder));
     ui->password->setPlaceholderText(tr("%1 is replaced at connect time").arg(Configs::kOtpPlaceholder));
 
-    connect(ui->certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate); });
-    connect(ui->client_certificate, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate); });
-    connect(ui->client_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey); });
-    connect(ui->control_wrap_key, &QPushButton::clicked, this,
-            [=, this] { editPem(ui->control_wrap_key, tr("Control Channel Wrap Key"), Configs::Pem::Kind::OpenVPNKey, CACHE.controlWrapKey); });
+    const auto pemChanged = [this] {
+        if (editor_cache_updated) editor_cache_updated();
+        revalidateInput();
+    };
+    SetupPemButton(ui->certificate, tr("CA Certificate"), Configs::Pem::Kind::Certificate, CACHE.certificate, pemChanged);
+    SetupPemButton(ui->client_certificate, tr("Client Certificate"), Configs::Pem::Kind::Certificate, CACHE.clientCertificate, pemChanged);
+    SetupPemButton(ui->client_key, tr("Client Key"), Configs::Pem::Kind::PrivateKey, CACHE.clientKey, pemChanged);
+    SetupPemButton(ui->control_wrap_key, tr("Control Channel Wrap Key"), Configs::Pem::Kind::OpenVPNKey, CACHE.controlWrapKey, pemChanged);
     connect(ui->advanced_button, &QPushButton::clicked, this, &EditOpenVPN::editAdvanced);
 }
 
 EditOpenVPN::~EditOpenVPN() {
     delete ui;
-}
-
-void EditOpenVPN::editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target) {
-    if (!EditPemText(this, title, kind, target)) return;
-    if (editor_cache_updated) editor_cache_updated();
-    else button->setText(target.isEmpty() ? tr("Not set") : tr("Already set"));
-    revalidateInput();
 }
 
 void EditOpenVPN::editAdvanced() {
@@ -355,7 +348,6 @@ void EditOpenVPN::editAdvanced() {
 
     outbound->ApplyAdvancedJson(advanced);
     if (editor_cache_updated) editor_cache_updated();
-    else ui->advanced_button->setText(outbound->ExportAdvancedJson().isEmpty() ? tr("Not set") : tr("Already set"));
     revalidateInput();
     // The server list decides whether the outer address and port are needed.
     if (editor_state_changed) editor_state_changed();

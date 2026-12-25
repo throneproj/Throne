@@ -18,13 +18,16 @@ namespace Configs {
         return ok ? QJsonValue(value) : QJsonValue(text);
     }
 
-    QString MemoryBytesText(const QJsonObject& object, const QString& key)
+    void ReadMemoryBytes(const QJsonObject& object, const QString& key, QString& target)
     {
+        if (!object.contains(key)) return;
         const auto value = object[key];
-        if (!value.isDouble()) return value.toString();
-        if (const auto bytes = value.toInteger(-1); bytes >= 0) return QString::number(bytes);
-        ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The receive window must be a whole number of bytes or a size such as 8m, so it was ignored."));
-        return {};
+        auto text = value.toString().trimmed();
+        if (value.isDouble()) {
+            if (const auto bytes = value.toInteger(-1); bytes >= 0) text = QString::number(bytes);
+            else ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The receive window must be a whole number of bytes or a size such as 8m, so it was ignored."));
+        }
+        if (KeepOnImport(key, text, Validation::Rules::MemoryBytes(true))) target = text;
     }
 
     bool QUICFields::ParseFromLink(const QString& link)
@@ -34,54 +37,28 @@ namespace Configs {
         if (!url.isValid() && !url.errorString().startsWith("Invalid port")) return false;
         auto query = QUrlQuery(url.query());
 
-        for (const auto& [key, target] : {std::pair{QStringLiteral("quic_idle_timeout"), &idle_timeout},
-                                          std::pair{QStringLiteral("quic_keep_alive_period"), &keep_alive_period}}) {
-            if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
-        }
-        for (const auto& [key, target] : {std::pair{QStringLiteral("quic_stream_receive_window"), &stream_receive_window},
-                                          std::pair{QStringLiteral("quic_connection_receive_window"), &connection_receive_window}}) {
-            if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::MemoryBytes(value, true), value)) *target = value;
-        }
+        ReadChecked(query, "quic_idle_timeout", idle_timeout, Validation::Rules::Duration());
+        ReadChecked(query, "quic_keep_alive_period", keep_alive_period, Validation::Rules::Duration());
+        ReadChecked(query, "quic_stream_receive_window", stream_receive_window, Validation::Rules::MemoryBytes(true));
+        ReadChecked(query, "quic_connection_receive_window", connection_receive_window, Validation::Rules::MemoryBytes(true));
         ReadQueryInt(query, "quic_max_concurrent_streams", max_concurrent_streams);
         if (query.hasQueryItem("quic_initial_packet_size")) {
             const auto value = query.queryItemValue("quic_initial_packet_size", QUrl::FullyDecoded).trimmed();
             if (AcceptOptional("quic_initial_packet_size", Checks::QuicInitialPacketSize(value), value)) initial_packet_size = value.toInt();
         }
-        if (query.hasQueryItem("quic_disable_path_mtu_discovery"))
-        {
-            disable_path_mtu_discovery = query.queryItemValue("quic_disable_path_mtu_discovery", QUrl::FullyDecoded) == "true";
-            disable_path_mtu_discovery_unspecified = false;
-        }
-        else disable_path_mtu_discovery_unspecified = true;
+        disable_path_mtu_discovery_unspecified = !ReadQueryFlag(query, "quic_disable_path_mtu_discovery", disable_path_mtu_discovery);
         return true;
     }
     bool QUICFields::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
 
-        // ParseFromJson is also the DB loader: only an import drops values.
-        const bool importing = ParseDiag::Active();
-        for (const auto& [key, target] : {std::pair{QStringLiteral("idle_timeout"), &idle_timeout},
-                                          std::pair{QStringLiteral("keep_alive_period"), &keep_alive_period}}) {
-            if (!object.contains(key)) continue;
-            const auto value = object[key].toString().trimmed();
-            if (!importing || AcceptOptional(key, Validation::Duration(value), value)) *target = value;
-        }
-        for (const auto& [key, target] : {std::pair{QStringLiteral("stream_receive_window"), &stream_receive_window},
-                                          std::pair{QStringLiteral("connection_receive_window"), &connection_receive_window}}) {
-            if (!object.contains(key)) continue;
-            const auto value = MemoryBytesText(object, key);
-            if (!importing || AcceptOptional(key, Validation::MemoryBytes(value, true), value)) *target = value;
-        }
+        ReadChecked(object, "idle_timeout", idle_timeout, Validation::Rules::Duration());
+        ReadChecked(object, "keep_alive_period", keep_alive_period, Validation::Rules::Duration());
+        ReadMemoryBytes(object, "stream_receive_window", stream_receive_window);
+        ReadMemoryBytes(object, "connection_receive_window", connection_receive_window);
         if (object.contains("max_concurrent_streams")) max_concurrent_streams = object["max_concurrent_streams"].toInt();
-        if (object.contains("initial_packet_size")) {
-            const auto value = object["initial_packet_size"].toInt();
-            if (!importing || AcceptOptional("initial_packet_size", Checks::QuicInitialPacketSize(QString::number(value)), QString::number(value))) {
-                initial_packet_size = value;
-            }
-        }
+        ReadChecked(object, "initial_packet_size", initial_packet_size, Checks::QuicInitialPacketSize);
         if (object.contains("disable_path_mtu_discovery"))
         {
             disable_path_mtu_discovery = object["disable_path_mtu_discovery"].toBool();

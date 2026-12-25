@@ -5,8 +5,10 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <functional>
 #include <memory>
 
+#include "include/configs/HopPath.h"
 #include "include/configs/generate.h"
 
 namespace Stats
@@ -133,10 +135,11 @@ namespace Stats
 
         [[nodiscard]] bool Active() const;
 
-        void RequestRecheck() const;
+        // UI thread. Both return at once; done runs there with the error, empty on success.
+        void RequestRecheck(const std::function<void(const QString &error)> &done) const;
 
-        // An empty `tag` restores automatic selection; returns the core's error, empty on success.
-        [[nodiscard]] QString RequestSelect(const QString &tag);
+        // An empty `tag` restores automatic selection.
+        void RequestSelect(const QString &tag, const std::function<void(const QString &error)> &done = {});
 
         void PersistHealth();
 
@@ -152,6 +155,8 @@ namespace Stats
         AutoSelectorView view;
         QHash<QString, int> tagToProfile;
         QHash<QString, QString> tagToName;
+        // Of the settings the core runs the members with.
+        Configs::PathKeys pathKeys;
         // Taken from the profile at build time: every poll starts its view from scratch.
         QStringList tierLabels;
         QString groupTag;

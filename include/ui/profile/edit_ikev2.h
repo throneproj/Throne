@@ -4,7 +4,6 @@
 #include <QWidget>
 #include "profile_editor.h"
 #include "ui_edit_ikev2.h"
-#include "include/configs/common/Pem.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -31,15 +30,13 @@ public:
     bool serverPortOptional() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, Configs::Pem::Kind kind, QStringList &target);
-
     QString transport() const;
 
     QString auth() const;
 
     void updateControls();
 
-    // Writes this page's input: into the live profile on save, into a copy when checking.
+    // Writes this page's input: into the profile on save, into a copy when checking.
     void saveInto(Configs::ikev2 &outbound) const;
 
     std::shared_ptr<Configs::ikev2> withInput() const;

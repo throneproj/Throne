@@ -15,7 +15,7 @@ source=("${pkgname}-${pkgver}.tar.gz::https://github.com/throneproj/Throne/archi
         "${pkgname}.sh"
         "git+https://github.com/throneproj/routeprofiles.git#branch=rule-set")
 sha256sums=('0b01f134a82a888cf667e4a04e96ba287374a3008d5d507732ba572c56e5d26f'
-            '3bb765a93afa8c4f3b4fbf4440507c79ba32e4e4600e94706ccd7705209e0c34'
+            '73564d84532a5383524e7652a839226a9741afa12b3461430d3ff99521e909c6'
             'SKIP')
 
 prepare() {
@@ -44,6 +44,7 @@ build() {
     cmake -B build -S "${pkgname^}-${pkgver}" \
         -D CMAKE_BUILD_TYPE=Release \
         -D CMAKE_INSTALL_PREFIX=/usr \
+        -D NKR_PACKAGE=ON \
         -W no-dev
     cmake --build build
 
@@ -53,14 +54,14 @@ build() {
     export CGO_CXXFLAGS="${CXXFLAGS} -fno-lto"
     export CGO_LDFLAGS="${LDFLAGS} -fuse-ld=lld -fno-lto"
 
-    VERSION_SINGBOX=$(go list -m -f '{{.Version}}' github.com/sagernet/sing-box)
+    source ../script/go_core.sh
     go build -o "${srcdir}/build" \
         -trimpath \
         -buildmode=pie \
         -mod=readonly \
         -modcacherw \
-        -ldflags="-linkmode=external -w -s -X 'github.com/sagernet/sing-box/constant.Version=${VERSION_SINGBOX}' -X 'runtime.godebugDefault=multipathtcp=0,tlsdemote256ecc=0' -checklinkname=0" \
-        -tags="with_clash_api,with_quic,with_wireguard,with_utls,with_dhcp,with_tailscale,with_openvpn,with_openconnect,with_ikev2,with_sstp,badlinkname,tfogo_checklinkname0,with_naive_outbound"
+        -ldflags="-linkmode=external ${CORE_LDFLAGS}" \
+        -tags="${CORE_DESKTOP_TAGS},with_naive_outbound"
 }
 
 package() {

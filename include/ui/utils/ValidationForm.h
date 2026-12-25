@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+class QAbstractButton;
 class QComboBox;
 class QDialogButtonBox;
 class QLineEdit;
@@ -70,6 +71,9 @@ namespace Validation {
                      Severity severity = Severity::Error, const QString &label = {});
 
         void addIssueSource(std::function<QList<FormIssue>()> source, QObject *owner = nullptr);
+
+        // A body that its toggle folds away: its fields are checked while it is closed too, and a wrong one opens it.
+        void addSection(QAbstractButton *toggle, QWidget *body);
 
         // One elided line beside the buttons showing the latest focus-out problem; no layout growth.
         void attachStatus(QDialogButtonBox *buttons);

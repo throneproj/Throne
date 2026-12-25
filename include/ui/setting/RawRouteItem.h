@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QDialog>
-#include <QHash>
+#include <QList>
 #include <QPair>
 #include <memory>
 
@@ -27,19 +27,19 @@ class RawRouteEdit : public JsonEdit::JsonCodeEdit {
 
 public:
     explicit RawRouteEdit(QWidget* parent = nullptr);
-    void setOutboundItems(const QList<QPair<QString, QString>>& items);
+    void setOutboundItems(const QList<QPair<QString, int>>& items);
 
 protected:
     void keyPressEvent(QKeyEvent* e) override;
 
 private slots:
-    void insertOutboundCompletion(const QString& completion);
+    void insertOutboundCompletion(const QModelIndex& index);
 
 private:
     [[nodiscard]] bool outboundContext(QString* partial) const;
     void updateCompleter();
     QCompleter* completer = nullptr;
-    QHash<QString, QString> outboundIdByDisplay; // popup display text -> id to insert
+    QList<int> outboundIds; // one per popup entry
 };
 
 class RawRouteItem : public QDialog {
@@ -47,6 +47,7 @@ class RawRouteItem : public QDialog {
 
 public:
     explicit RawRouteItem(QWidget* parent = nullptr, const std::shared_ptr<Configs::RouteProfile>& routeChain = nullptr);
+    ~RawRouteItem() override;
 
     std::shared_ptr<Configs::RouteProfile> chain;
 

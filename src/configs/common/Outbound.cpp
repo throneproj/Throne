@@ -156,13 +156,12 @@ namespace Configs {
     SecurityInfo WithXrayDownloadLeg(SecurityInfo info, const QString& host, const QList<QJsonObject>& leg)
     {
         if (leg.isEmpty() || info.level == SecurityLevel::Unknown) return info;
-        QString server;
-        const auto protection = XrayDownloadLegProtection(leg, server);
-        if (protection == XrayLegProtection::Verified || IsPrivateHost(server)) return info;
-        const auto level = protection == XrayLegProtection::Plain ? SecurityLevel::None : SecurityLevel::Weak;
+        const auto protection = XrayStreamProtection(leg);
+        if (protection == XrayProtection::Verified || IsPrivateHost(XrayDownloadLegServer(leg))) return info;
+        const auto level = protection == XrayProtection::Plain ? SecurityLevel::None : SecurityLevel::Weak;
         // A label that already counts gives way only to a weaker leg.
         if (info.isDangerous() && !IsPrivateHost(host) && info.level <= level) return info;
-        info.label = protection == XrayLegProtection::Plain ? QObject::tr("Raw download") : QObject::tr("Insecure TLS download");
+        info.label = protection == XrayProtection::Plain ? QObject::tr("Raw download") : QObject::tr("Insecure TLS download");
         info.level = level;
         info.caVerified = false;
         info.publicLeg = true;
@@ -316,7 +315,7 @@ namespace Configs {
                 tls->Validate(issues, address, LimitedTLS());
                 const auto fingerprint = tls->utls->fingerPrint.trimmed();
                 ownUtls = tls->utls->supported && tls->utls->enabled && !fingerprint.isEmpty() && fingerprint != tlsUnsafeFingerprint;
-                realityOn = tls->reality->enabled || !tls->reality->public_key.isEmpty();
+                realityOn = tls->reality->enabled;
             }
         }
         if (HasTransport()) GetTransport()->Validate(issues, tlsOn, ownUtls, realityOn);

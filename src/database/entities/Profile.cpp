@@ -3,7 +3,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSet>
 
 #include "include/global/Configs.hpp"
 
@@ -17,6 +16,10 @@ namespace Configs
         if (outbound != nullptr) {
             this->outbound = std::shared_ptr<Configs::outbound>(outbound);
         }
+    }
+
+    QByteArray Profile::IdentityKey() const {
+        return type.toUtf8() + '|' + QJsonDocument(outbound->ExportIdentity()).toJson(QJsonDocument::Compact);
     }
 
     void Profile::ClearTestResults() {
@@ -113,11 +116,6 @@ namespace Configs
         return key;
     }
 
-    QString ProfileFilter_ent_identity_key(const std::shared_ptr<Configs::Profile> &ent) {
-        auto obj = ent->outbound->ExportIdentity();
-        return ent->type + "|" + QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-    }
-
     void ProfileFilter::Uniq(const QList<std::shared_ptr<Profile>> &in,
                              QList<std::shared_ptr<Profile>> &out,
                              bool keep_last, bool ignoreMetadata) {
@@ -179,36 +177,5 @@ namespace Configs
         for (const auto &ent: src) {
             if (!dst.contains(ent)) out += ent;
         }
-    }
-
-    void ProfileFilter::ChangedByIdentity(QList<std::shared_ptr<Profile>> &src,
-                                          QList<std::shared_ptr<Profile>> &dst,
-                                          QList<std::shared_ptr<Profile>> &changedSrc,
-                                          QList<std::shared_ptr<Profile>> &changedDst) {
-        QMap<QString, QList<std::shared_ptr<Profile>>> srcByKey;
-        for (const auto &ent: src) {
-            srcByKey[ProfileFilter_ent_identity_key(ent)].append(ent);
-        }
-
-        QSet<Profile *> matchedSrc;
-        QList<std::shared_ptr<Profile>> remainingDst;
-        for (const auto &ent: dst) {
-            auto &bucket = srcByKey[ProfileFilter_ent_identity_key(ent)];
-            if (bucket.isEmpty()) {
-                remainingDst += ent;
-                continue;
-            }
-            auto srcEnt = bucket.takeFirst();
-            changedSrc += srcEnt;
-            changedDst += ent;
-            matchedSrc.insert(srcEnt.get());
-        }
-
-        QList<std::shared_ptr<Profile>> remainingSrc;
-        for (const auto &ent: src) {
-            if (!matchedSrc.contains(ent.get())) remainingSrc += ent;
-        }
-        src = remainingSrc;
-        dst = remainingDst;
     }
 }

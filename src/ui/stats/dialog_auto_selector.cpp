@@ -10,6 +10,7 @@
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollBar>
@@ -190,8 +191,10 @@ DialogAutoSelector::DialogAutoSelector(QWidget *parent) : QDialog(parent)
     m_recheck = new QPushButton(tr("Check all now"), this);
     m_recheck->setToolTip(tr("Re-measure every running profile now."));
     connect(m_recheck, &QPushButton::clicked, this, [this] {
-        Stats::autoSelectorMonitor->RequestRecheck();
         m_footer->setText(tr("Re-checking every profile..."));
+        Stats::autoSelectorMonitor->RequestRecheck([self = QPointer<DialogAutoSelector>(this)](const QString &error) {
+            if (self && !error.isEmpty()) self->m_footer->setText(error);
+        });
     });
     controls->addWidget(m_recheck);
     layout->addLayout(controls);
@@ -216,9 +219,7 @@ DialogAutoSelector::DialogAutoSelector(QWidget *parent) : QDialog(parent)
     // Stretch would fight the user's column widths on every poll.
     header->setSectionResizeMode(QHeaderView::Interactive);
     header->setStretchLastSection(true);
-    connect(m_table, &QTableWidget::itemSelectionChanged, this, [this] {
-        m_pin->setEnabled(!highlightedTag().isEmpty() && highlightedTag() != m_pinnedTag);
-    });
+    connect(m_table, &QTableWidget::itemSelectionChanged, this, &DialogAutoSelector::updateSelectionButtons);
     connect(m_table, &QTableWidget::itemDoubleClicked, this, [this](QTableWidgetItem *) {
         applySelection(highlightedTag());
     });
@@ -253,20 +254,36 @@ QString DialogAutoSelector::highlightedTag() const
     return item == nullptr ? QString() : item->data(Qt::UserRole).toString();
 }
 
+void DialogAutoSelector::updateSelectionButtons()
+{
+    const auto tag = highlightedTag();
+    m_pin->setEnabled(!m_selecting && !tag.isEmpty() && tag != m_pinnedTag);
+    m_release->setEnabled(!m_selecting && !m_pinnedTag.isEmpty());
+}
+
 void DialogAutoSelector::applySelection(const QString &tag)
 {
-    if (tag.isEmpty() && m_pinnedTag.isEmpty()) return;
-    const auto error = Stats::autoSelectorMonitor->RequestSelect(tag);
-    if (!error.isEmpty()) {
-        m_footer->setText(tr("Could not change the profile: %1").arg(error));
+    if (m_selecting || (tag.isEmpty() && m_pinnedTag.isEmpty())) return;
+    m_selecting = true;
+    updateSelectionButtons();
+    Stats::autoSelectorMonitor->RequestSelect(tag, [self = QPointer<DialogAutoSelector>(this), tag](const QString &error) {
+        if (self) self->selectionApplied(tag, error);
+    });
+}
+
+void DialogAutoSelector::selectionApplied(const QString &tag, const QString &error)
+{
+    m_selecting = false;
+    if (!error.isEmpty() || !Stats::autoSelectorMonitor->Snapshot().valid) {
+        refresh();
+        if (!error.isEmpty()) m_footer->setText(tr("Could not change the profile: %1").arg(error));
         return;
     }
     // The core applies this at once, but the table only catches up on the next poll.
     m_pinnedTag = tag;
     m_footer->setText(tag.isEmpty() ? tr("Back to automatic — the selector will choose again.")
                                     : tr("Now using your chosen profile."));
-    m_pin->setEnabled(false);
-    m_release->setEnabled(!tag.isEmpty());
+    updateSelectionButtons();
 }
 
 void DialogAutoSelector::refresh()
@@ -278,14 +295,13 @@ void DialogAutoSelector::refresh()
         m_footer->clear();
         m_table->setRowCount(0);
         m_recheck->setEnabled(false);
-        m_pin->setEnabled(false);
-        m_release->setEnabled(false);
+        m_pinnedTag.clear();
+        updateSelectionButtons();
         return;
     }
     m_recheck->setEnabled(true);
     m_pinnedTag = view.pinnedTag;
-    m_pin->setEnabled(!highlightedTag().isEmpty() && highlightedTag() != m_pinnedTag);
-    m_release->setEnabled(!m_pinnedTag.isEmpty());
+    updateSelectionButtons();
     m_headline->setText(view.summary());
     m_detail->setText(view.detail());
 

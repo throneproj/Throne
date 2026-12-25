@@ -82,7 +82,7 @@ namespace Configs {
                 headers.clear();
             }
         }
-        if (url.scheme() == "https" || query.queryItemValue("security", QUrl::FullyDecoded) == "tls")
+        if (url.scheme() == "https" || ReadLinkSecurity(query).EnablesTls())
         {
             tls->ParseFromLink(link);
             tls->enabled = true; // force enable in case scheme is https and no security queryValue is set
@@ -98,15 +98,9 @@ namespace Configs {
         if (object.contains("password")) password = object["password"].toString();
         if (object.contains("path")) path = object["path"].toString();
         if (object.contains("headers") && object["headers"].isObject()) headers = jsonObjectToQStringList(object["headers"].toObject());
-        if (object.contains("version")) {
-            const auto value = QString::number(object["version"].toInt());
-            if (!ParseDiag::Active() || AcceptOptional("version", Validation::OneOf(value, kHttpVersions), value)) version = value.toInt();
-        }
+        ReadChecked(object, "version", version, Validation::Rules::OneOf(kHttpVersions));
         if (object.contains("disable_version_fallback")) disable_version_fallback = object["disable_version_fallback"].toBool();
-        if (object.contains("connection_rotation_interval")) {
-            const auto value = object["connection_rotation_interval"].toString().trimmed();
-            if (!ParseDiag::Active() || AcceptOptional("connection_rotation_interval", Validation::Duration(value), value)) connection_rotation_interval = value;
-        }
+        ReadChecked(object, "connection_rotation_interval", connection_rotation_interval, Validation::Rules::Duration());
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         return true;
     }

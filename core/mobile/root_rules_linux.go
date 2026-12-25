@@ -314,7 +314,115 @@ func (t *RootTun) applyRules(desired []rootRule) []error {
 	return errs
 }
 
-func rootDeleteBandRules(family int) error {
+// The new session's own rules and tables without a way out. False means nothing was blocked before.
+func rootStartHold(c *rootTunConfig) (bool, error) {
+	var kept, older bool
+	for _, family := range rootFamilies {
+		listed, err := netlink.RuleList(family)
+		if err != nil {
+			return false, E.Cause(err, "list rules")
+		}
+		for _, rule := range listed {
+			if rule.Priority >= rootRulePriority && rule.Priority <= rootRuleNop+rootHoldShift {
+				kept = true
+				older = older || rule.Priority > rootRuleNop
+			}
+		}
+	}
+	if !kept {
+		return false, nil
+	}
+	features, err := rootRuleFeaturesLocked()
+	if err != nil || !features.uidRange {
+		return false, err
+	}
+	if older {
+		// An earlier failed start's hold has the exceptions of its own settings; this copy covers while it is replaced.
+		if err = rootPutHold(c, features.dport, 0); err != nil {
+			return true, err
+		}
+	}
+	if err = rootRemoveBand(rootHoldShift); err != nil {
+		return true, err
+	}
+	return true, rootPutHold(c, features.dport, rootHoldShift)
+}
+
+func rootPutHold(c *rootTunConfig, dport bool, shift int) error {
+	for _, route := range rootDesiredRoutes(c, true) {
+		route.table += shift
+		if err := netlink.RouteReplace(route.netlinkRoute(0, false)); err != nil {
+			return E.Cause(err, "add route ", route)
+		}
+	}
+	desired := append(rootDesiredRules(c, "", dport, false, false, nil), rootHoldDNSRules(c, dport)...)
+	rules := []*netlink.Rule{rootNopRule(unix.AF_INET), rootNopRule(unix.AF_INET6)}
+	for _, rule := range desired {
+		rules = append(rules, rule.netlinkRule())
+	}
+	for _, rule := range rules {
+		rule.Priority += shift
+		if rule.Goto >= 0 {
+			rule.Goto += shift
+		}
+		if rule.Table >= 0 {
+			rule.Table += shift
+		}
+		if err := netlink.RuleAdd(rule); err != nil && !errors.Is(err, unix.EEXIST) {
+			return E.Cause(err, "add rule ", rule.Priority)
+		}
+	}
+	return nil
+}
+
+// Nothing updates a hold, so these rules do not go by the default network as the session's do.
+// Without port rules, DNS is told by the uid and the mark of the resolver's sockets.
+func rootHoldDNSRules(c *rootTunConfig, dport bool) []rootRule {
+	uids := rootSubtractUIDRanges(c.captureUIDs, c.excludeUIDs)
+	if c.tether {
+		uids = append(uids, rootUIDRange{Start: rootAndroidDNSTetherUID, End: rootAndroidDNSTetherUID})
+	}
+	var rules []rootRule
+	add := func(rule rootRule, uid rootUIDRange) {
+		rule.iif, rule.uid, rule.uidSet, rule.action = "lo", uid, true, rootActionDNS
+		for _, family := range rootFamilies {
+			rule.family = family
+			rules = append(rules, rule)
+		}
+	}
+	for _, uid := range uids {
+		if dport {
+			add(rootRule{priority: rootRulePriority + 3, proto: unix.IPPROTO_UDP, dport: 53}, uid)
+			add(rootRule{priority: rootRulePriority + 3, proto: unix.IPPROTO_TCP, dport: 53}, uid)
+		} else {
+			add(rootRule{priority: rootRulePriority + 3, markSet: true, mark: rootAndroidProtectedMark, mask: rootAndroidProtectedMark}, uid)
+		}
+	}
+	if len(c.captureUIDs) > 0 {
+		// The resolver's own uid sends encrypted DNS, up to Android 10 every app's plain DNS too; there DNS over TLS comes as root.
+		add(rootRule{priority: rootRulePriority + 4}, rootUIDRange{Start: rootAndroidDNSUID, End: rootAndroidDNSUID})
+		if dport {
+			add(rootRule{priority: rootRulePriority + 4, markSet: true, mark: rootAndroidProtectedMark, mask: rootAndroidProtectedMark, proto: unix.IPPROTO_TCP, dport: 853}, rootUIDRange{})
+		}
+	}
+	return rules
+}
+
+// The session's rules and tables, or with rootHoldShift those of the hold.
+func rootRemoveBand(shift int) error {
+	var errs []error
+	for _, family := range rootFamilies {
+		errs = append(errs, rootDeleteBandRules(family, shift))
+	}
+	for _, family := range rootFamilies {
+		for _, table := range []int{rootTableTun, rootTableDNS} {
+			errs = append(errs, rootFlushTable(family, table+shift))
+		}
+	}
+	return E.Errors(errs...)
+}
+
+func rootDeleteBandRules(family, shift int) error {
 	rules, err := netlink.RuleList(family)
 	if err != nil {
 		return E.Cause(err, "list rules")
@@ -323,9 +431,9 @@ func rootDeleteBandRules(family int) error {
 	nops := 0
 	for _, rule := range rules {
 		switch {
-		case rule.Priority == rootRuleNop:
+		case rule.Priority == rootRuleNop+shift:
 			nops++
-		case rule.Priority >= rootRulePriority && rule.Priority < rootRuleNop:
+		case rule.Priority >= rootRulePriority+shift && rule.Priority < rootRuleNop+shift:
 			priorities = append(priorities, rule.Priority)
 		}
 	}
@@ -334,7 +442,7 @@ func rootDeleteBandRules(family int) error {
 	slices.Sort(priorities)
 	slices.Reverse(priorities)
 	for range nops {
-		priorities = append(priorities, rootRuleNop)
+		priorities = append(priorities, rootRuleNop+shift)
 	}
 	var errs []error
 	for _, priority := range priorities {
@@ -404,7 +512,7 @@ func rootProbeRuleAttribute(priority int, set func(*netlink.Rule), check func(ne
 	rule.Family = unix.AF_INET
 	rule.Priority = priority
 	set(rule)
-	if err := netlink.RuleAdd(rule); err != nil {
+	if err := netlink.RuleAdd(rule); err != nil && !errors.Is(err, unix.EEXIST) {
 		return false, err
 	}
 	defer rootDeleteRuleAt(unix.AF_INET, priority)

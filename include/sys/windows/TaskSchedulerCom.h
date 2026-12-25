@@ -65,6 +65,12 @@ namespace {
                                         TASK_LOGON_INTERACTIVE_TOKEN, VARIANT{}, task.put());
         }
 
+        HRESULT put(const QString &name, ITaskDefinition *definition) const {
+            TaskPtr<IRegisteredTask> task;
+            return folder->RegisterTaskDefinition(TaskBstr(name), definition, TASK_CREATE_OR_UPDATE, VARIANT{}, VARIANT{},
+                                                  TASK_LOGON_INTERACTIVE_TOKEN, VARIANT{}, task.put());
+        }
+
         HRESULT remove(const QString &name) const { return folder->DeleteTask(TaskBstr(name), 0); }
 
     private:

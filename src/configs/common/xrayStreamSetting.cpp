@@ -20,7 +20,6 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
-#include <tuple>
 #include <utility>
 
 namespace Configs {
@@ -151,6 +150,13 @@ namespace Configs {
         QList<XrayStreamNode> xrayStreamRoot(QJsonObject& object, const QString& at = {})
         {
             return {XrayStreamNode{&object, at}};
+        }
+
+        QList<XrayStreamNode> xrayStreamNodes(QList<QJsonObject>& spellings)
+        {
+            QList<XrayStreamNode> nodes;
+            for (auto& spelling : spellings) nodes.append(XrayStreamNode{&spelling, QString()});
+            return nodes;
         }
 
         // Go merges every spelling of a pointer field, holders in turn, into one struct and a null discards the earlier ones: drop those, edit the rest.
@@ -304,6 +310,34 @@ namespace Configs {
             return result;
         }
 
+        // The header mihomo sends: one of the paths, and the server's address without a Host.
+        QJsonObject clashRawHttpSettings(const clash::Proxies& object) {
+            const auto& opts = object.http_opts;
+            QStringList paths, hosts;
+            QJsonObject headers;
+            for (const auto& path : opts.path) paths << qs(path);
+            for (const auto& [key, values] : opts.headers) {
+                QStringList texts;
+                for (const auto& value : values) {
+                    if (const auto text = qs(value).trimmed(); !text.isEmpty()) texts << text;
+                }
+                if (const auto name = qs(key).trimmed(); name.compare(QLatin1String("host"), Qt::CaseInsensitive) == 0) hosts << texts;
+                else if (!texts.isEmpty()) headers[name] = QListStr2QJsonArray(texts);
+            }
+            auto server = qs(object.server).trimmed();
+            if (hosts.isEmpty()) hosts << WrapIPV6Host(server);
+            for (auto& host : hosts) host = toAceHost(host);
+            headers["Host"] = QListStr2QJsonArray(hosts);
+
+            QJsonObject request{{"headers", headers}};
+            if (const auto list = QListStr2QJsonArray(paths); !list.isEmpty()) request["path"] = list;
+            if (const auto method = qs(opts.method).trimmed();
+                !method.isEmpty() && AcceptOptional("http-opts.method", Validation::HttpToken(method), method)) {
+                request["method"] = method;
+            }
+            return {{"header", QJsonObject{{"type", "http"}, {"request", request}}}};
+        }
+
         void addXmuxField(QJsonObject& xmux, const QString& key, const std::string& value) {
             if (hasText(value)) xmux[key] = qs(value);
         }
@@ -318,15 +352,16 @@ namespace Configs {
             if (hasText(method)) extra["xPaddingMethod"] = qs(method);
         }
 
-        QJsonObject buildXmuxObject(const clash::xhttpReuseSettings& reuse) {
+        QJsonObject buildXmuxObject(const clash::xhttpReuseSettings& reuse, const QString& at) {
             QJsonObject xmux;
             addXmuxField(xmux, "maxConcurrency", reuse.max_concurrency);
             addXmuxField(xmux, "maxConnections", reuse.max_connections);
             addXmuxField(xmux, "cMaxReuseTimes", reuse.c_max_reuse_times);
             addXmuxField(xmux, "hMaxRequestTimes", reuse.h_max_request_times);
             addXmuxField(xmux, "hMaxReusableSecs", reuse.h_max_reusable_secs);
-            if (hasText(reuse.h_keep_alive_period)) {
-                xmux["hKeepAlivePeriod"] = qs(reuse.h_keep_alive_period).toLongLong();
+            if (const auto period = qs(reuse.h_keep_alive_period).trimmed();
+                !period.isEmpty() && AcceptOptional(at + "h-keep-alive-period", Validation::Int(period, LLONG_MIN, LLONG_MAX), period)) {
+                xmux["hKeepAlivePeriod"] = period.toLongLong();
             }
             return xmux;
         }
@@ -431,81 +466,72 @@ namespace Configs {
             addXPaddingFields(extra, settings.x_padding_obfs_mode, settings.x_padding_key,
                               settings.x_padding_header, settings.x_padding_placement,
                               settings.x_padding_method);
-            if (auto xmux = buildXmuxObject(settings.reuse_settings); !xmux.isEmpty()) extra["xmux"] = xmux;
+            if (auto xmux = buildXmuxObject(settings.reuse_settings, "xhttp-opts.download-settings.reuse-settings."); !xmux.isEmpty()) extra["xmux"] = xmux;
             if (!extra.isEmpty()) xhttp["extra"] = extra;
 
             object["xhttpSettings"] = xhttp;
             return object;
         }
 
-        const QStringList& knownXHTTPExtraKeys() {
-            static const QStringList keys = {
-                "headers",
-                "xPaddingBytes",
-                "xPaddingObfsMode",
-                "xPaddingKey",
-                "xPaddingHeader",
-                "xPaddingPlacement",
-                "xPaddingMethod",
-                "uplinkHTTPMethod",
-                "sessionPlacement",
-                "sessionKey",
-                "sessionIDPlacement",
-                "sessionIDKey",
-                "sessionIDTable",
-                "sessionIDLength",
-                "seqPlacement",
-                "seqKey",
-                "uplinkDataPlacement",
-                "uplinkDataKey",
-                "uplinkChunkSize",
-                "noGRPCHeader",
-                "noSSEHeader",
-                "scMaxEachPostBytes",
-                "scMinPostsIntervalMs",
-                "scMaxBufferedPosts",
-                "scStreamUpServerSecs",
-                "serverMaxHeaderBytes",
-                "xmux",
-                "downloadSettings",
-            };
-            return keys;
+        // A setting of the XHTTP extra, "xmux." marking one of its xmux object.
+        struct XHTTPKey {
+            enum Kind { Text, Range, Flag, Int32, Int64 };
+            const char* name;
+            Kind kind;
+            // The rule an import drops a bad value for.
+            QString (*check)(const QString&) = nullptr;
+            // The key some links write it under, outside extra.
+            const char* link = nullptr;
+        };
+
+        constexpr XHTTPKey kXHTTPKeys[] = {
+            {"xPaddingBytes", XHTTPKey::Range, Checks::XrayXPaddingBytes, "x_padding_bytes"},
+            {"xPaddingObfsMode", XHTTPKey::Flag},
+            {"xPaddingKey", XHTTPKey::Text},
+            {"xPaddingHeader", XHTTPKey::Text},
+            {"xPaddingPlacement", XHTTPKey::Text, Checks::XrayPaddingPlacement},
+            {"xPaddingMethod", XHTTPKey::Text, Checks::XrayPaddingMethod},
+            {"uplinkHTTPMethod", XHTTPKey::Text},
+            {"sessionIDPlacement", XHTTPKey::Text, Checks::XrayMetaPlacement},
+            {"sessionIDKey", XHTTPKey::Text},
+            {"sessionIDTable", XHTTPKey::Text},
+            {"sessionIDLength", XHTTPKey::Range, Checks::XrayInt32Range},
+            {"seqPlacement", XHTTPKey::Text, Checks::XrayMetaPlacement},
+            {"seqKey", XHTTPKey::Text},
+            {"uplinkDataPlacement", XHTTPKey::Text, Checks::XrayUplinkDataPlacement},
+            {"uplinkDataKey", XHTTPKey::Text},
+            {"uplinkChunkSize", XHTTPKey::Range, Checks::XrayInt32Range},
+            {"noGRPCHeader", XHTTPKey::Flag, nullptr, "no_grpc_header"},
+            {"noSSEHeader", XHTTPKey::Flag},
+            // Xray holds it to the xPaddingBytes rule: 0 for its default, else both bounds above 0.
+            {"scMaxEachPostBytes", XHTTPKey::Range, Checks::XrayXPaddingBytes, "sc_max_each_post_bytes"},
+            {"scMinPostsIntervalMs", XHTTPKey::Range, Checks::XrayInt32Range, "sc_min_posts_interval_ms"},
+            {"scMaxBufferedPosts", XHTTPKey::Int64},
+            {"scStreamUpServerSecs", XHTTPKey::Range, Checks::XrayInt32Range},
+            {"serverMaxHeaderBytes", XHTTPKey::Int32},
+            {"xmux.maxConcurrency", XHTTPKey::Range, Checks::XrayInt32Range, "max_concurrency"},
+            {"xmux.maxConnections", XHTTPKey::Range, Checks::XrayInt32Range, "max_connections"},
+            {"xmux.cMaxReuseTimes", XHTTPKey::Range, Checks::XrayInt32Range, "max_reuse_times"},
+            {"xmux.hMaxRequestTimes", XHTTPKey::Range, Checks::XrayInt32Range, "max_request_times"},
+            {"xmux.hMaxReusableSecs", XHTTPKey::Range, Checks::XrayInt32Range, "max_reusable_secs"},
+            {"xmux.hKeepAlivePeriod", XHTTPKey::Int64, nullptr, "keep_alive_period"},
+        };
+
+        constexpr QLatin1String kXmuxPrefix("xmux.");
+
+        // The settings of the extra object itself, or those of its xmux object.
+        QStringList xhttpKeyNames(bool xmux) {
+            QStringList names;
+            for (const auto& key : kXHTTPKeys) {
+                const QString name = key.name;
+                if (name.startsWith(kXmuxPrefix) == xmux) names << (xmux ? name.mid(kXmuxPrefix.size()) : name);
+            }
+            return names;
         }
 
-        const QStringList& knownXHTTPXmuxKeys() {
-            static const QStringList keys = {
-                "maxConcurrency",
-                "maxConnections",
-                "cMaxReuseTimes",
-                "hMaxRequestTimes",
-                "hMaxReusableSecs",
-                "hKeepAlivePeriod",
-            };
-            return keys;
-        }
-
-        void exportString(QJsonObject& object, const QString& key, const QString& value) {
-            if (value.isEmpty()) object.remove(key);
-            else object[key] = value;
-        }
-
-        void exportBool(QJsonObject& object, const QString& key, bool value) {
-            if (value) object[key] = true;
-            else object.remove(key);
-        }
-
-        void exportLongLong(QJsonObject& object, const QString& key, long long value) {
-            if (value != 0) object[key] = value;
-            else object.remove(key);
-        }
-
-        void exportInt(QJsonObject& object, const QString& key, int value) {
-            if (value != 0) object[key] = value;
-            else object.remove(key);
-        }
-
-        void parseString(const QJsonObject& object, const QString& key, QString& target) {
-            if (object.contains(key)) target = object[key].toString();
+        QJsonValue xhttpValue(const QJsonObject& extra, const QString& key) {
+            if (!key.startsWith(kXmuxPrefix)) return extra.value(key);
+            return extra.value("xmux").toObject().value(key.mid(kXmuxPrefix.size()));
         }
 
         // Xray reads a range as "a-b" or a number; sing-box forks also write {"from": a, "to": b}.
@@ -517,14 +543,10 @@ namespace Configs {
             return from + QLatin1Char('-') + to;
         }
 
-        void parseRange(const QJsonObject& object, const QString& key, QString& target) {
-            if (object.contains(key)) target = rangeText(object[key]);
-        }
-
         QString foldXHTTPKey(const QString& key) {
             QString folded;
             for (const auto c : key) {
-                if (c != QLatin1Char('_') && c != QLatin1Char('-')) folded += c.toLower();
+                if (c != QLatin1Char('_') && c != QLatin1Char('-')) folded += c.toCaseFolded();
             }
             return folded;
         }
@@ -586,60 +608,46 @@ namespace Configs {
             return out;
         }
 
-        void parseBool(const QJsonObject& object, const QString& key, bool& target) {
-            if (!object.contains(key)) return;
-            const auto value = object[key];
-            // Loose generators write 1 or "true"; Xray would refuse either.
-            if (value.isDouble()) target = value.toDouble() != 0;
-            else if (value.isString()) target = value.toString().trimmed().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0 || value.toString().trimmed() == QLatin1String("1");
-            else target = value.toBool();
-        }
-
-        void parseLongLong(const QJsonObject& object, const QString& key, long long& target) {
-            if (object.contains(key)) target = object[key].toVariant().toLongLong();
-        }
-
-        void parseInt(const QJsonObject& object, const QString& key, int& target) {
-            if (object.contains(key)) target = object[key].toVariant().toInt();
-        }
-
-        void parseXHTTPXmuxObject(xrayXHTTP* config, const QJsonObject& source) {
-            const auto obj = canonicalXHTTPKeys(source, knownXHTTPXmuxKeys());
-            for (const auto& key : obj.keys()) {
-                if (!knownXHTTPXmuxKeys().contains(key)) {
-                    config->rawXmux[key] = obj[key];
-                }
+        // Stores the value as Xray reads it; one Xray takes for unset is removed.
+        void setXHTTPValue(QJsonObject& extra, const XHTTPKey& key, const QJsonValue& value) {
+            QJsonValue stored;
+            if (key.kind == XHTTPKey::Flag) {
+                // Loose generators write 1 or "true"; Xray would refuse either.
+                if (value.toBool() || value.toDouble() != 0 || IsLinkFlagOn(value.toString())) stored = true;
+            } else if (key.kind == XHTTPKey::Int32) {
+                if (const auto number = value.toVariant().toInt()) stored = number;
+            } else if (key.kind == XHTTPKey::Int64) {
+                if (const auto number = value.toVariant().toLongLong()) stored = number;
+            } else {
+                auto text = key.kind == XHTTPKey::Range ? rangeText(value) : value.toString();
+                // The rules ignore blanks around a value, but Xray refuses them.
+                if (key.check != nullptr) text = text.trimmed();
+                if (!text.isEmpty()) stored = text;
             }
-            parseRange(obj, "maxConcurrency", config->maxConcurrency);
-            parseRange(obj, "maxConnections", config->maxConnections);
-            parseRange(obj, "cMaxReuseTimes", config->cMaxReuseTimes);
-            parseRange(obj, "hMaxRequestTimes", config->hMaxRequestTimes);
-            parseRange(obj, "hMaxReusableSecs", config->hMaxReusableSecs);
-            parseLongLong(obj, "hKeepAlivePeriod", config->hKeepAlivePeriod);
+            const auto store = [&](QJsonObject& object, const QString& name) {
+                if (stored.isNull()) object.remove(name);
+                else object[name] = stored;
+            };
+            const QString name = key.name;
+            if (!name.startsWith(kXmuxPrefix)) return store(extra, name);
+            auto xmux = extra.value("xmux").toObject();
+            store(xmux, name.mid(kXmuxPrefix.size()));
+            if (xmux.isEmpty()) extra.remove("xmux");
+            else extra["xmux"] = xmux;
         }
 
-        // Links carry headers as name|value|name|value.
-        QStringList linkHeaders(const QUrlQuery& query) {
-            const auto raw = query.queryItemValue("headers", QUrl::FullyDecoded);
-            if (raw.isEmpty()) return {};
-            auto headers = raw.split('|');
-            if (headers.size() % 2 == 0) return headers;
-            ParseDiag::Warn("headers", QCoreApplication::translate("Validation", "The headers must alternate names and values separated by |, for example User-Agent|curl, so they were ignored."));
-            return {};
-        }
-
-        // Host goes to the host field: Xray httpupgrade refuses it inside headers, ws deprecates it there.
-        QString clashWsHeaders(const std::map<std::string, std::string>& source, QStringList& headers) {
-            QString host;
-            for (const auto& [key, value] : source) {
-                const auto name = QString::fromStdString(key);
-                if (name.compare(QLatin1String("host"), Qt::CaseInsensitive) == 0) {
-                    if (host.isEmpty()) host = QString::fromStdString(value);
-                    continue;
-                }
-                headers << name << QString::fromStdString(value);
+        // A path typed in the editor may still carry an ed item.
+        QString xrayPathWithEarlyData(QString path, int ed) {
+            TakePathEarlyData(path, ed);
+            if (ed <= 0) return path;
+            // Xray reads only the first ed item, so an empty one must not stay in front of the length.
+            QStringList items;
+            for (const auto& item : path.section('?', 1).split('&', Qt::SkipEmptyParts)) {
+                if (QUrl::fromPercentEncoding(item.section('=', 0, 0).toUtf8()) != QLatin1String("ed")) items << item;
             }
-            return host;
+            items << "ed=" + QString::number(ed);
+            const auto base = path.section('?', 0, 0);
+            return (base.isEmpty() ? QStringLiteral("/") : base) + '?' + items.join('&');
         }
 
         void warnUnparsableExtra(const QString& value) {
@@ -651,90 +659,33 @@ namespace Configs {
             ParseDiag::Warn("extra", QCoreApplication::translate("Validation", "The extra value is not a valid JSON object, so it was ignored."));
         }
 
-        void parseXHTTPExtraObject(xrayXHTTP* config, const QJsonObject& source) {
-            const auto obj = canonicalXHTTPKeys(source, knownXHTTPExtraKeys());
-            for (const auto& key : obj.keys()) {
-                if (!knownXHTTPExtraKeys().contains(key)) {
-                    config->rawExtra[key] = obj[key];
-                }
-            }
+        // The form an extra object is stored in, with its headers as given.
+        QJsonObject storedXHTTPExtra(const QJsonObject& source) {
+            auto extra = CanonicalXHTTPExtra(source);
+            for (const auto& key : kXHTTPKeys) setXHTTPValue(extra, key, xhttpValue(extra, key.name));
+            const auto download = extra.value("downloadSettings");
+            const auto leg = download.isString() ? QString2QJsonObject(download.toString()) : download.toObject();
+            if (leg.isEmpty()) extra.remove("downloadSettings");
+            else extra["downloadSettings"] = leg;
+            return extra;
+        }
 
-            if (obj.contains("headers")) {
-                if (obj["headers"].isObject()) {
-                    config->headers = jsonObjectToQStringList(obj["headers"].toObject());
-                } else if (obj["headers"].isArray()) {
-                    config->headers = QJsonArray2QListString(obj["headers"].toArray());
-                }
-            }
-            parseRange(obj, "xPaddingBytes", config->xPaddingBytes);
-            parseBool(obj, "xPaddingObfsMode", config->xPaddingObfsMode);
-            parseString(obj, "xPaddingKey", config->xPaddingKey);
-            parseString(obj, "xPaddingHeader", config->xPaddingHeader);
-            parseString(obj, "xPaddingPlacement", config->xPaddingPlacement);
-            parseString(obj, "xPaddingMethod", config->xPaddingMethod);
-            parseString(obj, "uplinkHTTPMethod", config->uplinkHTTPMethod);
-            parseString(obj, "sessionPlacement", config->sessionIDPlacement); // legacy alias (pre-v26.6.22 Xray)
-            parseString(obj, "sessionIDPlacement", config->sessionIDPlacement);
-            parseString(obj, "sessionKey", config->sessionIDKey); // legacy alias (pre-v26.6.22 Xray)
-            parseString(obj, "sessionIDKey", config->sessionIDKey);
-            parseString(obj, "sessionIDTable", config->sessionIDTable);
-            parseRange(obj, "sessionIDLength", config->sessionIDLength);
-            parseString(obj, "seqPlacement", config->seqPlacement);
-            parseString(obj, "seqKey", config->seqKey);
-            parseString(obj, "uplinkDataPlacement", config->uplinkDataPlacement);
-            parseString(obj, "uplinkDataKey", config->uplinkDataKey);
-            parseRange(obj, "uplinkChunkSize", config->uplinkChunkSize);
-            parseBool(obj, "noGRPCHeader", config->noGRPCHeader);
-            parseBool(obj, "noSSEHeader", config->noSSEHeader);
-            parseRange(obj, "scMaxEachPostBytes", config->scMaxEachPostBytes);
-            parseRange(obj, "scMinPostsIntervalMs", config->scMinPostsIntervalMs);
-            parseLongLong(obj, "scMaxBufferedPosts", config->scMaxBufferedPosts);
-            parseRange(obj, "scStreamUpServerSecs", config->scStreamUpServerSecs);
-            parseInt(obj, "serverMaxHeaderBytes", config->serverMaxHeaderBytes);
-            if (obj.contains("downloadSettings")) {
-                if (obj["downloadSettings"].isObject()) {
-                    config->downloadSettings = QJsonObject2QString(obj["downloadSettings"].toObject(), true);
-                } else if (obj["downloadSettings"].isString()) {
-                    config->downloadSettings = obj["downloadSettings"].toString();
-                }
-            }
-            if (auto xmuxObj = obj["xmux"].toObject(); !xmuxObj.isEmpty()) {
-                parseXHTTPXmuxObject(config, xmuxObj);
-            }
+        void parseXHTTPExtraObject(xrayXHTTP* config, const QJsonObject& source) {
+            config->extra = storedXHTTPExtra(source);
+            const auto headers = config->extra.take("headers");
+            if (headers.isObject()) config->headers = jsonObjectToQStringList(headers.toObject());
+            else if (headers.isArray() && headers.toArray().size() % 2 == 0) config->headers = QJsonArray2QListString(headers.toArray());
         }
 
         // Xray refuses these at start but picks its own default for an empty one.
         void dropUnusableXHTTPValues(xrayXHTTP& x) {
-            const auto drop = [](const QString& field, const QString& message, QString& value) {
-                if (!AcceptOptional(field, message, value)) value.clear();
-            };
-            if (!AcceptOptional("mode", Checks::XrayXHTTPMode(x.mode), x.mode)) x.mode = "auto";
-            // Xray refuses a Host header, which the host field outranks anyway.
-            for (qsizetype i = 0; i + 1 < x.headers.size();) {
-                if (x.headers[i].trimmed().compare(QLatin1String("host"), Qt::CaseInsensitive) != 0) {
-                    i += 2;
-                    continue;
-                }
-                if (x.host.isEmpty()) x.host = toAceHost(x.headers[i + 1].trimmed());
-                x.headers.remove(i, 2);
-            }
-            drop("xPaddingBytes", Checks::XrayXPaddingBytes(x.xPaddingBytes), x.xPaddingBytes);
-            drop("scMaxEachPostBytes", Checks::XrayXPaddingBytes(x.scMaxEachPostBytes), x.scMaxEachPostBytes);
-            drop("xPaddingMethod", Checks::XrayPaddingMethod(x.xPaddingMethod), x.xPaddingMethod);
-            drop("xPaddingPlacement", Checks::XrayPaddingPlacement(x.xPaddingPlacement), x.xPaddingPlacement);
-            drop("uplinkDataPlacement", Validation::OneOf(x.uplinkDataPlacement, XrayXHTTPUplinkDataPlacements), x.uplinkDataPlacement);
-            drop("sessionIDPlacement", Checks::XrayMetaPlacement(x.sessionIDPlacement), x.sessionIDPlacement);
-            drop("seqPlacement", Checks::XrayMetaPlacement(x.seqPlacement), x.seqPlacement);
-            for (const auto& [name, field] : {std::pair{"sessionIDLength", &xrayXHTTP::sessionIDLength},
-                                              std::pair{"uplinkChunkSize", &xrayXHTTP::uplinkChunkSize},
-                                              std::pair{"scMinPostsIntervalMs", &xrayXHTTP::scMinPostsIntervalMs},
-                                              std::pair{"scStreamUpServerSecs", &xrayXHTTP::scStreamUpServerSecs},
-                                              std::pair{"xmux.maxConcurrency", &xrayXHTTP::maxConcurrency},
-                                              std::pair{"xmux.maxConnections", &xrayXHTTP::maxConnections},
-                                              std::pair{"xmux.cMaxReuseTimes", &xrayXHTTP::cMaxReuseTimes},
-                                              std::pair{"xmux.hMaxRequestTimes", &xrayXHTTP::hMaxRequestTimes},
-                                              std::pair{"xmux.hMaxReusableSecs", &xrayXHTTP::hMaxReusableSecs}}) {
-                drop(name, Checks::XrayInt32Range(x.*field), x.*field);
+            x.mode = x.mode.trimmed();
+            if (x.mode.isEmpty() || !AcceptOptional("mode", Checks::XrayXHTTPMode(x.mode), x.mode)) x.mode = "auto";
+            MoveHostHeader(x.headers, x.host);
+            for (const auto& key : kXHTTPKeys) {
+                if (key.check == nullptr) continue;
+                const auto text = xhttpValue(x.extra, key.name).toString();
+                if (!AcceptOptional(key.name, key.check(text), text)) setXHTTPValue(x.extra, key, {});
             }
         }
 
@@ -1250,15 +1201,13 @@ namespace Configs {
         return leg;
     }
 
-    XrayLegProtection XrayDownloadLegProtection(const QList<QJsonObject>& leg, QString& server)
+    XrayProtection XrayStreamProtection(const QList<QJsonObject>& stream)
     {
-        auto spellings = leg;
-        QList<XrayStreamNode> nodes;
-        for (auto& spelling : spellings) nodes.append(XrayStreamNode{&spelling, QString()});
-        server = xrayStreamLast(nodes, QStringLiteral("address"), true).toString();
+        auto spellings = stream;
+        const auto nodes = xrayStreamNodes(spellings);
         const auto security = XrayLower(xrayStreamLast(nodes, QStringLiteral("security"), false).toString());
-        if (security == "reality") return XrayLegProtection::Verified;
-        if (security != "tls") return XrayLegProtection::Plain;
+        if (security == "reality") return XrayProtection::Verified;
+        if (security != "tls") return XrayProtection::Plain;
         bool insecure = false;
         bool pinned = false;
         xrayStreamEditLive(nodes, QStringLiteral("tlsSettings"), false, [&](const QList<XrayStreamNode>& tls) {
@@ -1266,7 +1215,13 @@ namespace Configs {
             pinned = XrayTlsPinsPeer(xrayStreamLast(tls, QStringLiteral("pinnedPeerCertSha256"), false).toString(),
                                      xrayStreamLast(tls, QStringLiteral("verifyPeerCertByName"), false).toString());
         });
-        return insecure && !pinned ? XrayLegProtection::Unverified : XrayLegProtection::Verified;
+        return insecure && !pinned ? XrayProtection::Unverified : XrayProtection::Verified;
+    }
+
+    QString XrayDownloadLegServer(const QList<QJsonObject>& leg)
+    {
+        auto spellings = leg;
+        return xrayStreamLast(xrayStreamNodes(spellings), QStringLiteral("address"), true).toString();
     }
 
     bool XrayTlsPinsPeer(const QString& pinnedPeerCertSha256, const QString& verifyPeerCertByName)
@@ -1592,6 +1547,10 @@ namespace Configs {
         return changed;
     }
 
+    static void warnXrayClientCertificate(const QString& field) {
+        ParseDiag::Warn(field, QCoreApplication::translate("Validation", "Xray cannot send a client certificate, so a server that needs one refuses the connection."));
+    }
+
     bool xrayTLS::ParseFromLink(const QString &link) {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
@@ -1606,9 +1565,15 @@ namespace Configs {
         if (query.hasQueryItem("alpn")) alpn = SplitAndTrim(query.queryItemValue("alpn", QUrl::FullyDecoded), ",", false);
         if (query.hasQueryItem("fp")) fingerprint = xrayStreamKnownFingerprint(query.queryItemValue("fp", QUrl::FullyDecoded), false, "fp");
         if (query.hasQueryItem("cs")) cipherSuites = splitCipherSuites(query.queryItemValue("cs", QUrl::FullyDecoded)).join(':');
-        if (query.hasQueryItem("ech")) echConfigList = query.queryItemValue("ech", QUrl::FullyDecoded).trimmed();
-        for (const auto& key : {QStringLiteral("allowInsecure"), QStringLiteral("allow_insecure"), QStringLiteral("insecure")}) {
-            if (query.hasQueryItem(key)) allowInsecure = query.queryItemValue(key, QUrl::FullyDecoded).replace("1", "true") == "true";
+        const auto ech = query.queryItemValue("ech", QUrl::FullyDecoded).trimmed();
+        if (const auto flag = LinkSwitch(ech); !flag) {
+            echConfigList = ech;
+        } else if (*flag) {
+            ParseDiag::Warn("ech", QCoreApplication::translate("Validation", "Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off."), ech);
+        }
+        for (const auto* key : {"allowInsecure", "allow_insecure", "insecure"}) ReadQueryFlag(query, key, allowInsecure);
+        for (const auto* key : {"tls_client_certificate", "tls_client_certificate_path"}) {
+            if (!query.queryItemValue(key).isEmpty()) warnXrayClientCertificate(key);
         }
         return true;
     }
@@ -1659,18 +1624,20 @@ namespace Configs {
         // mihomo checks the certificate against this name in place of the SNI, as vcn does.
         if (const auto name = QString::fromStdString(object.name_cert_verify).trimmed(); !name.isEmpty()) verifyPeerCertByName = name;
         echConfigList = clashEchConfigList(object.ech_opts, QStringLiteral("ech-opts.config"), true);
+        if (hasText(object.certificate) || hasText(object.private_key)) warnXrayClientCertificate("certificate");
         return true;
     }
 
     QString xrayTLS::ExportToLink() {
         QUrlQuery query;
-        query.addQueryItem("sni", queryText(serverName));
+        if (!serverName.isEmpty()) query.addQueryItem("sni", queryText(serverName));
         if (!pinnedPeerCertSha256.isEmpty()) query.addQueryItem("pcs", queryText(pinnedPeerCertSha256));
         if (!verifyPeerCertByName.isEmpty()) query.addQueryItem("vcn", queryText(verifyPeerCertByName));
         if (!alpn.isEmpty()) query.addQueryItem("alpn", queryText(alpn.join(",")));
         if (!fingerprint.isEmpty()) query.addQueryItem("fp", queryText(fingerprint));
         if (!cipherSuites.isEmpty()) query.addQueryItem("cs", queryText(cipherSuites));
         if (!echConfigList.isEmpty()) query.addQueryItem("ech", queryText(echConfigList));
+        if (allowInsecure) query.addQueryItem("allowInsecure", "1");
         return query.toString(QUrl::FullyEncoded);
     }
 
@@ -1732,7 +1699,7 @@ namespace Configs {
         if (object.contains("shortId")) shortId = object["shortId"].toString().trimmed();
         if (object.contains("spiderX")) {
             const auto value = object["spiderX"].toString();
-            if (!ParseDiag::Active() || AcceptOptional("realitySettings.spiderX", Checks::XraySpiderX(value), value)) spiderX = value;
+            if (KeepOnImport("realitySettings.spiderX", value, Checks::XraySpiderX)) spiderX = value;
         }
         if (object.contains("mldsa65Verify")) mldsa65Verify = object["mldsa65Verify"].toString().trimmed();
         return true;
@@ -1759,7 +1726,7 @@ namespace Configs {
 
     QString xrayReality::ExportToLink() {
         QUrlQuery query;
-        query.addQueryItem("sni", queryText(serverName));
+        if (!serverName.isEmpty()) query.addQueryItem("sni", queryText(serverName));
         if (!fingerprint.isEmpty()) query.addQueryItem("fp", queryText(fingerprint));
         if (!password.isEmpty()) query.addQueryItem("pbk", queryText(password));
         if (!shortId.isEmpty()) query.addQueryItem("sid", queryText(shortId));
@@ -1801,7 +1768,7 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded);
+        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("path")) path = query.queryItemValue("path", QUrl::FullyDecoded);
         if (query.hasQueryItem("mode")) mode = query.queryItemValue("mode", QUrl::FullyDecoded);
         if (query.hasQueryItem("extra")) {
@@ -1809,23 +1776,12 @@ namespace Configs {
             const auto readings = queryValueDecodings(query, "extra", true);
             if (std::none_of(readings.cbegin(), readings.cend(), [this](const QString& text) { return ParseExtraJson(text); })) warnUnparsableExtra(readings.first());
         }
-        if (query.hasQueryItem("headers")) headers = linkHeaders(query);
-        if (query.hasQueryItem("x_padding_bytes")) xPaddingBytes = query.queryItemValue("x_padding_bytes", QUrl::FullyDecoded);
-        if (query.hasQueryItem("no_grpc_header")) noGRPCHeader = query.queryItemValue("no_grpc_header", QUrl::FullyDecoded).replace("1", "true") == "true";
-
-        if (query.hasQueryItem("sc_max_each_post_bytes")) scMaxEachPostBytes = query.queryItemValue("sc_max_each_post_bytes", QUrl::FullyDecoded);
-        if (query.hasQueryItem("sc_min_posts_interval_ms")) scMinPostsIntervalMs = query.queryItemValue("sc_min_posts_interval_ms", QUrl::FullyDecoded);
-
-        if (query.hasQueryItem("max_concurrency")) maxConcurrency = query.queryItemValue("max_concurrency", QUrl::FullyDecoded);
-        if (query.hasQueryItem("max_connections")) maxConnections = query.queryItemValue("max_connections", QUrl::FullyDecoded);
-
-        if (query.hasQueryItem("max_reuse_times")) cMaxReuseTimes = query.queryItemValue("max_reuse_times", QUrl::FullyDecoded);
-
-        if (query.hasQueryItem("max_request_times")) hMaxRequestTimes = query.queryItemValue("max_request_times", QUrl::FullyDecoded);
-        if (query.hasQueryItem("max_reusable_secs")) hMaxReusableSecs = query.queryItemValue("max_reusable_secs", QUrl::FullyDecoded);
-        if (query.hasQueryItem("keep_alive_period")) {
-            const auto value = query.queryItemValue("keep_alive_period", QUrl::FullyDecoded).trimmed();
-            if (AcceptOptional("keep_alive_period", Validation::Int(value, LLONG_MIN, LLONG_MAX), value)) hKeepAlivePeriod = value.toLongLong();
+        if (query.hasQueryItem("headers")) headers = ReadLinkHeaders(query);
+        for (const auto& key : kXHTTPKeys) {
+            if (key.link == nullptr || !query.hasQueryItem(key.link)) continue;
+            const auto text = query.queryItemValue(key.link, QUrl::FullyDecoded);
+            if (key.kind == XHTTPKey::Int64 && !AcceptOptional(key.link, Validation::Int(text, LLONG_MIN, LLONG_MAX), text.trimmed())) continue;
+            setXHTTPValue(extra, key, text);
         }
         dropUnusableXHTTPValues(*this);
         return true;
@@ -1835,7 +1791,7 @@ namespace Configs {
         if (object.isEmpty()) return false;
         if (object.contains("host")) host = object["host"].toString();
         if (object.contains("path")) path = object["path"].toString();
-        if (object.contains("mode")) mode = object["mode"].toString();
+        if (const auto text = object["mode"].toString(); !text.isEmpty()) mode = text;
         QJsonObject topLevelExtra;
         for (const auto& key : object.keys()) {
             if (key == "host" || key == "path" || key == "mode" || key == "extra") continue;
@@ -1867,40 +1823,28 @@ namespace Configs {
 
         headers.clear();
         for (const auto& [key, value] : opts.headers) headers << qs(key) << qs(value);
-        noGRPCHeader = opts.no_grpc_header;
-        xPaddingBytes = qs(opts.x_padding_bytes);
-        xPaddingObfsMode = opts.x_padding_obfs_mode;
-        xPaddingKey = qs(opts.x_padding_key);
-        xPaddingHeader = qs(opts.x_padding_header);
-        xPaddingPlacement = qs(opts.x_padding_placement);
-        xPaddingMethod = qs(opts.x_padding_method);
-        uplinkHTTPMethod = qs(opts.uplink_http_method);
-        sessionIDPlacement = qs(opts.session_placement);
-        sessionIDKey = qs(opts.session_key);
-        sessionIDTable = qs(opts.session_table);
-        sessionIDLength = qs(opts.session_length);
-        seqPlacement = qs(opts.seq_placement);
-        seqKey = qs(opts.seq_key);
-        uplinkDataPlacement = qs(opts.uplink_data_placement);
-        uplinkDataKey = qs(opts.uplink_data_key);
-        uplinkChunkSize = qs(opts.uplink_chunk_size);
-        scMaxEachPostBytes = qs(opts.sc_max_each_post_bytes);
-        scMinPostsIntervalMs = qs(opts.sc_min_posts_interval_ms);
-
-        maxConcurrency = qs(opts.reuse_settings.max_concurrency);
-        maxConnections = qs(opts.reuse_settings.max_connections);
-        cMaxReuseTimes = qs(opts.reuse_settings.c_max_reuse_times);
-        hMaxRequestTimes = qs(opts.reuse_settings.h_max_request_times);
-        hMaxReusableSecs = qs(opts.reuse_settings.h_max_reusable_secs);
-        if (hasText(opts.reuse_settings.h_keep_alive_period)) {
-            hKeepAlivePeriod = qs(opts.reuse_settings.h_keep_alive_period).toLongLong();
-        }
+        QJsonObject source;
+        source["noGRPCHeader"] = bool(opts.no_grpc_header);
+        source["xPaddingBytes"] = qs(opts.x_padding_bytes);
+        addXPaddingFields(source, opts.x_padding_obfs_mode, opts.x_padding_key, opts.x_padding_header, opts.x_padding_placement, opts.x_padding_method);
+        source["uplinkHTTPMethod"] = qs(opts.uplink_http_method);
+        source["sessionIDPlacement"] = qs(opts.session_placement);
+        source["sessionIDKey"] = qs(opts.session_key);
+        source["sessionIDTable"] = qs(opts.session_table);
+        source["sessionIDLength"] = qs(opts.session_length);
+        source["seqPlacement"] = qs(opts.seq_placement);
+        source["seqKey"] = qs(opts.seq_key);
+        source["uplinkDataPlacement"] = qs(opts.uplink_data_placement);
+        source["uplinkDataKey"] = qs(opts.uplink_data_key);
+        source["uplinkChunkSize"] = qs(opts.uplink_chunk_size);
+        source["scMaxEachPostBytes"] = qs(opts.sc_max_each_post_bytes);
+        source["scMinPostsIntervalMs"] = qs(opts.sc_min_posts_interval_ms);
+        source["xmux"] = buildXmuxObject(opts.reuse_settings, "xhttp-opts.reuse-settings.");
+        SetExtra(source);
 
         // Dropped first, so the download leg inherits only usable values.
         dropUnusableXHTTPValues(*this);
-        if (opts.has_download_settings) {
-            downloadSettings = QJsonObject2QString(buildDownloadSettingsObject(object, ExportToJson().value("extra").toObject()), true);
-        }
+        if (opts.has_download_settings) extra["downloadSettings"] = buildDownloadSettingsObject(object, ExportToJson().value("extra").toObject());
 
         return true;
     }
@@ -1921,58 +1865,9 @@ namespace Configs {
         return query.toString(QUrl::FullyEncoded);
     }
 
-    QJsonObject xrayXHTTP::ExportExtra() const {
-        QJsonObject extraObj = rawExtra;
-        exportString(extraObj, "xPaddingBytes", xPaddingBytes);
-        exportBool(extraObj, "xPaddingObfsMode", xPaddingObfsMode);
-        exportString(extraObj, "xPaddingKey", xPaddingKey);
-        exportString(extraObj, "xPaddingHeader", xPaddingHeader);
-        exportString(extraObj, "xPaddingPlacement", xPaddingPlacement);
-        exportString(extraObj, "xPaddingMethod", xPaddingMethod);
-        exportString(extraObj, "uplinkHTTPMethod", uplinkHTTPMethod);
-        exportString(extraObj, "sessionIDPlacement", sessionIDPlacement);
-        exportString(extraObj, "sessionIDKey", sessionIDKey);
-        exportString(extraObj, "sessionIDTable", sessionIDTable);
-        exportString(extraObj, "sessionIDLength", sessionIDLength);
-        exportString(extraObj, "seqPlacement", seqPlacement);
-        exportString(extraObj, "seqKey", seqKey);
-        exportString(extraObj, "uplinkDataPlacement", uplinkDataPlacement);
-        exportString(extraObj, "uplinkDataKey", uplinkDataKey);
-        exportString(extraObj, "uplinkChunkSize", uplinkChunkSize);
-        exportBool(extraObj, "noGRPCHeader", noGRPCHeader);
-        exportBool(extraObj, "noSSEHeader", noSSEHeader);
-        exportString(extraObj, "scMaxEachPostBytes", scMaxEachPostBytes);
-        exportString(extraObj, "scMinPostsIntervalMs", scMinPostsIntervalMs);
-        exportLongLong(extraObj, "scMaxBufferedPosts", scMaxBufferedPosts);
-        exportString(extraObj, "scStreamUpServerSecs", scStreamUpServerSecs);
-        exportInt(extraObj, "serverMaxHeaderBytes", serverMaxHeaderBytes);
-        if (!downloadSettings.isEmpty()) {
-            if (auto dsObj = QString2QJsonObject(downloadSettings); !dsObj.isEmpty()) {
-                extraObj["downloadSettings"] = dsObj;
-            }
-        } else {
-            extraObj.remove("downloadSettings");
-        }
-        QJsonObject xmuxObj = rawXmux;
-        exportString(xmuxObj, "maxConcurrency", maxConcurrency);
-        exportString(xmuxObj, "maxConnections", maxConnections);
-        exportString(xmuxObj, "cMaxReuseTimes", cMaxReuseTimes);
-        exportString(xmuxObj, "hMaxRequestTimes", hMaxRequestTimes);
-        exportString(xmuxObj, "hMaxReusableSecs", hMaxReusableSecs);
-        exportLongLong(xmuxObj, "hKeepAlivePeriod", hKeepAlivePeriod);
-        if (!xmuxObj.isEmpty()) extraObj["xmux"] = xmuxObj;
-        else extraObj.remove("xmux");
-        return extraObj;
-    }
-
-    void xrayXHTTP::SetExtra(const QJsonObject& extra) {
-        xrayXHTTP parsed;
-        parseXHTTPExtraObject(&parsed, extra);
-        parsed.host = host;
-        parsed.path = path;
-        parsed.mode = mode;
-        parsed.headers = headers;
-        *this = parsed;
+    void xrayXHTTP::SetExtra(const QJsonObject& source) {
+        extra = storedXHTTPExtra(source);
+        extra.remove("headers");
     }
 
     QJsonObject xrayXHTTP::ExportToJson() {
@@ -1981,18 +1876,23 @@ namespace Configs {
         if (!path.isEmpty()) obj["path"] = path;
         if (!mode.isEmpty()) obj["mode"] = mode;
 
-        auto extraObj = ExportExtra();
+        auto extraObj = extra;
         if (!headers.isEmpty()) extraObj["headers"] = qStringListToJsonObject(headers);
-        else extraObj.remove("headers");
-        // Xray refuses downloadSettings in stream-one mode under any spelling.
-        if (mode == "stream-one") xrayStreamRemoveNamed(extraObj, QStringLiteral("downloadSettings"));
+        // Xray refuses downloadSettings in stream-one mode.
+        if (mode == "stream-one") extraObj.remove("downloadSettings");
         if (!extraObj.isEmpty()) obj["extra"] = extraObj;
         return obj;
     }
 
     QJsonObject CanonicalXHTTPExtra(const QJsonObject& extra) {
-        auto obj = canonicalXHTTPKeys(extra, knownXHTTPExtraKeys());
-        if (const auto xmux = obj.value("xmux"); xmux.isObject()) obj["xmux"] = canonicalXHTTPKeys(xmux.toObject(), knownXHTTPXmuxKeys());
+        static const auto names = QStringList{"headers", "xmux", "downloadSettings", "sessionPlacement", "sessionKey"} + xhttpKeyNames(false);
+        static const auto xmuxNames = xhttpKeyNames(true);
+        auto obj = canonicalXHTTPKeys(extra, names);
+        // Names from before Xray 26.6.22; the current one wins.
+        for (const auto& [legacy, name] : {std::pair{"sessionPlacement", "sessionIDPlacement"}, std::pair{"sessionKey", "sessionIDKey"}}) {
+            if (const auto value = obj.take(legacy); !value.isUndefined() && !obj.contains(name)) obj[name] = value;
+        }
+        if (const auto xmux = obj.value("xmux"); xmux.isObject()) obj["xmux"] = canonicalXHTTPKeys(xmux.toObject(), xmuxNames);
         return obj;
     }
 
@@ -2000,102 +1900,28 @@ namespace Configs {
         return {ExportToJson(), ""};
     }
 
-    bool xrayWS::ParseFromLink(const QString &link) {
-        auto url = QUrl(link);
-        if (!url.isValid()) return false;
-        auto query = QUrlQuery(url.query());
-        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded);
-        if (query.hasQueryItem("path")) path = query.queryItemValue("path", QUrl::FullyDecoded);
-        ReadQueryInt(query, "ed", ed);
-        if (query.hasQueryItem("headers")) headers = linkHeaders(query);
-        ReadQueryInt(query, "heartbeat_period", heartbeatPeriod);
-        ReadQueryInt(query, "heartbeatPeriod", heartbeatPeriod);
-        return true;
-    }
-
-    bool xrayWS::ParseFromJson(const QJsonObject &object) {
-        if (object.isEmpty()) return false;
-        if (object.contains("path")) {
-            path = object["path"].toString();
-            if (path.contains("?ed=")) {
-                auto spl = path.split("?ed=");
-                path = spl[0];
-                ed = spl[1].toInt();
-            }
-        }
-        if (object.contains("host")) host = object["host"].toString();
-        if (object.contains("headers") && object["headers"].isObject())
-            headers = jsonObjectToQStringList(object["headers"].toObject());
-        if (object.contains("heartbeatPeriod")) heartbeatPeriod = object["heartbeatPeriod"].toInt(0);
-        return true;
-    }
-
-    bool xrayWS::ParseFromClash(const clash::Proxies& object) {
-        if (!object.ws_opts.path.empty()) {
-            path = QString::fromStdString(object.ws_opts.path);
-            if (path.contains("?ed=")) {
-                auto spl = path.split("?ed=");
-                path = spl[0];
-                ed = spl[1].toInt();
-            }
-        }
-        // mihomo sends the ws-opts Host header as the HTTP Host and uses servername only for the SNI.
-        if (const auto headerHost = clashWsHeaders(object.ws_opts.headers, headers); !headerHost.isEmpty()) {
-            host = headerHost;
-        } else if (!object.servername.empty()) {
-            host = QString::fromStdString(object.servername);
-        }
-        return true;
-    }
-
-    QString xrayWS::ExportToLink() {
-        QUrlQuery query;
-        if (!host.isEmpty()) query.addQueryItem("host", queryText(host));
-        if (!path.isEmpty() && path != "/") query.addQueryItem("path", queryText(path));
-        if (ed > 0) query.addQueryItem("ed", QString::number(ed));
-        if (!headers.isEmpty()) query.addQueryItem("headers", queryText(headers.join("|")));
-        if (heartbeatPeriod > 0) query.addQueryItem("heartbeat_period", QString::number(heartbeatPeriod));
-        return query.toString(QUrl::FullyEncoded);
-    }
-
-    QJsonObject xrayWS::ExportToJson() {
-        QJsonObject obj;
-        if (!path.isEmpty()) {
-            auto fullPath = path;
-            if (ed > 0) fullPath += "?ed=" + QString::number(ed);
-            obj["path"] = fullPath;
-        }
-        if (!host.isEmpty()) obj["host"] = toAceHost(host);
-        if (!headers.isEmpty()) obj["headers"] = qStringListToJsonObject(headers);
-        if (heartbeatPeriod > 0) obj["heartbeatPeriod"] = heartbeatPeriod;
-        return obj;
-    }
-
-    BuildResult xrayWS::Build() {
-        return {ExportToJson(), ""};
-    }
-
     bool xrayHttpUpgrade::ParseFromLink(const QString &link) {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
-        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded);
+        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("path")) path = query.queryItemValue("path", QUrl::FullyDecoded);
-        ReadQueryInt(query, "ed", ed);
-        if (query.hasQueryItem("headers")) headers = linkHeaders(query);
+        // The keys of a sing-box profile's link.
+        if (query.queryItemValue("early_data_header_name", QUrl::FullyDecoded).compare(kXrayEarlyDataHeader, Qt::CaseInsensitive) == 0) {
+            ReadQueryInt(query, "max_early_data", ed);
+        }
+        // Other clients can name another header beside ed, which Xray cannot send.
+        const auto header = query.queryItemValue("eh", QUrl::FullyDecoded).trimmed();
+        if (header.isEmpty() || header.compare(kXrayEarlyDataHeader, Qt::CaseInsensitive) == 0) ReadQueryInt(query, "ed", ed);
+        TakePathEarlyData(path, ed);
+        if (query.hasQueryItem("headers")) headers = ReadLinkHeaders(query);
         return true;
     }
 
     bool xrayHttpUpgrade::ParseFromJson(const QJsonObject &object) {
         if (object.isEmpty()) return false;
-        if (object.contains("path")) {
-            path = object["path"].toString();
-            if (path.contains("?ed=")) {
-                auto spl = path.split("?ed=");
-                path = spl[0];
-                ed = spl[1].toInt();
-            }
-        }
+        if (object.contains("path")) path = object["path"].toString();
+        TakePathEarlyData(path, ed);
         if (object.contains("host")) host = object["host"].toString();
         if (object.contains("headers") && object["headers"].isObject())
             headers = jsonObjectToQStringList(object["headers"].toObject());
@@ -2103,39 +1929,23 @@ namespace Configs {
     }
 
     bool xrayHttpUpgrade::ParseFromClash(const clash::Proxies& object) {
-        if (!object.ws_opts.path.empty()) {
-            path = QString::fromStdString(object.ws_opts.path);
-            if (path.contains("?ed=")) {
-                auto spl = path.split("?ed=");
-                path = spl[0];
-                ed = spl[1].toInt();
-            }
-        }
-        // mihomo sends the ws-opts Host header as the HTTP Host and uses servername only for the SNI.
-        if (const auto headerHost = clashWsHeaders(object.ws_opts.headers, headers); !headerHost.isEmpty()) {
-            host = headerHost;
-        } else if (!object.servername.empty()) {
-            host = QString::fromStdString(object.servername);
-        }
+        path = QString::fromStdString(object.ws_opts.path);
+        TakePathEarlyData(path, ed);
+        ReadClashWsHeaders(object, headers, host);
         return true;
     }
 
     QString xrayHttpUpgrade::ExportToLink() {
         QUrlQuery query;
         if (!host.isEmpty()) query.addQueryItem("host", queryText(host));
-        if (!path.isEmpty() && path != "/") query.addQueryItem("path", queryText(path));
-        if (ed > 0) query.addQueryItem("ed", QString::number(ed));
+        if (const auto fullPath = xrayPathWithEarlyData(path, ed); !fullPath.isEmpty()) query.addQueryItem("path", queryText(fullPath));
         if (!headers.isEmpty()) query.addQueryItem("headers", queryText(headers.join("|")));
         return query.toString(QUrl::FullyEncoded);
     }
 
     QJsonObject xrayHttpUpgrade::ExportToJson() {
         QJsonObject obj;
-        if (!path.isEmpty()) {
-            auto fullPath = path;
-            if (ed > 0) fullPath += "?ed=" + QString::number(ed);
-            obj["path"] = fullPath;
-        }
+        if (const auto fullPath = xrayPathWithEarlyData(path, ed); !fullPath.isEmpty()) obj["path"] = fullPath;
         if (!host.isEmpty()) obj["host"] = toAceHost(host);
         if (!headers.isEmpty()) obj["headers"] = qStringListToJsonObject(headers);
         return obj;
@@ -2143,6 +1953,42 @@ namespace Configs {
 
     BuildResult xrayHttpUpgrade::Build() {
         return {ExportToJson(), ""};
+    }
+
+    bool xrayWS::ParseFromLink(const QString &link) {
+        if (!xrayHttpUpgrade::ParseFromLink(link)) return false;
+        MoveHostHeader(headers, host);
+        const QUrlQuery query(QUrl(link).query());
+        ReadQueryInt(query, "heartbeat_period", heartbeatPeriod);
+        ReadQueryInt(query, "heartbeatPeriod", heartbeatPeriod);
+        return true;
+    }
+
+    bool xrayWS::ParseFromJson(const QJsonObject &object) {
+        if (!xrayHttpUpgrade::ParseFromJson(object)) return false;
+        // Xray takes the Host from the ws headers too, while it refuses one there for httpupgrade.
+        MoveHostHeader(headers, host);
+        if (object.contains("heartbeatPeriod")) heartbeatPeriod = object["heartbeatPeriod"].toInt(0);
+        return true;
+    }
+
+    bool xrayWS::ParseFromClash(const clash::Proxies& object) {
+        if (QString::fromStdString(object.ws_opts.early_data_header_name).compare(kXrayEarlyDataHeader, Qt::CaseInsensitive) == 0) {
+            ed = object.ws_opts.max_early_data;
+        }
+        return xrayHttpUpgrade::ParseFromClash(object);
+    }
+
+    QString xrayWS::ExportToLink() {
+        QUrlQuery query(xrayHttpUpgrade::ExportToLink());
+        if (heartbeatPeriod > 0) query.addQueryItem("heartbeat_period", QString::number(heartbeatPeriod));
+        return query.toString(QUrl::FullyEncoded);
+    }
+
+    QJsonObject xrayWS::ExportToJson() {
+        auto obj = xrayHttpUpgrade::ExportToJson();
+        if (heartbeatPeriod > 0) obj["heartbeatPeriod"] = heartbeatPeriod;
+        return obj;
     }
 
     bool xrayGRPC::ParseFromLink(const QString &link) {
@@ -2200,7 +2046,8 @@ namespace Configs {
             if (service == QLatin1String("Google Drive")) service = QStringLiteral("google-drive");
         }
         if (object.contains("remoteFolder")) remoteFolder = object["remoteFolder"].toString();
-        if (object.contains("secrets")) secrets = JsonStringList(object["secrets"], "xdriveSettings.secrets");
+        // Which secret is which depends on its place in the list.
+        if (object.contains("secrets")) secrets = JsonStringList(object["secrets"], "xdriveSettings.secrets", true);
         if (object["template"].isObject()) templateSpec = object["template"].toObject();
         if (object["s3"].isObject()) {
             const auto s3 = object["s3"].toObject();
@@ -2228,7 +2075,7 @@ namespace Configs {
         QJsonObject obj;
         obj["service"] = service;
         if (!remoteFolder.isEmpty()) obj["remoteFolder"] = remoteFolder;
-        if (!secrets.isEmpty()) obj["secrets"] = QListStr2QJsonArray(secrets);
+        if (const auto list = QListStr2QJsonArray(secrets); !list.isEmpty()) obj["secrets"] = list;
         if (!templateSpec.isEmpty()) obj["template"] = templateSpec;
         // Xray reads the s3 object only for the s3 service, so another service drops it.
         if (service == "s3") {
@@ -2302,24 +2149,7 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("fm") || query.hasQueryItem("finalmask")) {
-            auto key = query.hasQueryItem("fm") ? "fm" : "finalmask";
-            // Mask values are mostly base64 and hex, where a bare '+' is more likely literal than a space.
-            QJsonParseError err;
-            QJsonDocument doc;
-            for (const auto& text : queryValueDecodings(query, key, false)) {
-                doc = QJsonDocument::fromJson(text.toUtf8(), &err);
-                if (err.error == QJsonParseError::NoError) break;
-            }
-            if (err.error == QJsonParseError::NoError && doc.isObject()) {
-                finalmask = doc.object();
-            } else if (err.error != QJsonParseError::NoError) {
-                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value is not valid JSON (%1), so it was ignored.").arg(err.errorString()));
-            } else {
-                ParseDiag::Warn(key, QCoreApplication::translate("Validation", "The finalmask value must be a JSON object, so it was ignored."));
-            }
-        }
-        UpgradeXrayFinalmask(finalmask);
+        finalmask = ReadLinkFinalmask(query);
 
         if (const auto type = query.queryItemValue("type", QUrl::FullyDecoded).trimmed(); !type.isEmpty()) network = NormalizeXrayNetwork(type);
         if (!Configs::XrayNetworks.contains(network)) {
@@ -2344,8 +2174,7 @@ namespace Configs {
             if (!request.isEmpty()) header["request"] = request;
             rawSettings = QJsonObject{{"header", header}};
         }
-        // Xray matches security case-insensitively.
-        if (query.hasQueryItem("security")) security = query.queryItemValue("security", QUrl::FullyDecoded).trimmed().toLower();
+        if (const auto value = ReadLinkSecurity(query).security; !value.isEmpty()) security = value;
         if (security == "tls") TLS->ParseFromLink(link);
         else if (security == "reality") reality->ParseFromLink(link);
         if (network == "xhttp") xhttp->ParseFromLink(link);
@@ -2379,7 +2208,7 @@ namespace Configs {
             if (object["rawSettings"].isObject()) rawSettings = object["rawSettings"].toObject();
             else if (object["tcpSettings"].isObject()) rawSettings = object["tcpSettings"].toObject();
         }
-        if (object.contains("security")) security = object.value("security").toString().trimmed().toLower();
+        if (const auto value = object.value("security").toString().trimmed().toLower(); !value.isEmpty()) security = value;
         if (security == "tls" && object["tlsSettings"].isObject()) TLS->ParseFromJson(object["tlsSettings"].toObject());
         else if (security == "reality" && object["realitySettings"].isObject()) reality->ParseFromJson(object["realitySettings"].toObject());
         if (network == "xhttp") {
@@ -2405,13 +2234,7 @@ namespace Configs {
             if (object.contains("port")) xdrive->frontPort = object["port"].toInt();
         }
         if (object.contains("xdnsResolvers")) {
-            const auto value = object["xdnsResolvers"];
-            QStringList lines;
-            for (const auto& item : value.isArray() ? value.toArray() : QJsonArray{value}) {
-                if (item.isString()) lines << item.toString();
-                else if (!item.isNull()) ParseDiag::Warn("xdnsResolvers", QCoreApplication::translate("Validation", "List items that are not text were ignored."));
-            }
-            xdnsResolvers.lines = ImportResolverLines(lines, ResolverFlavor::Xdns, "xdnsResolvers");
+            xdnsResolvers.lines = ImportResolverLines(JsonStringList(object["xdnsResolvers"], "xdnsResolvers"), ResolverFlavor::Xdns, "xdnsResolvers");
         }
         if (object.contains("xdnsResolverList")) {
             if (ParseDiag::Active()) {
@@ -2425,7 +2248,8 @@ namespace Configs {
 
     bool xrayStreamSetting::ParseFromClash(const clash::Proxies& object) {
         if (!object.network.empty()) network = QString::fromStdString(object.network);
-        if (network == "tcp") network = "raw";
+        if (network == "http") rawSettings = clashRawHttpSettings(object);
+        if (network == "tcp" || network == "http") network = "raw";
         if (network != "raw" && network != "ws" && network != "grpc" && network != "xhttp") return false;
         if (object.tls) {
             if (object.reality_opts.public_key.empty()) {
@@ -2560,7 +2384,7 @@ namespace Configs {
             const auto& stream = *vless->streamSetting;
             if (XrayFinalmaskHasXdns(stream.finalmask) ||
                 (NormalizeXrayNetwork(stream.network) == "xhttp" && stream.xhttp &&
-                 XrayFinalmaskHasXdns(QString2QJsonObject(stream.xhttp->downloadSettings).value("finalmask").toObject())))
+                 XrayFinalmaskHasXdns(stream.xhttp->extra.value("downloadSettings").toObject().value("finalmask").toObject())))
                 return 1;
         }
         auto* custom = profile.Custom();
@@ -2759,15 +2583,17 @@ namespace Configs {
             return Validation::OneOf(placement, XrayXHTTPMetaPlacements);
         }
 
-        QString XrayUplinkDataPlacement(const QString& placement, const QString& mode)
+        QString XrayUplinkDataPlacement(const QString& placement)
         {
-            if (auto message = Validation::OneOf(placement, XrayXHTTPUplinkDataPlacements); !message.isEmpty()) return message;
+            return Validation::OneOf(placement, XrayXHTTPUplinkDataPlacements);
+        }
+
+        QString XrayUplinkDataMode(const QString& placement, const QString& mode)
+        {
             const auto t = placement.trimmed();
             // Literally packet-up: Xray checks before it resolves auto.
-            if ((t == "cookie" || t == "header") && mode.trimmed() != "packet-up") {
-                return QCoreApplication::translate("Validation", "Cookie and header placement need the packet-up mode.");
-            }
-            return {};
+            if ((t != "cookie" && t != "header") || mode.trimmed() == "packet-up") return {};
+            return QCoreApplication::translate("Validation", "Cookie and header placement need the packet-up mode.");
         }
 
         QString XrayUplinkMethod(const QString& method, const QString& mode)
@@ -2823,58 +2649,42 @@ namespace Configs {
         {
             using Validation::Severity;
             const auto obj = CanonicalXHTTPExtra(extra);
-            const auto xmux = obj.value("xmux").toObject();
-            const auto value = [&](const QString& key) { return key.startsWith(QLatin1String("xmux.")) ? xmux.value(key.mid(5)) : obj.value(key); };
-            const auto set = [&](const QString& key) { return !value(key).isUndefined() && !value(key).isNull(); };
-            const auto add = [&](const QString& key, const QString& message, Severity severity = Severity::Error) {
-                xrayStreamAdd(issues, severity, at + key, message);
+            const auto isSet = [](const QJsonValue& value) { return !value.isUndefined() && !value.isNull(); };
+            const auto add = [&](const QString& key, const QString& message, const QString& value = {}, Severity severity = Severity::Error) {
+                xrayStreamAdd(issues, severity, at + key, message, value);
             };
 
             // Each value is checked as the importer stores it, so a type it would drop is reported instead.
-            for (const QString& key : {"xPaddingKey", "xPaddingHeader", "xPaddingPlacement", "xPaddingMethod", "uplinkHTTPMethod", "sessionPlacement",
-                                       "sessionKey", "sessionIDPlacement", "sessionIDKey", "sessionIDTable", "seqPlacement", "seqKey",
-                                       "uplinkDataPlacement", "uplinkDataKey"}) {
-                if (set(key) && !value(key).isString()) add(key, QCoreApplication::translate("Validation", "Must be a string."));
-            }
-            const auto text = [&](const QString& key) { return value(key).toString(); };
-            QHash<QString, QString> ranges;
-            for (const QString& key : {"xPaddingBytes", "sessionIDLength", "uplinkChunkSize", "scMaxEachPostBytes", "scMinPostsIntervalMs",
-                                       "scStreamUpServerSecs", "xmux.maxConcurrency", "xmux.maxConnections", "xmux.cMaxReuseTimes",
-                                       "xmux.hMaxRequestTimes", "xmux.hMaxReusableSecs"}) {
-                const auto v = value(key);
-                ranges[key] = rangeText(v);
-                if (v.isArray() || (v.isObject() && !v.toObject().contains("from") && !v.toObject().contains("to"))) {
-                    add(key, QCoreApplication::translate("Validation", "Must be a whole number or a range like 10-20."));
-                } else {
-                    const bool positive = key == QLatin1String("xPaddingBytes") || key == QLatin1String("scMaxEachPostBytes");
-                    add(key, positive ? XrayXPaddingBytes(ranges[key]) : XrayInt32Range(ranges[key]));
+            for (const auto& key : kXHTTPKeys) {
+                const auto value = xhttpValue(obj, key.name);
+                if (key.kind == XHTTPKey::Text) {
+                    if (isSet(value) && !value.isString()) add(key.name, QCoreApplication::translate("Validation", "Must be a string."));
+                    else if (key.check != nullptr) add(key.name, key.check(value.toString()), value.toString());
+                } else if (key.kind == XHTTPKey::Range) {
+                    if (value.isArray() || (value.isObject() && !value.toObject().contains("from") && !value.toObject().contains("to"))) {
+                        add(key.name, QCoreApplication::translate("Validation", "Must be a whole number or a range like 10-20."));
+                    } else {
+                        add(key.name, key.check(rangeText(value)), rangeText(value));
+                    }
+                } else if (key.kind != XHTTPKey::Flag) {
+                    // Checked as written: the importer would read a word as 0.
+                    const bool wide = key.kind == XHTTPKey::Int64;
+                    if (value.isArray() || value.isObject()) add(key.name, QCoreApplication::translate("Validation", "Must be a whole number."));
+                    else add(key.name, Validation::Int(value.toVariant().toString(), wide ? LLONG_MIN : 0, wide ? LLONG_MAX : INT_MAX));
                 }
-            }
-            // Integers are checked as written: the importer would read a word as 0.
-            for (const auto& [key, lo, hi] : {std::tuple{QStringLiteral("serverMaxHeaderBytes"), qint64(0), qint64(INT_MAX)},
-                                              std::tuple{QStringLiteral("scMaxBufferedPosts"), qint64(0), qint64(LLONG_MAX)},
-                                              std::tuple{QStringLiteral("xmux.hKeepAlivePeriod"), qint64(LLONG_MIN), qint64(LLONG_MAX)}}) {
-                const auto v = value(key);
-                if (v.isArray() || v.isObject()) add(key, QCoreApplication::translate("Validation", "Must be a whole number."));
-                else add(key, Validation::Int(v.isString() ? v.toString() : v.toVariant().toString(), lo, hi));
             }
 
-            add("xPaddingMethod", XrayPaddingMethod(text("xPaddingMethod")));
-            add("xPaddingPlacement", XrayPaddingPlacement(text("xPaddingPlacement")));
-            add("uplinkHTTPMethod", XrayUplinkMethod(text("uplinkHTTPMethod"), mode));
-            add("uplinkHTTPMethod", Validation::HttpToken(text("uplinkHTTPMethod")), Severity::Warning);
-            add("uplinkDataPlacement", XrayUplinkDataPlacement(text("uplinkDataPlacement"), mode));
-            // The importer reads the legacy name first, so the current one wins.
-            add("sessionIDPlacement", XrayMetaPlacement(text(obj.contains("sessionIDPlacement") ? "sessionIDPlacement" : "sessionPlacement")));
-            add("seqPlacement", XrayMetaPlacement(text("seqPlacement")));
-            add("sessionIDTable", XraySessionId(text("sessionIDTable"), ranges["sessionIDLength"]));
-            add("xmux.maxConnections", XrayXmuxExclusive(ranges["xmux.maxConnections"], ranges["xmux.maxConcurrency"]));
-            if (set("xmux") && !obj.value("xmux").isObject()) add("xmux", QCoreApplication::translate("Validation", "Must be a JSON object."));
-            if (mode != "stream-one" && set("downloadSettings")) {
-                const auto settings = obj.value("downloadSettings");
-                if (!settings.isObject() && QString2QJsonObject(settings.toString()).isEmpty()) {
-                    add("downloadSettings", QCoreApplication::translate("Validation", "Must be a JSON object."));
-                }
+            const auto method = obj.value("uplinkHTTPMethod").toString();
+            const auto placement = obj.value("uplinkDataPlacement").toString();
+            const auto range = [&](const QString& key) { return rangeText(xhttpValue(obj, key)); };
+            add("uplinkHTTPMethod", XrayUplinkMethod(method, mode), method);
+            add("uplinkHTTPMethod", Validation::HttpToken(method), method, Severity::Warning);
+            add("uplinkDataPlacement", XrayUplinkDataMode(placement, mode), placement);
+            add("sessionIDTable", XraySessionId(obj.value("sessionIDTable").toString(), range("sessionIDLength")));
+            add("xmux.maxConnections", XrayXmuxExclusive(range("xmux.maxConnections"), range("xmux.maxConcurrency")));
+            if (const auto xmux = obj.value("xmux"); isSet(xmux) && !xmux.isObject()) add("xmux", QCoreApplication::translate("Validation", "Must be a JSON object."));
+            if (const auto leg = obj.value("downloadSettings"); mode != "stream-one" && isSet(leg) && !leg.isObject() && QString2QJsonObject(leg.toString()).isEmpty()) {
+                add("downloadSettings", QCoreApplication::translate("Validation", "Must be a JSON object."));
             }
         }
 
@@ -3112,32 +2922,7 @@ namespace Configs {
         const QString extra = root + "xhttpSettings.extra.";
         xrayStreamAdd(issues, Severity::Error, root + "xhttpSettings.mode", Checks::XrayXHTTPMode(x.mode), x.mode);
         xrayStreamAdd(issues, Severity::Error, extra + "headers", Checks::XrayHeadersHost(x.headers));
-        xrayStreamAdd(issues, Severity::Error, extra + "xPaddingBytes", Checks::XrayXPaddingBytes(x.xPaddingBytes), x.xPaddingBytes);
-        // Xray holds scMaxEachPostBytes to the same rule: 0 for its default, else both bounds above 0.
-        xrayStreamAdd(issues, Severity::Error, extra + "scMaxEachPostBytes", Checks::XrayXPaddingBytes(x.scMaxEachPostBytes), x.scMaxEachPostBytes);
-        xrayStreamAdd(issues, Severity::Error, extra + "xPaddingMethod", Checks::XrayPaddingMethod(x.xPaddingMethod), x.xPaddingMethod);
-        xrayStreamAdd(issues, Severity::Error, extra + "xPaddingPlacement", Checks::XrayPaddingPlacement(x.xPaddingPlacement), x.xPaddingPlacement);
-        xrayStreamAdd(issues, Severity::Error, extra + "uplinkHTTPMethod", Checks::XrayUplinkMethod(x.uplinkHTTPMethod, x.mode), x.uplinkHTTPMethod);
-        xrayStreamAdd(issues, Severity::Warning, extra + "uplinkHTTPMethod", Validation::HttpToken(x.uplinkHTTPMethod), x.uplinkHTTPMethod);
-        xrayStreamAdd(issues, Severity::Error, extra + "uplinkDataPlacement", Checks::XrayUplinkDataPlacement(x.uplinkDataPlacement, x.mode), x.uplinkDataPlacement);
-        xrayStreamAdd(issues, Severity::Error, extra + "sessionIDPlacement", Checks::XrayMetaPlacement(x.sessionIDPlacement), x.sessionIDPlacement);
-        xrayStreamAdd(issues, Severity::Error, extra + "seqPlacement", Checks::XrayMetaPlacement(x.seqPlacement), x.seqPlacement);
-        xrayStreamAdd(issues, Severity::Error, extra + "sessionIDTable", Checks::XraySessionId(x.sessionIDTable, x.sessionIDLength));
-        if (x.serverMaxHeaderBytes < 0) {
-            xrayStreamAdd(issues, Severity::Error, extra + "serverMaxHeaderBytes", Validation::Int(QString::number(x.serverMaxHeaderBytes), 0, INT_MAX));
-        }
-        for (const auto& [name, value] : {std::pair{QStringLiteral("sessionIDLength"), x.sessionIDLength},
-                                          std::pair{QStringLiteral("uplinkChunkSize"), x.uplinkChunkSize},
-                                          std::pair{QStringLiteral("scMinPostsIntervalMs"), x.scMinPostsIntervalMs},
-                                          std::pair{QStringLiteral("scStreamUpServerSecs"), x.scStreamUpServerSecs},
-                                          std::pair{QStringLiteral("xmux.maxConcurrency"), x.maxConcurrency},
-                                          std::pair{QStringLiteral("xmux.maxConnections"), x.maxConnections},
-                                          std::pair{QStringLiteral("xmux.cMaxReuseTimes"), x.cMaxReuseTimes},
-                                          std::pair{QStringLiteral("xmux.hMaxRequestTimes"), x.hMaxRequestTimes},
-                                          std::pair{QStringLiteral("xmux.hMaxReusableSecs"), x.hMaxReusableSecs}}) {
-            xrayStreamAdd(issues, Severity::Error, extra + name, Checks::XrayInt32Range(value), value);
-        }
-        xrayStreamAdd(issues, Severity::Error, extra + "xmux.maxConnections", Checks::XrayXmuxExclusive(x.maxConnections, x.maxConcurrency));
+        Checks::XrayXHTTPExtra(issues, extra, x.extra, x.mode);
         Checks::XrayXHTTPDownloadLeg(issues, {}, QJsonObject{{"streamSettings", QJsonObject{{"network", "xhttp"}, {"xhttpSettings", xhttp->ExportToJson()}}}});
     }
 }

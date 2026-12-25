@@ -84,7 +84,7 @@ namespace Engine {
             bool rpcOK = false;
             const auto err = API::defaultClient->CloseConnections(&rpcOK, ids);
             if (!rpcOK || !err.isEmpty()) {
-                MW_show_log(MainWindowTr::tr("Failed to close connections: %1").arg(err.isEmpty() ? MainWindowTr::tr("IPC error") : err));
+                MW_show_log(MainWindowTr::tr("Failed to close connections: %1").arg(rpcOK ? err : MainWindowTr::tr("The core did not answer.")));
                 return;
             }
             Stats::connection_lister->ForceUpdate();

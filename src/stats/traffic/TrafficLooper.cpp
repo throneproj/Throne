@@ -60,8 +60,8 @@ namespace Stats {
             probe.bytes[group.line * 2 + 1] += up;
         }
 
-        const std::string directTag = "direct";
-        if (resp.ups.contains(directTag)) {
+        for (const auto& directTag : {std::string("direct"), std::string("l3-direct")}) {
+            if (!resp.ups.contains(directTag)) continue;
             const auto up = resp.ups.at(directTag);
             const auto down = resp.downs.at(directTag);
             trafficStatsManager->AddConfigDelta(DIRECT_STAT_PROFILE_ID, up, down);

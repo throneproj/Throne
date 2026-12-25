@@ -928,11 +928,14 @@ void DialogBasicSettings::restoreBackupFile(const QString &filePath, const QStri
         QMessageBox::critical(this, tr("Restore failed"), basicSettingsBackupError(error));
         return;
     }
-    const int skippedRules = result.skippedRules;
 
     QString done = tr("Backup restored successfully. Throne will now restart for the changes to take effect.");
-    if (skippedRules > 0)
-        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, skippedRules);
+    if (result.skippedRules > 0)
+        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, result.skippedRules);
+    if (result.outboundsReset)
+        done += "\n\n" + tr("Routing rules that pointed to a profile now use the proxy, and endpoints were removed, because the backup comes from another device.");
+    if (result.linksReset)
+        done += "\n\n" + tr("Profiles that used an IP list or an OTP entry no longer do, because the backup comes from another device. Choose them again in the profiles' settings.");
     QMessageBox::information(this, tr("Restore complete"), done);
     MW_dialog_message(MwMessage::RestartProgram, {});
     QDialog::reject();

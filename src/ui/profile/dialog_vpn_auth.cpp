@@ -21,6 +21,7 @@
 #include <QUrl>
 
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
 
 namespace {
@@ -177,7 +178,12 @@ DialogVpnAuth::~DialogVpnAuth()
 }
 
 void DialogVpnAuth::addRow(const QString &label, QWidget *field) {
-    ui->form_layout->addRow(label, field);
+    // The server names most fields, so nothing in the text may act as markup or as a shortcut mark.
+    auto *name = new QLabel(ui->form_container);
+    name->setTextFormat(Qt::PlainText);
+    name->setText(EscapeMnemonic(label));
+    name->setBuddy(field);
+    ui->form_layout->addRow(name, field);
 }
 
 void DialogVpnAuth::buildCredentialFields() {

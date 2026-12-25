@@ -30,6 +30,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <optional>
 #include <string_view>
 
@@ -67,31 +68,6 @@ namespace Configs {
         void buildCertificateSection(BuildContext &ctx) {
             ctx.result->coreConfig.insert("certificate",
                 QJsonObject{{"store", dataManager->settingsRepo->use_mozilla_certs ? "mozilla" : "system"}});
-        }
-
-        // Concurrent because the RPC channel multiplexes by request id and the core answers each in its own goroutine.
-        QSet<int> invalidProfileIDs(const QList<int> &ids)
-        {
-            QSet<int> invalid;
-            if (ids.isEmpty()) return invalid;
-            QMutex mu;
-            QThreadPool pool;
-            pool.setMaxThreadCount(10);
-            // The offline scope is thread-local; carry it into the pool threads.
-            const bool offline = offlineValidationDepth > 0;
-            for (int id : ids)
-            {
-                pool.start([&, id] {
-                    std::optional<ScopedOfflineValidation> offlineScope;
-                    if (offline) offlineScope.emplace();
-                    const auto ent = getProfile(id);
-                    if (ent == nullptr || IsValid(ent)) return;
-                    QMutexLocker lock(&mu);
-                    invalid.insert(id);
-                });
-            }
-            pool.waitForDone();
-            return invalid;
         }
 
     } // namespace gen
@@ -286,24 +262,15 @@ namespace Configs {
 
     ScopedOfflineValidation::~ScopedOfflineValidation() { offlineValidationDepth--; }
 
-    bool IsValid(const std::shared_ptr<Profile>& ent, bool *coreUnreachable)
+    Validity CheckProfile(const std::shared_ptr<Profile>& ent)
     {
         const ScopedOtpSuppression otpSuppression;
-        const bool offline = offlineValidationDepth > 0;
-        const auto coreCallFailed = [coreUnreachable](const QString &resp) {
-            MW_show_log("Failed to Call the Core: " + resp);
-            if (coreUnreachable != nullptr) *coreUnreachable = true;
-            return false;
-        };
         if (ent->type == "autoselector")
         {
             const auto plan = PlanAutoSelector(ent);
-            if (!plan.error.isEmpty())
-            {
-                MW_show_log("Invalid auto selector: " + plan.error);
-                return false;
-            }
-            return !plan.build.isEmpty();
+            if (plan.error.isEmpty() || plan.noMembers) return Validity::Valid;
+            MW_show_log("Invalid auto selector: " + plan.error);
+            return Validity::Invalid;
         }
         if (ent->type == "chain")
         {
@@ -311,108 +278,128 @@ namespace Configs {
             if (chain == nullptr)
             {
                 MW_show_log("Corrupted data, needed chain ent, got nullptr");
-                return false;
+                return Validity::Invalid;
             }
-            for (int eId : chain->list)
+            // A copy: the core is asked between the hops, and OK in the chain's editor frees the list meanwhile.
+            const QList<int> hops = chain->list;
+            for (int eId : hops)
             {
                 auto e = getProfile(eId);
                 if (e == nullptr)
                 {
                     MW_show_log("Null ent in validator");
-                    return false;
+                    return Validity::Invalid;
                 }
-                if (!IsValid(e, coreUnreachable))
+                if (const auto hop = CheckProfile(e); hop != Validity::Valid)
                 {
-                    MW_show_log("Invalid ent in chain: ID=" + QString::number(eId));
-                    return false;
+                    if (hop == Validity::Invalid) MW_show_log("Invalid ent in chain: ID=" + QString::number(eId));
+                    return hop;
                 }
             }
-            return true;
+            return Validity::Valid;
         }
-        QJsonObject conf;
-        bool fullConf = false;
-        if (ent->type == "custom")
+        const auto *custom = ent->type == "custom" ? ent->Custom() : nullptr;
+        if (ent->type == "custom" && custom == nullptr)
         {
-            auto custom = ent->Custom();
-            if (custom == nullptr)
-            {
-                MW_show_log("Corrupted data in isValid, needed custom ent, got nullptr");
-                return false;
-            }
-            if (custom->type == Custom::CustomFullConfig)
-            {
-                conf = QString2QJsonObject(custom->config);
-                fullConf = true;
-            }
-            if (custom->type == Custom::CustomXrayFullConfig)
-            {
-                auto xrayConf = QString2QJsonObject(custom->config);
-                if (xrayConf.isEmpty()) {
-                    MW_show_log("Custom Xray full config is not valid JSON");
-                    return false;
-                }
-                // Throne never runs these; it prepends its own bridge inbound instead.
-                xrayConf.remove("inbounds");
-                // Checked as buildOutboundChain runs it: Xray now refuses the legacy shapes this rewrites.
-                UpgradeXrayConfig(xrayConf);
-                if (offline) return true;
-                bool ok;
-                auto resp = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(xrayConf, true), true);
-                if (!ok) return coreCallFailed(resp);
-                if (resp.isEmpty()) return true;
-                // Left to fail in its own test, where HandleXrayGeoError() names the missing file or category.
-                if (resp.contains("geoip.dat") || resp.contains("geosite.dat")) return true;
-                MW_show_log("Invalid Xray ent " + ent->outbound->name + ": " + resp);
-                return false;
-            }
+            MW_show_log("Corrupted data, needed custom ent, got nullptr");
+            return Validity::Invalid;
         }
+        const bool singFullConfig = custom != nullptr && custom->type == Custom::CustomFullConfig;
+        const bool xrayFullConfig = custom != nullptr && custom->type == Custom::CustomXrayFullConfig;
         // Xray outbounds carry only a dummy sing-box Build(); validate the real one via the Xray core.
-        if (!fullConf && ent->outbound->IsXray())
+        const bool viaXray = xrayFullConfig || (!singFullConfig && ent->outbound->IsXray());
+        const auto invalid = [&](const QString &reason) {
+            MW_show_log((viaXray ? "Invalid Xray ent " : "Invalid ent ") + ent->outbound->name + ": " + reason);
+            return Validity::Invalid;
+        };
+
+        QJsonObject conf;
+        bool envDropped = false;
+        if (singFullConfig)
+        {
+            conf = QString2QJsonObject(custom->config);
+        }
+        else if (xrayFullConfig)
+        {
+            conf = QString2QJsonObject(custom->config);
+            if (conf.isEmpty())
+            {
+                MW_show_log("Custom Xray full config is not valid JSON");
+                return Validity::Invalid;
+            }
+            // The core builds it in its own process, where an env section would stay in force.
+            envDropped = conf.keys().contains("env", Qt::CaseInsensitive);
+            isolateXrayConfig(conf);
+            // Checked as buildOutboundChain runs it: Xray now refuses the legacy shapes this rewrites.
+            UpgradeXrayConfig(conf);
+        }
+        else if (viaXray)
         {
             auto [out, err] = ent->outbound->BuildXray();
-            if (!err.isEmpty())
-            {
-                MW_show_log("Invalid Xray ent " + ent->outbound->name + ": " + err);
-                return false;
-            }
-            if (offline) return true;
-            QJsonObject xrayConf{
-                {"outbounds", QJsonArray{out}},
-            };
-            bool ok;
-            auto resp = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(xrayConf, true), true);
-            if (!ok) return coreCallFailed(resp);
-            if (resp.isEmpty()) return true;
-            MW_show_log("Invalid Xray ent " + ent->outbound->name + ": " + resp);
-            return false;
+            if (!err.isEmpty()) return invalid(err);
+            conf = {{"outbounds", QJsonArray{out}}};
         }
-        if (!fullConf)
+        else
         {
             auto out = ent->outbound->Build();
             if (!out.error.isEmpty())
             {
                 // A bad global fragment setting fails every fragmenting profile alike; "invalid" here would delete them all.
-                if (const auto fragmentError = FragmentSettingsError(); !fragmentError.isEmpty() && out.error == fragmentError)
-                {
-                    MW_show_log("Could not check ent " + ent->outbound->name + ": " + out.error);
-                    return true;
-                }
-                MW_show_log("Invalid ent " + ent->outbound->name + ": " + out.error);
-                return false;
+                return out.error == FragmentSettingsError() ? Validity::Valid : invalid(out.error);
             }
-            auto outArr = QJsonArray{out.object};
-            auto key = ent->outbound->IsEndpoint() ? "endpoints" : "outbounds";
-            conf = {
-                {key, outArr},
-                };
+            conf = {{ent->outbound->IsEndpoint() ? "endpoints" : "outbounds", QJsonArray{out.object}}};
         }
-        if (offline) return true;
-        bool ok;
-        conf.insert("log", QJsonObject{{"level", dataManager->settingsRepo->log_level}});
-        auto resp = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(conf, true));
-        if (!ok) return coreCallFailed(resp);
-        if (resp.isEmpty()) return true;
-        MW_show_log("Invalid ent " + ent->outbound->name + ": " + resp);
-        return false;
+        if (offlineValidationDepth > 0) return Validity::Valid;
+        // Without a core the call would only log a line for every profile.
+        if (!API::defaultClient->IsConnected()) return Validity::Unanswered;
+
+        if (!viaXray) conf.insert("log", QJsonObject{{"level", dataManager->settingsRepo->log_level}});
+        bool ok = false;
+        const auto refusal = API::defaultClient->CheckConfig(&ok, QJsonObject2QString(conf, true), viaXray);
+        if (!ok) return Validity::Unanswered;
+        if (refusal.isEmpty()) return Validity::Valid;
+        // The env section may name the folder of a file that the core did not find.
+        if (envDropped)
+        {
+            MW_show_log(QObject::tr("%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2")
+                            .arg(ent->outbound->DisplayTypeAndName(), refusal));
+            return Validity::StartOnly;
+        }
+        // Left to fail in its own test, where HandleXrayGeoError() names the missing file or category.
+        if (xrayFullConfig && (refusal.contains("geoip.dat") || refusal.contains("geosite.dat"))) return Validity::Valid;
+        return invalid(refusal);
+    }
+
+    // Concurrent because the RPC channel multiplexes by request id and the core answers each in its own goroutine.
+    ProfileChecks CheckProfiles(const QList<int> &ids, bool stopWhenUnanswered)
+    {
+        ProfileChecks checks;
+        QMutex mu;
+        std::atomic<bool> stopped = false;
+        QThreadPool pool;
+        pool.setMaxThreadCount(10);
+        // The offline scope is thread-local; carry it into the pool threads.
+        const bool offline = offlineValidationDepth > 0;
+        for (int id : ids)
+        {
+            pool.start([&, id] {
+                if (stopped) return;
+                std::optional<ScopedOfflineValidation> offlineScope;
+                if (offline) offlineScope.emplace();
+                const auto ent = getProfile(id);
+                if (ent == nullptr) return;
+                const auto validity = CheckProfile(ent);
+                if (validity == Validity::Valid) return;
+                if (validity == Validity::Unanswered && stopWhenUnanswered) stopped = true;
+                QMutexLocker lock(&mu);
+                if (validity == Validity::Invalid) checks.invalid.insert(id);
+                else if (validity == Validity::StartOnly) checks.startOnly.insert(id);
+                else checks.unanswered.insert(id);
+            });
+        }
+        pool.waitForDone();
+        // CheckProfile() passes the profiles that only this setting fails.
+        if (const auto setting = FragmentSettingsError(); !setting.isEmpty()) MW_show_log(setting);
+        return checks;
     }
 }

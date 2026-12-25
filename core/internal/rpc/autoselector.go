@@ -5,30 +5,18 @@ import (
 	"time"
 
 	"ThroneCore/gen"
+	"ThroneCore/internal/autoselect"
 
-	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/protocol/group"
-	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/sing/service"
 )
 
 // The live box owns them, so an absent box simply means "none".
-func autoSelectors() map[string]group.AutoSelectorGroup {
-	found := make(map[string]group.AutoSelectorGroup)
+func autoSelectors() []group.AutoSelectorGroup {
 	box := currentBox()
 	if box == nil {
-		return found
+		return nil
 	}
-	outbounds := service.FromContext[adapter.OutboundManager](box.Context())
-	if outbounds == nil {
-		return found
-	}
-	for _, outbound := range outbounds.Outbounds() {
-		if selector, isAuto := outbound.(group.AutoSelectorGroup); isAuto {
-			found[outbound.Tag()] = selector
-		}
-	}
-	return found
+	return autoselect.Of(box.Outbound())
 }
 
 func unixMilliOrZero(t time.Time) int64 {
@@ -113,39 +101,6 @@ func (s *server) QueryAutoSelectors(ctx context.Context, _ *gen.EmptyReq) (*gen.
 }
 
 func (s *server) AutoSelectorAction(ctx context.Context, in *gen.AutoSelectorActionRequest) (*gen.ErrorResp, error) {
-	selectors := autoSelectors()
-	if len(selectors) == 0 {
-		return &gen.ErrorResp{Error: To("no auto selector is running")}, nil
-	}
-
-	targets := make([]group.AutoSelectorGroup, 0, len(selectors))
-	if tag := in.GetTag(); tag != "" {
-		selector, found := selectors[tag]
-		if !found {
-			return &gen.ErrorResp{Error: To("no auto selector with tag " + tag)}, nil
-		}
-		targets = append(targets, selector)
-	} else {
-		for _, selector := range selectors {
-			targets = append(targets, selector)
-		}
-	}
-
-	switch in.GetAction() {
-	case "recheck":
-		for _, selector := range targets {
-			selector.CheckOutbounds()
-		}
-	case "select":
-		// An empty member releases the pin and hands the group back to automatic selection.
-		member := in.GetMember()
-		for _, selector := range targets {
-			if !selector.SelectOutbound(member) {
-				return &gen.ErrorResp{Error: To("no member " + member + " in group " + selector.Tag())}, nil
-			}
-		}
-	default:
-		return nil, E.New("unknown auto selector action: ", in.GetAction())
-	}
-	return &gen.ErrorResp{Error: To("")}, nil
+	err := autoselect.Act(autoSelectors(), in.GetTag(), in.GetAction(), in.GetMember())
+	return &gen.ErrorResp{Error: To(errorText(err))}, nil
 }

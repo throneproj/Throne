@@ -45,6 +45,21 @@ QString Windows_FinalPath(const QString& path) {
     return result;
 }
 
+QString Windows_JoinArguments(const QStringList& arguments) {
+    QStringList words;
+    for (const QString& argument : arguments) {
+        if (argument.startsWith('-')) {
+            words << argument;
+            continue;
+        }
+        QString path = QDir::toNativeSeparators(argument);
+        // The one backslash of "D:\" would escape the closing quote.
+        if (path.endsWith('\\')) path += '\\';
+        words << '"' + path + '"';
+    }
+    return words.join(' ');
+}
+
 QPixmap Windows_ProgramPixmap(const QString &path, int size) {
     const auto extract = [size](const wchar_t *file, int index) {
         // SHGetFileInfo gives the same picture, but takes some 10 ms and loads other programs' shell extensions.

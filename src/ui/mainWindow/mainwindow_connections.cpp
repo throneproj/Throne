@@ -1,7 +1,6 @@
 #include "include/ui/mainwindow.h"
 #include "include/api/RPC.h"
-#include "include/configs/outbounds/chain.h"
-#include "include/configs/outbounds/custom.h"
+#include "include/configs/HopPath.h"
 #include "include/database/entities/RouteProfile.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -18,6 +17,7 @@
 #include "include/ui/utils/ConnectionsFilterHeader.h"
 #include "include/ui/utils/ConnectionsTreeFilterProxyModel.h"
 #include "include/ui/utils/ConnectionsTreeModel.h"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ThemedIcon.hpp"
 
 #include <algorithm>
@@ -63,45 +63,15 @@ namespace
 
     struct RoutableServer { int id; QString label; QString fullLabel; };
 
-    // What generate.cpp refuses as a rule's outbound or as a hop of one: extra cores and full configs.
-    bool UnroutableProfile(const std::shared_ptr<Configs::Profile>& profile)
-    {
-        if (!profile || !profile->outbound || profile->outbound->IsExtraCore() || profile->outbound->IsXrayFullConfig()) return true;
-        const auto* custom = profile->Custom();
-        return custom && custom->type == Configs::Custom::CustomFullConfig;
-    }
-
     // Every profile a routing rule can point at, as "[group] name" with groups in tab order, like the routing editor lists them.
-    // Ones the core would refuse are left out, chains included when a hop of theirs is.
     // A long group name is cut short so the server name still fits; fullLabel keeps it whole.
     QList<RoutableServer> RoutableServers()
     {
-        const auto& repo = Configs::dataManager->profilesRepo;
-        auto mapped = repo->GetAllProfileIDNameMapped();
+        auto mapped = Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped();
         QHash<int, QString> names;
         // An unnamed profile shows as its type and address, as in the tray.
         for (const auto& [id, name] : FixProfileDisplayName(mapped)) names.insert(id, name);
-        for (const int id : repo->GetProfileIdsByType("extracore")) names.remove(id);
-        for (const int id : repo->GetProfileIdsByType("autoselector")) names.remove(id);
-        for (const auto& profile : repo->GetProfileBatch(repo->GetProfileIdsByType("custom")))
-            if (UnroutableProfile(profile)) names.remove(profile->id);
-
-        const auto chains = repo->GetProfileBatch(repo->GetProfileIdsByType("chain"));
-        QList<int> hopIDs;
-        for (const auto& profile : chains)
-            if (const auto* chain = profile->Chain()) hopIDs << chain->list;
-        QHash<int, std::shared_ptr<Configs::Profile>> hops;
-        for (const auto& hop : repo->GetProfileBatch(hopIDs)) hops.insert(hop->id, hop);
-        for (const auto& profile : chains)
-        {
-            const auto* chain = profile->Chain();
-            const bool usable = chain && !chain->list.isEmpty()
-                && std::all_of(chain->list.cbegin(), chain->list.cend(), [&hops](int hopID) {
-                       const auto hop = hops.value(hopID);
-                       return !UnroutableProfile(hop) && hop->type != "chain" && hop->type != "autoselector";
-                   });
-            if (!usable) names.remove(profile->id);
-        }
+        for (const int id : Configs::UnroutableProfiles()) names.remove(id);
 
         QList<RoutableServer> servers;
         for (const int groupID : Configs::dataManager->groupsRepo->GetGroupsTabOrder())
@@ -624,6 +594,7 @@ MainWindow::RuleToggle MainWindow::toggleRuleInCurrentRoute(const QString& rawRu
     }
     else
     {
+        if (currentRoute->IsSimpleListOff(target)) return RuleToggle::ListOff;
         if (!currentRoute->AppendSimpleRule(rawRule, target))
             return fail(tr("Failed to add routing rule: %1").arg(rawRule));
 
@@ -716,7 +687,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         const auto& dm = Configs::dataManager;
         const auto currentRoute = blocker.isEmpty() ? dm->routesRepo->GetRouteProfile(Configs::ActiveRouteId()) : nullptr;
 
-        auto* header = menu.addAction(currentRoute ? tr("Modify rules in \"%1\"").arg(currentRoute->name) : tr("Modify rules"));
+        auto* header = menu.addAction(currentRoute ? tr("Modify rules in \"%1\"").arg(EscapeMnemonic(currentRoute->name)) : tr("Modify rules"));
         header->setEnabled(false);
         header->setToolTip(blocker);
 
@@ -862,7 +833,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
                 }
 
                 auto* box = boxes[i].first;
-                box->setText(notes.isEmpty() ? target.label : tr("%1  (%2)").arg(target.label, notes.join("; ")));
+                box->setText(EscapeMnemonic(notes.isEmpty() ? target.label : tr("%1  (%2)").arg(target.label, notes.join("; "))));
                 box->setChecked(here);
                 box->setToolTip(tips.join('\n'));
                 boxes[i].second = here;
@@ -893,6 +864,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         const auto t = chosen();
         if (!ra && !t.isServer()) return;
         QStringList changes;
+        bool listOff = false;
         for (qsizetype i = 0; i < boxes.size(); ++i)
         {
             if (boxes[i].first->isChecked() == boxes[i].second) continue;
@@ -902,10 +874,13 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
                 case RuleToggle::Added: changes << tr("Added %1").arg(rule); break;
                 case RuleToggle::Moved: changes << tr("Moved %1").arg(rule); break;
                 case RuleToggle::Removed: changes << tr("Removed %1").arg(rule); break;
+                case RuleToggle::ListOff: listOff = true; break;
                 case RuleToggle::Failed: break;
             }
         }
         if (!changes.isEmpty()) showTip(tr("%1 rules:\n%2").arg(targetLabel(t), changes.join('\n')));
+        if (listOff)
+            MessageBoxWarning(dialog.windowTitle(), tr("The %1 list is turned off in this routing profile; turn it on and try again.").arg(targetLabel(t)));
     };
 
     auto addCopyAction = [&](const QString& label, const QString& text) {
@@ -925,8 +900,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
     const QStringList ids = connectionsModel->connectionIdsAt(sourceIndex);
     if (const auto* meta = connectionsModel->metaAt(sourceIndex))
     {
-        // "&" doubled, or a logical rule's "&&" would read as a mnemonic.
-        auto* matched = menu.addAction(ConnectionsTreeModel::matchedRuleText(*meta, 48).replace('&', QStringLiteral("&&")));
+        auto* matched = menu.addAction(EscapeMnemonic(ConnectionsTreeModel::matchedRuleText(*meta, 48)));
         matched->setEnabled(false);
         matched->setToolTip(ConnectionsTreeModel::matchedRuleToolTip(*meta));
         menu.addSeparator();
@@ -959,7 +933,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         addRouteSection();
 
         if (!host.isEmpty()) addCopyAction(tr("Copy destination (%1)").arg(host), host);
-        if (!process.isEmpty()) addCopyAction(tr("Copy process name (%1)").arg(process), process);
+        if (!process.isEmpty()) addCopyAction(tr("Copy process name (%1)").arg(EscapeMnemonic(process)), process);
 
         menu.addSeparator();
         if (!ids.isEmpty())
@@ -978,7 +952,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         if (!ids.isEmpty())
         {
             addCloseAction(tr("Close all connections for \"%1\" (%2)")
-                               .arg(ConnectionsTreeModel::displayProcessName(process), QString::number(ids.size())), ids);
+                               .arg(EscapeMnemonic(ConnectionsTreeModel::displayProcessName(process)), QString::number(ids.size())), ids);
         }
     }
 

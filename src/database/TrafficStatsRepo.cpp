@@ -5,8 +5,6 @@
 #include <QFile>
 #include <QObject>
 
-#include <set>
-
 namespace Configs {
 
     TrafficStatsRepo::TrafficStatsRepo(Database& database) : db(database) {
@@ -75,17 +73,9 @@ namespace Configs {
                     PRIMARY KEY (bucket_start, process_name)
                 )
             )");
-            for (const std::string table : {"app_traffic_minute", "app_traffic_hour"}) {
-                std::set<std::string> columns;
-                {
-                    auto q = db.queryThrow("PRAGMA table_info(" + table + ")");
-                    while (q->executeStep()) columns.insert(q->getColumn(1).getString());
-                }
-                for (const std::string column : {"proxy_up", "proxy_down", "direct_up", "direct_down"}) {
-                    if (!columns.contains(column)) {
-                        db.execThrow("ALTER TABLE " + table + " ADD COLUMN " + column + " INTEGER NOT NULL DEFAULT 0");
-                    }
-                }
+            const std::string counter = "INTEGER NOT NULL DEFAULT 0";
+            for (const char* table : {"app_traffic_minute", "app_traffic_hour"}) {
+                db.addMissingColumns(table, {{"proxy_up", counter}, {"proxy_down", counter}, {"direct_up", counter}, {"direct_down", counter}});
             }
             db.execThrow(R"(
                 CREATE TABLE IF NOT EXISTS config_meta (

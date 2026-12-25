@@ -5,41 +5,43 @@
 #include <QJsonArray>
 #include <include/global/Utils.hpp>
 
-#include <algorithm>
-#include <optional>
-
 #include "include/configs/common/utils.h"
 #include "include/configs/ParseDiagnostics.h"
 
 namespace Configs {
     namespace {
-        // Xray takes the length from the first ed item and sends the path without any ed item; an empty one stays.
-        bool takePathEarlyData(QString& path, int& maxEarlyData, QString& headerName)
+        void takeSingBoxEarlyData(QString& path, int& maxEarlyData, QString& headerName)
         {
-            const auto mark = path.indexOf('?');
-            if (mark < 0) return false;
-            QStringList kept;
-            std::optional<QString> value;
-            for (const auto& item : path.mid(mark + 1).split('&', Qt::SkipEmptyParts)) {
-                if (QUrl::fromPercentEncoding(item.section('=', 0, 0).toUtf8()) != QLatin1String("ed")) {
-                    kept << item;
-                } else if (!value) {
-                    value = QUrl::fromPercentEncoding(item.section('=', 1).toUtf8());
-                }
-            }
-            if (!value || value->isEmpty()) return false;
-            path = kept.isEmpty() ? path.left(mark) : path.left(mark + 1) + kept.join('&');
-            bool ok = false;
-            const int length = value->toInt(&ok);
-            maxEarlyData = ok && length > 0 ? length : 0;
-            if (maxEarlyData > 0) headerName = QStringLiteral("Sec-WebSocket-Protocol");
-            return true;
+            if (TakePathEarlyData(path, maxEarlyData) && maxEarlyData > 0) headerName = kXrayEarlyDataHeader;
+        }
+
+        // A node that names no network gets the one whose options it holds.
+        QString clashNetwork(const clash::Proxies& object)
+        {
+            if (!object.network.empty()) return QString::fromStdString(object.network);
+            if (!object.ws_opts.path.empty()) return QStringLiteral("ws");
+            if (!object.grpc_opts.grpc_service_name.empty()) return QStringLiteral("grpc");
+            if (!object.h2_opts.path.empty()) return QStringLiteral("h2");
+            if (!object.http_opts.method.empty()) return QStringLiteral("http");
+            return QStringLiteral("tcp");
         }
     }
 
     void Transport::TakeWsEarlyData()
     {
-        if (type == "ws" || type == "httpupgrade") takePathEarlyData(path, max_early_data, early_data_header_name);
+        if (type == "ws" || type == "httpupgrade") takeSingBoxEarlyData(path, max_early_data, early_data_header_name);
+    }
+
+    bool IsRawHttpLink(const QUrlQuery& query)
+    {
+        const auto type = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
+        return (type.isEmpty() || type == "tcp" || type == "raw") && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
+    }
+
+    void ReportRawHttpOverTls(bool rawHttp, const Transport& transport, bool tls, const QString& protocol)
+    {
+        if (!rawHttp || transport.type != "http" || !tls) return;
+        ParseDiag::Error("", QCoreApplication::translate("Validation", "sing-box cannot send the raw TCP HTTP header over TLS, and Throne runs %1 only on sing-box.").arg(protocol));
     }
 
     bool Transport::ParseFromLink(const QString& link)
@@ -49,38 +51,35 @@ namespace Configs {
         auto query = QUrlQuery(url.query());
 
         const auto linkType = SingBoxTransportType(query.queryItemValue("type", QUrl::FullyDecoded));
-        const bool rawHttp = (linkType.isEmpty() || linkType == "tcp" || linkType == "raw")
-                             && query.queryItemValue("headerType", QUrl::FullyDecoded) == "http";
+        const bool rawHttp = IsRawHttpLink(query);
         if (query.hasQueryItem("type")) type = linkType == "raw" ? QStringLiteral("tcp") : linkType;
         if (rawHttp || type == "h2") {
             type = "http";
             method = "GET";
         }
-        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded);
+        if (query.hasQueryItem("host")) host = query.queryItemValue("host", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("path")) path = query.queryItemValue("path", QUrl::FullyDecoded);
         // the raw header's server accepts any of its comma-listed paths, while sing-box sends exactly one
         if (rawHttp) path = path.section(',', 0, 0, QString::SectionSkipEmpty).trimmed();
-        if (query.hasQueryItem("method")) {
-            if (const auto value = query.queryItemValue("method", QUrl::FullyDecoded).trimmed(); AcceptOptional("method", Validation::HttpToken(value), value)) method = value;
-        }
-        if (const auto raw = query.queryItemValue("headers", QUrl::FullyDecoded); !raw.isEmpty()) {
-            headers = raw.split('|');
-            if (headers.size() % 2 != 0) {
-                ParseDiag::Warn("headers", QCoreApplication::translate("Validation", "The headers must alternate names and values separated by |, for example User-Agent|curl, so they were ignored."));
-                headers.clear();
-            }
-        }
-        for (const auto& [key, target] : {std::pair{QStringLiteral("idle_timeout"), &idle_timeout}, std::pair{QStringLiteral("ping_timeout"), &ping_timeout}}) {
-            if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, Validation::Duration(value), value)) *target = value;
-        }
+        ReadChecked(query, "method", method, Validation::Rules::HttpToken());
+        if (query.hasQueryItem("headers")) headers = ReadLinkHeaders(query);
+        if (type == "ws") MoveHostHeader(headers, host);
+        ReadChecked(query, "idle_timeout", idle_timeout, Validation::Rules::Duration());
+        ReadChecked(query, "ping_timeout", ping_timeout, Validation::Rules::Duration());
         ReadQueryInt(query, "max_early_data", max_early_data);
         if (query.hasQueryItem("early_data_header_name")) early_data_header_name = query.queryItemValue("early_data_header_name", QUrl::FullyDecoded);
-        if (query.hasQueryItem("serviceName")) service_name = query.queryItemValue("serviceName", QUrl::FullyDecoded);
-        if (query.hasQueryItem("permit_without_stream")) {
-            const auto value = query.queryItemValue("permit_without_stream", QUrl::FullyDecoded).trimmed();
-            permit_without_stream = value == "true" || value == "1";
+        if (type == "ws" || type == "httpupgrade") {
+            // Older Throne links of Xray profiles carry the length under this key; other clients can name another header beside it.
+            int xrayLength = 0;
+            ReadQueryInt(query, "ed", xrayLength);
+            if (xrayLength > 0) {
+                max_early_data = xrayLength;
+                const auto header = query.queryItemValue("eh", QUrl::FullyDecoded).trimmed();
+                early_data_header_name = header.isEmpty() ? QString(kXrayEarlyDataHeader) : header;
+            }
         }
+        if (query.hasQueryItem("serviceName")) service_name = query.queryItemValue("serviceName", QUrl::FullyDecoded);
+        ReadQueryFlag(query, "permit_without_stream", permit_without_stream);
         TakeWsEarlyData();
         if (type == "grpc") ReportGrpcCustomPath(service_name, "serviceName");
         return true;
@@ -93,36 +92,13 @@ namespace Configs {
             host = object["host"].isArray() ? QJsonArray2QListString(object["host"].toArray()).join(',') : object["host"].toString();
         }
         if (object.contains("path")) path = object["path"].toString();
-        // ParseFromJson is also the DB loader: only an import drops values.
-        const bool importing = ParseDiag::Active();
-        if (object.contains("method")) {
-            const auto value = object["method"].toString().trimmed();
-            if (!importing || AcceptOptional("transport.method", Validation::HttpToken(value), value)) method = value;
-        }
+        ReadChecked(object, "method", method, Validation::Rules::HttpToken(), "transport.");
         if (object.contains("headers") && object["headers"].isObject()) {
-            auto headerObj = object["headers"].toObject();
-            if (type == "ws") {
-                if (headerObj.contains("Host")) {
-                    if (headerObj["Host"].isString()) {
-                        host = headerObj["Host"].toString();
-                    } else if (headerObj["Host"].isArray()) {
-                        for (const auto& v : headerObj["Host"].toArray()) {
-                            if (v.isString()) {
-                                host = v.toString();
-                                break;
-                            }
-                        }
-                    }
-                    headerObj.remove("Host");
-                }
-            }
-            headers = jsonObjectToQStringList(headerObj);
+            headers = jsonObjectToQStringList(object["headers"].toObject());
+            if (type == "ws") MoveHostHeader(headers, host);
         }
-        for (const auto& [key, target] : {std::pair{QStringLiteral("idle_timeout"), &idle_timeout}, std::pair{QStringLiteral("ping_timeout"), &ping_timeout}}) {
-            if (!object.contains(key)) continue;
-            const auto value = object[key].toString().trimmed();
-            if (!importing || AcceptOptional("transport." + key, Validation::Duration(value), value)) *target = value;
-        }
+        ReadChecked(object, "idle_timeout", idle_timeout, Validation::Rules::Duration(), "transport.");
+        ReadChecked(object, "ping_timeout", ping_timeout, Validation::Rules::Duration(), "transport.");
         if (object.contains("max_early_data")) max_early_data = object["max_early_data"].toInt();
         if (object.contains("early_data_header_name")) early_data_header_name = object["early_data_header_name"].toString();
         if (object.contains("service_name")) service_name = object["service_name"].toString();
@@ -132,7 +108,8 @@ namespace Configs {
     }
     bool Transport::ParseFromClash(const clash::Proxies& object)
     {
-        if (!object.ws_opts.path.empty() || object.network == "ws") {
+        const auto network = clashNetwork(object);
+        if (network == "ws") {
             if (object.ws_opts.v2ray_http_upgrade) {
                 type = "httpupgrade";
             } else {
@@ -140,34 +117,19 @@ namespace Configs {
                 early_data_header_name = QString::fromStdString(object.ws_opts.early_data_header_name);
                 max_early_data = object.ws_opts.max_early_data;
             }
-            QString headerHost;
-            for (const auto& [key, value] : object.ws_opts.headers) {
-                const auto name = QString::fromStdString(key);
-                // Host belongs in the host field, which ExportToJson writes back as the ws Host header.
-                if (name.compare(QLatin1String("host"), Qt::CaseInsensitive) == 0) {
-                    if (headerHost.isEmpty()) headerHost = QString::fromStdString(value);
-                    continue;
-                }
-                headers << name << QString::fromStdString(value);
-            }
-            // mihomo sends the ws-opts Host header as the HTTP Host and uses servername only for the SNI.
-            if (!headerHost.isEmpty()) {
-                host = headerHost;
-            } else if (!object.servername.empty()) {
-                host = QString::fromStdString(object.servername);
-            }
+            ReadClashWsHeaders(object, headers, host);
             path = QString::fromStdString(object.ws_opts.path);
             TakeWsEarlyData();
             return true;
         }
-        if (!object.grpc_opts.grpc_service_name.empty() || object.network == "grpc") {
+        if (network == "grpc") {
             type = "grpc";
             // mihomo dials /GunService/Tun without a name, sing-box would dial //Tun.
             service_name = object.grpc_opts.grpc_service_name.empty() ? QStringLiteral("GunService") : QString::fromStdString(object.grpc_opts.grpc_service_name);
             ReportGrpcCustomPath(service_name, "grpc-opts.grpc-service-name");
             return true;
         }
-        if (!object.h2_opts.path.empty() || object.network == "h2") {
+        if (network == "h2") {
             type = "http";
             if (!object.h2_opts.host.empty()) {
                 host = QString::fromStdString(object.h2_opts.host[0]);
@@ -175,20 +137,23 @@ namespace Configs {
             path = QString::fromStdString(object.h2_opts.path);
             return true;
         }
-        if (!object.http_opts.method.empty() || object.network == "http") {
+        if (network == "http") {
             type = "http";
-            if (object.http_opts.headers.contains("Host") && !object.http_opts.headers.at("Host").empty()) {
-                host = QString::fromStdString(object.http_opts.headers.at("Host")[0]);
+            for (const auto& [key, values] : object.http_opts.headers) {
+                if (host.isEmpty() && !values.empty() && QString::fromStdString(key).compare(QLatin1String("host"), Qt::CaseInsensitive) == 0) {
+                    host = QString::fromStdString(values[0]);
+                }
             }
             if (!object.http_opts.path.empty()) {
                 path = QString::fromStdString(object.http_opts.path[0]);
             }
             // mihomo sends GET without a method, sing-box would send PUT.
-            method = object.http_opts.method.empty() ? QStringLiteral("GET") : QString::fromStdString(object.http_opts.method);
+            method = QString::fromStdString(object.http_opts.method).trimmed();
+            if (method.isEmpty()) method = QStringLiteral("GET");
             return true;
         }
-        if (!object.network.empty() && object.network != "tcp") {
-            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc."), QString::fromStdString(object.network));
+        if (network != "tcp") {
+            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so no transport is used. Use tcp, ws, http, h2 or grpc."), network);
         }
         return false;
     }
@@ -216,6 +181,7 @@ namespace Configs {
         if (max_early_data > 0) query.addQueryItem("max_early_data", QString::number(max_early_data));
         if (!early_data_header_name.isEmpty()) query.addQueryItem("early_data_header_name", queryText(early_data_header_name));
         if (!service_name.isEmpty()) query.addQueryItem("serviceName", queryText(service_name));
+        if (permit_without_stream) query.addQueryItem("permit_without_stream", "true");
         return query.toString(QUrl::FullyEncoded);
     }
     QJsonObject Transport::ExportToJson()
@@ -227,7 +193,7 @@ namespace Configs {
         auto exportPath = path;
         auto earlyData = max_early_data;
         auto earlyDataHeader = early_data_header_name;
-        if (type == "ws" || type == "httpupgrade") takePathEarlyData(exportPath, earlyData, earlyDataHeader);
+        if (type == "ws" || type == "httpupgrade") takeSingBoxEarlyData(exportPath, earlyData, earlyDataHeader);
         if (!exportPath.isEmpty()) object["path"] = exportPath;
         if (earlyData > 0) object["max_early_data"] = earlyData;
         if (!earlyDataHeader.isEmpty()) object["early_data_header_name"] = earlyDataHeader;
@@ -332,21 +298,6 @@ namespace Configs {
     {
         if (!serviceName.startsWith('/')) return;
         ParseDiag::Warn(field, QCoreApplication::translate("Validation", "sing-box cannot dial a custom gRPC path (a service name starting with /), so the connection will fail."), serviceName);
-    }
-
-    QString ImportOutboundNetwork(const QJsonValue& value)
-    {
-        QStringList items;
-        if (value.isArray()) {
-            for (const auto& item : value.toArray()) items << item.toString();
-        } else {
-            items << value.toString();
-        }
-        items = Validation::Items(items.join(',').toLower(), Validation::Split::Comma);
-        if (std::all_of(items.cbegin(), items.cend(), [](const QString& item) { return item == "tcp" || item == "udp"; }))
-            return items.contains("tcp") && items.contains("udp") ? QString() : items.value(0);
-        ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so both TCP and UDP are used. Use tcp or udp."), items.join(','));
-        return {};
     }
 
     void Transport::Validate(Validation::Issues& issues, bool tls, bool utls, bool reality)

@@ -2,7 +2,6 @@ package mobile
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"ThroneCore/internal/probe"
@@ -11,7 +10,6 @@ import (
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/adapter"
 	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/sing/service"
 )
 
 const testReportInterval = 200 * time.Millisecond
@@ -38,8 +36,6 @@ type TestRequest struct {
 	TestUpload         bool
 	SimpleDownload     bool
 	SimpleDownloadAddr string
-	OnlyCountry        bool
-	CountryConcurrency int32
 
 	// IP test: an exit_lookup_provider id; "" or "auto" tries several.
 	IPProvider string
@@ -167,9 +163,9 @@ func errorString(err error) string {
 	return err.Error()
 }
 
-// Results reach the handler as they land, the way the desktop polls QueryURLTest / QueryIPTest / QueryCountryTest,
-// by draining the probe's result buffer while the batch runs; the batch's return value then fills in whatever the
-// drain missed (aborted tags are never published to the buffer).
+// Results reach the handler as they land, the way the desktop polls QueryURLTest / QueryIPTest, by draining the
+// probe's result buffer while the batch runs; the batch's return value then fills in whatever the drain missed
+// (aborted tags are never published to the buffer).
 type testReporter[T any] struct {
 	source   func() []*T
 	tagOf    func(*T) string
@@ -238,45 +234,20 @@ func (r *testReporter[T]) run(batch func() []*T) {
 	}
 }
 
-// The desktop's collectVPNStatus without a wait, reduced to what a URL test verdict needs.
-func vpnEndpointVerdict(box probe.Box, tag string) (connected bool, state string, err string) {
-	endpoints := service.FromContext[adapter.EndpointManager](box.Context())
-	if endpoints == nil {
-		return false, "", "nil endpoint manager"
-	}
-	found, loaded := endpoints.Get(tag)
-	if !loaded {
-		return false, "", "endpoint not found: " + tag
-	}
-	endpoint, isVPN := found.(adapter.VPNEndpoint)
-	if !isVPN {
-		return false, "", "endpoint is not a VPN client: " + tag
-	}
-	status := endpoint.VPNStatus()
-	return status.State() == adapter.VPNStateConnected, status.State(), status.Error
-}
-
-func inconclusiveFailure(result *probe.URLTestResult, outage *probe.Outage) bool {
-	if result.Error == nil || errors.Is(result.Error, probe.ErrTestAborted) || errors.Is(result.Error, context.Canceled) {
-		return false
-	}
-	return outage.Overlaps(result.Started, result.Finished)
-}
-
 // current is only consulted when request.TestCurrent is set; platform wires protect, the interface
 // monitor and the local DNS transport into the probe box and may be nil off-device.
 func StartURLTest(current *Instance, platform PlatformInterface, request *TestRequest, handler URLTestHandler) error {
 	if request == nil || handler == nil {
 		return E.New("nil request or handler")
 	}
-	env, err := prepareTestEnv(current, request.TestCurrent, platform, request)
-	if err != nil {
-		return err
-	}
-	// Held, not re-read: StopTests rearms a fresh context.
+	// Taken before the box is built and held: StopTests rearms a fresh context, uncancelled.
 	testCtx := probe.TestContext()
 	if request.TestCurrent {
 		testCtx = probe.LiveInstance(testCtx)
+	}
+	env, err := prepareTestEnv(current, request.TestCurrent, platform, request)
+	if err != nil {
+		return err
 	}
 	// A muxed config needs a warm connection; the live instance already is one.
 	twice := !request.TestCurrent
@@ -287,14 +258,12 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 		defer handler.OnDone()
 		defer env.Close()
 		defer stopWatch()
-		failed := make(map[string]bool, len(env.Tags))
 		var results []*probe.URLTestResult
 		newTestReporter(env.Tags, probe.URLReporter.Results,
 			func(result *probe.URLTestResult) string { return result.Tag },
 			func(result *probe.URLTestResult) {
-				failed[result.Tag] = result.Error != nil
 				handler.OnResult(result.Tag, int32(result.Duration.Milliseconds()), errorString(result.Error),
-					inconclusiveFailure(result, outage))
+					result.Inconclusive(outage))
 			},
 		).run(func() []*probe.URLTestResult {
 			results = probe.BatchURLTest(testCtx, env.Box, env.Tags, request.URL, int(request.MaxConcurrency), twice, timeout,
@@ -302,16 +271,12 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 			return results
 		})
 		for _, result := range results {
-			if result.Stalled && !outage.Overlaps(result.Started, result.Finished) {
+			if result.Froze(outage) {
 				handler.OnStalled(result.Tag)
 			}
 		}
-		// A snapshot before the box closes: the probe already sat out the handshake.
-		for _, tag := range request.vpnEndpointTags {
-			if failed[tag] {
-				connected, state, err := vpnEndpointVerdict(env.Box, tag)
-				handler.OnVPNStatus(tag, connected, state, err)
-			}
+		for _, status := range probe.FailedVPNs(env.Box, request.vpnEndpointTags, results) {
+			handler.OnVPNStatus(status.Tag, status.Connected, status.State, status.Error)
 		}
 	}()
 	return nil
@@ -322,11 +287,11 @@ func StartIPTest(platform PlatformInterface, request *TestRequest, handler IPTes
 	if request == nil || handler == nil {
 		return E.New("nil request or handler")
 	}
+	testCtx := probe.TestContext()
 	env, err := prepareTestEnv(nil, false, platform, request)
 	if err != nil {
 		return err
 	}
-	testCtx := probe.TestContext()
 	timeout := time.Duration(request.TimeoutMs) * time.Millisecond
 	go func() {
 		defer handler.OnDone()
@@ -363,33 +328,31 @@ func StartSpeedTest(current *Instance, platform PlatformInterface, request *Test
 	if request == nil || handler == nil {
 		return E.New("nil request or handler")
 	}
-	if !request.TestDownload && !request.TestUpload && !request.SimpleDownload && !request.OnlyCountry {
+	options := probe.SpeedTestOptions{
+		Download:      request.TestDownload,
+		Upload:        request.TestUpload,
+		Simple:        request.SimpleDownload,
+		SimpleAddress: request.SimpleDownloadAddr,
+		Timeout:       time.Duration(request.TimeoutMs) * time.Millisecond,
+	}
+	if !options.Download && !options.Upload && !options.Simple {
 		return E.New("cannot run empty test")
+	}
+	testCtx := probe.TestContext()
+	if request.TestCurrent {
+		testCtx = probe.LiveInstance(testCtx)
 	}
 	env, err := prepareTestEnv(current, request.TestCurrent, platform, request)
 	if err != nil {
 		return err
 	}
-	testCtx := probe.TestContext()
-	timeout := time.Duration(request.TimeoutMs) * time.Millisecond
+	cold := !request.TestCurrent
 	go func() {
 		defer handler.OnDone()
 		defer env.Close()
-		emit := func(result *probe.SpeedTestResult) { handler.OnResult(flattenSpeedTestResult(*result, false)) }
-		batch := func() []*probe.SpeedTestResult {
-			return probe.BatchSpeedTest(testCtx, env.Box, env.Tags,
-				request.TestDownload, request.TestUpload, request.SimpleDownload, request.SimpleDownloadAddr,
-				timeout, request.OnlyCountry, request.CountryConcurrency)
+		for _, result := range probe.BatchSpeedTest(testCtx, env.Box, env.Tags, cold, options) {
+			handler.OnResult(flattenSpeedTestResult(*result, false))
 		}
-		if !request.OnlyCountry {
-			// The other modes measure one tag at a time and publish nothing before the batch returns.
-			for _, result := range batch() {
-				emit(result)
-			}
-			return
-		}
-		newTestReporter(env.Tags, probe.CountryResults.Results,
-			func(result *probe.SpeedTestResult) string { return result.Tag }, emit).run(batch)
 	}()
 	return nil
 }

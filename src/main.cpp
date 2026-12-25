@@ -175,7 +175,14 @@ int main(int argc, char* argv[]) {
     server.setHandlers(GuiStartup::HandleLaunchLine, [](QLocalSocket *) { MW_dialog_message(MwMessage::Raise, {}); });
     server.installQuitCleanup();
 
-    Engine::Bootstrap::OpenDataDir(dataDir, arguments);
+    try {
+        Engine::Bootstrap::OpenDataDir(dataDir, arguments);
+    } catch (const std::exception &e) {
+        const QString error = Engine::Bootstrap::DescribeDatabaseFailure(dataDir, e).text;
+        std::fputs(qPrintable(error + '\n'), stderr);
+        QMessageBox::critical(nullptr, "Throne", error);
+        return 1;
+    }
     Engine::Bootstrap::PrepareRuntime();
 
     LogThread = new QThread;

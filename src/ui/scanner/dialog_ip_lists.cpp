@@ -334,7 +334,7 @@ void DialogIpLists::deleteList(const std::shared_ptr<Configs::IpList> &list) {
     reloadLists(true);
     QPointer<DialogIpLists> self(this);
     runOnNewThread([self, id = list->id] {
-        Configs::dataManager->ipListsRepo->DeleteIpList(id, true);
+        Configs::dataManager->ipListsRepo->DeleteIpList(id);
         Scanner::IpListUpdater::instance()->NotifyListsChanged();
         runOnUiThread([self] {
             if (self) self->reloadLists(true);

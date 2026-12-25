@@ -1,4 +1,5 @@
 #pragma once
+#include <QUrlQuery>
 #include "include/configs/baseConfig.h"
 #include "include/global/Validation.hpp"
 
@@ -27,8 +28,8 @@ namespace Configs
     // sing-box's network restriction on VMess, VLESS and Trojan; empty carries both TCP and UDP.
     inline const QStringList outboundNetworks = {"", "tcp", "udp"};
 
-    // A sing-box network (tcp, udp, or a list of them) as an outboundNetworks item; an unknown one is reported.
-    QString ImportOutboundNetwork(const QJsonValue& value);
+    // A link that asks for Xray's raw TCP HTTP header, which sing-box can only imitate in plaintext.
+    bool IsRawHttpLink(const QUrlQuery& query);
 
     namespace Checks {
         QString TransportType(const QString& type);
@@ -77,4 +78,7 @@ namespace Configs
         // See Checks::QuicTransport for the flags.
         void Validate(Validation::Issues& issues, bool tls, bool utls, bool reality);
     };
+
+    // sing-box's http transport sends h2 over TLS, which a raw-header server does not answer.
+    void ReportRawHttpOverTls(bool rawHttp, const Transport& transport, bool tls, const QString& protocol);
 }
