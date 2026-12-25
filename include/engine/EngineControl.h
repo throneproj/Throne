@@ -70,9 +70,8 @@ namespace Engine {
         // Unattended: a refusal is reported by the false return, never a dialog. onFinished may run on a test thread.
         virtual bool runTests(TestKind kind, const QList<int> &profileIds, const std::function<void()> &onFinished) = 0;
 
-        // Runs the compound plan's steps over the profiles. Unattended like runTests; onFinished may run on a test thread.
-        virtual bool runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan,
-                                      const std::function<void()> &onFinished) = 0;
+        // Unattended like runTests.
+        virtual bool runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan, const std::function<void()> &onFinished) = 0;
 
         virtual void queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) = 0;
 

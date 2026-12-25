@@ -1,18 +1,13 @@
 #include "include/api/remote/Router.hpp"
 
 #include <QDateTime>
-#include <QElapsedTimer>
 #include <QJsonArray>
-#include <QPointer>
 #include <QSet>
-#include <QStringList>
 
-#include <functional>
 #include <utility>
 
 #include "include/database/ProfilesRepo.h"
 #include "include/engine/EngineControl.h"
-#include "include/engine/tests/ServiceChecks.h"
 #include "include/engine/tests/TestRunner.h"
 #include "include/global/Configs.hpp"
 
@@ -23,6 +18,57 @@ namespace RemoteApi::RouterJobs {
 }
 
 namespace RemoteApi {
+    bool Router::readCompoundPlan(const QJsonObject &body, bool compound, Engine::CompoundPlan *out, Response *error) {
+        std::optional<bool> url;
+        std::optional<bool> services;
+        std::optional<bool> speed;
+        if (!readBool(body, QStringLiteral("url"), &url, error) || !readBool(body, QStringLiteral("services"), &services, error) ||
+            !readBool(body, QStringLiteral("speed"), &speed, error)) {
+            return false;
+        }
+        const bool idsGiven = present(body, QStringLiteral("service_ids"));
+        if (!compound) {
+            if (!url && !services && !speed && !idsGiven) return true;
+            *error = badRequest(QStringLiteral("\"url\", \"services\", \"speed\" and \"service_ids\" go with \"compound\""));
+            return false;
+        }
+
+        const auto &settings = Configs::dataManager->settingsRepo;
+        const bool stepsGiven = url || services || speed;
+        out->url = stepsGiven ? url.value_or(false) : settings->compound_test_url;
+        out->services = stepsGiven ? services.value_or(false) : settings->compound_test_services;
+        out->speed = stepsGiven ? speed.value_or(false) : settings->compound_test_speed;
+        if (!out->url && !out->services && !out->speed) {
+            *error = badRequest(QStringLiteral("At least one of \"url\", \"services\" and \"speed\" must be true"));
+            return false;
+        }
+        if (!out->services) {
+            if (!idsGiven) return true;
+            *error = badRequest(QStringLiteral("\"service_ids\" goes with \"services\""));
+            return false;
+        }
+
+        if (!idsGiven) {
+            out->serviceIds = settings->compound_test_service_ids;
+        } else {
+            const auto list = body.value(QStringLiteral("service_ids"));
+            bool valid = list.isArray();
+            for (const auto &item : list.toArray()) {
+                valid = valid && item.isString();
+                out->serviceIds << item.toString();
+            }
+            if (!valid) {
+                *error = badRequest(QStringLiteral("\"service_ids\" must be an array of service ids"));
+                return false;
+            }
+        }
+        if (out->serviceIds.isEmpty()) {
+            *error = badRequest(QStringLiteral("\"services\" needs at least one id in \"service_ids\""));
+            return false;
+        }
+        return true;
+    }
+
     void Router::postTest(const Request &request, const Responder &respond, int) {
         QJsonObject body;
         Response error;
@@ -36,12 +82,10 @@ namespace RemoteApi {
             respond(badRequest(QStringLiteral("\"kind\" must be latency, ip, speed, services or compound")));
             return;
         }
-        const bool compound = *kind == QStringLiteral("compound");
-
-        // The plan fields belong to kind compound alone.
-        if (!compound && (present(body, QStringLiteral("url")) || present(body, QStringLiteral("services"))
-                          || present(body, QStringLiteral("speed")) || present(body, QStringLiteral("service_ids")))) {
-            respond(badRequest(QStringLiteral("\"url\", \"services\", \"speed\" and \"service_ids\" go with \"compound\"")));
+        const bool compound = kind == QStringLiteral("compound");
+        Engine::CompoundPlan plan;
+        if (!readCompoundPlan(body, compound, &plan, &error)) {
+            respond(error);
             return;
         }
         QList<int> ids;
@@ -58,212 +102,45 @@ namespace RemoteApi {
             return;
         }
         constexpr int limit = Engine::TestRunner::kMaxServiceCheckProfiles;
-        if (kind == QStringLiteral("services") && ids.size() > limit) {
+        // Without a URL test first, every profile goes on to the service check.
+        if ((kind == QStringLiteral("services") || (plan.services && !plan.url)) && ids.size() > limit) {
             respond(badRequest(QStringLiteral("A service check can test up to %1 profiles at a time").arg(limit)));
             return;
         }
 
-        const auto launchJob = [this, respond, jobKind = *kind, options](const QList<int> &jobIds, qint64 elapsedMs,
-                                                                         const std::function<bool(const std::function<void()> &)> &launcher) {
-            const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
-            if (engine_->testsRunning()) {
-                respond(busy);
-                return;
-            }
-            auto job = std::make_shared<Job>();
-            job->id = ++lastJobId_;
-            job->kind = jobKind;
-            job->state = QStringLiteral("running");
-            job->profileIds = jobIds;
-            job->startedAt = QDateTime::currentSecsSinceEpoch();
-            // Runs on the runner's worker thread, or right away when the runner refuses.
-            const QPointer<Router> self(this);
-            const auto onFinished = [self, engine = engine_, jobId = job->id] {
-                const bool stopped = engine->testsStopRequested();
-                runOnUiThread([self, jobId, stopped] { if (self != nullptr) self->finishJob(jobId, stopped); });
-            };
-            if (!launcher(onFinished)) {
-                respond(busy);
-                return;
-            }
-
-            jobs_.prepend(job);
-            while (jobs_.size() > RouterJobs::kKeptJobs) jobs_.removeLast();
-            noteChanged(Engine::ChangeTopic::Tests);
-            if (!options.wait || elapsedMs >= options.timeoutMs) {
-                respond(Response::Ok(jobJson(*job, false), 202));
-                return;
-            }
-            job->waiters.append(makeWaiter(respond, static_cast<int>(options.timeoutMs - elapsedMs), [this, job] { return jobResponse(*job); }));
-        };
-
-        if (compound) {
-            std::optional<bool> urlStep;
-            std::optional<bool> servicesStep;
-            std::optional<bool> speedStep;
-            std::optional<QStringList> serviceIds;
-            if (!readBool(body, QStringLiteral("url"), &urlStep, &error) || !readBool(body, QStringLiteral("services"), &servicesStep, &error)
-                || !readBool(body, QStringLiteral("speed"), &speedStep, &error)) {
-                respond(error);
-                return;
-            }
-            if (present(body, QStringLiteral("service_ids"))) {
-                const auto value = body.value(QStringLiteral("service_ids"));
-                if (!value.isArray()) {
-                    respond(badRequest(QStringLiteral("\"service_ids\" must be an array of strings")));
-                    return;
-                }
-                serviceIds.emplace();
-                QSet<QString> seen;
-                for (const auto &item : value.toArray()) {
-                    if (!item.isString()) {
-                        respond(badRequest(QStringLiteral("\"service_ids\" must be an array of strings")));
-                        return;
-                    }
-                    const QString id = item.toString().trimmed();
-                    if (id.isEmpty()) {
-                        respond(badRequest(QStringLiteral("\"service_ids\" must not hold empty strings")));
-                        return;
-                    }
-                    if (seen.contains(id)) continue;
-                    seen.insert(id);
-                    serviceIds->append(id);
-                }
-            }
-
-            // An explicit step wins and the rest default to false; without any, the settings decide.
-            Engine::CompoundPlan plan;
-            if (urlStep || servicesStep || speedStep) {
-                plan.url = urlStep.value_or(false);
-                plan.services = servicesStep.value_or(false);
-                plan.speed = speedStep.value_or(false);
-                if (!plan.url && !plan.services && !plan.speed) {
-                    respond(badRequest(QStringLiteral("At least one of \"url\", \"services\" or \"speed\" must be true")));
-                    return;
-                }
-            } else {
-                const auto &settings = Configs::dataManager->settingsRepo;
-                plan.url = settings->compound_test_url;
-                plan.services = settings->compound_test_services;
-                plan.speed = settings->compound_test_speed;
-                if (!plan.url && !plan.services && !plan.speed) {
-                    plan.url = true;
-                    plan.speed = true;
-                }
-            }
-
-            // Saved ids may be stale; only the ids given by the request are strict about unknown ones.
-            const bool serviceIdsFromRequest = serviceIds.has_value();
-
-            if (plan.services) {
-                if (serviceIds) plan.serviceIds = *serviceIds;
-                else plan.serviceIds = Configs::dataManager->settingsRepo->compound_test_service_ids;
-                if (plan.serviceIds.isEmpty()) {
-                    respond(badRequest(QStringLiteral("\"services\" is on but no service id was given")));
-                    return;
-                }
-            } else if (serviceIds) {
-                respond(badRequest(QStringLiteral("\"service_ids\" go with \"services\"")));
-                return;
-            }
-
-            // A services run without url checks the profiles in one core call, which caps at kMaxServiceCheckProfiles.
-            if (plan.services && !plan.url && ids.size() > Engine::TestRunner::kMaxServiceCheckProfiles) {
-                respond(badRequest(QStringLiteral("A compound test with services and no url checks at most %1 profiles")
-                                       .arg(Engine::TestRunner::kMaxServiceCheckProfiles)));
-                return;
-            }
-
-            // Creates the job via launchJob; runs on the UI thread, now or after the service check below.
-            // The plan is shared so the service check below can drop stale saved ids from what the job runs with.
-            const auto sharedPlan = std::make_shared<Engine::CompoundPlan>(plan);
-            const auto start = [this, plan = sharedPlan, launchJob](qint64 elapsedMs, const QList<int> &jobIds) {
-                launchJob(jobIds, elapsedMs, [this, plan, jobIds](const std::function<void()> &onFinished) {
-                    return engine_->runCompoundTests(jobIds, *plan, onFinished);
-                });
-            };
-
-            if (!plan.services) {
-                start(0, ids);
-                return;
-            }
-
-            // A test may have started already; start() checks again on the UI thread after the load.
-            if (engine_->testsRunning()) {
-                respond(Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running")));
-                return;
-            }
-
-            QElapsedTimer elapsed;
-            elapsed.start();
-
-            // Current() blocks, so it runs off the UI thread and its answer comes back queued.
-            const QPointer<Router> self(this);
-            runOnNewThread([self, start, respond, plan = sharedPlan, serviceIdsFromRequest, elapsed, ids] {
-                const auto definitions = Engine::ServiceChecks::Current();
-                runOnUiThread([self, start, respond, plan, definitions, serviceIdsFromRequest, elapsed, ids] {
-                    if (self == nullptr) {
-                        respond(Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down")));
-                        return;
-                    }
-                    const auto &settings = Configs::dataManager->settingsRepo;
-                    if (self->restarting_ || (settings->noSave && !settings->prepare_exit)) {
-                        respond(Response::Error(503, QStringLiteral("restarting"), QStringLiteral("Throne is restarting")));
-                        return;
-                    }
-                    if (settings->prepare_exit) {
-                        respond(Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down")));
-                        return;
-                    }
-                    if (!definitions.error.isEmpty()) {
-                        respond(Response::Error(503, QStringLiteral("service_unavailable"), definitions.error));
-                        return;
-                    }
-                    QSet<QString> known;
-                    for (const auto &check : definitions.checks) known.insert(check.id);
-                    QStringList unknown;
-                    for (const auto &id : plan->serviceIds) {
-                        if (!known.contains(id)) unknown.append(id);
-                    }
-                    if (!unknown.isEmpty()) {
-                        if (serviceIdsFromRequest) {
-                            respond(badRequest(QStringLiteral("Unknown service ids: %1").arg(unknown.join(QStringLiteral(", ")))));
-                            return;
-                        }
-                        // The saved setting may hold ids no definition knows any more; drop them and keep going.
-                        for (const auto &id : unknown) plan->serviceIds.removeAll(id);
-                        if (plan->serviceIds.isEmpty()) {
-                            respond(badRequest(QStringLiteral("None of the saved compound_test_service_ids match the current definitions")));
-                            return;
-                        }
-                    }
-                    // Profiles may be deleted while the definitions load; re-check and keep the caller order.
-                    QSet<int> existing;
-                    for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(ids)) {
-                        if (profile != nullptr && profile->type != QStringLiteral("autoselector")) existing.insert(profile->id);
-                    }
-                    QList<int> liveIds;
-                    liveIds.reserve(ids.size());
-                    for (const int id : ids) {
-                        if (existing.contains(id)) liveIds.append(id);
-                    }
-                    if (liveIds.isEmpty()) {
-                        respond(noProfiles());
-                        return;
-                    }
-                    start(elapsed.elapsed(), liveIds);
-                });
-            });
+        const auto busy = Response::Error(409, QStringLiteral("busy"), QStringLiteral("A test is already running"));
+        if (engine_->testsRunning()) {
+            respond(busy);
             return;
         }
-
+        auto job = std::make_shared<Job>();
+        job->id = ++lastJobId_;
+        job->kind = *kind;
+        job->state = QStringLiteral("running");
+        job->profileIds = ids;
+        job->startedAt = QDateTime::currentSecsSinceEpoch();
+        // Runs on the runner's worker thread, or right away when the runner refuses.
+        const auto onFinished = [this, engine = engine_, jobId = job->id] {
+            const bool stopped = engine->testsStopRequested();
+            QMetaObject::invokeMethod(this, [this, jobId, stopped] { finishJob(jobId, stopped); }, Qt::QueuedConnection);
+        };
         Engine::TestKind testKind = Engine::TestKind::Speed;
         if (kind == QStringLiteral("latency")) testKind = Engine::TestKind::Latency;
         else if (kind == QStringLiteral("ip")) testKind = Engine::TestKind::Ip;
         else if (kind == QStringLiteral("services")) testKind = Engine::TestKind::Service;
-        launchJob(ids, 0, [this, testKind, ids](const std::function<void()> &onFinished) {
-            return engine_->runTests(testKind, ids, onFinished);
-        });
+        if (!(compound ? engine_->runCompoundTests(ids, plan, onFinished) : engine_->runTests(testKind, ids, onFinished))) {
+            respond(busy);
+            return;
+        }
+
+        jobs_.prepend(job);
+        while (jobs_.size() > RouterJobs::kKeptJobs) jobs_.removeLast();
+        noteChanged(Engine::ChangeTopic::Tests);
+        if (!options.wait) {
+            respond(Response::Ok(jobJson(*job, false), 202));
+            return;
+        }
+        job->waiters.append(makeWaiter(respond, options.timeoutMs, [this, job] { return jobResponse(*job); }));
     }
 
     void Router::getTests(const Request &, const Responder &respond, int) {

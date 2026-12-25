@@ -1,8 +1,8 @@
 #pragma once
 
 #include <QFlags>
-#include <QStringList>
 #include <QList>
+#include <QStringList>
 #include <QtGlobal>
 
 namespace Engine {
@@ -91,11 +91,12 @@ namespace Engine {
         Service,
     };
 
-    // Which steps a compound test runs, and the service ids it checks.
     struct CompoundPlan {
         bool url = true;
+        bool removeUnavailable = false;
         bool services = false;
         bool speed = true;
+        // A profile passes the service step only if it reaches every one of these.
         QStringList serviceIds;
     };
 

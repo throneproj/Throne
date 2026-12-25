@@ -87,11 +87,6 @@ namespace RemoteApi::RouterImpl {
         return bps < 0 ? -1 : qRound64(bps);
     }
 
-    // A stored speed test that came back failed, as opposed to one that never ran.
-    bool speedTestFailed(const Configs::Profile &profile) {
-        return bitsPerSecond(profile.dl_speed) < 0 || bitsPerSecond(profile.ul_speed) < 0;
-    }
-
     // A result this request's own test produced counts even under max_age 0.
     bool resultCounts(const Configs::Profile &profile, qint64 requestedAt, qint64 maxAge) {
         if (profile.latency_at <= 0 || !profile.HasLatencyResult()) return false;
@@ -866,13 +861,11 @@ namespace RemoteApi {
         std::optional<int> gid;
         std::optional<QString> pattern;
         std::optional<qint64> maxAge;
-        std::optional<bool> excludeFailed;
         QRegularExpression nameFilter;
         Response error;
         if (!readId(body, QStringLiteral("group"), &gid, &error) || !readString(body, QStringLiteral("name"), &pattern, &error) ||
             !readNameFilter(pattern.value_or(QString()), &nameFilter, &error) ||
-            !readInteger(body, QStringLiteral("max_age"), &maxAge, &error) ||
-            !readBool(body, QStringLiteral("exclude_failed_speed"), &excludeFailed, &error)) {
+            !readInteger(body, QStringLiteral("max_age"), &maxAge, &error)) {
             respond(error);
             return;
         }
@@ -893,22 +886,15 @@ namespace RemoteApi {
 
         const qint64 requestedAt = QDateTime::currentSecsSinceEpoch();
         const qint64 age = maxAge.value_or(RouterImpl::kDefaultMaxAgeSec);
-        const bool skipFailed = excludeFailed.value_or(false);
         QList<int> candidates;
         QList<int> untested;
-        int selected = 0;
         for (const auto &profile : groupProfiles(groupId, nameFilter)) {
             if (profile->type == QStringLiteral("autoselector")) continue;
-            ++selected;
-            // exclude_failed_speed drops a profile whose stored speed test failed; one that never ran stays in.
-            if (skipFailed && RouterImpl::speedTestFailed(*profile)) continue;
             candidates.append(profile->id);
             if (!RouterImpl::resultCounts(*profile, requestedAt, age)) untested.append(profile->id);
         }
         if (candidates.isEmpty()) {
-            // The selection matched profiles, but exclude_failed_speed filtered every one of them out.
-            if (selected == 0) respond(noProfiles());
-            else respond(Response::Error(409, QStringLiteral("no_working_profile"), QStringLiteral("No candidate passed the speed test")));
+            respond(noProfiles());
             return;
         }
         if (connectionBusy()) {
@@ -917,8 +903,8 @@ namespace RemoteApi {
         }
 
         const WaiterPtr waiter = options.wait ? makeWaiter(respond, options.timeoutMs, [this] { return accepted(); }) : nullptr;
-        const auto pick = [this, candidates, requestedAt, age, restart, skipFailed, waiter] {
-            startBestCandidate(candidates, requestedAt, age, restart, skipFailed, waiter);
+        const auto pick = [this, candidates, requestedAt, age, restart, waiter] {
+            startBestCandidate(candidates, requestedAt, age, restart, waiter);
         };
         if (untested.isEmpty()) {
             pick();
@@ -930,23 +916,14 @@ namespace RemoteApi {
         if (waiter == nullptr) respond(accepted());
     }
 
-    void Router::startBestCandidate(const QList<int> &candidates, qint64 requestedAt, qint64 maxAge, bool restart, bool excludeFailedSpeed,
-                                    const WaiterPtr &waiter) {
+    void Router::startBestCandidate(const QList<int> &candidates, qint64 requestedAt, qint64 maxAge, bool restart, const WaiterPtr &waiter) {
         std::shared_ptr<Configs::Profile> best;
-        bool droppedBySpeed = false;
         for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(candidates)) {
             if (profile->latency <= 0 || !RouterImpl::resultCounts(*profile, requestedAt, maxAge)) continue;
-            // A speed test that finished while this request waited can disqualify the profile now.
-            if (excludeFailedSpeed && RouterImpl::speedTestFailed(*profile)) {
-                droppedBySpeed = true;
-                continue;
-            }
             if (best == nullptr || profile->latency < best->latency) best = profile;
         }
         if (best == nullptr) {
-            const QString reason = droppedBySpeed ? QStringLiteral("No candidate passed the speed test")
-                                                  : QStringLiteral("No candidate passed the latency test");
-            fail(waiter, Response::Error(409, QStringLiteral("no_working_profile"), reason));
+            fail(waiter, Response::Error(409, QStringLiteral("no_working_profile"), QStringLiteral("No candidate passed the latency test")));
             return;
         }
         MW_show_log(tr("[API] Lowest latency: %1 (%2 ms)").arg(RouterImpl::profileDisplayName(*best)).arg(best->latency));

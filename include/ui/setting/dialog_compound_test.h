@@ -2,7 +2,7 @@
 
 #include <QDialog>
 
-#include "include/engine/tests/TestRunner.h"
+#include "include/engine/EngineTypes.h"
 
 class QCheckBox;
 class QPushButton;
@@ -15,7 +15,7 @@ class DialogCompoundTest : public QDialog {
 public:
     explicit DialogCompoundTest(QWidget *parent = nullptr);
 
-    [[nodiscard]] Engine::TestRunner::CompoundPlan plan() const;
+    [[nodiscard]] Engine::CompoundPlan plan() const;
 
     void accept() override;
 
