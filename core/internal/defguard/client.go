@@ -66,7 +66,7 @@ func NewClient() *http.Client {
 
 func baseURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") {
 		return nil, errors.New("Defguard requires an HTTPS proxy URL without credentials, query or fragment")
 	}
 	u.Path = strings.TrimRight(u.Path, "/") + "/"
@@ -240,10 +240,39 @@ func ValidKey(s string) bool {
 // ServeOne uses stdin/stdout instead of command-line arguments so tokens and
 // keys do not appear in the process argument list.
 func ServeOne(ctx context.Context, in io.Reader, out io.Writer) error {
-	var req Request
-	dec := json.NewDecoder(io.LimitReader(in, maxResponse))
-	if err := dec.Decode(&req); err != nil {
-		return json.NewEncoder(out).Encode(Response{Error: "Invalid Defguard request"})
+	return json.NewEncoder(out).Encode(serveOne(ctx, in))
+}
+
+func serveOne(ctx context.Context, in io.Reader) Response {
+	data, err := io.ReadAll(io.LimitReader(in, maxResponse+1))
+	if err != nil || len(data) > maxResponse || !json.Valid(data) {
+		return Response{Error: "Invalid Defguard request"}
 	}
-	return json.NewEncoder(out).Encode(Run(ctx, NewClient(), req))
+	// The two wire formats are disjoint. A partial relay envelope, even with
+	// an extra top-level operation, must never fall back to a direct request.
+	decode := func(v any) error {
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		return dec.Decode(v)
+	}
+	var req Request
+	if decode(&req) == nil {
+		return Run(ctx, NewClient(), req)
+	}
+	var guarded struct {
+		Request Request `json:"guarded_request"`
+		Port    int     `json:"relay_port"`
+		Token   string  `json:"relay_token"`
+	}
+	if decode(&guarded) != nil {
+		return Response{Error: "Invalid Defguard request"}
+	}
+	if _, err := EdgeAddress(guarded.Request.Operation, guarded.Request.ProxyURL); err != nil {
+		return Response{Error: err.Error()}
+	}
+	client, err := NewGuardedClient(guarded.Port, guarded.Token)
+	if err != nil {
+		return Response{Error: err.Error()}
+	}
+	return Run(ctx, client, guarded.Request)
 }
