@@ -16,6 +16,7 @@ import (
 	"ThroneCore/internal/defguard"
 	"ThroneCore/internal/resolve"
 
+	"github.com/miekg/dns"
 	"github.com/sagernet/sing-box/adapter"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
@@ -106,6 +107,18 @@ func edgeDNSOnly(opts *option.Options) {
 			route.DefaultDomainResolver = resolver
 		}
 	}
+	// The default outbound resolver pins a single transport, skipping the
+	// DNS rules generated for a list of direct servers. Resolve through
+	// those rules before dialing Edge, keeping the configured IP strategy.
+	if prepareEdgeDNSRace(opts.DNS) {
+		route.Rules = []option.Rule{{
+			Type: C.RuleTypeDefault,
+			DefaultOptions: option.DefaultRule{RuleAction: option.RuleAction{
+				Action:         C.RuleActionTypeResolve,
+				ResolveOptions: option.RouteActionResolve{Strategy: route.DefaultDomainResolver.Strategy},
+			}},
+		}}
+	}
 	*opts = option.Options{
 		Log:         &option.LogOptions{Disabled: true},
 		DNS:         opts.DNS,
@@ -113,6 +126,26 @@ func edgeDNSOnly(opts *option.Options) {
 		Route:       route,
 		Outbounds:   []option.Outbound{{Type: C.TypeDirect, Tag: "direct", Options: &option.DirectOutboundOptions{}}},
 	}
+}
+
+// The desktop probe puts NOERROR rules before NXDOMAIN rules. Keep racing
+// positive answers, but make the negative rules wait for that race to finish.
+// Only this temporary box is adjusted, never the running profile.
+func prepareEdgeDNSRace(options *option.DNSOptions) bool {
+	if options == nil {
+		return false
+	}
+	direct := false
+	for i := range options.Rules {
+		rule := &options.Rules[i].DefaultOptions
+		if rule.Action == C.RuleActionTypeEvaluate && rule.EvaluateOptions.Server == resolve.DirectDNSTag {
+			direct = true
+		}
+		if direct && rule.Action == C.RuleActionTypeRespond && rule.ResponseRcode.Build() == dns.RcodeNameError {
+			rule.Race = false
+		}
+	}
+	return direct
 }
 
 func routeDefguardEdge(box *boxmain.Box, conn net.Conn, dest M.Socksaddr) {

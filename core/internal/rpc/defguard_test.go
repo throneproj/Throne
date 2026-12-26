@@ -3,6 +3,7 @@ package rpc
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"ThroneCore/gen"
 	"ThroneCore/internal/defguard"
 
+	"github.com/miekg/dns"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -85,6 +87,76 @@ func TestPrepareDefguardEdgeColdStart(t *testing.T) {
 	}
 	if currentBox() != nil {
 		t.Fatal("the bootstrap box became the running profile")
+	}
+}
+
+func TestDefguardMFAUsesDirectDNSRulesBeforeProfileStart(t *testing.T) {
+	// The first resolver (hosts) returns NXDOMAIN immediately. Delay the
+	// positive reply to catch both pinning the first server and letting
+	// a negative reply win the race while another server is still pending.
+	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := &dns.Server{PacketConn: listener, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, req *dns.Msg) {
+		if len(req.Question) != 1 || req.Question[0].Name != "edge.example.com." || req.Question[0].Qtype != dns.TypeA {
+			t.Error("unexpected Edge lookup or wrong IP strategy")
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+		reply := new(dns.Msg).SetReply(req)
+		reply.Answer = []dns.RR{&dns.A{
+			Hdr: dns.RR_Header{Name: req.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60},
+			A:   net.IPv4(127, 0, 0, 1),
+		}}
+		if err := w.WriteMsg(reply); err != nil {
+			t.Error(err)
+		}
+	})}
+	go resolver.ActivateAndServe()
+	defer resolver.Shutdown()
+	probe := fmt.Sprintf(`{
+		"dns": {
+			"servers": [
+				{"type":"hosts", "tag":"dns-direct"},
+				{"type":"udp", "tag":"dns-direct-1", "server":"127.0.0.1", "server_port":%d}
+			],
+			"rules": [
+				{"query_type":["AAAA"], "action":"predefined"},
+				{"action":"evaluate", "server":"dns-direct", "tag":"first"},
+				{"action":"evaluate", "server":"dns-direct-1", "tag":"second"},
+				{"match_response":"first", "response_rcode":"NOERROR", "action":"respond", "race":true},
+				{"match_response":"second", "response_rcode":"NOERROR", "action":"respond", "race":true},
+				{"match_response":"first", "response_rcode":"NXDOMAIN", "action":"respond", "race":true},
+				{"match_response":"second", "response_rcode":"NXDOMAIN", "action":"respond", "race":true},
+				{"action":"predefined", "rcode":"SERVFAIL"}
+			]
+		},
+		"route":{"default_domain_resolver":{"server":"dns-direct","strategy":"ipv4_only"}}
+	}`, listener.LocalAddr().(*net.UDPAddr).Port)
+	edge := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/client-mfa/start" || r.TLS.ServerName != "edge.example.com" {
+			t.Error("expected the MFA start request with the original Edge server name")
+		}
+		w.Write([]byte(`{"token":"test-session"}`))
+	}))
+	defer edge.Close()
+	url := strings.Replace(edge.URL, "127.0.0.1", "edge.example.com", 1)
+	grant, err := globalServer.PrepareDefguardEdge(t.Context(), &gen.DefguardEdgeRequest{
+		Operation: To("mfa_start"), ProxyUrl: To(url), ProbeConfig: To(probe),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := defguard.NewGuardedClient(int(grant.GetPort()), grant.GetToken())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Transport.(*http.Transport).TLSClientConfig = edge.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	client.Timeout = 3 * time.Second
+	res := defguard.Run(t.Context(), client, defguard.Request{Operation: "mfa_start", ProxyURL: url, Body: json.RawMessage(`{"method":0}`)})
+	if res.Error != "" || res.Status != http.StatusOK || string(res.Body) != `{"token":"test-session"}` {
+		t.Fatalf("failed to open the MFA session with the second direct resolver: %+v", res)
 	}
 }
 
