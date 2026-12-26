@@ -733,7 +733,7 @@ namespace Engine {
         QHash<int, QList<int>> tested;
         Configs::TestBuildRun buildRun{.stopped = [this] { return stopRequested_.load(); }};
         QSet<int> defguardIds;
-        if (interactive_.load() && (kind == TestKind::Latency || kind == TestKind::Speed)) {
+        if (kind == TestKind::Latency || kind == TestKind::Speed || kind == TestKind::Service) {
             const auto ids = Configs::dataManager->profilesRepo->GetProfileIdsByType("defguard");
             defguardIds = QSet<int>(ids.cbegin(), ids.cend());
         }
@@ -751,8 +751,15 @@ namespace Engine {
                 // primary path, never a different selected profile or just one hop of a chain.
                 if (testRunnerUsesDefguard(profile, defguardIds)) {
                     if (currentID != profile->id) {
-                        MW_show_log(MainWindowTr::tr("Connect %1 as the main profile before testing it with Defguard.")
+                        MW_show_log(MainWindowTr::tr("Cannot test %1 with Defguard: connect it as the main profile first.")
                                         .arg(profile->outbound->DisplayTypeAndName()));
+                        // Make the API/test result visibly unavailable instead of leaving a stale 0 ms/empty row.
+                        if (kind == TestKind::Latency) {
+                            testRunnerApply(observer_,
+                                            {{profile, Configs::PathKey(profile),
+                                              [](Configs::Profile& p) { p.SetLatency(-1); }}},
+                                            Configs::ProfileColumn::Latency);
+                        }
                         observer_->testProgressed({TestOutcome::Verdict::Skipped});
                         continue;
                     }

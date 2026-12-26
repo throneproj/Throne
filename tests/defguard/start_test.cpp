@@ -23,20 +23,19 @@ int main() {
                            {"address", QJsonArray{"10.0.0.3/32"}},
                            {"peers", QJsonArray{QJsonObject{{"allowed_ips", QJsonArray{"10.0.0.0/8"}}}}}};
     };
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, false, ok, {}).isEmpty());
+    // The policy callback decides how to authorize; this builder no longer rejects unattended starts.
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {8}, ok, {}).isEmpty());
     assert(config == original && calls == 0);
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {8}, true, ok, {}).isEmpty());
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, ok, [] { return true; }).isEmpty());
     assert(config == original && calls == 0);
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, [] { return true; }).isEmpty());
-    assert(config == original && calls == 0);
-    assert(Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, {}).isEmpty());
+    assert(Configs::AuthorizeDefguardEndpoints(config, {7}, ok, {}).isEmpty());
     assert(calls == 1 && config.value("route") == original.value("route"));
     const auto generated = config.value("endpoints").toArray().first().toObject();
     assert(generated.value("tag") == "route-0" && generated.value("detour") == "config-1");
     assert(!generated.contains("_throne_defguard_profile") && generated.contains("private_key"));
     assert(config.value("endpoints").toArray().at(1) == endpoints.at(1));
     config = original;
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true,
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7},
                                                 [](int, QString &error) {
                                                     error = "MFA rejected";
                                                     return QJsonObject{};
@@ -44,26 +43,47 @@ int main() {
                                                 {})
                 .isEmpty());
     assert(config == original);
-    config["endpoints"] = QJsonArray{placeholder, placeholder};
-    const auto duplicate = config;
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, {}).isEmpty());
-    assert(config == duplicate && calls == 1);
+
+    // The same Defguard location used as both the main path and a route outbound:
+    // authorize once and reuse the same session endpoint for every marker.
+    auto routePlaceholder = placeholder;
+    routePlaceholder["tag"] = "route-chain-0";
+    routePlaceholder["detour"] = "config-2";
+    config["endpoints"] = QJsonArray{placeholder, routePlaceholder};
+    const int callsBeforeDuplicate = calls;
+    assert(Configs::AuthorizeDefguardEndpoints(config, {7}, ok, {}).isEmpty());
+    assert(calls == callsBeforeDuplicate + 1);
+    const auto duplicateEndpoints = config.value("endpoints").toArray();
+    assert(duplicateEndpoints.size() == 2);
+    const auto first = duplicateEndpoints.at(0).toObject();
+    const auto second = duplicateEndpoints.at(1).toObject();
+    assert(first.value("tag") == "route-0" && second.value("tag") == "route-chain-0");
+    assert(second.value("detour") == "config-2");
+    assert(!first.contains("_throne_defguard_profile") && !second.contains("_throne_defguard_profile"));
+    assert(first.value("private_key") == second.value("private_key"));
+    assert(first.value("peers") == second.value("peers"));
+    config = original;
 
     // Cancelling after a successful sign-in, or rejecting a later location, must
     // leave every placeholder intact and keep partial credentials out of the config.
     config = original;
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, [&] { return calls == 2; }).isEmpty());
-    assert(config == original && calls == 2);
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, ok, [&] { return calls == callsBeforeDuplicate + 2; }).isEmpty());
+    assert(config == original);
     auto other = placeholder;
     other["_throne_defguard_profile"] = 8;
     other["tag"] = "route-1";
     config["endpoints"] = QJsonArray{placeholder, other};
     const auto pair = config;
+    int pairCalls = 0;
     auto secondFails = [&](int id, QString &error) {
-        if (id == 7) return ok(id, error);
+        if (id == 7) {
+            ++pairCalls;
+            return ok(id, error);
+        }
+        ++pairCalls;
         error = "Second sign-in rejected";
         return QJsonObject{};
     };
-    assert(!Configs::AuthorizeDefguardEndpoints(config, {7, 8}, true, secondFails, {}).isEmpty());
-    assert(config == pair && calls == 3);
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7, 8}, secondFails, {}).isEmpty());
+    assert(config == pair && pairCalls == 2);
 }

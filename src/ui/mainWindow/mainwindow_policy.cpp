@@ -372,21 +372,17 @@ void MainWindow::systemProxyNeedsMixedInbound() {
                  "Cannot set system proxy when mixed inbound is disabled.");
 }
 
-QJsonObject MainWindow::authorizeDefguard(int profileId, QString& error) {
-    const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
-    const auto outbound = profile ? profile->outbound : nullptr;
-    const auto *dg = dynamic_cast<const Configs::defguard *>(outbound.get());
-    if (!dg) {
-        error = tr("Defguard profile is missing");
-        return {};
+QJsonObject MainWindow::authorizeDefguard(int profileId, bool interactive, QString& error) {
+    if (interactive) {
+        const auto result = DefguardUI::authorizeProfile(profileId, this);
+        error = result.error;
+        return result.object;
     }
-    const auto result = DefguardUI::authorize(*dg, this);
-    if (profile->outbound != outbound || Configs::dataManager->profilesRepo->GetProfile(profileId) != profile) {
-        error = tr("The Defguard profile changed during sign-in. Connect again.");
-        return {};
-    }
+    // API/unattended starts in the GUI process must not open dialogs; use the
+    // same automatic OTP Manager TOTP path as headless.
+    const auto result = DefguardAuth::authorizeProfile(profileId, DefguardAuth::nonInteractiveOptions());
     error = result.error;
-    return result.object;
+    return result.endpoint;
 }
 
 bool MainWindow::vpnPromptOpen() const {

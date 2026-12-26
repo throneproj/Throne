@@ -78,8 +78,9 @@ namespace Engine {
         // While a sign-in prompt is open the engine holds back new challenges and auth-failure restarts.
         virtual bool vpnPromptOpen() const = 0;
 
-        // Defguard credentials are collected only for an interactive start.
-        virtual QJsonObject authorizeDefguard(int profileId, QString &error) = 0;
+        // interactive: a desktop user-facing start may prompt. API/unattended starts use
+        // the automatic OTP Manager TOTP path instead.
+        virtual QJsonObject authorizeDefguard(int profileId, bool interactive, QString &error) = 0;
 
         virtual void vpnChallenge(const VpnAuthChallenge &challenge) = 0;
 

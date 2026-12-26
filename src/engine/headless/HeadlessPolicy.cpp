@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <QTimer>
 
+#include "include/configs/DefguardAuth.h"
 #include "include/engine/EngineHost.h"
 #include "include/engine/app/ExitCodes.h"
 #include "include/engine/headless/HeadlessRuntime.h"
@@ -118,9 +119,11 @@ namespace Engine {
         return false;
     }
 
-    QJsonObject HeadlessPolicy::authorizeDefguard(int, QString &error) {
-        error = QCoreApplication::translate("Defguard", "Defguard requires an interactive desktop session");
-        return {};
+    QJsonObject HeadlessPolicy::authorizeDefguard(int profileId, bool, QString &error) {
+        // Headless has no desktop prompts: always use the automatic OTP Manager TOTP path.
+        const auto result = DefguardAuth::authorizeProfile(profileId, DefguardAuth::nonInteractiveOptions());
+        error = result.error;
+        return result.endpoint;
     }
 
     void HeadlessPolicy::vpnChallenge(const VpnAuthChallenge &challenge) {

@@ -233,11 +233,14 @@ namespace Engine {
             failStart(resolved, StartOutcome::BuildFailed, MainWindowTr::tr("BuildConfig return error"), result->error);
             return;
         }
-        // Defguard profiles are resolved only at the interactive start boundary,
-        // including all route and chain endpoints. Offline builds never prompt.
+        // Defguard endpoints are resolved only at the start boundary, including all
+        // route and chain endpoints. Offline builds never prompt; the policy decides
+        // whether an unattended start may use OTP Manager TOTP.
         const auto defguardError = Configs::AuthorizeDefguardEndpoints(
-            result->coreConfig, result->involvedProfiles, resolved.interactive,
-            [this](int id, QString& error) { return policy()->authorizeDefguard(id, error); },
+            result->coreConfig, result->involvedProfiles,
+            [this, interactive = resolved.interactive](int id, QString& error) {
+                return policy()->authorizeDefguard(id, interactive, error);
+            },
             [this, intent] { return intent != m_intentToken.load() || Configs::dataManager->settingsRepo->prepare_exit
                                     || (m_heldStop.has_value() && m_heldStop->user); });
         if (!defguardError.isEmpty()) {

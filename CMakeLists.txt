@@ -673,6 +673,7 @@ set(PROJECT_SOURCES
         src/configs/outbounds/defguard.cpp
         src/configs/DefguardDevice.cpp
         src/configs/DefguardStart.cpp
+        src/configs/DefguardAuth.cpp
         include/configs/outbounds/masque.h
         src/configs/outbounds/masque.cpp
         include/configs/outbounds/masqueClient.h

@@ -28,70 +28,28 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QUuid>
+#include <memory>
 
 namespace {
     using Defguard::networkID;
     using Defguard::policyError;
     using Defguard::selectedLocation;
     using Defguard::validKey;
-
-    struct Reply {
-        QJsonObject body;
-        QString cookie;
-        QString error;
-        int status = 0;
-        QString reason = {};
-    };
+    using DefguardAuth::Reply;
 
     Reply call(QWidget *parent, const QString &operation, const QString &proxy = {}, const QJsonObject &body = {},
                const QString &cookie = {}, QProgressDialog *pending = nullptr) {
-        QProcess process;
-        auto directory = QApplication::applicationDirPath();
-        QString binary = "ThroneDefguard";
-#ifdef Q_OS_WIN
-        binary += ".exe";
-#endif
-        auto program = directory + "/" + binary;
-        if (!QFileInfo(program).isExecutable())
-            program = directory + "/core/" + binary;
-        const auto request = QJsonDocument(QJsonObject{
-            {"operation", operation}, {"proxy_url", proxy}, {"cookie", cookie}, {"body", body}
-        }).toJson(QJsonDocument::Compact);
-        QEventLoop loop;
         QProgressDialog progress(QObject::tr("Contacting Defguard…"), QObject::tr("Cancel"), 0, 0, parent);
         progress.setWindowModality(Qt::ApplicationModal);
-        auto *dialog = pending ? pending : &progress;
-        QTimer deadline;
-        deadline.setSingleShot(true);
-        QObject::connect(&deadline, &QTimer::timeout, &loop, &QEventLoop::quit);
-        QObject::connect(dialog, &QProgressDialog::canceled, &loop, &QEventLoop::quit);
-        QObject::connect(&process, &QProcess::started, &loop, [&] {
-            process.write(request);
-            process.closeWriteChannel();
-        });
-        QObject::connect(&process, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
-        QObject::connect(&process, &QProcess::finished, &loop, &QEventLoop::quit);
-        deadline.start(35000);
-        process.start(program, QStringList{});
-        if (process.state() != QProcess::NotRunning) {
-            if (!pending) progress.show();
-            loop.exec();
+        QProgressDialog *dialog = pending ? pending : &progress;
+        DefguardAuth::CallUi ui;
+        ui.cancelSource = dialog;
+        ui.wasCanceled = [dialog] { return dialog->wasCanceled(); };
+        if (!pending) {
+            ui.show = [&progress] { progress.show(); };
+            ui.hide = [&progress] { progress.hide(); };
         }
-        if (process.state() != QProcess::NotRunning) {
-            process.kill();
-            process.waitForFinished(1000);
-        }
-        if (dialog->wasCanceled()) return {{}, {}, QObject::tr("Defguard request cancelled")};
-        if (!deadline.isActive()) return {{}, {}, QObject::tr("Defguard request timed out")};
-        if (process.error() == QProcess::FailedToStart)
-            return {{}, {}, QObject::tr("Cannot start the unprivileged ThroneDefguard helper")};
-        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-            return {{}, {}, QObject::tr("Defguard control process failed")};
-        const auto obj = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
-        if (obj.isEmpty())
-            return {{}, {}, QObject::tr("Invalid response from Defguard control process")};
-        return {obj.value("body").toObject(), obj.value("cookie").toString(), obj.value("error").toString(),
-                obj.value("status").toInt(), obj.value("reason").toString()};
+        return DefguardAuth::call(operation, proxy, body, cookie, ui);
     }
 
     QString enrollmentError(const Reply &reply) {
@@ -205,205 +163,52 @@ namespace {
         return entry->CurrentCode();
     }
 
-    // Accept only a valid completed response for the selected code-based step(s).
-    // Unsupported steps deliberately fail closed, never falling back to legacy.
-    QString authorizePSK(const QJsonObject &device, const QJsonObject &loc, const QString &proxy, QWidget *parent,
-                         QString *error) {
-        const auto pubkey = device.value("device").toObject().value("pubkey").toString();
-        const auto instance = device.value("instance").toObject();
-        const bool multi = instance.value("mfa_user_state").isObject();
-        const auto steps = loc.value("steps").toArray();
-        const auto mode = loc.value("location_mfa_mode").toInt(0);
-        if (!Defguard::requiresMfa(loc)) return {};
-        QJsonArray plan;
-        QStringList labels;
-        if (multi) {
-            for (const auto &step : steps) {
-                QStringList options;
-                QList<int> values;
-                for (const auto &val : step.toObject().value("methods").toArray()) {
-                    const auto obj = val.toObject();
-                    const int method = obj.value("method").toInt(-1);
-                    if (!obj.value("configured").toBool() || method < 0 || method > 2)
-                        continue;
-                    options << QStringList{"TOTP", "Email", "OIDC"}[method];
-                    values << method;
-                }
-                if (options.isEmpty()) {
-                    *error = QObject::tr("Required MFA method is not implemented in Throne");
-                    return {};
-                }
-                bool ok = true;
-                auto picked = options.size() == 1 ? options.first()
-                                                  : QInputDialog::getItem(parent, QObject::tr("Defguard MFA"),
-                                                                          QObject::tr("Choose authentication method"),
-                                                                          options, 0, false, &ok);
-                if (!ok) {
-                    *error = QObject::tr("MFA cancelled");
-                    return {};
-                }
-                labels << picked;
-                plan.append(values.at(options.indexOf(picked)));
-            }
-        } else {
-            if (mode == 3) {
-                plan.append(2);
-                labels << "OIDC";
-            } else {
-                bool ok = false;
-                const auto selected = QInputDialog::getItem(parent, QObject::tr("Defguard MFA"),
-                                                            QObject::tr("Choose authentication method"),
-                                                            {"TOTP", "Email"}, 0, false, &ok);
-                if (!ok) {
-                    *error = QObject::tr("MFA cancelled");
-                    return {};
-                }
-                labels << selected;
-                plan.append(selected == "TOTP" ? 0 : 1);
-            }
-        }
-        QJsonObject startBody{
-            {"location_id", loc.value("network_id")}, {"pubkey", pubkey}, {"posture_data", QJsonValue::Null}};
-        if (multi)
-            startBody["selected_methods"] = plan;
-        else
-            startBody["method"] = plan.first();
-        auto start = call(parent, multi ? "mfa_flow_start" : "mfa_start", proxy, startBody);
-        if (!start.error.isEmpty()) {
-            *error = start.error;
-            return {};
-        }
-        auto data = multi ? start.body.value("outcome").toObject().value("Accepted").toObject() : start.body;
-        const auto token = data.value("token").toString();
-        auto attempt = data.value("first_step").toObject().value("step_attempt_id").toString();
-        if (token.isEmpty() || (multi && attempt.isEmpty())) {
-            *error = QObject::tr("Defguard did not accept the MFA plan");
-            return {};
-        }
-        for (qsizetype i = 0; i < plan.size(); ++i) {
-            QJsonObject finish{{"token", token}};
-            if (multi)
-                finish["step_attempt_id"] = attempt;
-            const auto method = plan.at(i).toInt();
-            if (method == 2) {
-                QUrl base(proxy);
-                auto path = base.path();
-                if (!path.endsWith('/'))
-                    path += '/';
-                base.setPath(path + "openid/mfa");
-                QUrlQuery query;
-                query.addQueryItem("token", token);
-                if (multi)
-                    query.addQueryItem("step_attempt_id", attempt);
-                base.setQuery(query);
-                if (!QDesktopServices::openUrl(base)) {
-                    *error = QObject::tr("Could not open browser for Defguard SSO");
-                    return {};
-                }
-                if (multi)
-                    finish["submission"] = QJsonValue::Null;
-                else
-                    finish["code"] = QJsonValue::Null;
-            } else {
-                const auto code = promptCode(parent, labels.at(i), loc.value("network_name").toString(), proxy);
-                if (code.isEmpty()) {
-                    *error = QObject::tr("MFA cancelled");
-                    return {};
-                }
-                if (multi)
-                    finish["submission"] = QJsonObject{{"Code", QJsonObject{{"code", code}}}};
-                else
-                    finish["code"] = code;
-            }
-            Reply result;
-            QElapsedTimer timer;
-            timer.start();
-            QProgressDialog wait(QObject::tr("Waiting for Defguard SSO approval…"), QObject::tr("Cancel"), 0, 0,
-                                 parent);
+} // namespace
+
+namespace {
+    DefguardAuth::Options interactiveOptions(QWidget *parent) {
+        DefguardAuth::Options options;
+        options.interactive = true;
+        options.transport = [parent](const QString &operation, const QString &proxy, const QJsonObject &body,
+                                     const QString &cookie) {
+            return call(parent, operation, proxy, body, cookie);
+        };
+        options.chooseMethod = [parent](const QStringList &choices) {
+            bool ok = false;
+            const auto selected = QInputDialog::getItem(parent, QObject::tr("Defguard MFA"),
+                                                        QObject::tr("Choose authentication method"), choices, 0, false, &ok);
+            return ok ? selected : QString();
+        };
+        options.promptCode = [parent](const QString &method, const QString &location, const QString &proxy) {
+            return promptCode(parent, method, location, proxy);
+        };
+        options.openUrl = [](const QUrl &url) { return QDesktopServices::openUrl(url); };
+        const auto cancelled = std::make_shared<bool>(false);
+        options.wait = [parent, cancelled](int milliseconds) {
+            QProgressDialog wait(QObject::tr("Waiting for Defguard SSO approval…"), QObject::tr("Cancel"), 0, 0, parent);
             wait.setWindowModality(Qt::ApplicationModal);
-            if (method == 2)
-                wait.show();
-            do {
-                result = call(parent, multi ? "mfa_step_finish" : "mfa_finish", proxy, finish, {},
-                              method == 2 ? &wait : nullptr);
-                const bool awaiting =
-                    multi &&
-                    result.body.value("result").toObject().value("outcome").toObject().contains("AwaitingExternal");
-                if (method != 2 || (!awaiting && result.status != 428))
-                    break;
-                QEventLoop pause;
-                QObject::connect(&wait, &QProgressDialog::canceled, &pause, &QEventLoop::quit);
-                QTimer::singleShot(5000, &pause, &QEventLoop::quit);
-                pause.exec();
-            } while (!wait.wasCanceled() && timer.elapsed() < 300000);
-            if (method == 2 && (wait.wasCanceled() || timer.elapsed() >= 300000)) {
-                *error = QObject::tr("Defguard SSO cancelled or timed out");
-                return {};
-            }
-            if (!result.error.isEmpty()) {
-                *error = result.error;
-                return {};
-            }
-            const auto outcome = result.body.value("result").toObject().value("outcome").toObject();
-            if (multi && outcome.size() != 1) {
-                *error = QObject::tr("Unexpected MFA step response");
-                return {};
-            }
-            const auto psk = multi ? outcome.value("Completed").toObject().value("preshared_key").toString()
-                                   : result.body.value("preshared_key").toString();
-            if (i == plan.size() - 1) {
-                if (!validKey(psk)) {
-                    *error = QObject::tr("MFA did not complete with a valid session key");
-                    return {};
-                }
-                return psk;
-            }
-            if (!multi || !outcome.contains("Advanced") ||
-                outcome.value("Advanced").toObject().value("next_step").toInt(-1) != i + 1) {
-                *error = QObject::tr("Unexpected MFA step response");
-                return {};
-            }
-            auto next = call(parent, "mfa_step_start", proxy, {{"token", token}, {"method", plan.at(i + 1)}});
-            attempt = next.body.value("started").toObject().value("step_attempt_id").toString();
-            if (!next.error.isEmpty() || attempt.isEmpty()) {
-                *error = QObject::tr("Could not start the next MFA step");
-                return {};
-            }
-        }
-        *error = QObject::tr("MFA did not complete");
-        return {};
+            QEventLoop pause;
+            QObject::connect(&wait, &QProgressDialog::canceled, &pause, &QEventLoop::quit);
+            QObject::connect(&wait, &QProgressDialog::canceled, [cancelled] { *cancelled = true; });
+            QTimer::singleShot(milliseconds, &pause, &QEventLoop::quit);
+            wait.show();
+            pause.exec();
+            wait.close();
+        };
+        options.cancelled = [cancelled] { return *cancelled; };
+        return options;
     }
 } // namespace
 
 namespace DefguardUI {
     Configs::BuildResult authorize(const Configs::defguard &profile, QWidget *parent) {
-        const auto id = profile.credentialID;
-        const auto locationID = profile.locationID;
-        auto device = Configs::dataManager->defguardDevicesRepo->Load(id);
-        if (device.isEmpty())
-            return {{}, QObject::tr("Defguard device credentials are missing. Restore a profile backup or enroll again.")};
-        if (Defguard::activationPending(device)) return {{}, policyError(device, {})};
-        if (device.value("instance").toObject().value("enterprise_enabled").toBool()) {
-            const auto error = refreshDevice(parent, id, device);
-            if (!error.isEmpty()) return {{}, error};
-        }
-        const auto loc = selectedLocation(device, locationID);
-        if (loc.isEmpty())
-            return {{}, QObject::tr("Defguard location is no longer available")};
-        QJsonObject endpoint;
-        auto error = Defguard::prepareEndpoint(device, loc, endpoint);
-        if (!error.isEmpty()) return {{}, error};
-        if (Defguard::requiresMfa(loc)) {
-            const auto psk = authorizePSK(device, loc, device.value("proxy_url").toString(), parent, &error);
-            if (!error.isEmpty()) return {{}, error};
-            if (!validKey(psk)) return {{}, QObject::tr("MFA did not complete with a valid session key")};
-            if (Configs::dataManager->defguardDevicesRepo->Load(id) != device)
-                return {{}, QObject::tr("The local Defguard device changed. Open the profile again.")};
-            auto peer = endpoint.value("peers").toArray().first().toObject();
-            peer["pre_shared_key"] = psk;
-            endpoint["peers"] = QJsonArray{peer};
-        }
-        return {endpoint, {}};
+        const auto result = DefguardAuth::authorize(profile, interactiveOptions(parent));
+        return {result.endpoint, result.error};
+    }
+
+    Configs::BuildResult authorizeProfile(int profileId, QWidget *parent) {
+        const auto result = DefguardAuth::authorizeProfile(profileId, interactiveOptions(parent));
+        return {result.endpoint, result.error};
     }
 } // namespace DefguardUI
 

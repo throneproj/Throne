@@ -1,4 +1,5 @@
 #pragma once
+#include "include/configs/DefguardAuth.h"
 #include "include/configs/outbounds/defguard.h"
 #include "profile_editor.h"
 #include <QComboBox>
@@ -10,6 +11,7 @@ namespace DefguardUI {
     // Invoked only during an interactive profile start. The result contains
     // the authorized WireGuard endpoint and must not be persisted or shared.
     Configs::BuildResult authorize(const Configs::defguard &profile, QWidget *parent);
+    Configs::BuildResult authorizeProfile(int profileId, QWidget *parent);
 } // namespace DefguardUI
 
 class EditDefguard : public QWidget, public ProfileEditor {

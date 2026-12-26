@@ -114,8 +114,8 @@ namespace Engine {
             return target(__func__)->vpnPromptOpen();
         }
 
-        QJsonObject authorizeDefguard(int profileId, QString &error) override {
-            return target(__func__)->authorizeDefguard(profileId, error);
+        QJsonObject authorizeDefguard(int profileId, bool interactive, QString &error) override {
+            return target(__func__)->authorizeDefguard(profileId, interactive, error);
         }
 
         void vpnChallenge(const VpnAuthChallenge &challenge) override {
