@@ -250,7 +250,13 @@ namespace Configs
         if (kind == HopKind::ExtraCore || kind == HopKind::SingBoxFullConfig)
             return {QCoreApplication::translate("Validation", "Routing rules cannot use \"%1\": extra core profiles and full configs are not supported. Pick another outbound.").arg(name)};
         if (kind == HopKind::AutoSelector)
-            return {QCoreApplication::translate("Validation", "Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.")};
+        {
+            // Built the way a start builds it, but a group's front or landing proxy wraps the whole selector, and a rule's outbound holds no such hop.
+            const auto selectorGroup = dataManager->groupsRepo->GetGroup(ent->gid);
+            if (selectorGroup != nullptr && (selectorGroup->landing_proxy_id >= 0 || selectorGroup->front_proxy_id >= 0))
+                return {QCoreApplication::translate("Validation", "Routing rules cannot use the auto selector \"%1\" while its group \"%2\" has a front or landing proxy. Remove that proxy, or pick another outbound.").arg(name, selectorGroup->name)};
+            return {};
+        }
 
         const auto own = hopPathKinds(OwnHops(ent), getProfile);
         if (kind == HopKind::Chain)
@@ -291,15 +297,15 @@ namespace Configs
             groups << group;
             hopIDs << proxies;
         }
-        const auto judged = repo.GetProfileIdsByType("custom") + repo.GetProfileIdsByType("chain") + repo.GetProfileIdsByType("direct");
+        // An auto selector works like any other outbound unless its group wraps it in a proxy, so judge it too.
+        const auto judged = repo.GetProfileIdsByType("custom") + repo.GetProfileIdsByType("chain") + repo.GetProfileIdsByType("direct") + repo.GetProfileIdsByType("autoselector");
         load(judged);
         for (const auto &profile : std::as_const(loaded))
             if (const auto *chain = profile->Chain(); chain != nullptr) hopIDs << chain->list;
         load(hopIDs);
 
-        const auto extraCores = repo.GetProfileIdsByType("extracore"), selectors = repo.GetProfileIdsByType("autoselector");
+        const auto extraCores = repo.GetProfileIdsByType("extracore");
         QSet<int> unroutable(extraCores.cbegin(), extraCores.cend());
-        unroutable.unite(QSet<int>(selectors.cbegin(), selectors.cend()));
         for (const int id : judged)
             if (!RouteOutboundProblem(getLoaded(id), getLoaded).text.isEmpty()) unroutable.insert(id);
 

@@ -298,9 +298,16 @@ namespace Configs {
                     ctx.error = "The routing profile is referencing outbounds that no longer exist, consider revising your settings";
                     return;
                 }
+                // The started selector is already the main outbound: reuse "proxy" instead of a second copy.
+                if (neededEnt->type == "autoselector" && ctx.ent->type == "autoselector" && ctx.ent->id == item) {
+                    preReqs.routing.outboundMap[item] = tags::proxy;
+                    continue;
+                }
                 if (ctx.error = RouteOutboundProblem(neededEnt, getProfile).text; !ctx.error.isEmpty()) return;
-                // Wrapped in its own group's landing/front, as when the profile is started on its own.
-                const auto hopIDs = WithGroupHops(OwnHops(neededEnt), dataManager->groupsRepo->GetGroup(neededEnt->gid));
+                // A selector is one outbound; it wraps its own members, not its group's proxies.
+                const auto hopIDs = neededEnt->type == "autoselector"
+                                        ? QList<int>{item}
+                                        : WithGroupHops(OwnHops(neededEnt), dataManager->groupsRepo->GetGroup(neededEnt->gid));
                 preReqs.routing.outboundMap[item] = hopTag(tags::routeChainPrefix, suffix);
                 preReqs.routing.routeOutboundGroups << RoutingDeps::RouteOutboundGroup{hopIDs, neededEnt->type == "chain" ? neededEnt : nullptr, neededEnt};
                 suffix += static_cast<int>(hopIDs.size());

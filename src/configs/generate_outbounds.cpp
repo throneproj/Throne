@@ -85,6 +85,8 @@ namespace Configs {
         struct SelectorGroupRequest
         {
             QString groupTag;
+            // A rule's selector takes its own prefix, so two selectors in one config never clash.
+            QString poolPrefix = tags::poolChainPrefix;
             // Every member dials through this outbound; empty when they are dialed directly.
             QString upstreamTag;
             bool upstreamResolvesViaDns = false;
@@ -100,6 +102,12 @@ namespace Configs {
             int outerGid = -1;
             // The hops right before and right behind the selector.
             int hopBefore = -1, hopBehind = -1;
+            // Where a rule's selector counts its members' traffic.
+            TrafficChainKind trafficKind = TrafficChainKind::Main;
+            int trafficProfileId = -1;
+            QString trafficName;
+            // A rule's selector is not the one the start tracks.
+            bool recordBuild = true;
         };
 
         QString buildAutoSelectorGroup(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt, const SelectorGroupRequest &req)
@@ -225,7 +233,7 @@ namespace Configs {
                 {
                     out = buildOutboundChain(ctx, {
                         .hopIDs = hopIDs,
-                        .prefix = hopTag(tags::poolChainPrefix, idx),
+                        .prefix = hopTag(req.poolPrefix, idx),
                         .sideXrayInstance = true,
                         .tailDetour = req.upstreamTag,
                         .tailResolvesViaDns = req.upstreamResolvesViaDns,
@@ -268,6 +276,9 @@ namespace Configs {
                 {
                     if (req.behindWarp) out.traffic->watchTag = tag;
                     out.traffic->profiles << selectorEnt << req.credited;
+                    out.traffic->kind = req.trafficKind;
+                    out.traffic->profileId = req.trafficProfileId;
+                    if (!req.trafficName.isEmpty()) out.traffic->name = req.trafficName;
                     memberChainGroups << *out.traffic;
                 }
                 idx++;
@@ -327,7 +338,7 @@ namespace Configs {
             if (selector->passive)
                 groupObject["passive"] = QJsonObject{{"enabled", true}, {"site_memory", Int2String(autoSelector::kSiteMemoryMins) + "m"}};
             ctx.outbounds.append(groupObject);
-            ctx.result->autoSelectors.append(info);
+            if (req.recordBuild) ctx.result->autoSelectors.append(info);
             return groupTag;
         }
 
@@ -468,6 +479,28 @@ namespace Configs {
 
             int routeSuffix = 0;
             for (const auto& routeGroup : ctx.prerequisites.routing.routeOutboundGroups) {
+                // A rule on a selector builds that selector's group, as a start would.
+                if (routeGroup.profile != nullptr && routeGroup.profile->type == "autoselector") {
+                    const auto &selectorEnt = routeGroup.profile;
+                    const auto prefix = hopTag(tags::routeChainPrefix, routeSuffix);
+                    const auto selectorTag = buildAutoSelectorGroup(ctx, selectorEnt, {
+                        .groupTag = prefix,
+                        .poolPrefix = prefix,
+                        .outerGid = selectorEnt->gid,
+                        .trafficKind = TrafficChainKind::Route,
+                        .trafficProfileId = selectorEnt->id,
+                        .trafficName = profileDisplayName(selectorEnt),
+                        .recordBuild = false,
+                    });
+                    if (!ctx.error.isEmpty()) {
+                        ctx.error = QObject::tr("The auto selector \"%1\" that a routing rule uses cannot start. %2").arg(profileDisplayName(selectorEnt), ctx.error);
+                        return;
+                    }
+                    if (selectorTag.isEmpty()) return;
+                    ctx.result->outboundNames.insert(selectorTag, profileDisplayName(selectorEnt));
+                    routeSuffix += 1;
+                    continue;
+                }
                 auto out = buildOutboundChain(ctx, {
                     .hopIDs = routeGroup.hopIDs,
                     .prefix = tags::routeChainPrefix,
