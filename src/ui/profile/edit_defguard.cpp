@@ -1,4 +1,5 @@
 #include "include/ui/profile/edit_defguard.h"
+#include "include/ui/profile/defguard_widgets.h"
 #include "include/configs/DefguardDevice.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/DefguardDevicesRepo.h"
@@ -228,10 +229,7 @@ EditDefguard::EditDefguard(QWidget *parent) : QWidget(parent) {
     form->addRow(tr("VPN location"), locations);
     form->addRow(actions);
     form->addRow(enrollButton);
-    details = new QLabel(this);
-    details->setWordWrap(true);
-    details->setTextFormat(Qt::PlainText);
-    details->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    details = new DefguardUI::LocationDetails(this);
     form->addRow(details);
     connect(locations, &QComboBox::currentIndexChanged, this, &EditDefguard::showLocation);
     connect(instances, &QComboBox::currentIndexChanged, this, [this] { reloadLocations(); });
@@ -290,15 +288,14 @@ void EditDefguard::showLocation() {
     const auto device = Configs::dataManager->defguardDevicesRepo->Load(instances->currentData().toString());
     const auto loc = selectedLocation(device, locations->currentData().toString());
     if (device.isEmpty()) {
-        details->setText(tr("Select a local device or enroll a new one."));
+        details->setPlainText(tr("Select a local device or enroll a new one."));
     } else if (const auto error = policyError(device, loc); !error.isEmpty()) {
-        details->setText(error);
+        details->setPlainText(error);
     } else if (loc.isEmpty()) {
-        details->setText(locations->count() ? tr("The saved location is unavailable. Select another location.")
-                                            : tr("No supported locations are available for this device."));
+        details->setPlainText(locations->count() ? tr("The saved location is unavailable. Select another location.")
+                                                 : tr("No supported locations are available for this device."));
     } else {
-        details->setText(tr("Allowed IPs: %1\nAdvertised DNS: %2\nConfigure private DNS in the routing profile as needed.")
-                             .arg(loc.value("allowed_ips").toString(), loc.value("dns").toString()));
+        details->setLocation(loc);
     }
     if (isVisible() && editor_state_changed) editor_state_changed();
 }
@@ -500,6 +497,16 @@ void EditDefguard::enroll(const QString &resumeId) {
         deviceName->setReadOnly(true);
     }
     form->addRow(tr("Token purpose"), purpose);
+    auto *purposeHint = new QLabel(&dialog);
+    purposeHint->setWordWrap(true);
+    const auto explainPurpose = [=] {
+        purposeHint->setText(purpose->currentIndex() == 0
+            ? tr("Adding a device leaves account MFA unchanged. For initial MFA setup, use an account invitation.")
+            : tr("If Defguard requires MFA, you will set it up after registering the device."));
+    };
+    connect(purpose, &QComboBox::currentIndexChanged, &dialog, explainPurpose);
+    explainPurpose();
+    form->addRow(purposeHint);
     form->addRow(tr("Defguard Edge HTTPS URL"), edge);
     form->addRow(tr("One-time token"), activation);
     form->addRow(tr("Device name"), deviceName);
@@ -558,25 +565,26 @@ void EditDefguard::enroll(const QString &resumeId) {
         return;
     }
 
-    for (;;) {
-        // A name is only a hint. Verify the saved public key with network_info
-        // and pin the account and device ID in Apply before reusing a row.
-        const auto suggestion = Defguard::availableDeviceName(name, taken);
-        if (id.isEmpty() && (suggestion != name || !user.contains("device_names"))) {
-            for (const auto &candidate : store.Ids()) {
-                const auto local = store.Load(candidate);
-                if (!Defguard::matchesEnrollment(local, start.body, proxy, name)) continue;
-                id = candidate;
-                device = local;
-                break;
-            }
+    // A name is only a hint. Verify the saved public key with network_info
+    // and pin the account and device ID in Apply before reusing a row.
+    const auto savedId = [&](const QString &requested, QJsonObject *match = nullptr) -> QString {
+        for (const auto &candidate : store.Ids()) {
+            const auto local = store.Load(candidate);
+            if (!Defguard::matchesEnrollment(local, start.body, proxy, requested)) continue;
+            if (match) *match = local;
+            return candidate;
         }
-        if (id.isEmpty() && suggestion != name) {
-            bool ok = false;
-            name = QInputDialog::getText(this, tr("Defguard enrollment"),
-                                         tr("This device name is already in use. Choose a different name."),
-                                         QLineEdit::Normal, suggestion, &ok).trimmed();
-            if (!ok || name.isEmpty()) return;
+        return {};
+    };
+    for (;;) {
+        const bool inUse = Defguard::availableDeviceName(name, taken) != name;
+        if (id.isEmpty() && (inUse || !user.contains("device_names"))) id = savedId(name, &device);
+        if (id.isEmpty() && inUse) {
+            DefguardUI::DeviceNameDialog rename(name, taken, [&](const QString &candidate) {
+                return !savedId(candidate).isEmpty();
+            }, this);
+            if (rename.exec() != QDialog::Accepted) return;
+            name = rename.deviceName();
             continue;
         }
 
@@ -592,6 +600,8 @@ void EditDefguard::enroll(const QString &resumeId) {
                             QMessageBox::Yes | QMessageBox::Cancel, this);
         confirm.setTextFormat(Qt::PlainText);
         auto account = tr("Account: %1").arg(username);
+        if (purpose->currentIndex() == 1 && user.value("enrolled").toBool())
+            account += "\n\n" + tr("This account is already active. Adding the device will not change MFA.");
         if (!needsActivation && !user.value("enrolled").toBool()) {
             account += "\n\n" + tr("Defguard reports unfinished account setup. Continue only if you copied the token from My Profile → Devices → Client Activation. Throne will not change your password or MFA settings.");
         }

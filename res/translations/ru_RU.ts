@@ -6115,6 +6115,14 @@ Close without saving?</source>
         <translation>Для этого устройства нет доступных локаций.</translation>
     </message>
     <message>
+        <source>MFA is required when connecting.</source>
+        <translation>При подключении потребуется MFA.</translation>
+    </message>
+    <message>
+        <source>This location does not require MFA.</source>
+        <translation>Для этой локации MFA не требуется.</translation>
+    </message>
+    <message>
         <source>Allowed IPs: %1
 Advertised DNS: %2
 Configure private DNS in the routing profile as needed.</source>
@@ -6299,8 +6307,8 @@ The device key is saved. Select Continue enrollment to resume with a valid token
         <translation>Токен выдан для другой учётной записи.</translation>
     </message>
     <message>
-        <source>This device name is already in use. Choose a different name.</source>
-        <translation>Устройство с таким именем уже есть. Выберите другое имя.</translation>
+        <source>The name “%1” is taken. Confirm the suggested name or enter another one.</source>
+        <translation>Имя «%1» уже занято. Подтвердите предложенное имя или введите другое.</translation>
     </message>
     <message>
         <source>Use the saved device %1 on %2?</source>
@@ -6339,6 +6347,18 @@ Check the newly created device in Defguard before trying again.</source>
     <message>
         <source>Token purpose</source>
         <translation>Назначение токена</translation>
+    </message>
+    <message>
+        <source>Adding a device leaves account MFA unchanged. For initial MFA setup, use an account invitation.</source>
+        <translation>Добавление устройства не меняет настройки MFA. Чтобы впервые настроить MFA, выберите активацию по приглашению.</translation>
+    </message>
+    <message>
+        <source>If Defguard requires MFA, you will set it up after registering the device.</source>
+        <translation>Если Defguard требует MFA, вы настроите её после регистрации устройства.</translation>
+    </message>
+    <message>
+        <source>This account is already active. Adding the device will not change MFA.</source>
+        <translation>Учётная запись уже активна. Добавление устройства не изменит настройки MFA.</translation>
     </message>
     <message>
         <source>Defguard did not confirm the account status. Check the Core and Edge versions with your administrator. No device or account changes were requested.</source>

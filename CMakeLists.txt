@@ -419,6 +419,8 @@ set(PROJECT_SOURCES
         src/ui/profile/edit_wireguard.cpp
         src/ui/profile/edit_defguard.cpp
         include/ui/profile/edit_defguard.h
+        src/ui/profile/defguard_widgets.cpp
+        include/ui/profile/defguard_widgets.h
         include/ui/profile/edit_wireguard.ui
 
         include/ui/profile/edit_wireguard_amnezia.h

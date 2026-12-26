@@ -3,11 +3,12 @@
 #include "include/configs/outbounds/defguard.h"
 #include "profile_editor.h"
 #include <QComboBox>
-#include <QLabel>
 #include <QPushButton>
 #include <QWidget>
 
 namespace DefguardUI {
+    class LocationDetails;
+
     // Invoked only during an interactive profile start. The result contains
     // the authorized WireGuard endpoint and must not be persisted or shared.
     Configs::BuildResult authorize(const Configs::defguard &profile, QWidget *parent);
@@ -25,7 +26,7 @@ private:
     std::shared_ptr<Configs::Profile> ent;
     QComboBox *instances;
     QComboBox *locations;
-    QLabel *details;
+    DefguardUI::LocationDetails *details;
     QPushButton *refreshButton;
     QPushButton *forgetButton;
     void reloadInstances(const QString &chosen, const QString &location = {});

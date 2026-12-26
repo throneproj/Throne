@@ -22,3 +22,13 @@ add_executable(defguard_start_test start_test.cpp ${PROJECT_SOURCE_DIR}/src/conf
 target_link_libraries(defguard_start_test PRIVATE Qt6::Core)
 target_include_directories(defguard_start_test PRIVATE ${PROJECT_SOURCE_DIR})
 add_test(NAME defguard_start COMMAND defguard_start_test)
+
+add_executable(defguard_widgets_test
+        widgets_test.cpp
+        ${PROJECT_SOURCE_DIR}/src/ui/profile/defguard_widgets.cpp
+        ${PROJECT_SOURCE_DIR}/src/configs/DefguardDevice.cpp)
+set_target_properties(defguard_widgets_test PROPERTIES AUTOMOC ON)
+target_link_libraries(defguard_widgets_test PRIVATE Qt6::Test Qt6::Network Qt6::Widgets)
+target_include_directories(defguard_widgets_test PRIVATE ${PROJECT_SOURCE_DIR})
+add_test(NAME defguard_widgets COMMAND defguard_widgets_test)
+set_tests_properties(defguard_widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
