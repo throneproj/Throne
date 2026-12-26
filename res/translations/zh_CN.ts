@@ -195,6 +195,511 @@ Outbound: %4</source>
     </message>
 </context>
 <context>
+    <name>Defguard</name>
+    <message>
+        <source>Connection cancelled</source>
+        <translation>已取消连接</translation>
+    </message>
+    <message>
+        <source>Defguard authorization is unavailable</source>
+        <translation>Defguard 授权不可用</translation>
+    </message>
+    <message>
+        <source>Defguard authorization returned an incomplete endpoint</source>
+        <translation>Defguard 授权返回的端点信息不完整</translation>
+    </message>
+    <message>
+        <source>In Settings, set Simple Download URL to a file reachable through this Defguard location.</source>
+        <translation>请在设置中将“简单下载 URL”设为可通过此 Defguard 站点访问的文件地址。</translation>
+    </message>
+    <message>
+        <source>Unrecognized Defguard endpoint</source>
+        <translation>无法识别的 Defguard 端点</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore to test a connected Defguard profile.</source>
+        <translation>请更新 ThroneCore，以测试已连接的 Defguard 配置档。</translation>
+    </message>
+    <message>
+        <source>Cannot start the unprivileged ThroneDefguard helper</source>
+        <translation>无法启动以普通权限运行的 ThroneDefguard 辅助进程</translation>
+    </message>
+    <message>
+        <source>Could not generate a TOTP code from OTP Manager</source>
+        <translation>无法通过 OTP 管理器生成 TOTP 验证码</translation>
+    </message>
+    <message>
+        <source>Could not open browser for Defguard SSO</source>
+        <translation>无法打开浏览器进行 Defguard 单点登录</translation>
+    </message>
+    <message>
+        <source>Could not start the next MFA step</source>
+        <translation>无法开始下一步多因素认证</translation>
+    </message>
+    <message>
+        <source>Defguard MFA method %1 is not available without interaction</source>
+        <translation>Defguard 的多因素认证方式 %1 需要用户交互</translation>
+    </message>
+    <message>
+        <source>Defguard MFA requires %1, which is not available without interaction. Configure TOTP in Defguard and OTP Manager.</source>
+        <translation>Defguard 要求使用 %1 进行多因素认证，此方式需要用户交互。请在 Defguard 和 OTP 管理器中配置 TOTP。</translation>
+    </message>
+    <message>
+        <source>Defguard SSO (OIDC) requires an interactive sign-in</source>
+        <translation>Defguard 单点登录（OIDC）需要用户交互</translation>
+    </message>
+    <message>
+        <source>Defguard SSO cancelled or timed out</source>
+        <translation>Defguard 单点登录已取消或超时</translation>
+    </message>
+    <message>
+        <source>Defguard control process failed</source>
+        <translation>Defguard 控制进程运行失败</translation>
+    </message>
+    <message>
+        <source>Defguard device credentials are missing. Restore a profile backup or enroll again.</source>
+        <translation>缺少 Defguard 设备凭据。请恢复配置档备份或重新注册设备。</translation>
+    </message>
+    <message>
+        <source>Defguard device storage is unavailable</source>
+        <translation>Defguard 设备存储不可用</translation>
+    </message>
+    <message>
+        <source>Defguard did not accept the MFA plan</source>
+        <translation>Defguard 未接受所选的多因素认证方案</translation>
+    </message>
+    <message>
+        <source>Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.</source>
+        <translation>Defguard 正在等待急停开关和 ThroneCore 启动。请在两者就绪后重试。</translation>
+    </message>
+    <message>
+        <source>Defguard location is no longer available</source>
+        <translation>此 Defguard 站点已不可用</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>缺少 Defguard 轮询令牌</translation>
+    </message>
+    <message>
+        <source>Defguard profile is missing</source>
+        <translation>找不到 Defguard 配置档</translation>
+    </message>
+    <message>
+        <source>Defguard request cancelled</source>
+        <translation>已取消 Defguard 请求</translation>
+    </message>
+    <message>
+        <source>Defguard request timed out</source>
+        <translation>Defguard 请求超时</translation>
+    </message>
+    <message>
+        <source>Invalid response from Defguard control process</source>
+        <translation>Defguard 控制进程返回了无效响应</translation>
+    </message>
+    <message>
+        <source>MFA cancelled</source>
+        <translation>已取消多因素认证</translation>
+    </message>
+    <message>
+        <source>MFA did not complete</source>
+        <translation>多因素认证未完成</translation>
+    </message>
+    <message>
+        <source>MFA did not complete with a valid session key</source>
+        <translation>多因素认证未完成，未获取有效的会话密钥</translation>
+    </message>
+    <message>
+        <source>No valid TOTP profile is configured in OTP Manager</source>
+        <translation>OTP 管理器中没有有效的 TOTP 条目</translation>
+    </message>
+    <message>
+        <source>OTP Manager is unavailable</source>
+        <translation>OTP 管理器不可用</translation>
+    </message>
+    <message>
+        <source>Profile storage is unavailable</source>
+        <translation>配置档存储不可用</translation>
+    </message>
+    <message>
+        <source>Required MFA method is not implemented in Throne</source>
+        <translation>Throne 尚不支持所需的多因素认证方式</translation>
+    </message>
+    <message>
+        <source>Several valid TOTP profiles exist in OTP Manager; cannot choose one automatically</source>
+        <translation>OTP 管理器中有多个有效的 TOTP 条目，无法自动选择</translation>
+    </message>
+    <message>
+        <source>The Defguard profile changed during sign-in. Connect again.</source>
+        <translation>登录期间 Defguard 配置档已更改。请重新连接。</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>本地 Defguard 设备已更改。请重新打开配置档。</translation>
+    </message>
+    <message>
+        <source>ThroneCore could not prepare the Defguard connection with the kill switch on.</source>
+        <translation>开启急停开关时，ThroneCore 无法完成 Defguard 连接的准备工作。</translation>
+    </message>
+    <message>
+        <source>Unexpected MFA step response</source>
+        <translation>多因素认证步骤返回了意外响应</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.</source>
+        <translation>要在开启急停开关时使用 Defguard，请更新 ThroneCore 和 ThroneDefguard。</translation>
+    </message>
+    <message>
+        <source>Defguard requires an HTTPS proxy URL without credentials, query or fragment</source>
+        <translation>Defguard 要求使用 HTTPS 代理 URL，且不得包含凭据、查询参数或片段</translation>
+    </message>
+    <message>
+        <source>WireGuard key generation failed</source>
+        <translation>WireGuard 密钥生成失败</translation>
+    </message>
+    <message>
+        <source>Unknown Defguard operation</source>
+        <translation>未知的 Defguard 操作</translation>
+    </message>
+    <message>
+        <source>Expected a JSON object</source>
+        <translation>应为 JSON 对象</translation>
+    </message>
+    <message>
+        <source>Cannot construct Defguard request</source>
+        <translation>无法构造 Defguard 请求</translation>
+    </message>
+    <message>
+        <source>Missing enrollment session</source>
+        <translation>缺少注册会话</translation>
+    </message>
+    <message>
+        <source>Defguard request failed (network/TLS or timeout)</source>
+        <translation>Defguard 请求失败（网络或 TLS 错误，或请求超时）</translation>
+    </message>
+    <message>
+        <source>Defguard did not return an enrollment session</source>
+        <translation>Defguard 未返回注册会话</translation>
+    </message>
+    <message>
+        <source>Invalid or oversized Defguard response</source>
+        <translation>Defguard 响应无效或过大</translation>
+    </message>
+    <message>
+        <source>Defguard returned invalid JSON</source>
+        <translation>Defguard 返回的 JSON 无效</translation>
+    </message>
+    <message>
+        <source>Defguard did not provide a valid session PSK</source>
+        <translation>Defguard 未提供有效的会话预共享密钥（PSK）</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard request</source>
+        <translation>Defguard 请求无效</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard port</source>
+        <translation>Defguard 端口无效</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard IPv6 address</source>
+        <translation>Defguard IPv6 地址无效</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard host</source>
+        <translation>Defguard 主机名无效</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard relay</source>
+        <translation>Defguard 中继无效</translation>
+    </message>
+    <message>
+        <source>Defguard relay unavailable</source>
+        <translation>Defguard 中继不可用</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::DevicePicker</name>
+    <message>
+        <source> (activation pending)</source>
+        <translation> （待激活）</translation>
+    </message>
+    <message>
+        <source>Continue enrollment…</source>
+        <translation>继续注册…</translation>
+    </message>
+    <message>
+        <source>Could not delete local device credentials.</source>
+        <translation>无法删除本地设备凭据。</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm an active account.</source>
+        <translation>Defguard 未确认账户已激活。</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>缺少 Defguard 轮询令牌</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>Defguard 返回的账户或设备与预期不符。</translation>
+    </message>
+    <message>
+        <source>Delete local keys</source>
+        <translation>删除本地密钥</translation>
+    </message>
+    <message>
+        <source>Delete the local keys for this device</source>
+        <translation>删除此设备的本地密钥</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>设备</translation>
+    </message>
+    <message>
+        <source>Disconnect this device before removing its credentials.</source>
+        <translation>请先断开此设备的连接，再移除其凭据。</translation>
+    </message>
+    <message>
+        <source>Enter a new configuration token to refresh VPN locations.</source>
+        <translation>请输入新的配置令牌以刷新 VPN 站点。</translation>
+    </message>
+    <message>
+        <source>Forget device…</source>
+        <translation>忘记设备…</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>WireGuard 凭据无效</translation>
+    </message>
+    <message>
+        <source>New device…</source>
+        <translation>新设备…</translation>
+    </message>
+    <message>
+        <source>No supported locations are available for this device.</source>
+        <translation>此设备没有受支持的可用站点。</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>一次性令牌</translation>
+    </message>
+    <message>
+        <source>Profiles using this device: %1. They will need a new device selection.
+The device stays registered on the server. Existing backups retain its keys.</source>
+        <translation>有 %1 个配置档使用此设备，需为这些配置档重新选择设备。
+设备在服务器上仍保持注册状态，现有备份中也会保留其密钥。</translation>
+    </message>
+    <message>
+        <source>Refresh locations</source>
+        <translation>刷新站点</translation>
+    </message>
+    <message>
+        <source>Select a device</source>
+        <translation>选择设备</translation>
+    </message>
+    <message>
+        <source>Select a local device or enroll a new one.</source>
+        <translation>请选择本地设备或注册新设备。</translation>
+    </message>
+    <message>
+        <source>Select a location</source>
+        <translation>选择站点</translation>
+    </message>
+    <message>
+        <source>Server: %1
+Device: %2</source>
+        <translation>服务器：%1
+设备：%2</translation>
+    </message>
+    <message>
+        <source>The saved location is unavailable. Select another location.</source>
+        <translation>已保存的站点不可用。请选择其他站点。</translation>
+    </message>
+    <message>
+        <source>VPN location</source>
+        <translation>VPN 站点</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::Enrollment</name>
+    <message>
+        <source>
+Check the newly created device in Defguard before trying again.</source>
+        <translation>
+请先在 Defguard 中检查新建的设备，然后重试。</translation>
+    </message>
+    <message>
+        <source>
+The device key is saved. Select Continue enrollment to resume with a valid token.</source>
+        <translation>
+设备密钥已保存。请选择“继续注册”，输入有效令牌以完成注册。</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>账户</translation>
+    </message>
+    <message>
+        <source>Account activation for this device is still pending. Finish it in Defguard before using Client Activation.</source>
+        <translation>此设备的账户尚未激活。请先在 Defguard 中完成账户激活，再使用客户端激活功能。</translation>
+    </message>
+    <message>
+        <source>Activate account</source>
+        <translation>激活账户</translation>
+    </message>
+    <message>
+        <source>Activate account by invitation</source>
+        <translation>通过邀请激活账户</translation>
+    </message>
+    <message>
+        <source>Add device (Client Activation)</source>
+        <translation>添加设备（客户端激活）</translation>
+    </message>
+    <message>
+        <source>Adding a device leaves account MFA unchanged. For initial MFA setup, use an account invitation.</source>
+        <translation>添加设备不会更改账户的多因素认证设置。如需首次设置多因素认证，请使用账户邀请。</translation>
+    </message>
+    <message>
+        <source>Check token</source>
+        <translation>验证令牌</translation>
+    </message>
+    <message>
+        <source>Codes saved</source>
+        <translation>已保存恢复码</translation>
+    </message>
+    <message>
+        <source>Confirm code</source>
+        <translation>确认验证码</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>继续</translation>
+    </message>
+    <message>
+        <source>Could not activate the account.</source>
+        <translation>无法激活账户。</translation>
+    </message>
+    <message>
+        <source>Could not confirm the MFA code.</source>
+        <translation>多因素认证的验证码验证失败。</translation>
+    </message>
+    <message>
+        <source>Could not create the device.</source>
+        <translation>无法创建设备。</translation>
+    </message>
+    <message>
+        <source>Could not generate WireGuard keys</source>
+        <translation>无法生成 WireGuard 密钥</translation>
+    </message>
+    <message>
+        <source>Could not start MFA setup.</source>
+        <translation>无法开始设置多因素认证。</translation>
+    </message>
+    <message>
+        <source>Could not verify the saved device.</source>
+        <translation>无法验证已保存的设备。</translation>
+    </message>
+    <message>
+        <source>Defguard Edge HTTPS URL</source>
+        <translation>Defguard Edge HTTPS 地址</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm the account status. Check the Core and Edge versions with your administrator. No device or account changes were requested.</source>
+        <translation>Defguard 未确认账户状态。请与管理员核对 Core 和 Edge 的版本。Throne 未请求更改设备或账户。</translation>
+    </message>
+    <message>
+        <source>Defguard reports unfinished account setup. Continue only if you copied the token from My Profile → Devices → Client Activation. Throne will not change your password or MFA settings.</source>
+        <translation>Defguard 提示账户设置尚未完成。请仅在令牌复制自“My Profile → Devices → Client Activation”时继续。Throne 不会更改密码或多因素认证设置。</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>设备名称</translation>
+    </message>
+    <message>
+        <source>If Defguard requires MFA, you will set it up after registering the device.</source>
+        <translation>如果 Defguard 要求使用多因素认证，请在注册设备后进行设置。</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>一次性令牌</translation>
+    </message>
+    <message>
+        <source>Register device</source>
+        <translation>注册设备</translation>
+    </message>
+    <message>
+        <source>Registering the device will activate this account.</source>
+        <translation>注册设备将激活此账户。</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>服务器</translation>
+    </message>
+    <message>
+        <source>Set a new password to activate this account.</source>
+        <translation>请设置新密码以激活此账户。</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>设置密码</translation>
+    </message>
+    <message>
+        <source>Set up MFA after registering the device.</source>
+        <translation>请在注册设备后设置多因素认证。</translation>
+    </message>
+    <message>
+        <source>The account is active, but MFA settings could not be updated. Refresh locations before connecting.</source>
+        <translation>账户已激活，但无法更新多因素认证设置。请在连接前刷新站点。</translation>
+    </message>
+    <message>
+        <source>The name “%1” is taken. Confirm the suggested name or enter another one.</source>
+        <translation>名称“%1”已被占用。请确认建议的名称或输入其他名称。</translation>
+    </message>
+    <message>
+        <source>The saved device changed. Go back and check the token again.</source>
+        <translation>已保存的设备已更改。请返回并重新验证令牌。</translation>
+    </message>
+    <message>
+        <source>The saved device was not found on this server. Check it in Defguard or register a different name.</source>
+        <translation>此服务器上找不到已保存的设备。请在 Defguard 中检查该设备或换个名称注册。</translation>
+    </message>
+    <message>
+        <source>The server did not allow client-managed device enrollment; contact your administrator.</source>
+        <translation>服务器不允许由客户端管理设备注册。请联系管理员。</translation>
+    </message>
+    <message>
+        <source>The server did not provide TOTP setup information.</source>
+        <translation>服务器未提供 TOTP 设置信息。</translation>
+    </message>
+    <message>
+        <source>The token belongs to a different account.</source>
+        <translation>此令牌属于其他账户。</translation>
+    </message>
+    <message>
+        <source>This account is already active. Adding the device will not change MFA.</source>
+        <translation>此账户已激活。添加设备不会更改多因素认证设置。</translation>
+    </message>
+    <message>
+        <source>This name is already in use.</source>
+        <translation>此名称已被占用。</translation>
+    </message>
+    <message>
+        <source>Throne stores device keys and any refresh token without encryption in throne.db and includes them in profile backups. The one-time token is not saved.</source>
+        <translation>Throne 将设备密钥及刷新令牌（如有）以明文存储在 throne.db 中，并将其包含在配置档备份中。一次性令牌不会保存。</translation>
+    </message>
+    <message>
+        <source>Throne will verify the public key of the saved device with Defguard.</source>
+        <translation>Throne 将向 Defguard 核实已保存设备的公钥。</translation>
+    </message>
+    <message>
+        <source>Token purpose</source>
+        <translation>令牌用途</translation>
+    </message>
+    <message>
+        <source>Use saved device</source>
+        <translation>使用已保存的设备</translation>
+    </message>
+</context>
+<context>
     <name>DiagnosticsTab</name>
     <message>
         <source>Performance Profile</source>
@@ -1592,6 +2097,10 @@ Included: %2</source>
     <message>
         <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
         <translation>部分配置档使用的 IP 列表或 OTP 条目在此设备上找不到。请在配置档的设置中重新选择。</translation>
+    </message>
+    <message>
+        <source>Defguard split tunnels use this file for download tests in any speed test mode. Choose a URL reachable inside the tunnel.</source>
+        <translation>无论选择哪种测速模式，Defguard 分流隧道均使用此文件测试下载速度。请选择可通过隧道访问的 URL。</translation>
     </message>
 </context>
 <context>
@@ -5989,6 +6498,105 @@ Close without saving?</source>
     <message>
         <source>Config</source>
         <translation>配置</translation>
+    </message>
+</context>
+<context>
+    <name>EditDefguard</name>
+    <message>
+        <source>Account: %1</source>
+        <translation>账户：%1</translation>
+    </message>
+    <message>
+        <source>Add this secret to your authenticator:</source>
+        <translation>请将此密钥添加到身份验证器中：</translation>
+    </message>
+    <message>
+        <source>Allowed IPs: %1
+Advertised DNS: %2
+Configure private DNS in the routing profile as needed.</source>
+        <translation>允许的 IP：%1
+下发的 DNS：%2
+如有需要，请在路由配置档中配置私有 DNS。</translation>
+    </message>
+    <message>
+        <source>Authenticator app (TOTP)</source>
+        <translation>身份验证器应用（TOTP）</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Confirm password</source>
+        <translation>确认密码</translation>
+    </message>
+    <message>
+        <source>Defguard rejected the code. Enter a new verification code.</source>
+        <translation>Defguard 未接受此验证码。请输入新的验证码。</translation>
+    </message>
+    <message>
+        <source>Defguard rejected this password. Choose a different one to continue.</source>
+        <translation>Defguard 未接受此密码。请换一个密码再继续。</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>电子邮件</translation>
+    </message>
+    <message>
+        <source>Email code</source>
+        <translation>邮箱验证码</translation>
+    </message>
+    <message>
+        <source>Enter the verification code sent to your email.</source>
+        <translation>请输入邮件中的验证码。</translation>
+    </message>
+    <message>
+        <source>MFA is required when connecting.</source>
+        <translation>连接时需要多因素认证。</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>新密码</translation>
+    </message>
+    <message>
+        <source>Passwords do not match.</source>
+        <translation>两次输入的密码不一致。</translation>
+    </message>
+    <message>
+        <source>Recovery codes</source>
+        <translation>恢复码</translation>
+    </message>
+    <message>
+        <source>Replace the existing TOTP key</source>
+        <translation>替换现有 TOTP 密钥</translation>
+    </message>
+    <message>
+        <source>Save these codes in a secure place. They will not be stored by Throne.</source>
+        <translation>请妥善保管这些恢复码。Throne 不会保存它们。</translation>
+    </message>
+    <message>
+        <source>Set up MFA</source>
+        <translation>设置多因素认证</translation>
+    </message>
+    <message>
+        <source>TOTP code</source>
+        <translation>TOTP 验证码</translation>
+    </message>
+    <message>
+        <source>TOTP is already configured. Replacing the key will invalidate codes from your old authenticator.</source>
+        <translation>已配置 TOTP。替换密钥后，旧身份验证器生成的验证码将失效。</translation>
+    </message>
+    <message>
+        <source>TOTP key</source>
+        <translation>TOTP 密钥</translation>
+    </message>
+    <message>
+        <source>This location does not require MFA.</source>
+        <translation>此站点无需多因素认证。</translation>
+    </message>
+    <message>
+        <source>Use 8–128 UTF-8 bytes with uppercase and lowercase Latin letters, a digit and a special character.</source>
+        <translation>密码长度须为 8–128 个 UTF-8 字节，且须包含大写和小写英文字母、数字及特殊字符。</translation>
     </message>
 </context>
 <context>
@@ -10889,6 +11497,26 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>此路由配置档中的 %1 列表已关闭；请启用它后再试一次。</translation>
     </message>
+    <message>
+        <source>Cannot test %1 with Defguard: connect it as the main profile first.</source>
+        <translation>无法使用 Defguard 测试 %1。请先将其作为主配置档连接。</translation>
+    </message>
+    <message>
+        <source>Cannot test %1: connect the Defguard profile first.</source>
+        <translation>无法测试 %1。请先连接 Defguard 配置档。</translation>
+    </message>
+    <message>
+        <source>Defguard authorization</source>
+        <translation>Defguard 授权</translation>
+    </message>
+    <message>
+        <source>Locally enrolled devices cannot be shared.</source>
+        <translation>无法分享在本地注册的设备。</translation>
+    </message>
+    <message>
+        <source>The core did not test the requested Defguard endpoint. Update ThroneCore.</source>
+        <translation>核心未测试指定的 Defguard 端点。请更新 ThroneCore。</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -12935,6 +13563,138 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Choose authentication method</source>
+        <translation>选择认证方式</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>验证码</translation>
+    </message>
+    <message>
+        <source>Contacting Defguard…</source>
+        <translation>正在连接 Defguard…</translation>
+    </message>
+    <message>
+        <source>Could not save local Defguard credentials.</source>
+        <translation>无法在本地保存 Defguard 凭据。</translation>
+    </message>
+    <message>
+        <source>Defguard MFA</source>
+        <translation>Defguard 多因素认证</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>缺少 Defguard 轮询令牌</translation>
+    </message>
+    <message>
+        <source>Defguard requires MFA for this account. Choose a location with MFA or complete account enrollment.</source>
+        <translation>Defguard 要求此账户使用多因素认证。请选择启用多因素认证的站点，或完成账户注册。</translation>
+    </message>
+    <message>
+        <source>Defguard requires a local password for this account. Check the account settings with your administrator.</source>
+        <translation>Defguard 要求为此账户设置本地密码。请与管理员核对账户设置。</translation>
+    </message>
+    <message>
+        <source>Defguard requires interactive authorization before connecting. Session keys cannot be exported or used for background tests.</source>
+        <translation>连接前须通过 Defguard 交互式授权。会话密钥无法导出或用于后台测试。</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>Defguard 返回的账户或设备与预期不符。</translation>
+    </message>
+    <message>
+        <source>Defguard says the account is already active. Continue with a Client Activation token. Do not change your password.</source>
+        <translation>Defguard 提示账户已激活。请使用客户端激活令牌继续，请勿更改密码。</translation>
+    </message>
+    <message>
+        <source>Device posture or service-location policies require the official Defguard client.</source>
+        <translation>设备安全状态或服务站点策略要求使用 Defguard 官方客户端。</translation>
+    </message>
+    <message>
+        <source>Enter manually</source>
+        <translation>手动输入</translation>
+    </message>
+    <message>
+        <source>Enter the %1 code for %2 on %3</source>
+        <translation>请输入 %3 上站点 %2 的 %1 验证码</translation>
+    </message>
+    <message>
+        <source>Finish account activation before connecting. Use Continue enrollment with a valid token.</source>
+        <translation>请先完成账户激活再连接。请选择“继续注册”并输入有效令牌。</translation>
+    </message>
+    <message>
+        <source>Incomplete Defguard configuration.</source>
+        <translation>Defguard 配置不完整。</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard WireGuard endpoint</source>
+        <translation>Defguard 的 WireGuard 端点无效</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard instance policy.</source>
+        <translation>Defguard 实例策略无效。</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard location or MFA configuration.</source>
+        <translation>Defguard 站点或多因素认证配置无效。</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard MTU or keepalive interval.</source>
+        <translation>WireGuard 的 MTU 或保活间隔无效。</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>WireGuard 凭据无效</translation>
+    </message>
+    <message>
+        <source>Invalid or empty Defguard addresses/allowed IPs</source>
+        <translation>Defguard 地址或允许的 IP 无效或为空</translation>
+    </message>
+    <message>
+        <source>Invalid static WireGuard key</source>
+        <translation>WireGuard 静态密钥无效</translation>
+    </message>
+    <message>
+        <source>OTP Manager</source>
+        <translation>OTP 管理器</translation>
+    </message>
+    <message>
+        <source>The account is disabled. Contact your administrator.</source>
+        <translation>账户已停用。请联系管理员。</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>本地 Defguard 设备已更改。请重新打开配置档。</translation>
+    </message>
+    <message>
+        <source>The server could not find the saved device. Check its registration in Defguard.</source>
+        <translation>服务器找不到已保存的设备。请在 Defguard 中检查其注册状态。</translation>
+    </message>
+    <message>
+        <source>The server rejected the request (HTTP %1).</source>
+        <translation>服务器拒绝了请求（HTTP %1）。</translation>
+    </message>
+    <message>
+        <source>The token or session is no longer valid. Request a new enrollment token.</source>
+        <translation>令牌或会话已失效。请申请新的注册令牌。</translation>
+    </message>
+    <message>
+        <source>This Defguard instance enforces a routing or tunnel policy that the Throne integration does not support. Use the official client.</source>
+        <translation>此 Defguard 实例强制执行的路由或隧道策略暂不受 Throne 支持。请使用官方客户端。</translation>
+    </message>
+    <message>
+        <source>This server does not support the selected MFA method.</source>
+        <translation>此服务器不支持所选的多因素认证方式。</translation>
+    </message>
+    <message>
+        <source>Waiting for Defguard SSO approval…</source>
+        <translation>正在等待 Defguard 批准单点登录请求…</translation>
     </message>
 </context>
 <context>
@@ -17436,6 +18196,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision 不能与原始 TCP HTTP 头部一起使用；清除 flow。</translation>
     </message>
+    <message>
+        <source>Select a local Defguard device in Throne.</source>
+        <translation>请在 Throne 中选择本地 Defguard 设备。</translation>
+    </message>
+    <message>
+        <source>To import a Defguard device, restore a profile backup in the Throne desktop app.</source>
+        <translation>要导入 Defguard 设备，请在 Throne 桌面应用中恢复配置档备份。</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>
@@ -18044,6 +18812,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Route Lookup</source>
         <translation>路由查询</translation>
+    </message>
+    <message>
+        <source>Defguard AllowedIPs (%1)</source>
+        <translation>Defguard AllowedIPs（%1）</translation>
     </message>
 </context>
 <context>
