@@ -1,8 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 list(TRANSFORM THRONE_SQLITE_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/")
-add_executable(defguard_device_test
-        device_test.cpp
+add_library(defguard_test_store STATIC
         ${PROJECT_SOURCE_DIR}/src/configs/DefguardDevice.cpp
         ${PROJECT_SOURCE_DIR}/src/database/DefguardDevicesRepo.cpp
         ${PROJECT_SOURCE_DIR}/src/database/Database.cpp
@@ -12,11 +11,24 @@ add_executable(defguard_device_test
         ${PROJECT_SOURCE_DIR}/src/global/Notice.cpp
         $<$<PLATFORM_ID:Windows>:${PROJECT_SOURCE_DIR}/src/sys/windows/guihelper.cpp>
         ${THRONE_SQLITE_SOURCES})
+target_compile_definitions(defguard_test_store PUBLIC ${THRONE_SQLITE_DEFINITIONS})
+target_link_libraries(defguard_test_store PUBLIC Qt6::Network Qt6::Widgets Threads::Threads ${PLATFORM_LIBRARIES})
+target_include_directories(defguard_test_store PUBLIC ${PROJECT_SOURCE_DIR} ${PROJECT_BINARY_DIR})
+
+add_executable(defguard_device_test device_test.cpp)
 set_target_properties(defguard_device_test PROPERTIES AUTOMOC ON)
-target_compile_definitions(defguard_device_test PRIVATE ${THRONE_SQLITE_DEFINITIONS})
-target_link_libraries(defguard_device_test PRIVATE Qt6::Test Qt6::Network Qt6::Widgets Threads::Threads ${PLATFORM_LIBRARIES})
-target_include_directories(defguard_device_test PRIVATE ${PROJECT_SOURCE_DIR} ${PROJECT_BINARY_DIR})
+target_link_libraries(defguard_device_test PRIVATE Qt6::Test defguard_test_store)
 add_test(NAME defguard_device COMMAND defguard_device_test)
+
+add_executable(defguard_enrollment_test
+        enrollment_test.cpp
+        ${PROJECT_SOURCE_DIR}/include/ui/profile/defguard_enrollment.h
+        ${PROJECT_SOURCE_DIR}/src/ui/profile/defguard_enrollment.cpp
+        ${PROJECT_SOURCE_DIR}/src/ui/profile/defguard_widgets.cpp)
+set_target_properties(defguard_enrollment_test PROPERTIES AUTOMOC ON)
+target_link_libraries(defguard_enrollment_test PRIVATE Qt6::Test defguard_test_store)
+add_test(NAME defguard_enrollment COMMAND defguard_enrollment_test)
+set_tests_properties(defguard_enrollment PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(defguard_start_test start_test.cpp ${PROJECT_SOURCE_DIR}/src/configs/DefguardStart.cpp)
 target_link_libraries(defguard_start_test PRIVATE Qt6::Core)
