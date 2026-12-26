@@ -1054,7 +1054,7 @@ namespace Configs {
             if (item->disabled || item->type == endpointPreferredBy || item->effective_action() != "route") continue;
             if (item->invert || routeRuleMatchesByApp(*item)) continue;
             if (const auto sites = routeRuleSites(*item); !sites.isEmpty())
-                res << RoutedSites{item->outboundID == directID, routeRuleNetworkConditions(*item), sites};
+                res << RoutedSites{item->outboundID == directID, routeRuleNetworkConditions(*item), sites, item->outboundID};
         }
         return res;
     }

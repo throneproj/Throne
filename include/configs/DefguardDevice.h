@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 namespace Defguard {
     enum class EnrollmentFactor { Totp, Email };
@@ -18,6 +19,8 @@ namespace Defguard {
     bool validKey(const QString &value);
     QString networkID(const QJsonObject &location);
     QJsonObject selectedLocation(const QJsonObject &device, const QString &id);
+    // The location's advertised DNS servers, validated and in their canonical IP form; empty when none are usable.
+    QStringList locationDnsServers(const QJsonObject &device, const QString &id);
     QString policyError(const QJsonObject &device, const QJsonObject &location);
     bool requiresMfa(const QJsonObject &location);
     // An MFA location still requires a session PSK before dispatch to the core.

@@ -3,6 +3,7 @@
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QObject>
+#include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 
@@ -199,6 +200,22 @@ namespace Defguard {
             if (networkID(loc) == id) return loc;
         }
         return {};
+    }
+
+    QStringList locationDnsServers(const QJsonObject &device, const QString &id) {
+        static const QRegularExpression separators(QStringLiteral("[,;\\s]+"));
+        const auto location = selectedLocation(device, id);
+        if (!location.value("dns").isString()) return {};
+        QStringList result;
+        for (auto part : location.value("dns").toString().split(separators, Qt::SkipEmptyParts)) {
+            QHostAddress address;
+            if (!address.setAddress(part) || !address.scopeId().isEmpty()) continue;
+            if (address.protocol() != QAbstractSocket::IPv4Protocol &&
+                address.protocol() != QAbstractSocket::IPv6Protocol) continue;
+            const auto canonical = address.toString();
+            if (!result.contains(canonical)) result << canonical;
+        }
+        return result;
     }
 
     bool requiresMfa(const QJsonObject &location) {

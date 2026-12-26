@@ -1,8 +1,10 @@
 #include "include/configs/generate.h"
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
+#include "include/configs/DefguardDevice.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
+#include "include/configs/outbounds/defguard.h"
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
@@ -15,6 +17,7 @@
 #include <QThreadPool>
 
 
+#include "include/database/DefguardDevicesRepo.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/IpListsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -251,28 +254,6 @@ namespace Configs {
             return res;
         }
 
-        QString upgradeUdpDnsToDoH(const QString &server) {
-            static const QMap<QString, QString> known = {
-                // Google
-                {"8.8.8.8", "https://8.8.8.8/dns-query"},
-                {"8.8.4.4", "https://8.8.4.4/dns-query"},
-                // Cloudflare
-                {"1.1.1.1", "https://1.1.1.1/dns-query"},
-                {"1.0.0.1", "https://1.0.0.1/dns-query"},
-                {"1.1.1.2", "https://1.1.1.2/dns-query"},
-                {"1.0.0.2", "https://1.0.0.2/dns-query"},
-                {"1.1.1.3", "https://1.1.1.3/dns-query"},
-                {"1.0.0.3", "https://1.0.0.3/dns-query"},
-                // Quad9
-                {"9.9.9.9", "https://9.9.9.9/dns-query"},
-                {"149.112.112.112", "https://149.112.112.112/dns-query"},
-                // AdGuard
-                {"94.140.14.14", "https://94.140.14.14/dns-query"},
-                {"94.140.15.15", "https://94.140.15.15/dns-query"},
-            };
-            return known.value(server, "https://8.8.8.8/dns-query");
-        }
-
     } // namespace
 
     namespace gen {
@@ -300,6 +281,54 @@ namespace Configs {
             // Merged in front of `rules` at the end.
             QJsonArray headRules;
             DnsRace race;
+            // A site rule routed to a Defguard location resolves through that location's advertised
+            // DNS servers, dialed through the same endpoint as the site's traffic. Without advertised
+            // servers it keeps the route/global remote DNS.
+            QHash<QString, QString> defguardRoles;
+            QSet<QString> defguardRoleTags;
+            const auto defguardRoleFor = [&](int outboundID) -> QString {
+                if (!ctx.policy.fullDns) return {};
+                int profileID = -1;
+                QString detour;
+                if (outboundID == proxyID) {
+                    if (ctx.ent == nullptr || ctx.ent->type != "defguard") return {};
+                    profileID = ctx.ent->id;
+                    detour = tags::proxy;
+                } else if (outboundID > 0) {
+                    const auto it = ctx.prerequisites.routing.outboundMap.find(outboundID);
+                    if (it == ctx.prerequisites.routing.outboundMap.end() || it->second.isEmpty() ||
+                        it->second == tags::direct) return {};
+                    profileID = outboundID;
+                    detour = it->second;
+                } else {
+                    return {};
+                }
+                const auto profile = getProfile(profileID);
+                if (profile == nullptr || profile->type != "defguard" || profile->outbound == nullptr) return {};
+                const auto *dg = dynamic_cast<const defguard *>(profile->outbound.get());
+                if (dg == nullptr || dg->credentialID.isEmpty() || dg->locationID.isEmpty()) return {};
+                if (dataManager == nullptr || dataManager->defguardDevicesRepo == nullptr) return {};
+                const auto device = dataManager->defguardDevicesRepo->Load(dg->credentialID);
+                const auto addresses = Defguard::locationDnsServers(device, dg->locationID);
+                if (addresses.isEmpty()) return {};
+                const auto cacheKey = QString::number(profileID) + QLatin1Char('\n') + detour;
+                if (const auto it = defguardRoles.constFind(cacheKey); it != defguardRoles.constEnd()) return *it;
+                auto roleTag = QString(tags::dnsDefguardPrefix) + "-" + QString::number(profileID);
+                for (int suffix = 2; defguardRoleTags.contains(roleTag); ++suffix)
+                    roleTag = QString(tags::dnsDefguardPrefix) + "-" + QString::number(profileID) + "-g" + QString::number(suffix);
+                defguardRoleTags.insert(roleTag);
+                defguardRoles.insert(cacheKey, roleTag);
+                const auto memberTags = dnsRoleTags(roleTag, addresses.size());
+                race.members[roleTag] = memberTags;
+                for (qsizetype i = 0; i < addresses.size(); ++i) {
+                    auto server = buildDnsObj(ctx, addresses[i]);
+                    server["tag"] = memberTags[i];
+                    server["domain_resolver"] = tags::dnsLocal;
+                    server["detour"] = detour;
+                    servers += server;
+                }
+                return roleTag;
+            };
             // An empty setting still reaches buildDnsObj, which reports it.
             const auto roleAddresses = [](const QString &text) {
                 auto res = SplitDnsAddresses(text);
@@ -313,9 +342,12 @@ namespace Configs {
                 race.members[tags::dnsRemote] = remoteTags;
                 for (qsizetype i = 0; i < remoteAddresses.size(); ++i) {
                     auto remoteDnsObj = buildDnsObj(ctx, remoteAddresses[i]);
-                    // Xray handles UDP DNS poorly.
-                    if (ctx.proxyUsesXray && ( remoteDnsObj.value("type").toString() == "udp" || remoteDnsObj.value("type").toString() == "quic" )) {
-                        remoteDnsObj = buildDnsObj(ctx, upgradeUdpDnsToDoH(remoteDnsObj.value("server").toString()));
+                    // Xray handles UDP DNS poorly, but only known public resolvers can be upgraded
+                    // to DoH: internal/private resolvers stay on their protocol and route.
+                    if (ctx.proxyUsesXray && (remoteDnsObj.value("type").toString() == "udp" ||
+                                               remoteDnsObj.value("type").toString() == "quic")) {
+                        if (const auto upgraded = PublicDnsDoH(remoteDnsObj.value("server").toString()))
+                            remoteDnsObj = buildDnsObj(ctx, *upgraded);
                     }
                     remoteDnsObj["tag"] = remoteTags[i];
                     remoteDnsObj["domain_resolver"] = tags::dnsLocal;
@@ -482,17 +514,27 @@ namespace Configs {
             const bool useDirectFinalDNS = !ctx.policy.fullDns || ctx.dns.dns_final_out == tags::direct ||
                                            (ctx.dns.dns_final_out == "auto" && dns.autoDirect && needs.vpnStrictTag.isEmpty());
 
-            // Rule order, so the first route rule to name a site picks its DNS too. The final server answers the last ones anyway.
-            qsizetype siteRules = dns.sites.size();
-            while (siteRules > 0 && dns.sites[siteRules - 1].direct == useDirectFinalDNS) --siteRules;
+            // Rule order, so the first route rule to name a site picks its DNS too. The final server answers trailing entries that share it.
+            const QString finalDnsTag = useDirectFinalDNS ? QString(tags::dnsDirect) : remoteDnsTag;
+            QList<QString> siteServers;
+            siteServers.reserve(dns.sites.size());
+            for (const auto &entry : dns.sites) {
+                QString serverTag = entry.direct ? QString(tags::dnsDirect) : remoteDnsTag;
+                if (!entry.direct) {
+                    if (const auto roleTag = defguardRoleFor(entry.outboundID); !roleTag.isEmpty()) serverTag = roleTag;
+                }
+                siteServers << serverTag;
+            }
+            qsizetype siteRules = siteServers.size();
+            while (siteRules > 0 && siteServers[siteRules - 1] == finalDnsTag) --siteRules;
             for (qsizetype i = 0; i < siteRules; ++i) {
                 const auto &entry = dns.sites[i];
                 if (!ctx.policy.fullDns && !entry.direct) continue;
-                appendDnsRoutingRules(rules, entry.selectors, entry.direct ? QString(tags::dnsDirect) : remoteDnsTag,
+                appendDnsRoutingRules(rules, entry.selectors, siteServers[i],
                                       entry.direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
             }
 
-            appendDnsRoute(rules, QJsonObject{}, useDirectFinalDNS ? QString(tags::dnsDirect) : remoteDnsTag,
+            appendDnsRoute(rules, QJsonObject{}, finalDnsTag,
                            useDirectFinalDNS ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race);
 
             auto dnsLocalAddress = settings.core_box_underlying_dns.isEmpty() ? "local" : settings.core_box_underlying_dns;

@@ -40,6 +40,7 @@ namespace Configs {
             constexpr auto dnsTailscale = "dns-tailscale";
             constexpr auto dnsHosts = "dns-hosts";
             constexpr auto dnsVpnPrefix = "dns-vpn";
+            constexpr auto dnsDefguardPrefix = "dns-defguard";
             constexpr auto dnsEchPrefix = "dns-ech";
 
             constexpr auto dnsIn = "dns-in";
@@ -85,6 +86,7 @@ namespace Configs {
                 bool direct;
                 QJsonObject conditions;
                 DomainSelectors selectors;
+                int outboundID = proxyID;
             };
             QList<Sites> sites;
             // The default DNS server "auto" stands for.

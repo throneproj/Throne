@@ -403,8 +403,9 @@ namespace Configs {
             if (ctx.dns.enable_dns_routing) {
                 auto &sites = preReqs.dns.sites;
                 for (const auto &entry : routeChain->get_routed_sites()) {
-                    if (sites.isEmpty() || sites.last().direct != entry.direct || sites.last().conditions != entry.conditions)
-                        sites << DNSDeps::Sites{entry.direct, entry.conditions, {}};
+                    if (sites.isEmpty() || sites.last().direct != entry.direct ||
+                        sites.last().outboundID != entry.outboundID || sites.last().conditions != entry.conditions)
+                        sites << DNSDeps::Sites{entry.direct, entry.conditions, {}, entry.outboundID};
                     parseSelectorList(entry.sites, sinkFor(sites.last().selectors));
                 }
                 preReqs.dns.autoDirect = routeChain->ProxiesOnlyListedSites();

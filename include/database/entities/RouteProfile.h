@@ -143,6 +143,8 @@ namespace Configs {
             bool direct;
             QJsonObject conditions;
             QStringList sites;
+            // The rule's target outbound id: proxyID, directID or a profile id.
+            int outboundID = proxyID;
         };
 
         // In rule order. Inverted rules and rules limited to some apps are left out: a DNS rule cannot tell when they hold.

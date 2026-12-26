@@ -109,13 +109,17 @@ the administrator before removing any old registration on the server.
   restrictive instance-wide routing policies are not implemented. Unsupported
   policies and required factors fail closed, without attempting to bypass the
   server. For those cases use the official client.
-- Desktop interactive starts only. No headless or unattended MFA yet.
+- The window keeps interactive prompts for TOTP, email and OIDC. Headless
+  and API starts use a single matching OTP Manager TOTP entry and fail closed
+  when the location requires another factor or more than one entry matches.
 - The helper does not modify or bypass the kill switch. If the current
   system policy blocks access to Edge before a connection starts, sign-in
   fails.
-- The endpoint uses the server's AllowedIPs. For private DNS names configure
-  the location's advertised DNS in the appropriate Throne routing DNS rules;
-  this change does not replace global DNS or install system routes.
+- The endpoint uses the server's AllowedIPs. A routing rule sending sites to
+  a Defguard location resolves them through the location's advertised DNS
+  servers over the same endpoint; without advertised servers it keeps the
+  global remote DNS. This does not replace global DNS or install system
+  routes.
 - Failed MFA stops the connection. Offline tests do not trigger sign-in.
   Multiple rules may name one location profile. Duplicating the same outbound
   in different paths is unsupported.

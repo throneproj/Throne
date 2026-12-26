@@ -1,4 +1,5 @@
 #include "include/configs/DefguardDevice.h"
+#include "include/configs/DnsAddress.h"
 #include "include/database/Database.h"
 #include "include/database/DefguardDevicesRepo.h"
 
@@ -237,6 +238,31 @@ private slots:
         QCOMPARE(store.Apply(id, device, refresh), QString());
         QVERIFY(Defguard::selectedLocation(store.Load(id), "2").isEmpty());
         QCOMPARE(store.Load(id).value("token").toString(), "poll-2");
+    }
+
+    void locationDnsServers() {
+        auto withDns = device;
+        auto loc = location;
+        loc["dns"] = " 10.77.66.240, 192.168.19.240,10.77.66.240, fd00::1; not-an-ip, fe80::1%eth0";
+        withDns["configs"] = QJsonArray{loc};
+        QCOMPARE(Defguard::locationDnsServers(withDns, "2"),
+                 (QStringList{"10.77.66.240", "192.168.19.240", "fd00::1"}));
+        loc["dns"] = 42;
+        withDns["configs"] = QJsonArray{loc};
+        QVERIFY(Defguard::locationDnsServers(withDns, "2").isEmpty());
+        QVERIFY(Defguard::locationDnsServers(device, "2").isEmpty());
+        QVERIFY(Defguard::locationDnsServers(withDns, "99").isEmpty());
+    }
+
+    void publicDnsUpgrade() {
+        using Configs::PublicDnsDoH;
+        QVERIFY(!PublicDnsDoH("10.77.66.240"));
+        QVERIFY(!PublicDnsDoH("192.168.19.240"));
+        QVERIFY(!PublicDnsDoH("8.8.8.8:53"));
+        const auto google = PublicDnsDoH("8.8.8.8");
+        QVERIFY(google && *google == "https://8.8.8.8/dns-query");
+        const auto cloudflare = PublicDnsDoH("1.1.1.1");
+        QVERIFY(cloudflare && *cloudflare == "https://1.1.1.1/dns-query");
     }
 
     void invalidRefreshIsAtomic() {
