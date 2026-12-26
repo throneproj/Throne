@@ -113,7 +113,7 @@ namespace Configs {
         bool disable_traffic_aggregation = false;
         int speed_test_mode = TestConfig::FULL;
         int speed_test_timeout_ms = 5000;
-        QString simple_dl_url = "http://cachefly.cachefly.net/5mb.test";
+        QString simple_dl_url = TestConfig::DefaultSimpleDownloadUrl;
         bool compound_test_url = true;
         bool compound_test_remove_unavailable = false;
         bool compound_test_services = false;

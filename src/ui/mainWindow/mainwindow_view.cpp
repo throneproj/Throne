@@ -782,6 +782,7 @@ void MainWindow::url_test_current() {
         req.test_current = true;
         req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
         req.check_stall = Configs::dataManager->settingsRepo->url_test_check_stall;
+        Configs::ConfigureMainDefguardLatency(req);
 
         bool rpcOK;
         // The channel's default 30 s, and up to 15 s more for the stall check.

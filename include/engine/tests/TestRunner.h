@@ -151,6 +151,7 @@ namespace Engine {
 
         // -1 while nothing runs.
         int runningProfileId() const;
+        bool targetStillCurrent(const TestRunnerTarget& target) const;
 
         bool staleGen(quint64 gen) const { return sessionGen_.load() != gen; }
 

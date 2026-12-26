@@ -256,6 +256,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->speedtest_mode->setCurrentIndex(speedTestMode >= 0 && speedTestMode < ui->speedtest_mode->count() ? speedTestMode : 0);
     ui->test_timeout->setText(Int2String(snapshot_.speed_test_timeout_ms));
     ui->simple_down_url->setText(snapshot_.simple_dl_url);
+    ui->simple_down_url->setToolTip(tr("Defguard split tunnels use this file for download tests in any speed test mode. Choose a URL reachable inside the tunnel."));
     ui->allow_beta->setChecked(snapshot_.allow_beta_update);
     ui->disable_mixed_inbound->setChecked(snapshot_.disable_mixed_inbound);
     S_LOAD_BOOL(inbound_auth)

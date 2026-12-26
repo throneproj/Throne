@@ -50,3 +50,6 @@ defguard_config_test(routes
         ${PROJECT_SOURCE_DIR}/src/configs/DefguardRanges.cpp
         ${PROJECT_SOURCE_DIR}/src/configs/DefguardStart.cpp
         ${defguard_tun_sources})
+defguard_config_test(probes ${PROJECT_SOURCE_DIR}/src/configs/DefguardProbes.cpp)
+target_link_libraries(defguard_probes_test PRIVATE myproto)
+target_include_directories(defguard_probes_test PRIVATE ${PROJECT_BINARY_DIR})

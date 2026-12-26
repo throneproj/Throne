@@ -2,10 +2,29 @@
 #undef NDEBUG
 #endif
 #include "include/configs/DefguardStart.h"
+#include "include/global/RunningProfiles.hpp"
 #include <QJsonArray>
 #include <cassert>
 
 int main() {
+    // The main path and each routed location have distinct probe targets.
+    // A restart can reuse the very same tags, so an earlier reply is stale.
+    Configs::RunningRouteRules live;
+    live.connectionGeneration = 1;
+    live.defguardTestTags = {{6, "proxy"}, {7, "route-0"}, {8, "route-1"}};
+    assert(live.matchesDefguard(6, "proxy", 1));
+    assert(live.matchesDefguard(7, "route-0", 1));
+    assert(live.matchesDefguard(8, "route-1", 1));
+    assert(!live.matchesDefguard(7, "proxy", 1));
+    assert(!live.matchesDefguard(7, "route-1", 1));
+    assert(!live.matchesDefguard(9, "route-0", 1));
+    assert(!live.matchesDefguard(9, "", 1));
+    ++live.connectionGeneration;
+    assert(!live.matchesDefguard(7, "route-0", 1));
+    assert(live.matchesDefguard(7, "route-0", 2));
+    live = {};
+    assert(!live.matchesDefguard(7, "route-0", 2));
+
     QJsonObject placeholder{
         {"type", "wireguard"}, {"tag", "route-0"}, {"detour", "config-1"}, {"_throne_defguard_profile", 7}};
     QJsonArray endpoints{placeholder, QJsonObject{{"type", "wireguard"}, {"tag", "ordinary"}}};

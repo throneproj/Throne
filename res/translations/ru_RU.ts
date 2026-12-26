@@ -284,6 +284,14 @@ Outbound: %4</translation>
 <context>
     <name>Defguard</name>
     <message>
+        <source>In Settings, set Simple Download URL to a file reachable through this Defguard location.</source>
+        <translation>В настройках укажите в поле «URL для простого теста скачивания» ссылку на файл, доступный через эту локацию Defguard.</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore to test a connected Defguard profile.</source>
+        <translation>Для проверки подключённого профиля Defguard обновите ThroneCore.</translation>
+    </message>
+    <message>
         <source>Unrecognized Defguard endpoint</source>
         <translation>Не удалось распознать точку подключения Defguard</translation>
     </message>
@@ -520,6 +528,10 @@ Outbound: %4</translation>
 </context>
 <context>
     <name>DialogBasicSettings</name>
+    <message>
+        <source>Defguard split tunnels use this file for download tests in any speed test mode. Choose a URL reachable inside the tunnel.</source>
+        <translation>При раздельной маршрутизации Defguard измеряет скорость скачивания по этому файлу в любом режиме теста. Укажите ссылку, доступную внутри туннеля.</translation>
+    </message>
     <message>
         <source>Basic Settings</source>
         <translation>Основные настройки</translation>
@@ -9443,6 +9455,18 @@ Check the newly created device in Defguard before trying again.</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Cannot test %1: connect the Defguard profile first.</source>
+        <translation>Не удалось проверить %1. Сначала подключите профиль Defguard напрямую или через правило маршрутизации.</translation>
+    </message>
+    <message>
+        <source>Cannot test %1 with Defguard: connect it as the main profile first.</source>
+        <translation>Не удалось проверить %1 через Defguard. Сначала подключите его как основной профиль.</translation>
+    </message>
+    <message>
+        <source>The core did not test the requested Defguard endpoint. Update ThroneCore.</source>
+        <translation>Ядро не проверило выбранную локацию Defguard. Обновите ThroneCore.</translation>
+    </message>
     <message>
         <source>Changing the order will prevent you from restoring the order before sorting. Are you sure you want to change the order?</source>
         <translation>После изменения порядка восстановить порядок до сортировки будет невозможно. Вы уверены, что хотите изменить порядок?</translation>

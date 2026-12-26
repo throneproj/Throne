@@ -676,6 +676,7 @@ set(PROJECT_SOURCES
         src/configs/DefguardDevice.cpp
         src/configs/DefguardStart.cpp
         src/configs/DefguardAuth.cpp
+        src/configs/DefguardProbes.cpp
         src/configs/DefguardRanges.cpp
         src/configs/DefguardRoutes.cpp
         src/configs/DefguardTun.cpp

@@ -5,6 +5,9 @@
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/generate.h"
 #include "include/configs/DefguardStart.h"
+#include "include/configs/DefguardDevice.h"
+#include "include/configs/outbounds/defguard.h"
+#include "include/database/DefguardDevicesRepo.h"
 #include "include/configs/DefguardRoutes.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
@@ -237,10 +240,21 @@ namespace Engine {
         // Defguard endpoints are resolved only at the start boundary, including all
         // route and chain endpoints. Offline builds never prompt; the policy decides
         // whether an unattended start may use OTP Manager TOTP.
+        QHash<QString, Configs::DefguardProbe> defguardProbes;
         const auto defguardError = Configs::AuthorizeDefguardEndpoints(
             result->coreConfig, result->involvedProfiles,
-            [this, interactive = resolved.interactive](int id, QString& error) {
-                return policy()->authorizeDefguard(id, interactive, error);
+            [this, &defguardProbes, &result, interactive = resolved.interactive](int id, QString& error) {
+                const auto endpoint = policy()->authorizeDefguard(id, interactive, error);
+                const auto tag = result->defguardTestTags.value(id);
+                if (endpoint.isEmpty() || tag.isEmpty()) return endpoint;
+                // Authorization may have refreshed the location, including its DNS servers.
+                const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+                const auto *dg = profile ? dynamic_cast<const Configs::defguard *>(profile->outbound.get()) : nullptr;
+                if (dg) {
+                    const auto device = Configs::dataManager->defguardDevicesRepo->Load(dg->credentialID);
+                    defguardProbes.insert(tag, Configs::DefguardProbe(endpoint, Defguard::locationDnsServers(device, dg->locationID)));
+                }
+                return endpoint;
             },
             [this, intent] { return intent != m_intentToken.load() || Configs::dataManager->settingsRepo->prepare_exit
                                     || (m_heldStop.has_value() && m_heldStop->user); });
@@ -260,7 +274,8 @@ namespace Engine {
             // Before the core starts, so that a change to any of them meanwhile gets its restart hint.
             Configs::SetRunningProfiles(result->involvedProfiles);
             Configs::SetRunningRoute(result->routeId);
-            Configs::SetRunningRouteRules({result->routeRuleOrigins, result->outboundNames, result->vpnEndpointProfiles});
+            Configs::SetRunningRouteRules({result->routeRuleOrigins, result->outboundNames, result->vpnEndpointProfiles,
+                                           result->defguardTestTags, intent, defguardProbes});
 
             libcore::LoadConfigReq req;
             req.core_config = QJsonObject2QString(result->coreConfig, true).toStdString();

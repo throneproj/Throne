@@ -15,6 +15,8 @@
 #include "include/engine/tests/TestObserver.h"
 #include "include/global/Configs.hpp"
 #include "include/global/ExitLookup.hpp"
+#include "include/global/Notice.hpp"
+#include "include/global/RunningProfiles.hpp"
 #include "include/stats/traffic/TrafficStatsManager.hpp"
 
 #include <QCoreApplication>
@@ -47,6 +49,10 @@ namespace Engine {
         // Not derivable from an empty outboundTags: a test-current run leaves both empty but wants "proxy".
         bool useDefaultOutbound = false;
         bool testCurrent = false;
+        // A live route endpoint must be measured by its exact tag, including on a secondary path.
+        QString defguardTag;
+        Configs::DefguardProbe defguardProbe;
+        quint64 connectionGeneration = 0;
     };
 
     // One profile's result, the same for every polled probe.
@@ -250,6 +256,7 @@ namespace Engine {
             QByteArray pathKey;
             std::function<void(Configs::Profile&)> set;
             bool inconclusive = false;
+            quint64 connectionGeneration = 0;
         };
 
         using TestRunnerUpdates = QList<TestRunnerUpdate>;
@@ -261,7 +268,10 @@ namespace Engine {
             runOnUiThread([observer, updates = std::move(updates), columns, onResult]() mutable {
                 QHash<int, QByteArray> otherHops;
                 // The settings were changed under the test, so the result is not theirs.
-                updates.removeIf([&](const TestRunnerUpdate& update) { return Configs::PathKey(update.ent, &otherHops) != update.pathKey; });
+                updates.removeIf([&](const TestRunnerUpdate& update) {
+                    return (update.connectionGeneration && Configs::GetRunningRouteRules().connectionGeneration != update.connectionGeneration) ||
+                           Configs::PathKey(update.ent, &otherHops) != update.pathKey;
+                });
                 if (updates.isEmpty()) return;
                 QList<std::shared_ptr<Configs::Profile>> applied;
                 QList<int> ids;
@@ -414,6 +424,7 @@ namespace Engine {
             req.max_concurrency = settings->test_concurrent;
             req.test_timeout_ms = settings->url_test_timeout_ms;
             req.check_stall = settings->url_test_check_stall;
+            if (!target.defguardTag.isEmpty()) target.defguardProbe.configureLatency(req);
             // The test box dies with the RPC, so the verdict has to be asked for up front.
             for (const auto& tag : target.vpnExitTags) req.vpn_endpoint_tags.push_back(tag.toStdString());
             return req;
@@ -445,11 +456,17 @@ namespace Engine {
             return targets;
         }
 
-        // The running profile, through the running core.
-        TestRunnerTarget testRunnerLiveTarget(int entID) {
+        // Without a named endpoint the running core tests its whole primary path.
+        TestRunnerTarget testRunnerLiveTarget(int entID, const Configs::RunningRouteRules& rules = {}) {
             TestRunnerTarget target;
             target.testCurrent = true;
             target.entID = entID;
+            target.defguardTag = rules.defguardTestTags.value(entID);
+            if (!target.defguardTag.isEmpty()) {
+                target.outboundTags << target.defguardTag;
+                target.defguardProbe = rules.defguardProbes.value(target.defguardTag);
+                target.connectionGeneration = rules.connectionGeneration;
+            }
             if (const auto ent = Configs::dataManager->profilesRepo->GetProfile(entID)) target.pathKeys.insert(entID, Configs::PathKey(ent));
             return target;
         }
@@ -549,6 +566,14 @@ namespace Engine {
         return running ? running->id : -1;
     }
 
+    bool TestRunner::targetStillCurrent(const TestRunnerTarget& target) const {
+        if (!target.testCurrent) return true;
+        const auto running = runningProfileId();
+        if (target.defguardTag.isEmpty()) return running == target.entID;
+        return running >= 0 && Configs::GetRunningRouteRules().matchesDefguard(
+            target.entID, target.defguardTag, target.connectionGeneration);
+    }
+
     void TestRunner::noteFailed(int id, const QByteArray& pathKey) {
         QMutexLocker locker(&failedMutex_);
         failed_.insert(id, pathKey);
@@ -574,7 +599,8 @@ namespace Engine {
 
         const auto claimed = std::make_shared<TestRunnerClaimedTags>();
         const auto take = [this, claimed, tag2entID = target.tag2entID, pathKeys = target.pathKeys, entID = target.entID, column = probe.column,
-                           errorText = probe.errorText, onResult = probe.onResult](const QList<TestRunnerAnswer>& answers, bool isReply) {
+                           errorText = probe.errorText, onResult = probe.onResult,
+                           connectionGeneration = target.connectionGeneration](const QList<TestRunnerAnswer>& answers, bool isReply) {
             TestRunnerUpdates updates;
             for (const auto& answer : answers) {
                 const int id = testRunnerResolveEntID(tag2entID, answer.tag, entID);
@@ -595,10 +621,11 @@ namespace Engine {
                 if (answer.set == nullptr || (!claimed->claim(answer.tag) && !stalled)) continue;
                 if (!answer.error.isEmpty()) {
                     testRunnerLogError(policy_, interactive_.load(), *claimed, errorText, ent, answer.error);
-                    if (column == Configs::ProfileColumn::Latency) noteFailed(id, pathKeys.value(id));
+                    // An unreachable test URL need not mean a split-tunnel location is unusable.
+                    if (column == Configs::ProfileColumn::Latency && !connectionGeneration) noteFailed(id, pathKeys.value(id));
                 }
                 if (answer.inconclusive) inconclusive_.fetch_add(1);
-                updates.append({ent, pathKeys.value(id), answer.set, answer.inconclusive});
+                updates.append({ent, pathKeys.value(id), answer.set, answer.inconclusive, connectionGeneration});
             }
             testRunnerApply(observer_, std::move(updates), column, onResult);
             // The reply comes on a pool thread, which must not wait for the main thread as this can.
@@ -628,7 +655,13 @@ namespace Engine {
             return;
         }
         // The live instance changed under the test, so its answers may describe another exit.
-        if (target.testCurrent && runningProfileId() != target.entID) return;
+        if (!targetStillCurrent(target)) return;
+        // Do not attribute another outbound’s result to this live location.
+        if (!target.defguardTag.isEmpty() && (answers.size() != 1 || answers.first().tag != target.defguardTag)) {
+            MW_show_log(MainWindowTr::tr("The core did not test the requested Defguard endpoint. Update ThroneCore."));
+            observer_->testProgressed({TestOutcome::Verdict::Skipped});
+            return;
+        }
         take(answers, true);
     }
 
@@ -737,6 +770,8 @@ namespace Engine {
             const auto ids = Configs::dataManager->profilesRepo->GetProfileIdsByType("defguard");
             defguardIds = QSet<int>(ids.cbegin(), ids.cend());
         }
+        const auto liveRules = !defguardIds.isEmpty() && (kind == TestKind::Latency || kind == TestKind::Speed)
+                                   ? Configs::GetRunningRouteRules() : Configs::RunningRouteRules{};
         const int currentID = defguardIds.isEmpty() ? -1 : runningProfileId();
         for (int i = 0; i < profileIDs.length() && !stopRequested_.load(); i += batchSize) {
             const auto ids = profileIDs.mid(i, batchSize);
@@ -745,25 +780,20 @@ namespace Engine {
             profiles.reserve(batch.size());
             Configs::PathKeys pathKeys;
             QHash<int, QByteArray> otherHops;
-            int liveID = -1;
+            QList<TestRunnerTarget> liveTargets;
             for (const auto& profile : batch) {
-                // Defguard session keys stay in the running core. Its "proxy" measures the entire
-                // primary path, never a different selected profile or just one hop of a chain.
+                // The session keys stay in the running core. Only a complete route endpoint
+                // can be measured separately. A chain can still be tested as the primary path.
                 if (testRunnerUsesDefguard(profile, defguardIds)) {
-                    if (currentID != profile->id) {
-                        MW_show_log(MainWindowTr::tr("Cannot test %1 with Defguard: connect it as the main profile first.")
-                                        .arg(profile->outbound->DisplayTypeAndName()));
-                        // Make the API/test result visibly unavailable instead of leaving a stale 0 ms/empty row.
-                        if (kind == TestKind::Latency) {
-                            testRunnerApply(observer_,
-                                            {{profile, Configs::PathKey(profile),
-                                              [](Configs::Profile& p) { p.SetLatency(-1); }}},
-                                            Configs::ProfileColumn::Latency);
-                        }
+                    if (currentID < 0 || (currentID != profile->id && !liveRules.defguardTestTags.contains(profile->id))) {
+                        const auto reason = kind == TestKind::Service
+                            ? MainWindowTr::tr("Cannot test %1 with Defguard: connect it as the main profile first.")
+                            : MainWindowTr::tr("Cannot test %1: connect the Defguard profile first.");
+                        MW_show_log(reason.arg(profile->outbound->DisplayTypeAndName()));
                         observer_->testProgressed({TestOutcome::Verdict::Skipped});
                         continue;
                     }
-                    liveID = profile->id;
+                    liveTargets << testRunnerLiveTarget(profile->id, liveRules);
                 } else {
                     profiles << profile;
                     pathKeys.insert(profile->id, Configs::PathKey(profile, &otherHops));
@@ -772,12 +802,14 @@ namespace Engine {
             }
             // Per batch, not per probe: a batch's probes share it, and tags restart each batch.
             sessionGen_.fetch_add(1);
-            if (liveID >= 0) {
-                testingCurrent_.store(true);
-                if (runningProfileId() == liveID) probe(testRunnerLiveTarget(liveID));
-                testingCurrent_.store(false);
+            for (const auto& target : liveTargets) {
                 if (stopRequested_.load() || !API::defaultClient->IsConnected()) break;
+                testingCurrent_.store(true);
+                if (targetStillCurrent(target)) probe(target);
+                else observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                testingCurrent_.store(false);
             }
+            if (!liveTargets.isEmpty() && (stopRequested_.load() || !API::defaultClient->IsConnected())) break;
             if (profiles.isEmpty()) continue;
             const auto build = Configs::BuildTestConfig(profiles, &buildRun);
             if (kind == TestKind::Latency) {
@@ -965,16 +997,17 @@ namespace Engine {
 
     bool TestRunner::runSpeedTests(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive) {
         // A live-connection test stays valid for a selector: it measures whichever member carries traffic.
+        const auto liveRules = testCurrent ? Configs::GetRunningRouteRules() : Configs::RunningRouteRules{};
         const auto profileIDs = testCurrent ? QList<int>{runningProfileId()} : testRunnerWithoutAutoSelectors(requestedIDs);
         if (profileIDs.value(0, -1) == -1 || !beginSession(interactive)) return testRunnerRefuse(onFinished);
         testingCurrent_.store(testCurrent);
 
-        runOnNewThread([this, profileIDs, testCurrent, onFinished] {
+        runOnNewThread([this, profileIDs, testCurrent, liveRules, onFinished] {
             QHash<int, QList<int>> tested;
             if (testCurrent) {
                 observer_->testPanelSeeded(TestKind::Speed, 1, profileIDs);
                 observer_->testViewChanged(true);
-                runSpeedProbe(testRunnerLiveTarget(profileIDs.first()));
+                runSpeedProbe(testRunnerLiveTarget(profileIDs.first(), liveRules));
                 testingCurrent_.store(false);
                 if (const auto ent = Configs::dataManager->profilesRepo->GetProfile(profileIDs.first())) tested[ent->gid] << ent->id;
             } else {
@@ -1029,11 +1062,15 @@ namespace Engine {
                 testRunnerAwaitResults();
                 const auto failed = takeFailed();
                 clearable = plan.removeUnavailable ? failed : testRunnerAutoClearable(urlTested, failed);
+                QSet<int> attempted;
+                for (const auto &ids : std::as_const(urlTested)) {
+                    for (const int id : ids) attempted.insert(id);
+                }
                 QList<int> working;
                 for (const int id : passed) {
                     const auto ent = repo->GetProfile(id);
                     // A profile whose batch failed to build keeps an older verdict.
-                    if (ent != nullptr && ent->latency_at >= startedAt && ent->IsWorking()) working << id;
+                    if (ent != nullptr && attempted.contains(id) && ent->latency_at >= startedAt && ent->IsWorking()) working << id;
                 }
                 MW_show_log(MainWindowTr::tr("Compound test: %1 of %2 profiles passed the URL test.").arg(working.size()).arg(passed.size()));
                 passed = working;
@@ -1125,12 +1162,13 @@ namespace Engine {
         const libcore::SpeedTestResult result = res.result.value();
         if (testRunnerSameSample(result, run->before)) return;
         const auto tag = QString::fromStdString(result.outbound_tag.value());
+        if (!run->target.defguardTag.isEmpty() && (tag != run->target.defguardTag || !targetStillCurrent(run->target))) return;
         const auto profile = Configs::dataManager->profilesRepo->GetProfile(testRunnerResolveEntID(run->target.tag2entID, tag, run->target.entID));
         if (profile == nullptr) return;
         creditTraffic(*run, profile, result);
         runOnUiThread([this, run, profile, result]
         {
-            if (staleGen(run->gen)) return;
+            if (staleGen(run->gen) || !targetStillCurrent(run->target)) return;
             observer_->speedTestProgress(profile->outbound->name, result);
             observer_->testViewChanged(false);
 
@@ -1167,6 +1205,14 @@ namespace Engine {
         req.simple_download_addr = Configs::dataManager->settingsRepo->simple_dl_url.toStdString();
         req.test_current = target.testCurrent;
         req.timeout_ms = Configs::dataManager->settingsRepo->speed_test_timeout_ms;
+        if (!target.defguardTag.isEmpty()) {
+            if (const auto error = target.defguardProbe.configureSpeed(req); !error.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("Speed test failed: %1").arg(error));
+                if (interactive_.load()) PostNotice({NoticeLevel::Warning, MainWindowTr::tr("Speed test"), error});
+                observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                return;
+            }
+        }
 
         observer_->testProgressed({TestOutcome::Verdict::Passed});
         observer_->testViewChanged(false);
@@ -1176,7 +1222,7 @@ namespace Engine {
         run->gen = sessionGen_.load();
         bool rpcOK = false;
         run->before = API::defaultClient->QueryCurrentSpeedTests(&rpcOK).result.value_or(libcore::SpeedTestResult{});
-        if (target.testCurrent && runningProfileId() != target.entID) return;
+        if (!targetStillCurrent(target)) return;
 
         QString coreError;
         libcore::SpeedTestResponse result;
@@ -1195,7 +1241,18 @@ namespace Engine {
         }
 
         // The live instance changed under the test, so its speeds may describe another exit.
-        const bool exitChanged = target.testCurrent && runningProfileId() != target.entID;
+        const bool exitChanged = !targetStillCurrent(target);
+        if (!target.defguardTag.isEmpty()) {
+            if (exitChanged) {
+                restorePolledSpeeds();
+                return;
+            }
+            if (result.results.size() != 1 || QString::fromStdString(result.results.front().outbound_tag.value()) != target.defguardTag) {
+                MW_show_log(MainWindowTr::tr("The core did not test the requested Defguard endpoint. Update ThroneCore."));
+                restorePolledSpeeds();
+                return;
+            }
+        }
         TestRunnerUpdates updates;
         TestRunnerClaimedTags claimed;
         for (const auto& res : result.results) {
@@ -1230,7 +1287,7 @@ namespace Engine {
                 speedBefore_.remove(p.id);
                 p.dl_speed = dl;
                 p.ul_speed = ul;
-            }});
+            }, false, target.connectionGeneration});
         }
         testRunnerApply(observer_, std::move(updates), Configs::ProfileColumn::Speed);
         restorePolledSpeeds();

@@ -1,5 +1,6 @@
 #include "include/global/RunningProfiles.hpp"
 
+#include <core/gen/libcore.pb.h>
 #include <QMutex>
 #include <QMutexLocker>
 
@@ -78,6 +79,14 @@ namespace Configs {
     int RunningRouteId()
     {
         return runningRoute;
+    }
+
+    void ConfigureMainDefguardLatency(libcore::TestReq &request) {
+        const auto rules = GetRunningRouteRules();
+        const auto it = rules.defguardProbes.constFind(QStringLiteral("proxy"));
+        if (it == rules.defguardProbes.cend()) return;
+        request.outbound_tags = {"proxy"};
+        it->configureLatency(request);
     }
 
     void SetRunningRouteRules(const RunningRouteRules &rules)

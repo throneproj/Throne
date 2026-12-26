@@ -66,17 +66,30 @@ are supported.
 
 ## Latency and speed tests
 
-Connect the Defguard profile as the main profile, then run a latency or
-speed test from the profile list. Both tests use the active tunnel without
-another MFA prompt. If the main profile is a chain or uses a group proxy,
-select the main profile to measure the whole path. For a private network,
-choose a latency URL and a simple download URL reachable through that location.
+Build the desktop app and ThroneCore together. Connect a Defguard profile as
+the main profile or use it as the destination of a routing rule. Select that
+profile in the list and run latency, speed or a compound test. Each test uses
+the selected live WireGuard endpoint without another MFA prompt. An older
+core rejects the request before it can send a private URL through another exit.
+For a chain or group proxy, select the main profile to test the whole path.
 
-To check a group, include a second, disconnected Defguard location and an
-ordinary proxy. Only the active location should receive the tunnel's results.
-The other location keeps its previous measurements, and the ordinary proxy
-is tested separately. Switching profiles during a measurement discards the
-old connection's result. Scheduled tests never initiate Defguard sign-in.
+For a split tunnel, latency measures the first DNS reply from a resolver
+advertised by the location and covered by its AllowedIPs. With no matching
+resolver, Throne uses the configured latency URL. Choose an internal address
+for this case. Public stall checks are disabled for split tunnels.
+
+Set **Simple Download URL** to a direct HTTP or HTTPS file inside the location.
+The public default is unsuitable for a private network. Use an IP address
+if the location has no reachable DNS server. For a split tunnel Throne measures
+download only, regardless of the global speed mode. It resolves the file host
+through the location's DNS and rejects redirects, HTML login pages and empty
+responses. Full tunnels keep their usual speed mode.
+
+For a group test, include an active secondary Defguard profile, a disconnected
+location and an ordinary proxy. The disconnected location keeps its last
+measurements. The ordinary proxy uses its own test configuration. Switch
+connections during a measurement to check that late results are discarded.
+Scheduled tests never initiate Defguard sign-in.
 
 ## Interrupted enrollment
 
@@ -168,7 +181,7 @@ build dependencies, `patch` and Qt 6 Test installed.
 make test-go
 cmake -S . -B build -DBUILD_TESTING=ON
 cmake --build build --target defguard_device_test defguard_start_test defguard_widgets_test \
-    defguard_ranges_test defguard_tun_test defguard_routes_test
+    defguard_ranges_test defguard_tun_test defguard_routes_test defguard_probes_test
 ctest --test-dir build -R '^defguard_' --output-on-failure
 ```
 

@@ -86,6 +86,8 @@ namespace Configs
         // Directly addressable Defguard endpoints in a structured start build.
         // The peer's current AllowedIPs arrive with the session, after the build.
         QStringList defguardRouteTags;
+        // Only endpoints representing a complete, unwrapped Defguard profile.
+        QHash<int, QString> defguardTestTags;
     };
 
     // RPC deadlines cover the slowest possible tag; the core applies this floor per finalmask route.

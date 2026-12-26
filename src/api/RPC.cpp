@@ -3,6 +3,7 @@
 
 #include "include/global/Configs.hpp"
 
+#include <QCoreApplication>
 #include <QLocalSocket>
 #include <QDataStream>
 #include <QAtomicInt>
@@ -253,6 +254,13 @@ namespace API {
             if (*rpcOK) return reply;
             if (coreError && status != CallOK && !resp.empty())
                 *coreError = QString::fromUtf8(reinterpret_cast<const char *>(resp.data()), static_cast<int>(resp.size()));
+            if (status != CallOK && QLatin1String(method).endsWith(QLatin1String("TestOutbound")) &&
+                QByteArrayView(reinterpret_cast<const char *>(resp.data()), resp.size()).startsWith("unknown method")) {
+                const auto text = QCoreApplication::translate("Defguard", "Update ThroneCore to test a connected Defguard profile.");
+                if (coreError) *coreError = text;
+                else MW_show_log(text);
+                return {};
+            }
             MW_show_log(status == CallNotConnected ? QString("IPC call %1 failed: the core is not connected\n").arg(QLatin1String(method))
                                                    : QString("IPC call %1 failed (code %2)\n").arg(QLatin1String(method)).arg(status));
             return {};
@@ -300,7 +308,9 @@ namespace API {
     }
 
     libcore::TestResp Client::Test(bool *rpcOK, const libcore::TestReq &request, QString *coreError, int timeoutMs) {
-        return channel->request<libcore::TestResp>("Test", request, rpcOK, coreError, timeoutMs);
+        // Older cores ignore explicit live tags. A separate method makes them fail before dialing.
+        const bool tagged = request.test_current.value_or(false) && !request.outbound_tags.empty();
+        return channel->request<libcore::TestResp>(tagged ? "TestOutbound" : "Test", request, rpcOK, coreError, timeoutMs);
     }
 
     void Client::StopTests(bool *rpcOK) {
@@ -441,7 +451,9 @@ namespace API {
     }
 
     libcore::SpeedTestResponse Client::SpeedTest(bool *rpcOK, const libcore::SpeedTestRequest &request, QString *coreError, int timeoutMs) {
-        return channel->request<libcore::SpeedTestResponse>("SpeedTest", request, rpcOK, coreError, timeoutMs);
+        // Older cores ignore explicit live tags. A separate method makes them fail before dialing.
+        const bool tagged = request.test_current.value_or(false) && !request.outbound_tags.empty();
+        return channel->request<libcore::SpeedTestResponse>(tagged ? "SpeedTestOutbound" : "SpeedTest", request, rpcOK, coreError, timeoutMs);
     }
 
     libcore::QuerySpeedTestResponse Client::QueryCurrentSpeedTests(bool *rpcOK) {

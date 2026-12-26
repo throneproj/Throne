@@ -527,6 +527,7 @@ void RuntimeStatsWidget::probeEgress() {
             libcore::TestReq req;
             req.test_current = true;
             req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
+            Configs::ConfigureMainDefguardLatency(req);
             bool ok = false;
             const auto res = API::defaultClient->Test(&ok, req);
             if (ok && !res.results.empty()) {

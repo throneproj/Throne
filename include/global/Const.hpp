@@ -23,6 +23,8 @@ namespace Configs {
 
     namespace TestConfig
     {
+        inline const QString DefaultSimpleDownloadUrl = QStringLiteral("http://cachefly.cachefly.net/5mb.test");
+
         enum SpeedTestMode
         {
             FULL,

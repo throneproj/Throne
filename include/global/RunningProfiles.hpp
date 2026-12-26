@@ -5,6 +5,7 @@
 #include <QSet>
 
 #include "include/configs/RouteRuleOrigin.h"
+#include "include/configs/DefguardProbes.h"
 
 namespace Configs
 {
@@ -45,11 +46,23 @@ namespace Configs
         QList<RouteRuleOrigin> origins;
         QHash<QString, QString> outboundNames;
         QMap<QString, int> vpnEndpointProfiles;
+        QHash<int, QString> defguardTestTags;
+        quint64 connectionGeneration = 0;
+        QHash<QString, DefguardProbe> defguardProbes;
+
+        // Another connection may reuse both the route tag and the profile id.
+        bool matchesDefguard(int id, const QString &tag, quint64 generation) const {
+            return generation != 0 && generation == connectionGeneration &&
+                   !tag.isEmpty() && defguardTestTags.value(id) == tag;
+        }
     };
 
     void SetRunningRouteRules(const RunningRouteRules &rules);
 
     RunningRouteRules GetRunningRouteRules();
+
+    // The status bar and runtime statistics measure the main path only.
+    void ConfigureMainDefguardLatency(libcore::TestReq &request);
 
     // A group override naming a routing profile that still exists, else the global one (current_route_id).
     int ResolveRouteId(int groupRouteId);
