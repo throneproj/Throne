@@ -29,7 +29,35 @@ namespace DefguardAuth {
         constexpr int kOidcTimeoutMs = 300000;
         constexpr int kOidcPollMs = 5000;
 
-        QString tr(const char *text) { return QCoreApplication::translate("Defguard", text); }
+        // These are fixed errors from core/internal/defguard. Keep the helper's
+        // wire format independent of the desktop language.
+        QString helperError(const QString &error, int status) {
+            if (error.isEmpty()) return {};
+            if (status >= 300) return QObject::tr("The server rejected the request (HTTP %1).").arg(status);
+            static constexpr const char *messages[] = {
+                QT_TRANSLATE_NOOP("Defguard", "Defguard requires an HTTPS proxy URL without credentials, query or fragment"),
+                QT_TRANSLATE_NOOP("Defguard", "WireGuard key generation failed"),
+                QT_TRANSLATE_NOOP("Defguard", "Unknown Defguard operation"),
+                QT_TRANSLATE_NOOP("Defguard", "Expected a JSON object"),
+                QT_TRANSLATE_NOOP("Defguard", "Cannot construct Defguard request"),
+                QT_TRANSLATE_NOOP("Defguard", "Missing enrollment session"),
+                QT_TRANSLATE_NOOP("Defguard", "Defguard request failed (network/TLS or timeout)"),
+                QT_TRANSLATE_NOOP("Defguard", "Defguard did not return an enrollment session"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid or oversized Defguard response"),
+                QT_TRANSLATE_NOOP("Defguard", "Defguard returned invalid JSON"),
+                QT_TRANSLATE_NOOP("Defguard", "Defguard did not provide a valid session PSK"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid Defguard request"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid Defguard port"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid Defguard IPv6 address"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid Defguard host"),
+                QT_TRANSLATE_NOOP("Defguard", "Invalid Defguard relay"),
+                QT_TRANSLATE_NOOP("Defguard", "Defguard relay unavailable"),
+            };
+            for (const auto *message : messages) {
+                if (error == QLatin1String(message)) return QCoreApplication::translate("Defguard", message);
+            }
+            return error;
+        }
 
         QString guardRequest(const QString &operation, const QString &proxy, QJsonObject &request) {
             if (operation == QLatin1String("keygen")) return {};
@@ -37,7 +65,7 @@ namespace DefguardAuth {
             const auto state = Switch::instance()->state();
             if (state == Switch::State::Disabled && !Configs::dataManager->settingsRepo->kill_switch) return {};
             if (state != Switch::State::Armed || !API::defaultClient || !API::defaultClient->IsConnected())
-                return tr("Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.");
+                return QCoreApplication::translate("Defguard", "Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.");
 
             // Never put passwords, cookies or MFA codes on the core's RPC channel.
             libcore::DefguardEdgeRequest edge;
@@ -55,11 +83,11 @@ namespace DefguardAuth {
             QString error;
             const auto relay = API::defaultClient->PrepareDefguardEdge(&ok, edge, &error);
             if (!ok && error.startsWith(QLatin1String("unknown method")))
-                return tr("Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.");
+                return QCoreApplication::translate("Defguard", "Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.");
             const int port = relay.port.value_or(0);
             const auto token = QString::fromStdString(relay.token.value_or(""));
             if (!ok || port < 1 || port > 65535 || token.size() != 64)
-                return tr("ThroneCore could not prepare the Defguard connection with the kill switch on.");
+                return QCoreApplication::translate("Defguard", "ThroneCore could not prepare the Defguard connection with the kill switch on.");
             // No top-level operation: an older helper must refuse this instead of dialing directly.
             request = QJsonObject{{"guarded_request", request}, {"relay_port", port}, {"relay_token", token}};
             return {};
@@ -77,7 +105,7 @@ namespace DefguardAuth {
             if (!QFileInfo(program).isExecutable())
                 program = directory + QStringLiteral("/core/") + binary;
             if (!QFileInfo(program).isExecutable())
-                return {{}, {}, tr("Cannot start the unprivileged ThroneDefguard helper")};
+                return {{}, {}, QCoreApplication::translate("Defguard", "Cannot start the unprivileged ThroneDefguard helper")};
             QJsonObject payload{
                 {"operation", operation}, {"proxy_url", proxy}, {"cookie", cookie}, {"body", body}
             };
@@ -125,24 +153,25 @@ namespace DefguardAuth {
                 process.kill();
                 process.waitForFinished(1000);
             }
-            if (ui.wasCanceled && ui.wasCanceled()) return {{}, {}, tr("Defguard request cancelled")};
-            if (cancelled) return {{}, {}, tr("Connection cancelled")};
-            if (timedOut) return {{}, {}, tr("Defguard request timed out")};
+            if (ui.wasCanceled && ui.wasCanceled()) return {{}, {}, QCoreApplication::translate("Defguard", "Defguard request cancelled")};
+            if (cancelled) return {{}, {}, QCoreApplication::translate("Defguard", "Connection cancelled")};
+            if (timedOut) return {{}, {}, QCoreApplication::translate("Defguard", "Defguard request timed out")};
             if (process.error() == QProcess::FailedToStart)
-                return {{}, {}, tr("Cannot start the unprivileged ThroneDefguard helper")};
+                return {{}, {}, QCoreApplication::translate("Defguard", "Cannot start the unprivileged ThroneDefguard helper")};
             if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-                return {{}, {}, tr("Defguard control process failed")};
+                return {{}, {}, QCoreApplication::translate("Defguard", "Defguard control process failed")};
             const auto obj = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
             if (obj.isEmpty())
-                return {{}, {}, tr("Invalid response from Defguard control process")};
+                return {{}, {}, QCoreApplication::translate("Defguard", "Invalid response from Defguard control process")};
             if (payload.contains("guarded_request") && obj.value("error").toString() == QLatin1String("Unknown Defguard operation"))
-                return {{}, {}, tr("Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.")};
-            return {obj.value("body").toObject(), obj.value("cookie").toString(), obj.value("error").toString(),
-                    obj.value("status").toInt(), obj.value("reason").toString()};
+                return {{}, {}, QCoreApplication::translate("Defguard", "Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.")};
+            const int status = obj.value("status").toInt();
+            return {obj.value("body").toObject(), obj.value("cookie").toString(), helperError(obj.value("error").toString(), status),
+                    status, obj.value("reason").toString()};
         }
 
         QString checkCancelled(const Options &options) {
-            return options.cancelled && options.cancelled() ? tr("Connection cancelled") : QString();
+            return options.cancelled && options.cancelled() ? QCoreApplication::translate("Defguard", "Connection cancelled") : QString();
         }
 
         QString authorizePSK(const QJsonObject &device, const QJsonObject &loc, const QString &proxy,
@@ -169,7 +198,7 @@ namespace DefguardAuth {
                         values << method;
                     }
                     if (methodOptions.isEmpty()) {
-                        *error = tr("Required MFA method is not implemented in Throne");
+                        *error = QCoreApplication::translate("Defguard", "Required MFA method is not implemented in Throne");
                         return {};
                     }
                     QString picked;
@@ -177,15 +206,17 @@ namespace DefguardAuth {
                         if (methodOptions.size() == 1) picked = methodOptions.first();
                         else if (options.chooseMethod) picked = options.chooseMethod(methodOptions);
                         if (picked.isEmpty() || !methodOptions.contains(picked)) {
-                            *error = tr("MFA cancelled");
+                            *error = QCoreApplication::translate("Defguard", "MFA cancelled");
                             return {};
                         }
                     } else {
                         // Unattended starts use TOTP only. Email/OIDC need interaction and fail closed.
                         if (!methodOptions.contains(QStringLiteral("TOTP"))) {
-                            *error = tr("Defguard MFA requires %1, which is not available without interaction. "
-                                        "Configure TOTP in Defguard and OTP Manager.")
-                                         .arg(methodOptions.join(QStringLiteral(", ")));
+                            QStringList names;
+                            for (const auto &method : methodOptions) names << methodLabel(method);
+                            *error = QCoreApplication::translate("Defguard",
+                                "Defguard MFA requires %1, which is not available without interaction. "
+                                "Configure TOTP in Defguard and OTP Manager.").arg(names.join(QStringLiteral(", ")));
                             return {};
                         }
                         picked = QStringLiteral("TOTP");
@@ -196,19 +227,19 @@ namespace DefguardAuth {
             } else {
                 if (mode == 3) {
                     if (!options.interactive) {
-                        *error = tr("Defguard SSO (OIDC) requires an interactive sign-in");
+                        *error = QCoreApplication::translate("Defguard", "Defguard SSO (OIDC) requires an interactive sign-in");
                         return {};
                     }
                     plan.append(2);
                     labels << "OIDC";
                 } else if (options.interactive) {
                     if (!options.chooseMethod) {
-                        *error = tr("MFA cancelled");
+                        *error = QCoreApplication::translate("Defguard", "MFA cancelled");
                         return {};
                     }
                     const auto selected = options.chooseMethod({QStringLiteral("TOTP"), QStringLiteral("Email")});
                     if (selected.isEmpty()) {
-                        *error = tr("MFA cancelled");
+                        *error = QCoreApplication::translate("Defguard", "MFA cancelled");
                         return {};
                     }
                     labels << selected;
@@ -238,7 +269,7 @@ namespace DefguardAuth {
             const auto token = data.value("token").toString();
             auto attempt = data.value("first_step").toObject().value("step_attempt_id").toString();
             if (token.isEmpty() || (multi && attempt.isEmpty())) {
-                *error = tr("Defguard did not accept the MFA plan");
+                *error = QCoreApplication::translate("Defguard", "Defguard did not accept the MFA plan");
                 return {};
             }
             for (qsizetype i = 0; i < plan.size(); ++i) {
@@ -248,7 +279,7 @@ namespace DefguardAuth {
                 const auto method = plan.at(i).toInt();
                 if (method == 2) {
                     if (!options.interactive) {
-                        *error = tr("Defguard SSO (OIDC) requires an interactive sign-in");
+                        *error = QCoreApplication::translate("Defguard", "Defguard SSO (OIDC) requires an interactive sign-in");
                         return {};
                     }
                     QUrl base(proxy);
@@ -262,7 +293,7 @@ namespace DefguardAuth {
                         query.addQueryItem("step_attempt_id", attempt);
                     base.setQuery(query);
                     if (!options.openUrl || !options.openUrl(base)) {
-                        *error = tr("Could not open browser for Defguard SSO");
+                        *error = QCoreApplication::translate("Defguard", "Could not open browser for Defguard SSO");
                         return {};
                     }
                     if (multi)
@@ -273,17 +304,18 @@ namespace DefguardAuth {
                     QString code;
                     if (options.interactive) {
                         if (!options.promptCode) {
-                            *error = tr("MFA cancelled");
+                            *error = QCoreApplication::translate("Defguard", "MFA cancelled");
                             return {};
                         }
                         code = options.promptCode(labels.at(i), loc.value("network_name").toString(), proxy);
                         if (code.isEmpty()) {
-                            *error = tr("MFA cancelled");
+                            *error = QCoreApplication::translate("Defguard", "MFA cancelled");
                             return {};
                         }
                     } else {
                         if (method != 0) {
-                            *error = tr("Defguard MFA method %1 is not available without interaction").arg(labels.at(i));
+                            *error = QCoreApplication::translate("Defguard", "Defguard MFA method %1 is not available without interaction")
+                                         .arg(methodLabel(labels.at(i)));
                             return {};
                         }
                         code = totpCode(error);
@@ -308,7 +340,7 @@ namespace DefguardAuth {
                     if (method != 2 || (!awaiting && result.status != 428))
                         break;
                     if (!options.interactive) {
-                        *error = tr("Defguard SSO (OIDC) requires an interactive sign-in");
+                        *error = QCoreApplication::translate("Defguard", "Defguard SSO (OIDC) requires an interactive sign-in");
                         return {};
                     }
                     if (timer.elapsed() >= kOidcTimeoutMs) break;
@@ -324,7 +356,7 @@ namespace DefguardAuth {
                     }
                 } while (timer.elapsed() < kOidcTimeoutMs);
                 if (method == 2 && timer.elapsed() >= kOidcTimeoutMs) {
-                    *error = tr("Defguard SSO cancelled or timed out");
+                    *error = QCoreApplication::translate("Defguard", "Defguard SSO cancelled or timed out");
                     return {};
                 }
                 if (!result.error.isEmpty()) {
@@ -333,31 +365,31 @@ namespace DefguardAuth {
                 }
                 const auto outcome = result.body.value("result").toObject().value("outcome").toObject();
                 if (multi && outcome.size() != 1) {
-                    *error = tr("Unexpected MFA step response");
+                    *error = QCoreApplication::translate("Defguard", "Unexpected MFA step response");
                     return {};
                 }
                 const auto psk = multi ? outcome.value("Completed").toObject().value("preshared_key").toString()
                                        : result.body.value("preshared_key").toString();
                 if (i == plan.size() - 1) {
                     if (!Defguard::validKey(psk)) {
-                        *error = tr("MFA did not complete with a valid session key");
+                        *error = QCoreApplication::translate("Defguard", "MFA did not complete with a valid session key");
                         return {};
                     }
                     return psk;
                 }
                 if (!multi || !outcome.contains("Advanced") ||
                     outcome.value("Advanced").toObject().value("next_step").toInt(-1) != i + 1) {
-                    *error = tr("Unexpected MFA step response");
+                    *error = QCoreApplication::translate("Defguard", "Unexpected MFA step response");
                     return {};
                 }
                 auto next = transport("mfa_step_start", proxy, {{"token", token}, {"method", plan.at(i + 1)}}, {});
                 attempt = next.body.value("started").toObject().value("step_attempt_id").toString();
                 if (!next.error.isEmpty() || attempt.isEmpty()) {
-                    *error = tr("Could not start the next MFA step");
+                    *error = QCoreApplication::translate("Defguard", "Could not start the next MFA step");
                     return {};
                 }
             }
-            *error = tr("MFA did not complete");
+            *error = QCoreApplication::translate("Defguard", "MFA did not complete");
             return {};
         }
     } // namespace
@@ -371,9 +403,13 @@ namespace DefguardAuth {
         return Options{};
     }
 
+    QString methodLabel(const QString &method) {
+        return method == QLatin1String("Email") ? QCoreApplication::translate("EditDefguard", "Email") : method;
+    }
+
     QString totpCode(QString *error) {
         if (Configs::dataManager == nullptr || Configs::dataManager->otpProfilesRepo == nullptr) {
-            if (error) *error = tr("OTP Manager is unavailable");
+            if (error) *error = QCoreApplication::translate("Defguard", "OTP Manager is unavailable");
             return {};
         }
         QList<std::shared_ptr<Configs::OtpProfile>> usable;
@@ -381,16 +417,16 @@ namespace DefguardAuth {
             if (entry && entry->type == OTP::Type::TOTP && entry->Validate().isEmpty()) usable << entry;
         }
         if (usable.isEmpty()) {
-            if (error) *error = tr("No valid TOTP profile is configured in OTP Manager");
+            if (error) *error = QCoreApplication::translate("Defguard", "No valid TOTP profile is configured in OTP Manager");
             return {};
         }
         if (usable.size() > 1) {
-            if (error) *error = tr("Several valid TOTP profiles exist in OTP Manager; cannot choose one automatically");
+            if (error) *error = QCoreApplication::translate("Defguard", "Several valid TOTP profiles exist in OTP Manager; cannot choose one automatically");
             return {};
         }
         const auto code = usable.first()->CurrentCode();
         if (code.isEmpty()) {
-            if (error) *error = tr("Could not generate a TOTP code from OTP Manager");
+            if (error) *error = QCoreApplication::translate("Defguard", "Could not generate a TOTP code from OTP Manager");
             return {};
         }
         return code;
@@ -398,12 +434,12 @@ namespace DefguardAuth {
 
     Result authorize(const Configs::defguard &profile, const Options &options) {
         if (Configs::dataManager == nullptr || Configs::dataManager->defguardDevicesRepo == nullptr)
-            return {{}, tr("Defguard device storage is unavailable")};
+            return {{}, QCoreApplication::translate("Defguard", "Defguard device storage is unavailable")};
         const auto id = profile.credentialID;
         const auto locationID = profile.locationID;
         auto device = Configs::dataManager->defguardDevicesRepo->Load(id);
         if (device.isEmpty())
-            return {{}, tr("Defguard device credentials are missing. Restore a profile backup or enroll again.")};
+            return {{}, QCoreApplication::translate("Defguard", "Defguard device credentials are missing. Restore a profile backup or enroll again.")};
         if (Defguard::activationPending(device))
             return {{}, Defguard::policyError(device, {})};
 
@@ -419,7 +455,7 @@ namespace DefguardAuth {
         if (device.value("instance").toObject().value("enterprise_enabled").toBool()) {
             const auto token = device.value("token").toString();
             if (token.isEmpty())
-                return {{}, tr("Defguard polling token is missing")};
+                return {{}, QCoreApplication::translate("Defguard", "Defguard polling token is missing")};
             const auto reply = transport(QStringLiteral("poll"), proxy, {{"token", token}}, {});
             if (!reply.error.isEmpty()) return {{}, reply.error};
             const auto configuration = reply.body.value("device_config").toObject();
@@ -429,7 +465,7 @@ namespace DefguardAuth {
         }
 
         const auto loc = Defguard::selectedLocation(device, locationID);
-        if (loc.isEmpty()) return {{}, tr("Defguard location is no longer available")};
+        if (loc.isEmpty()) return {{}, QCoreApplication::translate("Defguard", "Defguard location is no longer available")};
         QJsonObject endpoint;
         auto error = Defguard::prepareEndpoint(device, loc, endpoint);
         if (!error.isEmpty()) return {{}, error};
@@ -437,9 +473,9 @@ namespace DefguardAuth {
             const auto psk = authorizePSK(device, loc, proxy, options, transport, &error);
             if (!error.isEmpty()) return {{}, error};
             if (!Defguard::validKey(psk))
-                return {{}, tr("MFA did not complete with a valid session key")};
+                return {{}, QCoreApplication::translate("Defguard", "MFA did not complete with a valid session key")};
             if (Configs::dataManager->defguardDevicesRepo->Load(id) != device)
-                return {{}, tr("The local Defguard device changed. Open the profile again.")};
+                return {{}, QCoreApplication::translate("Defguard", "The local Defguard device changed. Open the profile again.")};
             auto peer = endpoint.value("peers").toArray().first().toObject();
             peer["pre_shared_key"] = psk;
             endpoint["peers"] = QJsonArray{peer};
@@ -449,15 +485,15 @@ namespace DefguardAuth {
 
     Result authorizeProfile(int profileId, const Options &options) {
         if (Configs::dataManager == nullptr || Configs::dataManager->profilesRepo == nullptr)
-            return {{}, tr("Profile storage is unavailable")};
+            return {{}, QCoreApplication::translate("Defguard", "Profile storage is unavailable")};
         const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
         const auto outbound = profile ? profile->outbound : nullptr;
         const auto *dg = dynamic_cast<const Configs::defguard *>(outbound.get());
-        if (!dg) return {{}, tr("Defguard profile is missing")};
+        if (!dg) return {{}, QCoreApplication::translate("Defguard", "Defguard profile is missing")};
         auto result = authorize(*dg, options);
         if (profile->outbound != outbound ||
             Configs::dataManager->profilesRepo->GetProfile(profileId) != profile) {
-            return {{}, tr("The Defguard profile changed during sign-in. Connect again.")};
+            return {{}, QCoreApplication::translate("Defguard", "The Defguard profile changed during sign-in. Connect again.")};
         }
         return result;
     }

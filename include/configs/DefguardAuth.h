@@ -54,6 +54,9 @@ namespace DefguardAuth {
 
     Options nonInteractiveOptions();
 
+    // Display only. Protocol choices and callbacks use the original method IDs.
+    QString methodLabel(const QString &method);
+
     // Exactly one valid TOTP entry in OTP Manager, or an explicit error.
     QString totpCode(QString *error);
 
