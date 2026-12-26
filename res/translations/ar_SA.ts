@@ -175,6 +175,511 @@ Outbound: %4</source>
     </message>
 </context>
 <context>
+    <name>Defguard</name>
+    <message>
+        <source>Connection cancelled</source>
+        <translation>أُلغي الاتصال</translation>
+    </message>
+    <message>
+        <source>Defguard authorization is unavailable</source>
+        <translation>تفويض Defguard غير متاح</translation>
+    </message>
+    <message>
+        <source>Defguard authorization returned an incomplete endpoint</source>
+        <translation>بيانات نقطة النهاية التي أعادها Defguard بعد التفويض غير مكتملة</translation>
+    </message>
+    <message>
+        <source>In Settings, set Simple Download URL to a file reachable through this Defguard location.</source>
+        <translation>في الإعدادات، اضبط «رابط التنزيل البسيط» على رابط ملف يمكن الوصول إليه عبر موقع Defguard هذا.</translation>
+    </message>
+    <message>
+        <source>Unrecognized Defguard endpoint</source>
+        <translation>نقطة نهاية Defguard غير معروفة</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore to test a connected Defguard profile.</source>
+        <translation>حدّث ThroneCore لاختبار ملف تعريف Defguard المتصل.</translation>
+    </message>
+    <message>
+        <source>Cannot start the unprivileged ThroneDefguard helper</source>
+        <translation>تعذّر تشغيل الأداة المساعدة ThroneDefguard بصلاحيات عادية</translation>
+    </message>
+    <message>
+        <source>Could not generate a TOTP code from OTP Manager</source>
+        <translation>تعذّر توليد رمز TOTP من مدير OTP</translation>
+    </message>
+    <message>
+        <source>Could not open browser for Defguard SSO</source>
+        <translation>تعذّر فتح المتصفح لتسجيل الدخول الموحّد إلى Defguard</translation>
+    </message>
+    <message>
+        <source>Could not start the next MFA step</source>
+        <translation>تعذّر بدء الخطوة التالية من المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>Defguard MFA method %1 is not available without interaction</source>
+        <translation>تتطلب طريقة المصادقة متعددة العوامل %1 في Defguard تفاعل المستخدم</translation>
+    </message>
+    <message>
+        <source>Defguard MFA requires %1, which is not available without interaction. Configure TOTP in Defguard and OTP Manager.</source>
+        <translation>تتطلب المصادقة متعددة العوامل في Defguard استخدام %1، وهي طريقة تتطلب تفاعل المستخدم. اضبط TOTP في Defguard ومدير OTP.</translation>
+    </message>
+    <message>
+        <source>Defguard SSO (OIDC) requires an interactive sign-in</source>
+        <translation>يتطلب تسجيل الدخول الموحّد إلى Defguard عبر OIDC تفاعل المستخدم</translation>
+    </message>
+    <message>
+        <source>Defguard SSO cancelled or timed out</source>
+        <translation>أُلغي تسجيل الدخول الموحّد إلى Defguard أو انتهت مهلته</translation>
+    </message>
+    <message>
+        <source>Defguard control process failed</source>
+        <translation>فشلت عملية التحكم في Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard device credentials are missing. Restore a profile backup or enroll again.</source>
+        <translation>بيانات اعتماد جهاز Defguard مفقودة. استعد نسخة احتياطية من ملفات التعريف أو سجّل الجهاز مجددًا.</translation>
+    </message>
+    <message>
+        <source>Defguard device storage is unavailable</source>
+        <translation>مخزن أجهزة Defguard غير متاح</translation>
+    </message>
+    <message>
+        <source>Defguard did not accept the MFA plan</source>
+        <translation>رفض Defguard تسلسل خطوات المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.</source>
+        <translation>ينتظر Defguard جاهزية مفتاح الإيقاف الطارئ وThroneCore. أعد المحاولة عندما يصبح كلاهما جاهزًا.</translation>
+    </message>
+    <message>
+        <source>Defguard location is no longer available</source>
+        <translation>لم يعد موقع Defguard متاحًا</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>رمز الاستقصاء الدوري في Defguard مفقود</translation>
+    </message>
+    <message>
+        <source>Defguard profile is missing</source>
+        <translation>ملف تعريف Defguard مفقود</translation>
+    </message>
+    <message>
+        <source>Defguard request cancelled</source>
+        <translation>أُلغي طلب Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard request timed out</source>
+        <translation>انتهت مهلة طلب Defguard</translation>
+    </message>
+    <message>
+        <source>Invalid response from Defguard control process</source>
+        <translation>استجابة غير صالحة من عملية التحكم في Defguard</translation>
+    </message>
+    <message>
+        <source>MFA cancelled</source>
+        <translation>أُلغيت المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>MFA did not complete</source>
+        <translation>لم تكتمل المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>MFA did not complete with a valid session key</source>
+        <translation>لم تُسفر المصادقة متعددة العوامل عن مفتاح جلسة صالح</translation>
+    </message>
+    <message>
+        <source>No valid TOTP profile is configured in OTP Manager</source>
+        <translation>لا يوجد ملف تعريف TOTP صالح في مدير OTP</translation>
+    </message>
+    <message>
+        <source>OTP Manager is unavailable</source>
+        <translation>مدير OTP غير متاح</translation>
+    </message>
+    <message>
+        <source>Profile storage is unavailable</source>
+        <translation>مخزن ملفات التعريف غير متاح</translation>
+    </message>
+    <message>
+        <source>Required MFA method is not implemented in Throne</source>
+        <translation>لا يدعم Throne طريقة المصادقة متعددة العوامل المطلوبة</translation>
+    </message>
+    <message>
+        <source>Several valid TOTP profiles exist in OTP Manager; cannot choose one automatically</source>
+        <translation>يتضمن مدير OTP عدة ملفات تعريف TOTP صالحة، لذا لا يمكن اختيار أحدها تلقائيًا</translation>
+    </message>
+    <message>
+        <source>The Defguard profile changed during sign-in. Connect again.</source>
+        <translation>تغيّر ملف تعريف Defguard أثناء تسجيل الدخول. أعد الاتصال.</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>تغيّرت بيانات جهاز Defguard المحلي. افتح ملف التعريف مجددًا.</translation>
+    </message>
+    <message>
+        <source>ThroneCore could not prepare the Defguard connection with the kill switch on.</source>
+        <translation>تعذّر على ThroneCore إعداد الاتصال بـ Defguard أثناء تفعيل مفتاح الإيقاف الطارئ.</translation>
+    </message>
+    <message>
+        <source>Unexpected MFA step response</source>
+        <translation>استجابة غير متوقعة لإحدى خطوات المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.</source>
+        <translation>حدّث ThroneCore وThroneDefguard لاستخدام Defguard مع مفتاح الإيقاف الطارئ.</translation>
+    </message>
+    <message>
+        <source>Defguard requires an HTTPS proxy URL without credentials, query or fragment</source>
+        <translation>يتطلب Defguard رابط وكيل HTTPS بلا بيانات اعتماد أو معلمات استعلام أو معرّف جزء</translation>
+    </message>
+    <message>
+        <source>WireGuard key generation failed</source>
+        <translation>تعذّر توليد مفتاح WireGuard</translation>
+    </message>
+    <message>
+        <source>Unknown Defguard operation</source>
+        <translation>عملية Defguard غير معروفة</translation>
+    </message>
+    <message>
+        <source>Expected a JSON object</source>
+        <translation>كان من المتوقع تلقّي كائن JSON</translation>
+    </message>
+    <message>
+        <source>Cannot construct Defguard request</source>
+        <translation>تعذّر إنشاء طلب Defguard</translation>
+    </message>
+    <message>
+        <source>Missing enrollment session</source>
+        <translation>جلسة التسجيل مفقودة</translation>
+    </message>
+    <message>
+        <source>Defguard request failed (network/TLS or timeout)</source>
+        <translation>تعذّر تنفيذ طلب Defguard بسبب مشكلة في الشبكة أو TLS أو انتهاء المهلة</translation>
+    </message>
+    <message>
+        <source>Defguard did not return an enrollment session</source>
+        <translation>لم يُرجع Defguard جلسة تسجيل</translation>
+    </message>
+    <message>
+        <source>Invalid or oversized Defguard response</source>
+        <translation>استجابة Defguard غير صالحة أو تتجاوز الحجم المسموح به</translation>
+    </message>
+    <message>
+        <source>Defguard returned invalid JSON</source>
+        <translation>أعاد Defguard بيانات JSON غير صالحة</translation>
+    </message>
+    <message>
+        <source>Defguard did not provide a valid session PSK</source>
+        <translation>لم يوفّر Defguard مفتاحًا مشتركًا مسبقًا (PSK) صالحًا للجلسة</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard request</source>
+        <translation>طلب Defguard غير صالح</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard port</source>
+        <translation>منفذ Defguard غير صالح</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard IPv6 address</source>
+        <translation>عنوان IPv6 في Defguard غير صالح</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard host</source>
+        <translation>مضيف Defguard غير صالح</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard relay</source>
+        <translation>وسيط الاتصال بـ Defguard غير صالح</translation>
+    </message>
+    <message>
+        <source>Defguard relay unavailable</source>
+        <translation>وسيط الاتصال بـ Defguard غير متاح</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::DevicePicker</name>
+    <message>
+        <source> (activation pending)</source>
+        <translation> (بانتظار التفعيل)</translation>
+    </message>
+    <message>
+        <source>Continue enrollment…</source>
+        <translation>متابعة التسجيل…</translation>
+    </message>
+    <message>
+        <source>Could not delete local device credentials.</source>
+        <translation>تعذّر حذف بيانات اعتماد الجهاز المحفوظة محليًا.</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm an active account.</source>
+        <translation>لم يؤكّد Defguard أن الحساب نشط.</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>رمز الاستقصاء الدوري في Defguard مفقود</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>أعاد Defguard بيانات حساب أو جهاز مختلف.</translation>
+    </message>
+    <message>
+        <source>Delete local keys</source>
+        <translation>حذف المفاتيح المحلية</translation>
+    </message>
+    <message>
+        <source>Delete the local keys for this device</source>
+        <translation>حذف مفاتيح هذا الجهاز المحفوظة محليًا</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>الجهاز</translation>
+    </message>
+    <message>
+        <source>Disconnect this device before removing its credentials.</source>
+        <translation>اقطع اتصال هذا الجهاز قبل إزالة بيانات اعتماده.</translation>
+    </message>
+    <message>
+        <source>Enter a new configuration token to refresh VPN locations.</source>
+        <translation>أدخل رمز تكوين جديدًا لتحديث مواقع VPN.</translation>
+    </message>
+    <message>
+        <source>Forget device…</source>
+        <translation>نسيان الجهاز…</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>بيانات اعتماد WireGuard غير صالحة</translation>
+    </message>
+    <message>
+        <source>New device…</source>
+        <translation>جهاز جديد…</translation>
+    </message>
+    <message>
+        <source>No supported locations are available for this device.</source>
+        <translation>لا تتوفر مواقع مدعومة لهذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Profiles using this device: %1. They will need a new device selection.
+The device stays registered on the server. Existing backups retain its keys.</source>
+        <translation>عدد ملفات التعريف التي تستخدم هذا الجهاز: %1. سيتعيّن عليك اختيار جهاز جديد لها.
+سيظل الجهاز مسجّلًا على الخادم، وستحتفظ النسخ الاحتياطية الحالية بمفاتيحه.</translation>
+    </message>
+    <message>
+        <source>Refresh locations</source>
+        <translation>تحديث المواقع</translation>
+    </message>
+    <message>
+        <source>Select a device</source>
+        <translation>اختر جهازًا</translation>
+    </message>
+    <message>
+        <source>Select a local device or enroll a new one.</source>
+        <translation>اختر جهازًا محليًا أو سجّل جهازًا جديدًا.</translation>
+    </message>
+    <message>
+        <source>Select a location</source>
+        <translation>اختر موقعًا</translation>
+    </message>
+    <message>
+        <source>Server: %1
+Device: %2</source>
+        <translation>الخادم: %1
+الجهاز: %2</translation>
+    </message>
+    <message>
+        <source>The saved location is unavailable. Select another location.</source>
+        <translation>الموقع المحفوظ غير متاح. اختر موقعًا آخر.</translation>
+    </message>
+    <message>
+        <source>VPN location</source>
+        <translation>موقع VPN</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::Enrollment</name>
+    <message>
+        <source>
+Check the newly created device in Defguard before trying again.</source>
+        <translation>
+تحقّق من الجهاز الذي أنشأته للتو في Defguard قبل إعادة المحاولة.</translation>
+    </message>
+    <message>
+        <source>
+The device key is saved. Select Continue enrollment to resume with a valid token.</source>
+        <translation>
+حُفظ مفتاح الجهاز. اختر «متابعة التسجيل» للاستئناف برمز صالح.</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>الحساب</translation>
+    </message>
+    <message>
+        <source>Account activation for this device is still pending. Finish it in Defguard before using Client Activation.</source>
+        <translation>ما زال حساب هذا الجهاز بانتظار التفعيل. أكمل تفعيله في Defguard قبل استخدام Client Activation.</translation>
+    </message>
+    <message>
+        <source>Activate account</source>
+        <translation>تفعيل الحساب</translation>
+    </message>
+    <message>
+        <source>Activate account by invitation</source>
+        <translation>تفعيل الحساب بدعوة</translation>
+    </message>
+    <message>
+        <source>Add device (Client Activation)</source>
+        <translation>إضافة جهاز (Client Activation)</translation>
+    </message>
+    <message>
+        <source>Adding a device leaves account MFA unchanged. For initial MFA setup, use an account invitation.</source>
+        <translation>لن تؤثر إضافة جهاز في إعدادات المصادقة متعددة العوامل للحساب. لإعدادها لأول مرة، استخدم دعوة لتفعيل الحساب.</translation>
+    </message>
+    <message>
+        <source>Check token</source>
+        <translation>التحقق من الرمز</translation>
+    </message>
+    <message>
+        <source>Codes saved</source>
+        <translation>حفظتُ الرموز</translation>
+    </message>
+    <message>
+        <source>Confirm code</source>
+        <translation>تأكيد الرمز</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Could not activate the account.</source>
+        <translation>تعذّر تفعيل الحساب.</translation>
+    </message>
+    <message>
+        <source>Could not confirm the MFA code.</source>
+        <translation>تعذّر تأكيد رمز المصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>Could not create the device.</source>
+        <translation>تعذّر إنشاء الجهاز.</translation>
+    </message>
+    <message>
+        <source>Could not generate WireGuard keys</source>
+        <translation>تعذّر توليد مفاتيح WireGuard</translation>
+    </message>
+    <message>
+        <source>Could not start MFA setup.</source>
+        <translation>تعذّر بدء إعداد المصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>Could not verify the saved device.</source>
+        <translation>تعذّر التحقق من الجهاز المحفوظ.</translation>
+    </message>
+    <message>
+        <source>Defguard Edge HTTPS URL</source>
+        <translation>عنوان HTTPS لـ Defguard Edge</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm the account status. Check the Core and Edge versions with your administrator. No device or account changes were requested.</source>
+        <translation>لم يؤكّد Defguard حالة الحساب. راجع إصدارَي Core وEdge مع المسؤول. لم يُطلب أي تغيير في الجهاز أو الحساب.</translation>
+    </message>
+    <message>
+        <source>Defguard reports unfinished account setup. Continue only if you copied the token from My Profile → Devices → Client Activation. Throne will not change your password or MFA settings.</source>
+        <translation>يفيد Defguard بأن إعداد الحساب لم يكتمل. تابع فقط إذا نسخت الرمز من My Profile → Devices → Client Activation. لن يغيّر Throne كلمة المرور أو إعدادات المصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>اسم الجهاز</translation>
+    </message>
+    <message>
+        <source>If Defguard requires MFA, you will set it up after registering the device.</source>
+        <translation>إذا طلب Defguard المصادقة متعددة العوامل، فستُعدّها بعد تسجيل الجهاز.</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Register device</source>
+        <translation>تسجيل الجهاز</translation>
+    </message>
+    <message>
+        <source>Registering the device will activate this account.</source>
+        <translation>سيؤدي تسجيل الجهاز إلى تفعيل هذا الحساب.</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>الخادم</translation>
+    </message>
+    <message>
+        <source>Set a new password to activate this account.</source>
+        <translation>عيّن كلمة مرور جديدة لتفعيل هذا الحساب.</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>تعيين كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Set up MFA after registering the device.</source>
+        <translation>أعِدّ المصادقة متعددة العوامل بعد تسجيل الجهاز.</translation>
+    </message>
+    <message>
+        <source>The account is active, but MFA settings could not be updated. Refresh locations before connecting.</source>
+        <translation>الحساب نشط، لكن تعذّر تحديث إعدادات المصادقة متعددة العوامل. حدّث المواقع قبل الاتصال.</translation>
+    </message>
+    <message>
+        <source>The name “%1” is taken. Confirm the suggested name or enter another one.</source>
+        <translation>الاسم «%1» مستخدم. أكّد الاسم المقترح أو أدخل اسمًا آخر.</translation>
+    </message>
+    <message>
+        <source>The saved device changed. Go back and check the token again.</source>
+        <translation>تغيّرت بيانات الجهاز المحفوظ. ارجع وتحقّق من الرمز مجددًا.</translation>
+    </message>
+    <message>
+        <source>The saved device was not found on this server. Check it in Defguard or register a different name.</source>
+        <translation>لم يُعثر على الجهاز المحفوظ على هذا الخادم. تحقّق منه في Defguard أو سجّله باسم آخر.</translation>
+    </message>
+    <message>
+        <source>The server did not allow client-managed device enrollment; contact your administrator.</source>
+        <translation>لم يسمح الخادم بتسجيل الأجهزة من تطبيق العميل. تواصل مع المسؤول.</translation>
+    </message>
+    <message>
+        <source>The server did not provide TOTP setup information.</source>
+        <translation>لم يوفّر الخادم معلومات إعداد TOTP.</translation>
+    </message>
+    <message>
+        <source>The token belongs to a different account.</source>
+        <translation>هذا الرمز يخصّ حسابًا آخر.</translation>
+    </message>
+    <message>
+        <source>This account is already active. Adding the device will not change MFA.</source>
+        <translation>هذا الحساب نشط بالفعل. لن تؤثر إضافة الجهاز في إعدادات المصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>This name is already in use.</source>
+        <translation>هذا الاسم مستخدم بالفعل.</translation>
+    </message>
+    <message>
+        <source>Throne stores device keys and any refresh token without encryption in throne.db and includes them in profile backups. The one-time token is not saved.</source>
+        <translation>يحفظ Throne مفاتيح الجهاز وأي رمز تحديث دون تشفير في ملف throne.db، ويضمّنها في النسخ الاحتياطية لملفات التعريف. لا يحفظ رمز الاستخدام لمرة واحدة.</translation>
+    </message>
+    <message>
+        <source>Throne will verify the public key of the saved device with Defguard.</source>
+        <translation>سيتحقّق Throne من المفتاح العام للجهاز المحفوظ لدى Defguard.</translation>
+    </message>
+    <message>
+        <source>Token purpose</source>
+        <translation>الغرض من الرمز</translation>
+    </message>
+    <message>
+        <source>Use saved device</source>
+        <translation>استخدام الجهاز المحفوظ</translation>
+    </message>
+</context>
+<context>
     <name>DiagnosticsTab</name>
     <message>
         <source>Performance Profile</source>
@@ -1578,6 +2083,10 @@ Included: %2</source>
     <message>
         <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
         <translation>بعض ملفات التعريف كانت تستخدم قائمة IP أو مدخل OTP لم يُعثر عليهما على هذا الجهاز. اخترهما مجددًا في إعدادات ملفات التعريف.</translation>
+    </message>
+    <message>
+        <source>Defguard split tunnels use this file for download tests in any speed test mode. Choose a URL reachable inside the tunnel.</source>
+        <translation>تستخدم أنفاق Defguard المنقسمة هذا الملف لاختبار التنزيل في جميع أوضاع اختبار السرعة. اختر رابطًا يمكن الوصول إليه من داخل النفق.</translation>
     </message>
 </context>
 <context>
@@ -6067,6 +6576,105 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditDefguard</name>
+    <message>
+        <source>Account: %1</source>
+        <translation>الحساب: %1</translation>
+    </message>
+    <message>
+        <source>Add this secret to your authenticator:</source>
+        <translation>أضف هذا المفتاح السري إلى تطبيق المصادقة:</translation>
+    </message>
+    <message>
+        <source>Allowed IPs: %1
+Advertised DNS: %2
+Configure private DNS in the routing profile as needed.</source>
+        <translation>عناوين IP المسموح بها: %1
+خوادم DNS المُعلنة: %2
+اضبط DNS الخاص في ملف تعريف التوجيه حسب الحاجة.</translation>
+    </message>
+    <message>
+        <source>Authenticator app (TOTP)</source>
+        <translation>تطبيق المصادقة (TOTP)</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Confirm password</source>
+        <translation>تأكيد كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Defguard rejected the code. Enter a new verification code.</source>
+        <translation>رفض Defguard الرمز. أدخل رمز تحقق جديدًا.</translation>
+    </message>
+    <message>
+        <source>Defguard rejected this password. Choose a different one to continue.</source>
+        <translation>رفض Defguard كلمة المرور هذه. اختر كلمة مرور أخرى للمتابعة.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>البريد الإلكتروني</translation>
+    </message>
+    <message>
+        <source>Email code</source>
+        <translation>رمز البريد الإلكتروني</translation>
+    </message>
+    <message>
+        <source>Enter the verification code sent to your email.</source>
+        <translation>أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.</translation>
+    </message>
+    <message>
+        <source>MFA is required when connecting.</source>
+        <translation>يتطلب الاتصال مصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>كلمة مرور جديدة</translation>
+    </message>
+    <message>
+        <source>Passwords do not match.</source>
+        <translation>كلمتا المرور غير متطابقتين.</translation>
+    </message>
+    <message>
+        <source>Recovery codes</source>
+        <translation>رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Replace the existing TOTP key</source>
+        <translation>استبدال مفتاح TOTP الحالي</translation>
+    </message>
+    <message>
+        <source>Save these codes in a secure place. They will not be stored by Throne.</source>
+        <translation>احفظ هذه الرموز في مكان آمن. لن يحتفظ بها Throne.</translation>
+    </message>
+    <message>
+        <source>Set up MFA</source>
+        <translation>إعداد المصادقة متعددة العوامل</translation>
+    </message>
+    <message>
+        <source>TOTP code</source>
+        <translation>رمز TOTP</translation>
+    </message>
+    <message>
+        <source>TOTP is already configured. Replacing the key will invalidate codes from your old authenticator.</source>
+        <translation>سبق إعداد TOTP. سيؤدي استبدال المفتاح إلى إبطال الرموز التي يولّدها تطبيق المصادقة القديم.</translation>
+    </message>
+    <message>
+        <source>TOTP key</source>
+        <translation>مفتاح TOTP</translation>
+    </message>
+    <message>
+        <source>This location does not require MFA.</source>
+        <translation>لا يتطلب هذا الموقع مصادقة متعددة العوامل.</translation>
+    </message>
+    <message>
+        <source>Use 8–128 UTF-8 bytes with uppercase and lowercase Latin letters, a digit and a special character.</source>
+        <translation>استخدم حروفًا لاتينية كبيرة وصغيرة ورقمًا ورمزًا خاصًا، على أن يكون الطول من 8 إلى 128 بايت بترميز UTF-8.</translation>
+    </message>
+</context>
+<context>
     <name>EditDirect</name>
     <message>
         <source>Use the Advanced section to specify bind options</source>
@@ -10380,6 +10988,26 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>قائمة %1 معطّلة في ملف تعريف التوجيه هذا؛ فعّلها وحاول مرة أخرى.</translation>
     </message>
+    <message>
+        <source>Cannot test %1 with Defguard: connect it as the main profile first.</source>
+        <translation>تعذّر اختبار %1 مع Defguard. شغّله أولًا كملف التعريف الرئيسي.</translation>
+    </message>
+    <message>
+        <source>Cannot test %1: connect the Defguard profile first.</source>
+        <translation>تعذّر اختبار %1. اتصل بملف تعريف Defguard أولًا.</translation>
+    </message>
+    <message>
+        <source>Defguard authorization</source>
+        <translation>تفويض Defguard</translation>
+    </message>
+    <message>
+        <source>Locally enrolled devices cannot be shared.</source>
+        <translation>لا يمكن مشاركة الأجهزة المسجّلة محليًا.</translation>
+    </message>
+    <message>
+        <source>The core did not test the requested Defguard endpoint. Update ThroneCore.</source>
+        <translation>لم تختبر النواة نقطة نهاية Defguard المطلوبة. حدّث ThroneCore.</translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -12418,6 +13046,138 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Choose authentication method</source>
+        <translation>اختر طريقة المصادقة</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>الرمز</translation>
+    </message>
+    <message>
+        <source>Contacting Defguard…</source>
+        <translation>جارٍ الاتصال بـ Defguard…</translation>
+    </message>
+    <message>
+        <source>Could not save local Defguard credentials.</source>
+        <translation>تعذّر حفظ بيانات اعتماد Defguard محليًا.</translation>
+    </message>
+    <message>
+        <source>Defguard MFA</source>
+        <translation>المصادقة متعددة العوامل في Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>رمز الاستقصاء الدوري في Defguard مفقود</translation>
+    </message>
+    <message>
+        <source>Defguard requires MFA for this account. Choose a location with MFA or complete account enrollment.</source>
+        <translation>يتطلب Defguard مصادقة متعددة العوامل لهذا الحساب. اختر موقعًا يدعمها أو أكمل تسجيل الحساب.</translation>
+    </message>
+    <message>
+        <source>Defguard requires a local password for this account. Check the account settings with your administrator.</source>
+        <translation>يتطلب Defguard كلمة مرور محلية لهذا الحساب. راجع إعدادات الحساب مع المسؤول.</translation>
+    </message>
+    <message>
+        <source>Defguard requires interactive authorization before connecting. Session keys cannot be exported or used for background tests.</source>
+        <translation>يتطلب Defguard تفويضًا تفاعليًا قبل الاتصال. لا يمكن تصدير مفاتيح الجلسة أو استخدامها لاختبارات الخلفية.</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>أعاد Defguard بيانات حساب أو جهاز مختلف.</translation>
+    </message>
+    <message>
+        <source>Defguard says the account is already active. Continue with a Client Activation token. Do not change your password.</source>
+        <translation>يفيد Defguard بأن الحساب نشط بالفعل. تابع باستخدام رمز Client Activation. لا تغيّر كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>Device posture or service-location policies require the official Defguard client.</source>
+        <translation>تتطلب سياسات التحقق من حالة الجهاز أو مواقع الخدمة استخدام عميل Defguard الرسمي.</translation>
+    </message>
+    <message>
+        <source>Enter manually</source>
+        <translation>إدخال يدوي</translation>
+    </message>
+    <message>
+        <source>Enter the %1 code for %2 on %3</source>
+        <translation>أدخل رمز %1 للموقع %2 على الخادم %3</translation>
+    </message>
+    <message>
+        <source>Finish account activation before connecting. Use Continue enrollment with a valid token.</source>
+        <translation>أكمل تفعيل الحساب قبل الاتصال. اختر «متابعة التسجيل» واستخدم رمزًا صالحًا.</translation>
+    </message>
+    <message>
+        <source>Incomplete Defguard configuration.</source>
+        <translation>تكوين Defguard غير مكتمل.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard WireGuard endpoint</source>
+        <translation>نقطة نهاية WireGuard في Defguard غير صالحة</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard instance policy.</source>
+        <translation>سياسة خادم Defguard غير صالحة.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard location or MFA configuration.</source>
+        <translation>تكوين الموقع أو المصادقة متعددة العوامل في Defguard غير صالح.</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard MTU or keepalive interval.</source>
+        <translation>قيمة MTU أو فاصل الإبقاء على الاتصال في WireGuard غير صالح.</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>بيانات اعتماد WireGuard غير صالحة</translation>
+    </message>
+    <message>
+        <source>Invalid or empty Defguard addresses/allowed IPs</source>
+        <translation>عناوين Defguard أو عناوين IP المسموح بها فارغة أو غير صالحة</translation>
+    </message>
+    <message>
+        <source>Invalid static WireGuard key</source>
+        <translation>مفتاح WireGuard الثابت غير صالح</translation>
+    </message>
+    <message>
+        <source>OTP Manager</source>
+        <translation>مدير OTP</translation>
+    </message>
+    <message>
+        <source>The account is disabled. Contact your administrator.</source>
+        <translation>الحساب معطّل. تواصل مع المسؤول.</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>تغيّرت بيانات جهاز Defguard المحلي. افتح ملف التعريف مجددًا.</translation>
+    </message>
+    <message>
+        <source>The server could not find the saved device. Check its registration in Defguard.</source>
+        <translation>لم يعثر الخادم على الجهاز المحفوظ. تحقّق من تسجيله في Defguard.</translation>
+    </message>
+    <message>
+        <source>The server rejected the request (HTTP %1).</source>
+        <translation>رفض الخادم الطلب (HTTP %1).</translation>
+    </message>
+    <message>
+        <source>The token or session is no longer valid. Request a new enrollment token.</source>
+        <translation>انتهت صلاحية الرمز أو الجلسة. اطلب رمز تسجيل جديدًا.</translation>
+    </message>
+    <message>
+        <source>This Defguard instance enforces a routing or tunnel policy that the Throne integration does not support. Use the official client.</source>
+        <translation>يفرض خادم Defguard هذا سياسة توجيه أو أنفاق لا يدعمها تكامل Throne. استخدم العميل الرسمي.</translation>
+    </message>
+    <message>
+        <source>This server does not support the selected MFA method.</source>
+        <translation>لا يدعم هذا الخادم طريقة المصادقة متعددة العوامل المحددة.</translation>
+    </message>
+    <message>
+        <source>Waiting for Defguard SSO approval…</source>
+        <translation>بانتظار الموافقة على تسجيل الدخول الموحّد إلى Defguard…</translation>
     </message>
 </context>
 <context>
@@ -16823,6 +17583,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>لا يمكن استخدام XTLS Vision مع ترويسة HTTP الخام لـ TCP؛ امسح قيمة flow.</translation>
     </message>
+    <message>
+        <source>Select a local Defguard device in Throne.</source>
+        <translation>اختر جهاز Defguard محليًا في Throne.</translation>
+    </message>
+    <message>
+        <source>To import a Defguard device, restore a profile backup in the Throne desktop app.</source>
+        <translation>لاستيراد جهاز Defguard، استعد نسخة احتياطية من ملفات التعريف في تطبيق Throne لسطح المكتب.</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>
@@ -17436,6 +18204,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Route Lookup</source>
         <translation>البحث عن المسار</translation>
+    </message>
+    <message>
+        <source>Defguard AllowedIPs (%1)</source>
+        <translation>شبكات Defguard المسموح بها (%1)</translation>
     </message>
 </context>
 <context>
