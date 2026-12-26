@@ -299,6 +299,13 @@ namespace Configs {
                     return;
                 }
                 if (ctx.error = RouteOutboundProblem(neededEnt, getProfile).text; !ctx.error.isEmpty()) return;
+                // The started profile already carries the main path under "proxy". A second
+                // endpoint/outbound for the same profile would duplicate its session (and a
+                // Defguard WireGuard keypair) instead of reusing the one core instance.
+                if (item == ctx.ent->id) {
+                    preReqs.routing.outboundMap[item] = tags::proxy;
+                    continue;
+                }
                 // Wrapped in its own group's landing/front, as when the profile is started on its own.
                 const auto hopIDs = WithGroupHops(OwnHops(neededEnt), dataManager->groupsRepo->GetGroup(neededEnt->gid));
                 preReqs.routing.outboundMap[item] = hopTag(tags::routeChainPrefix, suffix);
