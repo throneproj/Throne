@@ -6,6 +6,7 @@ TAGS="$CORE_DESKTOP_TAGS"
 
 rm -rf "$DEST"
 mkdir -p "$DEST"
+DEST=$(cd "$DEST" && pwd)
 
 # NO_UPDATER: source builds (the Makefile) update by rebuilding.
 if [[ ( "$GOOS" == "windows" || "$GOOS" == "linux" ) && -z "$NO_UPDATER" ]]; then
@@ -40,9 +41,7 @@ esac
 
 #### Go: core ####
 pushd core
-pushd gen
-protoc -I . --go_out=. --go-grpc_out=. libcore.proto
-popd
+generate_core_proto
 if [[ "$GOOS" == "windows" && "$TAGS" == *with_naive_outbound* ]]; then
   # The lib module ships the DLL, so it is always the binding's generation.
   CRONET_LIB=github.com/sagernet/cronet-go/lib/windows_$GOARCH
@@ -63,7 +62,7 @@ if [[ "$GOOS" == "darwin" ]]; then
     cmp -s "$header" "$CRONET_LIB_INCLUDE/${header##*/}" || { echo "cronet-go binding and $CRONET_LIB differ in ${header##*/}" >&2; exit 1; }
   done
 fi
-go build -v -o "$DEST" -trimpath -ldflags "$CORE_LDFLAGS" -tags "$TAGS"
+with_patched_core go build -v -o "$DEST" -trimpath -ldflags "$CORE_LDFLAGS" -tags "$TAGS"
 # Keep enrollment and MFA HTTP separate from the potentially privileged core.
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$DEST/ThroneDefguard$([[ "$GOOS" == "windows" ]] && echo ".exe")" ./cmd/defguardctl
 popd

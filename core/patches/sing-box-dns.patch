@@ -1,0 +1,113 @@
+--- a/dns/router.go
++++ b/dns/router.go
+@@ -460,7 +460,9 @@
+ 	done      chan struct{}
+ 	response  *mDNS.Msg
+ 	err       error
+-	settled   bool
++	// Only the rule walker sets settled. A closed done channel alone does
++	// not guarantee the answer is in the walker's namedResponses yet.
++	settled bool
+ }
+ 
+ func (f *dnsEvaluatedFuture) resolved() bool {
+@@ -589,14 +591,14 @@
+ 				)
+ 				for _, responseTag := range currentRule.MatchResponseTags() {
+ 					future := state.namedFutures[responseTag]
+-					if future != nil && !future.resolved() {
++					if future != nil && !future.settled {
+ 						pendingFutures = append(pendingFutures, future)
+ 					}
+ 				}
+ 				bindsAnonymous := currentRule.MatchResponseAnonymous()
+ 				if bindsAnonymous {
+ 					anonymousFuture = state.anonymousFuture
+-					if anonymousFuture != nil && !anonymousFuture.resolved() {
++					if anonymousFuture != nil && !anonymousFuture.settled {
+ 						pendingFutures = append(pendingFutures, anonymousFuture)
+ 					}
+ 				}
+@@ -626,13 +628,13 @@
+ 			var awaitFuture *dnsEvaluatedFuture
+ 			for _, responseTag := range currentRule.MatchResponseTags() {
+ 				future := state.namedFutures[responseTag]
+-				if future != nil && !future.resolved() {
++				if future != nil && !future.settled {
+ 					awaitFuture = future
+ 					break
+ 				}
+ 			}
+ 			if awaitFuture == nil && currentRule.MatchResponseAnonymous() {
+-				if future := state.anonymousFuture; future != nil && !future.resolved() {
++				if future := state.anonymousFuture; future != nil && !future.settled {
+ 					awaitFuture = future
+ 				}
+ 			}
+@@ -810,7 +812,7 @@
+ 		armed := state.armedRules[index]
+ 		ready := true
+ 		for _, future := range armed.futures {
+-			if !future.resolved() {
++			if !future.settled {
+ 				ready = false
+ 				break
+ 			}
+--- a/dns/router_race_test.go
++++ b/dns/router_race_test.go
+@@ -598,3 +598,55 @@
+ 	require.Equal(t, netip.MustParseAddr("192.0.2.3"), responseAddress(t, result.response))
+ 	require.GreaterOrEqual(t, time.Since(startTime), 240*time.Millisecond)
+ }
++
++// Hold the successful answer until the rule walker has taken its snapshot.
++// The callback runs on the walker goroutine so this interleaving needs no timers.
++type heldDNSTransport struct {
++	*fakeDNSTransport
++	complete func()
++}
++
++func (t *heldDNSTransport) ExchangeAsync(ctx context.Context, message *mDNS.Msg, callback func(*mDNS.Msg, error)) {
++	t.complete = sync.OnceFunc(func() { callback(t.Exchange(ctx, message)) })
++}
++
++type completeOnBinding struct {
++	adapter.DNSRule
++	held *heldDNSTransport
++}
++
++func (r completeOnBinding) Race() bool {
++	r.held.complete()
++	return r.DNSRule.Race()
++}
++
++func TestDNSResponseBetweenSettlementAndMatch(t *testing.T) {
++	for _, tc := range []struct {
++		name, first, second string
++		race                bool
++	}{
++		{"already armed", "ok", "fail", true},
++		{"being armed", "fail", "ok", true},
++		{"ordered", "fail", "ok", false},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			ok := &heldDNSTransport{fakeDNSTransport: &fakeDNSTransport{tag: "ok", address: netip.MustParseAddr("192.0.2.1")}}
++			fail := &fakeDNSTransport{tag: "fail", immediate: true, rcode: mDNS.RcodeServerFailure}
++			final := &fakeDNSTransport{tag: "final", immediate: true, rcode: mDNS.RcodeServerFailure}
++			router := raceTestRouter(t, fail, final)
++			router.transport.(*fakeDNSTransportManager).transports[ok.tag] = ok
++			rules := raceTestRules(t, []option.DNSRule{
++				evaluateRule("ok", "ok", false),
++				evaluateRule("fail", "fail", false),
++				respondRule(tc.first, tc.race, true),
++				respondRule(tc.second, tc.race, true),
++			})
++			rules[3] = completeOnBinding{DNSRule: rules[3], held: ok}
++			result := raceTestExchange(router, rules)
++			require.NoError(t, result.err)
++			require.Zero(t, final.queryCount.Load(), "a valid answer must prevent fallback")
++			require.Same(t, ok, result.transport)
++			require.Equal(t, ok.address, responseAddress(t, result.response))
++		})
++	}
++}

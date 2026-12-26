@@ -14,7 +14,7 @@ SRSLIST_URL := https://raw.githubusercontent.com/throneproj/routeprofiles/rule-s
 # Distributions set GOTOOLCHAIN=local; auto lets an older go download the version core/go.mod asks for.
 export GOTOOLCHAIN ?= auto
 
-.PHONY: all check gui core install uninstall clean
+.PHONY: all check gui go-tools core test-go install uninstall clean
 
 all: gui core $(if $(filter 1,$(RULESETS)),$(BUILD)/rule-sets)
 
@@ -30,10 +30,16 @@ gui: check $(BUILD)/srslist.h
 	cmake -S . -B "$(BUILD)" -DCMAKE_BUILD_TYPE=Release -DNKR_PACKAGE=ON -DINPUT_VERSION="$$(sed -n 's/^#### *//p' CHANGELOG.md | head -n1 | tr -d '\r ')" $(CMAKE_FLAGS)
 	cmake --build "$(BUILD)" --parallel $(JOBS)
 
-# script/build_go.sh is the release builds' recipe. CRONET_PUREGO loads NaiveProxy's libcronet.so from next to the core.
-core: check
+go-tools: check
+	@command -v patch >/dev/null || { echo "patch is needed to build sing-box" >&2; exit 1; }
 	cd core && GOBIN="$(BUILD)/gobin" go install google.golang.org/protobuf/cmd/protoc-gen-go && \
 		GOBIN="$(BUILD)/gobin" GOTOOLCHAIN=$$(go env GOVERSION) go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+
+test-go: go-tools
+	PATH="$(BUILD)/gobin:$$PATH" bash script/test_go.sh -count=1 -race
+
+# script/build_go.sh is the release builds' recipe. CRONET_PUREGO loads NaiveProxy's libcronet.so from next to the core.
+core: go-tools
 	PATH="$(BUILD)/gobin:$$PATH" GOOS=linux GOARCH=$$(go env GOARCH) DEST="$(BUILD)/core" NO_UPDATER=1 CRONET_PUREGO=1 \
 		bash script/build_go.sh
 

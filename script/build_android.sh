@@ -8,11 +8,11 @@ TAGS="$CORE_ANDROID_TAGS"
 DEST=${DEST:-$PWD/deployment/android}
 
 mkdir -p "$DEST"
+DEST=$(cd "$DEST" && pwd)
 
 #### Go: core/mobile -> ThroneCore.aar ####
-pushd core
 bind() {
-  gomobile bind -v -o "$1" -target "$2" -androidapi 24 -javapkg=io.throneproj -libname=throne -trimpath \
+  with_patched_core gomobile bind -v -o "$1" -target "$2" -androidapi 24 -javapkg=io.throneproj -libname=throne -trimpath \
     -ldflags "$3" -tags "$TAGS" ./mobile
 }
 
@@ -42,4 +42,3 @@ with zipfile.ZipFile(main) as base, zipfile.ZipFile(arm) as src, zipfile.ZipFile
 os.replace(tmp, main)
 EOF
 rm -rf "$ARM_DIR"
-popd
