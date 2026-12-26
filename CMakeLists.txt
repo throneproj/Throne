@@ -676,6 +676,10 @@ set(PROJECT_SOURCES
         src/configs/DefguardDevice.cpp
         src/configs/DefguardStart.cpp
         src/configs/DefguardAuth.cpp
+        src/configs/DefguardRanges.cpp
+        src/configs/DefguardRoutes.cpp
+        src/configs/DefguardTun.cpp
+        src/configs/TunRanges.cpp
         include/configs/outbounds/masque.h
         src/configs/outbounds/masque.cpp
         include/configs/outbounds/masqueClient.h

@@ -531,6 +531,8 @@ QString DialogRuleTester::originLabel(const Configs::RouteRuleOrigin &origin, co
         }
         case Kind::TunnelGate:
             return tr("Tunnel gate (Throne)");
+        case Kind::DefguardAllowedIPs:
+            return tr("Defguard AllowedIPs (%1)").arg(outboundLabel(origin.name, names));
         case Kind::BlockFinal:
             return tr("Block the rest (Throne)");
     }

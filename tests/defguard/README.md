@@ -14,15 +14,16 @@ possibly elevated ThroneCore.
    Client Activation**. Copy the URL and token from **Show advanced configuration**.
    Enter the HTTPS Edge URL, one-time token and a device name in Throne.
    Check the host and account before confirming registration. If the name
-   is taken, Throne offers an unused
-   name or asks to verify a matching local device using its public key.
+   is taken, Throne offers an unused name or asks to verify a matching local
+   device using its public key. The name dialog stays open for an empty
+   or unavailable name. Adding a device keeps the account's MFA settings.
 3. Only for an initial invitation, choose **Activate account by invitation**
    before submitting the token. Set any required password before the device is created.
    Complete TOTP or email setup if requested. If Defguard rejects a weak
    password or an invalid code, correct it in the same session. Save any
    recovery codes privately.
-4. Select one of the device's locations and save the profile. Create additional
-   profiles from the same device as needed.
+4. Select a location and check whether it requires MFA at connection time.
+   Save the profile. You can use the same device for additional locations.
 5. Use the saved profile in a routing rule. Start an interactive connection
    and complete the location MFA. For TOTP, enter a code manually or select
    an existing TOTP entry from OTP Manager for this sign-in.
@@ -32,6 +33,36 @@ also polled before each interactive start. Other instances require a fresh
 configuration token for manual refresh. Throne checks the instance, account
 and device identity before replacing the saved configuration. If a location
 disappears, choose another explicitly.
+
+## Routing by AllowedIPs
+
+For a split tunnel, add a domain, suffix, keyword or domain regex rule pointing
+to the Defguard profile. Throne uses the location's DNS for those names when
+DNS routing is enabled. If an application connects by IP after resolving a
+name, an additional rule matches the location's advertised networks. This
+also covers connections by IP alone. The same behavior applies when Defguard
+is the default outbound.
+
+Throne builds these rules in memory at each connection start, after device
+refresh and successful authorization. The rule tester labels them
+**Defguard AllowedIPs**. A generic private-network direct rule and its L3
+bridge copy come after the automatic rules. The TUN bypass keeps neighboring
+addresses outside the tunnel. Both classic exclusions and Linux auto-redirect
+are supported.
+
+- Explicit CIDR-only routes and rejections take precedence. If two locations
+  advertise overlapping ranges, the first matching site rule takes precedence,
+  followed by the default outbound.
+- A rule restricted to an app, port, network or inbound does not by itself
+  enable general IP routing. Intermediate chain hops, selector members and
+  raw route profiles do not opt in.
+- Default routes, prefixes overlapping loopback, multicast or other reserved
+  destinations, and invalid prefixes are skipped for automatic routing.
+  The WireGuard peer retains the original AllowedIPs.
+- A manual copy of AllowedIPs is optional. An enabled manual rule keeps its
+  saved addresses even if the server later removes them. To track the server
+  automatically, keep the site rule and disable the redundant CIDR rule when
+  switching to the updated build. Changes take effect on reconnect.
 
 ## Latency and speed tests
 
@@ -115,11 +146,9 @@ the administrator before removing any old registration on the server.
 - The helper does not modify or bypass the kill switch. If the current
   system policy blocks access to Edge before a connection starts, sign-in
   fails.
-- The endpoint uses the server's AllowedIPs. A routing rule sending sites to
-  a Defguard location resolves them through the location's advertised DNS
-  servers over the same endpoint; without advertised servers it keeps the
-  global remote DNS. This does not replace global DNS or install system
-  routes.
+- A site rule uses the advertised DNS servers over the same endpoint when
+  available. Otherwise it keeps the global remote DNS. Automatic IP rules
+  do not replace global DNS or modify saved routing profiles.
 - Failed MFA stops the connection. Offline tests do not trigger sign-in.
   Multiple rules may name one location profile. Duplicating the same outbound
   in different paths is unsupported.
@@ -132,19 +161,33 @@ the administrator before removing any old registration on the server.
 
 ## Tests
 
-Run these commands from the repository root with Go 1.27, the project build
-dependencies and Qt 6 Test installed.
+Run these commands from the repository root on Linux with Go 1.27, the project
+build dependencies, `patch` and Qt 6 Test installed.
 
 ```sh
-(cd core && go test -race ./internal/defguard)
+make test-go
 cmake -S . -B build -DBUILD_TESTING=ON
-cmake --build build --target defguard_device_test defguard_start_test
+cmake --build build --target defguard_device_test defguard_start_test defguard_widgets_test \
+    defguard_ranges_test defguard_tun_test defguard_routes_test
 ctest --test-dir build -R '^defguard_' --output-on-failure
 ```
 
+The desktop and Android builds apply `core/patches/sing-box-dns.patch` in a
+temporary copy of the pinned sing-box module. `make test-go` uses the same
+patch and runs the core and sing-box DNS tests with the race detector.
+Plain `go test ./...` in `core/` uses the original dependency and skips its tests.
+With both protoc Go plugins on PATH, run just the DNS regression with
+`./script/test_go.sh -run '^TestDNSResponseBetweenSettlementAndMatch$' -count=100`.
+The test releases a successful reply between collecting DNS responses and
+matching rules, while a second resolver returns SERVFAIL. It verifies that
+the successful answer wins without querying the default resolver.
+
 The Go suite uses local HTTPS mock servers for enrollment, error sanitization,
 refresh, cookie handling, MFA, PSK validation, redirect rejection and multi-step
-code/SSO exchanges. The Qt tests cover password checks, device names and identity,
+code/SSO exchanges. The Qt tests cover duplicate name entry, location details
+after enrollment, MFA indicators, password checks, device names and identity,
 pending activation, migration, selective backup and restore, refresh and removal,
 MFA policy checks, WireGuard endpoints, route tags and detours, cancellation and
-duplicate or foreign endpoint markers.
+duplicate or foreign endpoint markers. Routing tests cover refresh at sign-in,
+explicit routes, TUN exclusions, IPv4 and IPv6, default routes and overlapping
+locations.

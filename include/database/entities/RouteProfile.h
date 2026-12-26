@@ -161,10 +161,10 @@ namespace Configs {
         struct TunRanges {
             // Pulled away from a direct exit: the whole range around one enters the Tun.
             QStringList hijacked;
-            // Let out directly but changed by a route option: only these addresses enter.
-            QStringList changed;
+            // Only these addresses enter, for route options and split-tunnel destinations.
+            QStringList specific;
         };
-        TunRanges get_tun_ranges() const;
+        TunRanges get_tun_ranges(const QSet<int>& splitOutbounds = {}) const;
 
         QString GetSimpleRules(simpleAction action) const;
 

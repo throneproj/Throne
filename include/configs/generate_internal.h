@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "include/configs/AutoSelectorPlan.h"
+#include "include/configs/TunRanges.h"
 #include "include/configs/generate.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/xrayStreamSetting.h"
@@ -46,11 +47,9 @@ namespace Configs {
             constexpr auto dnsIn = "dns-in";
             constexpr auto dnsSystem = "dns-system";
             constexpr auto mixedIn = "mixed-in";
-            constexpr auto tunIn = "tun-in";
             constexpr auto xrayFullConfigIn = XrayFullConfigBridgeTag;
 
             constexpr auto adblockRuleSet = adblockRuleSetTag;
-            constexpr auto privateRangesRuleSet = "throne-private-ranges";
 
             constexpr auto httpDefault = "http-default";
 
@@ -347,8 +346,6 @@ namespace Configs {
         void buildOutboundsSection(BuildContext &ctx);
 
         QString routeExcludePrefix(const QString &range);
-        // The ranges with the holes cut out, as sing-tun cannot take an address back from an excluded range. One that no hole touches stays as written.
-        QStringList rangesWithout(const QStringList &ranges, const QStringList &holes);
         void buildInboundSection(BuildContext &ctx);
         void buildRouteSection(BuildContext &ctx, const HopNeeds &needs, const QList<QString> &vpnAuxTags);
 

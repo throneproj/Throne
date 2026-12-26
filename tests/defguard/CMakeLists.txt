@@ -32,3 +32,21 @@ target_link_libraries(defguard_widgets_test PRIVATE Qt6::Test Qt6::Network Qt6::
 target_include_directories(defguard_widgets_test PRIVATE ${PROJECT_SOURCE_DIR})
 add_test(NAME defguard_widgets COMMAND defguard_widgets_test)
 set_tests_properties(defguard_widgets PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+function(defguard_config_test name)
+    add_executable(defguard_${name}_test ${name}_test.cpp ${ARGN})
+    target_include_directories(defguard_${name}_test PRIVATE ${PROJECT_SOURCE_DIR})
+    target_link_libraries(defguard_${name}_test PRIVATE Qt6::Core Qt6::Network)
+    add_test(NAME defguard_${name} COMMAND defguard_${name}_test)
+endfunction()
+
+set(defguard_tun_sources
+        ${PROJECT_SOURCE_DIR}/src/configs/DefguardTun.cpp
+        ${PROJECT_SOURCE_DIR}/src/configs/TunRanges.cpp)
+defguard_config_test(ranges ${PROJECT_SOURCE_DIR}/src/configs/DefguardRanges.cpp)
+defguard_config_test(tun ${defguard_tun_sources})
+defguard_config_test(routes
+        ${PROJECT_SOURCE_DIR}/src/configs/DefguardRoutes.cpp
+        ${PROJECT_SOURCE_DIR}/src/configs/DefguardRanges.cpp
+        ${PROJECT_SOURCE_DIR}/src/configs/DefguardStart.cpp
+        ${defguard_tun_sources})

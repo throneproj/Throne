@@ -1121,11 +1121,11 @@ namespace Configs {
                !rule["tls_spoof"].toString().trimmed().isEmpty();
     }
 
-    RouteProfile::TunRanges RouteProfile::get_tun_ranges() const
+    RouteProfile::TunRanges RouteProfile::get_tun_ranges(const QSet<int>& splitOutbounds) const
     {
         TunRanges res;
         const auto listFor = [&res](const QString& action, bool direct, bool setsOption) -> QStringList* {
-            return routeActionNeedsTun(action, direct) ? &res.hijacked : setsOption ? &res.changed : nullptr;
+            return routeActionNeedsTun(action, direct) ? &res.hijacked : setsOption ? &res.specific : nullptr;
         };
         if (isRaw) {
             const auto route = TranslateRawOutbounds(QString2QJsonObject(rawRoute), {{directID, "direct"}});
@@ -1138,11 +1138,21 @@ namespace Configs {
         }
         for (const auto& item: Rules) {
             if (item->disabled || item->invert) continue;
-            auto* out = listFor(item->effective_action(), item->outboundID == directID, item->sets_route_option());
+            const auto action = item->effective_action();
+            auto* out = listFor(action, item->outboundID == directID, item->sets_route_option());
             if (out == nullptr) continue;
             // ip_is_private covers every range the Tun bypass carves out, so it brings in all of them at once.
             if (item->ip_is_private) addPrefixedSites(*out, {}, dataManager->settingsRepo->vpn_private_ranges);
-            addPrefixedSites(*out, {}, item->ip_cidr);
+            // A saved Defguard CIDR should reclaim the same slice of a LAN as
+            // the automatic route. Preserve explicit full-tunnel rules as written.
+            if (action == "route" && splitOutbounds.contains(item->outboundID)) {
+                for (const auto &value : item->ip_cidr) {
+                    const auto cidr = value.trimmed();
+                    if (!cidr.isEmpty()) (cidr.endsWith("/0") ? res.hijacked : res.specific) << cidr;
+                }
+            } else {
+                addPrefixedSites(*out, {}, item->ip_cidr);
+            }
         }
         return res;
     }

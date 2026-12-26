@@ -83,6 +83,9 @@ namespace Configs
         QString xrayDnsStrategy;
         // One per route.rules entry; empty for a custom full config.
         QList<RouteRuleOrigin> routeRuleOrigins;
+        // Directly addressable Defguard endpoints in a structured start build.
+        // The peer's current AllowedIPs arrive with the session, after the build.
+        QStringList defguardRouteTags;
     };
 
     // RPC deadlines cover the slowest possible tag; the core applies this floor per finalmask route.

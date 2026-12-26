@@ -18806,6 +18806,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Фильтр туннеля (Throne)</translation>
     </message>
     <message>
+        <source>Defguard AllowedIPs (%1)</source>
+        <translation>Разрешённые сети Defguard (%1)</translation>
+    </message>
+    <message>
         <source>Unknown outbound</source>
         <translation>Неизвестный outbound</translation>
     </message>

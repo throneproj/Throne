@@ -5,6 +5,7 @@
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/generate.h"
 #include "include/configs/DefguardStart.h"
+#include "include/configs/DefguardRoutes.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -254,6 +255,8 @@ namespace Engine {
             runOnUiThread([=, this] { emit startFinished(resolved.serial, resolved.profileId, outcome, error); });
         };
         auto profile_start_stage2 = [=, this](const Engine::SlowOperation &slowStart) {
+            // Use the peer returned by this sign-in, including any changes from enterprise polling.
+            Configs::ApplyDefguardRoutes(result->coreConfig, result->routeRuleOrigins, result->defguardRouteTags);
             // Before the core starts, so that a change to any of them meanwhile gets its restart hint.
             Configs::SetRunningProfiles(result->involvedProfiles);
             Configs::SetRunningRoute(result->routeId);

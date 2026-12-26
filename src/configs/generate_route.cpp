@@ -291,6 +291,23 @@ namespace Configs {
             routeChain = std::make_shared<RouteProfile>(*routeChain);
             const auto &routeDeps = ctx.prerequisites.routing;
 
+            // A Defguard hop inside a chain or a selector is not itself a
+            // routing destination. Never bypass its wrapper by naming that hop.
+            if (ctx.policy.fullRouting && !routeChain->isRaw) {
+                for (const auto &value : std::as_const(ctx.endpoints)) {
+                    const auto endpoint = value.toObject();
+                    const int id = endpoint.value("_throne_defguard_profile").toInt(-1);
+                    if (id < 0) continue;
+                    const auto tag = endpoint.value("tag").toString();
+                    if (id == ctx.ent->id && ctx.ent->type == "defguard" && tag == tags::proxy) {
+                        ctx.result->defguardRouteTags << tag;
+                    } else if (const auto it = routeDeps.outboundMap.find(id);
+                               it != routeDeps.outboundMap.end() && it->second == tag) {
+                        ctx.result->defguardRouteTags << tag;
+                    }
+                }
+            }
+
             QJsonObject rawRouteObj;
             if (routeChain->isRaw) {
                 rawRouteObj = QString2QJsonObject(routeChain->rawRoute);

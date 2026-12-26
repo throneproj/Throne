@@ -20,9 +20,10 @@ namespace Configs
         L3Bridge,
         TunnelGate,
         BlockFinal,
+        DefguardAllowedIPs,
     };
 
-    // profileRule indexes RouteProfile::Rules, or a raw profile's rules array; name is the rule's name, or the aux tag for EndpointGate.
+    // profileRule indexes the stored rules. EndpointGate and DefguardAllowedIPs use name for the outbound tag.
     struct RouteRuleOrigin {
         RouteRuleOriginKind kind = RouteRuleOriginKind::ProfileRule;
         int profileRule = -1;
