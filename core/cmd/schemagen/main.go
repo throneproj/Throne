@@ -10,6 +10,8 @@ import (
 	"os"
 	"reflect"
 
+	"ThroneCore/internal/outline"
+	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/include"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/schema"
@@ -20,7 +22,16 @@ func main() {
 	indent := flag.Bool("indent", false, "keep the generated indentation")
 	flag.Parse()
 
-	content, err := schema.Generate(include.Context(context.Background()), reflect.TypeFor[option.Options]())
+	ctx := box.Context(
+		context.Background(),
+		include.InboundRegistry(),
+		outline.OutboundRegistry(),
+		include.EndpointRegistry(),
+		include.DNSTransportRegistry(),
+		include.ServiceRegistry(),
+		include.CertificateProviderRegistry(),
+	)
+	content, err := schema.Generate(ctx, reflect.TypeFor[option.Options]())
 	if err != nil {
 		log.Fatalln("generate schema:", err)
 	}

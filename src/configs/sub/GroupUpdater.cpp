@@ -944,10 +944,30 @@ namespace Subscription {
         return next;
     }
 
+    namespace {
+        // ssconf:// is a display shorthand for https://; the stored url keeps whatever the user typed.
+        QString normalizeSubscriptionUrl(const QString &url) {
+            auto normalized = url.trimmed();
+            if (normalized.startsWith(QLatin1String("ssconf://"), Qt::CaseInsensitive)) normalized.replace(0, 9, QLatin1String("https://"));
+            const auto hash = normalized.indexOf(QLatin1Char('#'));
+            if (hash >= 0) normalized.truncate(hash);
+            return normalized;
+        }
+
+        QString subscriptionFragmentName(const QString &url) {
+            const auto hash = url.trimmed().indexOf(QLatin1Char('#'));
+            if (hash < 0) return QString();
+            return QUrl::fromPercentEncoding(url.trimmed().mid(hash + 1).toUtf8()).trimmed();
+        }
+    }
+
     void GroupUpdater::SubscribeUrl(const QString &url, const QString &name, bool autoUpdate) {
         auto group = Configs::GroupsRepo::NewGroup();
         group->url = url.trimmed();
-        group->name = name.trimmed().isEmpty() ? QUrl(group->url).host() : name.trimmed();
+        const auto fragmentName = subscriptionFragmentName(group->url);
+        group->name = !name.trimmed().isEmpty() ? name.trimmed()
+                   : !fragmentName.isEmpty() ? fragmentName
+                   : QUrl(normalizeSubscriptionUrl(group->url)).host();
         group->skip_auto_update = !autoUpdate;
         // Stored before the download: a failed one is fixed through the group's own TLS, HTTP and User Agent settings.
         if (!Configs::dataManager->groupsRepo->AddGroup(group)) {
@@ -991,7 +1011,7 @@ namespace Subscription {
             QString error;
             FetchAnswer answer;
             const auto identity = ResolveIdentity(nullptr);
-            const bool fetched = fetch(content, QUrl(content).host(), identity, body, subInfo, &error, &answer);
+            const bool fetched = fetch(content, QUrl(normalizeSubscriptionUrl(content)).host(), identity, body, subInfo, &error, &answer);
             const bool refused = answer.hwid.refused();
             if (fetched && !refused) {
                 const auto emptyReason = groupUpdaterWebPageReason(body);
@@ -1121,11 +1141,12 @@ namespace Subscription {
         options.headers = identityHeaders(identity);
         options.tlsProtocol = tlsProtocolOf(identity.tlsVersion);
         options.http2 = identity.httpVersion != Configs::subHttpVersion::http11;
-        auto resp = NetworkRequestHelper::HttpGet(url, options);
+        const QString requestUrl = normalizeSubscriptionUrl(url);
+        auto resp = NetworkRequestHelper::HttpGet(requestUrl, options);
         if (answer != nullptr) answer->hwid = hwidAnswerOf(resp);
         if (!resp.error.isEmpty()) {
-            const auto reason = withoutUrls(resp.error, url);
-            MW_show_log("<<<<<<<< " + QObject::tr("Requesting subscription %1 error: %2").arg(name, reason + "\n" + withoutUrls(QString::fromUtf8(resp.data), url)));
+            const auto reason = withoutUrls(resp.error, requestUrl);
+            MW_show_log("<<<<<<<< " + QObject::tr("Requesting subscription %1 error: %2").arg(name, reason + "\n" + withoutUrls(QString::fromUtf8(resp.data), requestUrl)));
             if (error != nullptr) *error = reason;
             return false;
         }
@@ -1285,7 +1306,7 @@ namespace Subscription {
         const auto identity = ResolveIdentity(group.get());
         const bool fetched = fetch(url, group->name, identity, body, subInfo, &error, &answer);
         // A new subscription still named after its host takes the server's file name (Remnawave: the user name).
-        if (fetched && surface == Surface::Report && !answer.fileName.isEmpty() && group->name == QUrl(url).host()) {
+        if (fetched && surface == Surface::Report && !answer.fileName.isEmpty() && group->name == QUrl(normalizeSubscriptionUrl(url)).host()) {
             runOnUiThreadAndWait([&] { group->name = answer.fileName; });
             if (Configs::dataManager->groupsRepo->Save(group)) Engine::EngineEvents::GroupsChanged();
         }

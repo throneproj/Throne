@@ -2112,6 +2112,10 @@ Included: %2</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -7739,6 +7743,77 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditOutline</name>
+    <message>
+        <source>Access Key (Basic)</source>
+        <translation>مفتاح الوصول (أساسي)</translation>
+    </message>
+    <message>
+        <source>Bytes prepended to every request; use \xNN escapes or the Presets menu.</source>
+        <translation>بايتات تضاف إلى بداية كل طلب؛ استخدم تسلسلات \xNN أو قائمة القوالب.</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>التشفير</translation>
+    </message>
+    <message>
+        <source>Insert Example…</source>
+        <translation>إدراج مثال…</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>النمط</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>الشبكة</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>بلا</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>البادئة</translation>
+    </message>
+    <message>
+        <source>Presets…</source>
+        <translation>القوالب…</translation>
+    </message>
+    <message>
+        <source>Shadowsocks over WebSocket (WSS)</source>
+        <translation>Shadowsocks عبر WebSocket (WSS)</translation>
+    </message>
+    <message>
+        <source>TCP/UDP Custom Prefix YAML</source>
+        <translation>YAML بادئة مخصصة TCP/UDP</translation>
+    </message>
+    <message>
+        <source>TLS Fragment + Split Pipeline</source>
+        <translation>خط أنابيب TLS Fragment + Split</translation>
+    </message>
+    <message>
+        <source>Transport Config (YAML / SDK)</source>
+        <translation>إعدادات النقل (YAML / SDK)</translation>
+    </message>
+    <message>
+        <source>Transport config</source>
+        <translation>إعدادات النقل</translation>
+    </message>
+    <message>
+        <source>YAML transport pipeline, or an ss:// link with |split / |tlsfrag markers.</source>
+        <translation>خط أنابيب نقل YAML أو رابط ss:// مع علامات |split / |tlsfrag.</translation>
+    </message>
+</context>
+<context>
     <name>EditShadowTLS</name>
     <message>
         <source>Password</source>
@@ -12483,6 +12558,14 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
     </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server address to replace</source>
+        <translation>ملفات تعريف Outline التي تستخدم إعدادات نقل لا تملك عنوان خادم ثابت للاستبدال</translation>
+    </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server to scan</source>
+        <translation>ملفات تعريف Outline التي تستخدم إعدادات نقل لا تملك خادماً ثابتاً للفحص</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -16886,6 +16969,54 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>لا يمكن استخدام XTLS Vision مع ترويسة HTTP الخام لـ TCP؛ امسح قيمة flow.</translation>
+    </message>
+    <message>
+        <source>Outline subscription</source>
+        <translation>اشتراك Outline</translation>
+    </message>
+    <message>
+        <source>Outline transport mode needs a transport config.</source>
+        <translation>نمط نقل Outline يحتاج إلى إعدادات نقل.</translation>
+    </message>
+    <message>
+        <source>SDK pipeline</source>
+        <translation>خط أنابيب SDK</translation>
+    </message>
+    <message>
+        <source>The \u00HH escape needs four hex digits.</source>
+        <translation>يتطلب التسلسل \u00HH أربعة أرقام سداسية عشرية.</translation>
+    </message>
+    <message>
+        <source>The \xHH escape needs two hex digits.</source>
+        <translation>يتطلب التسلسل \xHH رقمين سداسيين عشريين.</translation>
+    </message>
+    <message>
+        <source>The prefix contains the character U+%1, which is outside the 0x00-0xFF byte range.</source>
+        <translation>تحتوي البادئة على الرمز U+%1، وهو خارج نطاق البايتات 0x00-0xFF.</translation>
+    </message>
+    <message>
+        <source>The prefix is at most %1 bytes for %2 (4 bytes stay random salt), but it is %3.</source>
+        <translation>الحد الأقصى لبادئة %2 هو %1 بايت (تبقى 4 بايتات ملحا عشوائيا)، لكنها %3.</translation>
+    </message>
+    <message>
+        <source>The transport is neither an object nor a string.</source>
+        <translation>النقل ليس كائناً ولا نصاً.</translation>
+    </message>
+    <message>
+        <source>This ssconf:// link carries no http or https subscription URL.</source>
+        <translation>رابط ssconf:// هذا لا يحمل عنوان اشتراك http أو https.</translation>
+    </message>
+    <message>
+        <source>Unknown Outline method &quot;%1&quot;. Use chacha20-ietf-poly1305, aes-256-gcm, aes-128-gcm or aes-192-gcm.</source>
+        <translation>طريقة Outline غير معروفة «%1». استخدم chacha20-ietf-poly1305 أو aes-256-gcm أو aes-128-gcm أو aes-192-gcm.</translation>
+    </message>
+    <message>
+        <source>Unknown escape sequence \%1.</source>
+        <translation>تسلسل هروب غير معروف \%1.</translation>
+    </message>
+    <message>
+        <source>\uXXXX only takes values up to 0xFF; use \xHH instead.</source>
+        <translation>تقبل \uXXXX قيماً حتى 0xFF كحد أقصى؛ استخدم \xHH بدلاً من ذلك.</translation>
     </message>
 </context>
 <context>
