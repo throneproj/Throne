@@ -7,9 +7,6 @@
 #include <QRegularExpression>
 #include <QStringDecoder>
 #include <QUrl>
-#include <cmath>
-#include <cstdlib>
-#include <limits>
 #include <optional>
 
 #include <include/global/Utils.hpp>
@@ -19,7 +16,7 @@
 
 namespace Configs {
     namespace {
-        // yaml.v2 merge keys resolve in document order, so the Outline validator reads ordered mappings.
+        // Explicit keys always win over "<<:" merge keys in yaml.v3 (YAML 1.2); ordered_map keeps parsing deterministic.
         using OutlineYamlNode = fkyaml::basic_node<std::vector, fkyaml::ordered_map>;
 
         // Share links use either base64 alphabet.
@@ -36,7 +33,7 @@ namespace Configs {
             return name;
         }
 
-        // QJsonDocument writes U+0080..U+00FF as raw UTF-8, which QPlainTextEdit and Go's yaml.v2 can
+        // QJsonDocument writes U+0080..U+00FF as raw UTF-8, which QPlainTextEdit and Go's yaml.v3 can
         // fold or re-encode. Serialize the object, then escape every character outside printable ASCII
         // inside the JSON strings (except the standard escapes Qt already emitted) as \u00XX, so bytes
         // like U+00A0 NBSP and the U+0080..U+009F C1 controls survive byte-for-byte.
@@ -60,8 +57,9 @@ namespace Configs {
                         out.append(c);
                         continue;
                     }
-                    if (c.unicode() < 0x20 || c.unicode() >= 0x7F) {
-                        const uint value = c.unicode();
+                    const uint value = c.unicode();
+                    if (value < 0x20 || (value >= 0x7F && value <= 0xFF) ||
+                        value == 0x2028 || value == 0x2029 || value == 0xFEFF) {
                         out += QStringLiteral("\\u");
                         out.append(kHex[(value >> 12) & 0x0F]);
                         out.append(kHex[(value >> 8) & 0x0F]);
@@ -135,9 +133,9 @@ namespace Configs {
             return port >= 1 && port <= 65535;
         }
 
-        // Read-only bounded lookup following YAML "<<:" merge keys without copying fkYAML nodes.
-        // yaml.v2 walks the pairs in order: the last explicit key wins, and within "<<:" the earliest
-        // sequence item wins, since Go walks the list backwards and overwrites.
+        // Read-only bounded lookup following YAML 1.2 "<<:" merge keys without copying fkYAML nodes.
+        // yaml.v3 lets every explicit key in the mapping win over the merged keys, whichever side of
+        // "<<" it sits on, and within "<<:" the earliest sequence item wins.
         const OutlineYamlNode *yamlLookup(const OutlineYamlNode &node, const QString &key, int depth, int &budget,
                                           bool *badKey, bool *exhausted) {
             if (depth > 16 || budget <= 0) {
@@ -146,31 +144,26 @@ namespace Configs {
             }
             --budget;
             if (!node.is_mapping()) return nullptr;
-            const OutlineYamlNode *result = nullptr;
+            const OutlineYamlNode *merge = nullptr;
             for (const auto &[keyNode, valueNode] : node.as_map()) {
                 if (!keyNode.is_string()) {
                     if (badKey != nullptr) *badKey = true;
                     return nullptr;
                 }
                 const QString keyText = QString::fromStdString(keyNode.as_str());
-                if (keyText == key) {
-                    result = &valueNode;
-                } else if (keyText == QStringLiteral("<<")) {
-                    const OutlineYamlNode *found = nullptr;
-                    if (valueNode.is_mapping()) {
-                        found = yamlLookup(valueNode, key, depth + 1, budget, badKey, exhausted);
-                        if ((badKey != nullptr && *badKey) || (exhausted != nullptr && *exhausted)) return nullptr;
-                    } else if (valueNode.is_sequence()) {
-                        for (const auto &item : valueNode.as_seq()) {
-                            found = yamlLookup(item, key, depth + 1, budget, badKey, exhausted);
-                            if ((badKey != nullptr && *badKey) || (exhausted != nullptr && *exhausted)) return nullptr;
-                            if (found != nullptr) break;
-                        }
-                    }
-                    if (found != nullptr) result = found;
+                if (keyText == key) return &valueNode;
+                if (keyText == QStringLiteral("<<")) merge = &valueNode;
+            }
+            if (merge == nullptr) return nullptr;
+            if (merge->is_mapping()) return yamlLookup(*merge, key, depth + 1, budget, badKey, exhausted);
+            if (merge->is_sequence()) {
+                for (const auto &item : merge->as_seq()) {
+                    const OutlineYamlNode *found = yamlLookup(item, key, depth + 1, budget, badKey, exhausted);
+                    if ((badKey != nullptr && *badKey) || (exhausted != nullptr && *exhausted)) return nullptr;
+                    if (found != nullptr) return found;
                 }
             }
-            return result;
+            return nullptr;
         }
 
         QString yamlText(const OutlineYamlNode &node) {
@@ -189,184 +182,94 @@ namespace Configs {
             return QCoreApplication::translate("Validation", "Invalid Outline transport pipeline configuration.");
         }
 
-        // gopkg.in/yaml.v2 (YAML 1.1) resolves a plain yes, on, y or 1_000 as a bool or number, where fkYAML keeps it a string.
-        bool yamlV11ReadsAsNonString(const QString &value) {
-            static const QStringList booleans = {QStringLiteral("y"), QStringLiteral("Y"), QStringLiteral("yes"),
-                                                 QStringLiteral("Yes"), QStringLiteral("YES"), QStringLiteral("n"),
-                                                 QStringLiteral("N"), QStringLiteral("no"), QStringLiteral("No"),
-                                                 QStringLiteral("NO"), QStringLiteral("on"), QStringLiteral("On"),
-                                                 QStringLiteral("ON"), QStringLiteral("off"), QStringLiteral("Off"),
-                                                 QStringLiteral("OFF")};
-            if (booleans.contains(value)) return true;
-            if (value.isEmpty()) return false;
-            const QChar first = value.at(0);
-            if ((first < u'0' || first > u'9') && first != u'+' && first != u'-' && first != u'.') return false;
-            QString digits = value;
-            digits.remove(u'_');
-            // Binary: 0b1010 with an optional sign, or the sign after the prefix as in 0b-1010.
-            static const QRegularExpression binaryRe(QRegularExpression::anchoredPattern(QStringLiteral("(?:[-+]?)0[bB][01]+|0b[-+][01]+")));
-            if (binaryRe.match(digits).hasMatch()) return true;
-            // 0x, 0o and 0O prefixes: the magnitude must fit, with the sign limits of a 64-bit integer.
-            static const QRegularExpression prefixedRe(QRegularExpression::anchoredPattern(QStringLiteral("([-+]?)0([xXoO])([0-9A-Fa-f]+)")));
-            if (const auto match = prefixedRe.match(digits); match.hasMatch()) {
-                const QString sign = match.captured(1);
-                const QChar baseChar = match.captured(2).at(0);
-                const quint64 base = baseChar == u'x' || baseChar == u'X' ? 16 : 8;
-                const quint64 maxMagnitude = std::numeric_limits<quint64>::max();
-                quint64 magnitude = 0;
-                bool overflow = false;
-                for (const QChar c : match.captured(3)) {
-                    int digit;
-                    if (c >= u'0' && c <= u'9')
-                        digit = c.unicode() - u'0';
-                    else if (c >= u'a' && c <= u'f')
-                        digit = c.unicode() - u'a' + 10;
-                    else
-                        digit = c.unicode() - u'A' + 10;
-                    if (base == 8 && digit > 7) return false;
-                    if (magnitude > (maxMagnitude - static_cast<quint64>(digit)) / base) {
-                        overflow = true;
+        // Counts "<<" keys in non-alias mappings so anchored mappings referenced multiple times count once.
+        void countMergeKeys(const OutlineYamlNode &node, int depth, int &budget, int &count) {
+            if (depth > 16 || budget <= 0) return;
+            --budget;
+            if (node.is_alias()) return;
+            if (node.is_mapping()) {
+                for (const auto &[keyNode, valueNode] : node.as_map()) {
+                    if (keyNode.is_string() && QString::fromStdString(keyNode.as_str()) == QStringLiteral("<<")) ++count;
+                    countMergeKeys(valueNode, depth + 1, budget, count);
+                }
+                return;
+            }
+            if (node.is_sequence()) {
+                for (const auto &item : node.as_seq()) countMergeKeys(item, depth + 1, budget, count);
+            }
+        }
+
+        // Matches yaml.v3 on directives, lone "!" tags and plain untagged "<<" merge keys in the first document.
+        bool checkYamlDirectivesAndMergeKeys(const std::string &utf8, int astMergeCount) {
+            try {
+                fkyaml::detail::lexical_analyzer lexer(fkyaml::detail::str_view(utf8.data(), utf8.size()));
+                lexer.enter_directives();
+                bool seenContent = false;
+                bool prevTag = false;
+                bool prevExplicitKey = false;
+                bool pendingPlainMerge = false;
+                int lexerMergeCount = 0;
+                for (;;) {
+                    const auto token = lexer.get_next_token();
+                    const auto type = token.type;
+                    if (type == fkyaml::detail::lexical_token_t::END_OF_BUFFER ||
+                        type == fkyaml::detail::lexical_token_t::END_OF_DOCUMENT) {
                         break;
                     }
-                    magnitude = magnitude * base + static_cast<quint64>(digit);
-                }
-                if (sign.isEmpty()) return !overflow;
-                const quint64 signedLimit = sign.at(0) == u'+' ? 9223372036854775807ull : 9223372036854775808ull;
-                return !overflow && magnitude <= signedLimit;
-            }
-            // Decimal and float: yaml.v2 keeps an overflowing 1e999 as a string, so only finite results count.
-            static const QRegularExpression floatRe(QRegularExpression::anchoredPattern(QStringLiteral("[-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)([eE][-+]?[0-9]+)?")));
-            if (floatRe.match(digits).hasMatch()) return std::isfinite(std::strtod(digits.toLatin1().constData(), nullptr));
-            return false;
-        }
-
-        QString yamlV11StringError() {
-            return QCoreApplication::translate("Validation", "Put the secret, password and prefix in quotes: the core reads unquoted values such as yes, on or 1_000 as booleans or numbers.");
-        }
-
-        // yaml.v2 reads plain scalars as bool or number where fkYAML keeps strings, so mask the quoted
-        // scalars out of the raw text and scan the rest: merge keys, plain keys and plain secret values.
-        QString yamlV11Problem(const QString &doc) {
-            // CRLF and lone CR both become LF, so a value behind them is still seen.
-            QString text = doc;
-            text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
-            text.replace(u'\r', u'\n');
-
-            // One walk over the text. prev is the last appended char that is not a space or tab,
-            // gap says the char right before the cursor was one.
-            QString masked;
-            masked.reserve(text.size());
-            QChar prev = u'\n';
-            bool gap = false;
-            qsizetype i = 0;
-            while (i < text.size()) {
-                const QChar c = text.at(i);
-                // A comment runs to the end of the line; its newline is kept by the next step.
-                if (c == u'#' && (prev == u'\n' || gap)) {
-                    while (i < text.size() && text.at(i) != u'\n') ++i;
-                    continue;
-                }
-                // A quote opens a scalar only at a token start, so Bob's stays a plain scalar.
-                const bool tokenStart = prev == u'\n' || prev == u':' || prev == u'-' || prev == u',' ||
-                                        prev == u'[' || prev == u'{' || prev == u'?' || gap;
-                if ((c == u'\'' || c == u'"') && tokenStart) {
-                    const QChar quote = c;
-                    qsizetype j = i + 1;
-                    bool closed = false;
-                    while (j < text.size()) {
-                        if (quote == u'\'') {
-                            if (text.at(j) != u'\'') {
-                                ++j;
-                                continue;
-                            }
-                            // A doubled '' inside '...' is an escaped quote.
-                            if (j + 1 < text.size() && text.at(j + 1) == u'\'') {
-                                j += 2;
-                                continue;
-                            }
-                            closed = true;
-                            break;
-                        }
-                        // Inside "..." a backslash escapes the next character.
-                        if (text.at(j) == u'\\') {
-                            j += 2;
-                            continue;
-                        }
-                        if (text.at(j) == u'"') {
-                            closed = true;
-                            break;
-                        }
-                        ++j;
-                    }
-                    if (!closed) {
-                        masked.append(text.mid(i));
-                        prev = quote;
-                        i = text.size();
+                    if (type == fkyaml::detail::lexical_token_t::YAML_VER_DIRECTIVE) {
+                        const auto ver = lexer.get_yaml_version();
+                        // go.yaml.in/yaml/v3 accepts only %YAML 1.1.
+                        if (!(ver.size() == 3 && ver[0] == '1' && ver[1] == '.' && ver[2] == '1')) return false;
+                        prevTag = false;
+                        prevExplicitKey = false;
+                        pendingPlainMerge = false;
                         continue;
                     }
-                    // A quoted scalar followed by ':' is a key and keeps its text; a value becomes one Q.
-                    qsizetype k = j + 1;
-                    while (k < text.size() && (text.at(k) == u' ' || text.at(k) == u'\t')) ++k;
-                    const bool isKey = k < text.size() && text.at(k) == u':';
-                    masked.append(quote);
-                    masked.append(isKey ? text.mid(i + 1, j - i - 1) : QStringLiteral("Q"));
-                    masked.append(quote);
-                    prev = quote;
-                    gap = false;
-                    i = j + 1;
-                    continue;
+                    if (type == fkyaml::detail::lexical_token_t::TAG_DIRECTIVE) {
+                        prevTag = false;
+                        prevExplicitKey = false;
+                        pendingPlainMerge = false;
+                        continue;
+                    }
+                    if (type == fkyaml::detail::lexical_token_t::END_OF_DIRECTIVES) {
+                        if (seenContent) break;
+                        prevTag = false;
+                        prevExplicitKey = false;
+                        pendingPlainMerge = false;
+                        continue;
+                    }
+                    seenContent = true;
+                    if (type == fkyaml::detail::lexical_token_t::TAG_PREFIX) {
+                        // go.yaml.in/yaml/v3 drops lone "!" tags instead of preserving a string tag.
+                        if (token.str.size() == 1 && token.str[0] == '!') return false;
+                        prevTag = true;
+                        pendingPlainMerge = false;
+                        continue;
+                    }
+                    if (type == fkyaml::detail::lexical_token_t::ANCHOR_PREFIX) {
+                        // Anchors do not change whether a plain "<<" key is tagged.
+                        pendingPlainMerge = false;
+                        continue;
+                    }
+                    if (pendingPlainMerge && type == fkyaml::detail::lexical_token_t::KEY_SEPARATOR) {
+                        ++lexerMergeCount;
+                    }
+                    const bool isPlainMerge =
+                        !prevTag && type == fkyaml::detail::lexical_token_t::PLAIN_SCALAR &&
+                        token.str.size() == 2 && token.str[0] == '<' && token.str[1] == '<';
+                    if (isPlainMerge && prevExplicitKey) {
+                        ++lexerMergeCount;
+                        pendingPlainMerge = false;
+                    } else {
+                        pendingPlainMerge = isPlainMerge;
+                    }
+                    prevTag = false;
+                    prevExplicitKey = (type == fkyaml::detail::lexical_token_t::EXPLICIT_KEY_PREFIX);
                 }
-                masked.append(c);
-                if (c == u' ' || c == u'\t') {
-                    gap = true;
-                } else {
-                    prev = c;
-                    gap = false;
-                }
-                ++i;
-            }
-
-            // A quoted "<<" merge key is a plain string key to yaml.v2, not a merge.
-            static const QRegularExpression quotedMergeRe(QStringLiteral(R"(["']<<["'][ \t]*:)"),
-                                                          QRegularExpression::MultilineOption);
-            if (quotedMergeRe.match(masked).hasMatch()) return invalidYamlError();
-
-            // A plain block key that yaml.v2 reads as a bool or number.
-            static const QRegularExpression plainKeyRe(QStringLiteral(R"((?:^|[\s{,]|-[ \t]+)([^\s"'#,\[\]{}:&*!|>?][^\s,\[\]{}:]*)[ \t]*:(?=[ \t\n]|$))"),
-                                                       QRegularExpression::MultilineOption);
-            // An explicit "? key" line carries no colon of its own.
-            static const QRegularExpression explicitKeyRe(QStringLiteral(R"((?:^|[\s{,]|-[ \t]+)\?[ \t]+([^\s"'#,\[\]{}:&*!|>?][^\s,\[\]{}]*)[ \t]*$)"),
-                                                          QRegularExpression::MultilineOption);
-            const auto checkKeys = [](const QRegularExpression &re, const QString &scan) {
-                for (auto it = re.globalMatch(scan); it.hasNext();) {
-                    if (yamlV11ReadsAsNonString(it.next().captured(1))) return true;
-                }
+                return lexerMergeCount == astMergeCount;
+            } catch (...) {
                 return false;
-            };
-            if (checkKeys(plainKeyRe, masked) || checkKeys(explicitKeyRe, masked)) return invalidYamlError();
-
-            // Anchors on plain scalars, so an aliased secret value can still be resolved.
-            static const QRegularExpression anchorRe(QStringLiteral(R"(&([^\s,\[\]{}]+)[ \t]+([^\s"'|>!*&,\[\]{}][^\s,\[\]{}]*)[ \t]*(?=$|[,}\]]))"),
-                                                     QRegularExpression::MultilineOption);
-            QHash<QString, QString> anchors;
-            for (auto it = anchorRe.globalMatch(masked); it.hasNext();) {
-                const auto match = it.next();
-                anchors.insert(match.captured(1), match.captured(2));
             }
-
-            // A plain secret, password or prefix value, possibly aliased or on the next line.
-            static const QRegularExpression secretValueRe(QStringLiteral(R"((?:^|[\s{,])["']?(?:secret|password|prefix)["']?[ \t]*:\s*(?:&[^\s,\[\]{}]+[ \t]+)?(\*[^\s,\[\]{}]+|[^\s"'|>!*&,\[\]{}][^\s,\[\]{}]*)[ \t]*(?=$|[,}\]]))"),
-                                                          QRegularExpression::MultilineOption);
-            for (auto it = secretValueRe.globalMatch(masked); it.hasNext();) {
-                QString value = it.next().captured(1);
-                if (value.startsWith(u'*')) {
-                    const QString alias = value.mid(1);
-                    if (!anchors.contains(alias)) continue;
-                    value = anchors.value(alias);
-                }
-                if (yamlV11ReadsAsNonString(value)) return yamlV11StringError();
-            }
-            return {};
         }
 
         QString unsupportedTransportError(const QString &typeName) {
@@ -444,7 +347,11 @@ namespace Configs {
                         return false;
                     }
                     if (QString::fromStdString(keyNode.as_str()) == QStringLiteral("<<")) {
-                        // yaml.v2 refuses an alias to a sequence as a merge value.
+                        if (keyNode.is_alias()) {
+                            if (error != nullptr) *error = invalidYamlError();
+                            return false;
+                        }
+                        // yaml.v3 refuses an alias to a sequence as a merge value.
                         if (valueNode.is_alias() && valueNode.is_sequence()) {
                             if (error != nullptr) *error = invalidYamlError();
                             return false;
@@ -1203,6 +1110,10 @@ namespace Configs {
             const std::string utf8 = sanitized.toStdString();
             const auto root = OutlineYamlNode::deserialize(utf8.data(), utf8.data() + utf8.size());
             if (!root.is_mapping()) return false;
+            int mergeBudget = 4096;
+            int astMergeCount = 0;
+            countMergeKeys(root, 0, mergeBudget, astMergeCount);
+            if (!checkYamlDirectivesAndMergeKeys(utf8, astMergeCount)) return false;
             for (const auto &entry : root.as_map()) {
                 if (!entry.first.is_string()) return false;
                 const QString key = QString::fromStdString(entry.first.as_str());
@@ -1255,20 +1166,23 @@ namespace Configs {
             const QString trimmed = text.trimmed();
             if (trimmed.isEmpty())
                 return QCoreApplication::translate("Validation", "Outline transport mode needs a transport config.");
-            const bool looksLikeStructured =
-                trimmed.contains(u'\n') || trimmed.startsWith(u'{') ||
-                trimmed.contains(QStringLiteral("transport:")) || trimmed.contains(QStringLiteral("$type:"));
-            // yaml.v2 rejects NUL in the stored text, so reject it instead of stripping; only the BOM goes.
+            // yaml.v3 rejects NUL in the stored text, so reject it instead of stripping; only the BOM goes.
             QString sanitized = trimmed;
             if (sanitized.contains(QChar::Null)) return invalidYamlError();
             if (!sanitized.isEmpty() && sanitized.at(0).unicode() == 0xFEFF) sanitized.remove(0, 1);
+            const bool looksLikeStructured =
+                sanitized.contains(u'\n') || sanitized.startsWith(u'{') ||
+                sanitized.contains(QStringLiteral("transport:")) || sanitized.contains(QStringLiteral("$type:"));
             try {
                 const std::string utf8 = sanitized.toStdString();
                 const auto root = OutlineYamlNode::deserialize(utf8.data(), utf8.data() + utf8.size());
                 if (!root.is_mapping()) {
-                    return looksLikeStructured ? invalidYamlError() : validatePipeline(trimmed);
+                    return looksLikeStructured ? invalidYamlError() : validatePipeline(sanitized);
                 }
-                if (auto problem = yamlV11Problem(sanitized); !problem.isEmpty()) return problem;
+                int mergeBudget = 4096;
+                int astMergeCount = 0;
+                countMergeKeys(root, 0, mergeBudget, astMergeCount);
+                if (!checkYamlDirectivesAndMergeKeys(utf8, astMergeCount)) return invalidYamlError();
                 int budget = 4096;
                 QString structError;
                 if (!checkYamlStructure(root, 0, budget, &structError)) return structError;
@@ -1286,7 +1200,7 @@ namespace Configs {
                 if (typeNode != nullptr) return validateNode(root, true, budget).error;
                 return QCoreApplication::translate("Validation", "The transport mapping requires a 'transport' or '$type' key.");
             } catch (...) {
-                return looksLikeStructured ? invalidYamlError() : validatePipeline(trimmed);
+                return looksLikeStructured ? invalidYamlError() : validatePipeline(sanitized);
             }
         }
     }

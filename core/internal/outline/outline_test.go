@@ -1110,3 +1110,164 @@ func TestWebsocketHTTPSSchemeAndEndpointOverride(t *testing.T) {
 		}
 	}
 }
+
+// TestYAMLV3CoreSchemaAndMerge verifies YAML 1.2 Core Schema scalar
+// classification, merge key handling, duplicate key rejection, binary
+// prefix escapes, and multi-document input.
+func TestYAMLV3CoreSchemaAndMerge(t *testing.T) {
+	t.Run("yaml12 plain strings accepted", func(t *testing.T) {
+		values := []string{"yes", "on", "1_000", "2026-12-27", "0b101", "0X1F", "0123", "12:30"}
+		for _, val := range values {
+			t.Run(val, func(t *testing.T) {
+				config := "$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: " + val + "\n"
+				_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+					TransportConfig: config,
+				}, directDialer{})
+				if err != nil {
+					t.Fatalf("secret %q was rejected: %v", val, err)
+				}
+			})
+		}
+	})
+
+	t.Run("yaml12 non-strings rejected", func(t *testing.T) {
+		values := []string{"true", "false", "12345", "0x1f", "0o77", ".5", "1e5", "+.inf", ".nan", "~"}
+		for _, val := range values {
+			t.Run(val, func(t *testing.T) {
+				config := "$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: " + val + "\n"
+				_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+					TransportConfig: config,
+				}, directDialer{})
+				if err == nil {
+					t.Fatalf("secret %q was accepted, should be rejected", val)
+				}
+			})
+		}
+	})
+
+	t.Run("non-string keys rejected", func(t *testing.T) {
+		configs := []string{
+			"$type: shadowsocks\n123: bad\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: test\n",
+			"$type: shadowsocks\ntrue: bad\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: test\n",
+		}
+		for _, config := range configs {
+			_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+				TransportConfig: config,
+			}, directDialer{})
+			if err == nil {
+				t.Fatal("non-string key was accepted")
+			}
+			if !strings.Contains(err.Error(), "non-string mapping key") {
+				t.Fatalf("error %v is not the non-string key rejection", err)
+			}
+		}
+	})
+
+	t.Run("explicit key wins over trailing merge", func(t *testing.T) {
+		config := "base: &base\n  endpoint: nonsense\n  secret: true\n$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: validSecret\n<<: *base\n"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err != nil {
+			t.Fatalf("explicit key over merge was rejected: %v", err)
+		}
+	})
+
+	t.Run("duplicate secret key rejected", func(t *testing.T) {
+		config := "$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: first\nsecret: second\n"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err == nil {
+			t.Fatal("duplicate secret key was accepted")
+		}
+	})
+
+	t.Run("duplicate merge key rejected", func(t *testing.T) {
+		config := "base: &base\n  endpoint: 127.0.0.1:8388\n$type: shadowsocks\ncipher: chacha20-ietf-poly1305\nsecret: test\n<<: *base\n<<: *base\n"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err == nil {
+			t.Fatal("duplicate merge key was accepted")
+		}
+	})
+
+	t.Run("quoted merge key rejected", func(t *testing.T) {
+		config := "base: &base\n  endpoint: 127.0.0.1:8388\n$type: shadowsocks\ncipher: chacha20-ietf-poly1305\nsecret: test\n\"<<\": *base\n"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err == nil {
+			t.Fatal("quoted merge key was accepted")
+		}
+	})
+
+	t.Run("alias to sequence rejected", func(t *testing.T) {
+		config := "list: &list\n  - endpoint: 127.0.0.1:8388\n$type: shadowsocks\ncipher: chacha20-ietf-poly1305\nsecret: test\n<<: *list\n"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err == nil {
+			t.Fatal("alias to sequence was accepted")
+		}
+	})
+
+	t.Run("nul byte rejected", func(t *testing.T) {
+		config := "$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: test\x00"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err == nil {
+			t.Fatal("NUL byte was accepted")
+		}
+	})
+
+	t.Run("binary prefix escapes", func(t *testing.T) {
+		key := newTestKey(t)
+		prefixes := []string{`"\x97\xa7\x01\x00"`, `"\u0097\u00a7\u0001\x00"`}
+		want := []byte{0x97, 0xa7, 0x01, 0x00}
+		for _, prefix := range prefixes {
+			t.Run(prefix, func(t *testing.T) {
+				tcpServer := startRawTCPEcho(t, key.SaltSize())
+				config := fmt.Sprintf("$type: shadowsocks\nendpoint: %s\ncipher: chacha20-ietf-poly1305\nsecret: %s\nprefix: %s\n", tcpServer.addr(), testPassword, prefix)
+				out, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+					TransportConfig: config,
+				}, directDialer{})
+				if err != nil {
+					t.Fatalf("build failed: %v", err)
+				}
+				conn, err := out.DialContext(context.Background(), N.NetworkTCP, M.ParseSocksaddr("127.0.0.1:9"))
+				if err != nil {
+					t.Fatalf("dial failed: %v", err)
+				}
+				conn.Write([]byte("x"))
+				if closer, ok := conn.(interface{ CloseWrite() error }); ok {
+					closer.CloseWrite()
+				}
+				readStreamWithDeadline(t, conn, 5*time.Second)
+				conn.Close()
+				salts := tcpServer.recordedSalts()
+				if len(salts) == 0 {
+					t.Fatal("no salt recorded")
+				}
+				if len(salts[0]) < 4 {
+					t.Fatalf("salt too short: %x", salts[0])
+				}
+				if !bytes.Equal(salts[0][:4], want) {
+					t.Fatalf("salt starts with %x, want %x", salts[0][:4], want)
+				}
+			})
+		}
+	})
+
+	t.Run("multi-document first doc only", func(t *testing.T) {
+		config := "---\n$type: shadowsocks\nendpoint: 127.0.0.1:8388\ncipher: chacha20-ietf-poly1305\nsecret: test\n---\nignored: [broken"
+		_, err := outline.NewOutboundWithDialer(context.Background(), nil, nil, "test", outline.OutlineOptions{
+			TransportConfig: config,
+		}, directDialer{})
+		if err != nil {
+			t.Fatalf("multi-document with valid first doc was rejected: %v", err)
+		}
+	})
+}

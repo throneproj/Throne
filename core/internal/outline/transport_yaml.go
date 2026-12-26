@@ -9,15 +9,16 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 
+	"go.yaml.in/yaml/v3"
 	"golang.getoutline.org/sdk/transport"
 	"golang.getoutline.org/sdk/transport/shadowsocks"
 	"golang.getoutline.org/sdk/x/configurl"
 	"golang.getoutline.org/sdk/x/websocket"
-	"gopkg.in/yaml.v2"
 )
 
 // builtNode is the compiled result of one transport configuration.
@@ -33,6 +34,11 @@ type builtNode struct {
 	networks []string
 }
 
+const (
+	maxYAMLDepth  = 16
+	maxYAMLBudget = 4096
+)
+
 // buildTransportConfig compiles a transport_config string: either a configurl
 // pipeline, a YAML/JSON mapping with a top-level transport: key, or a direct
 // transport node mapping with $type:.
@@ -41,95 +47,317 @@ func buildTransportConfig(ctx context.Context, bridge *dialerBridge, text string
 	if trimmed == "" {
 		return nil, errors.New("outline: empty transport config")
 	}
+	if strings.ContainsRune(trimmed, 0) {
+		return nil, errors.New("outline: invalid YAML transport config")
+	}
+	yamlText := strings.TrimPrefix(trimmed, "\uFEFF")
 	// Detect structured YAML/JSON config before parsing: a mapping that fails
 	// to parse (or parses to nothing structured) must never fall through to
 	// the configurl pipeline path, which would echo raw config text into
 	// errors and logs.
-	looksLikeStructuredConfig := strings.Contains(trimmed, "\n") || strings.HasPrefix(trimmed, "{") || strings.Contains(trimmed, "transport:") || strings.Contains(trimmed, "$type:")
-	var raw map[interface{}]interface{}
-	if err := yaml.Unmarshal([]byte(trimmed), &raw); err != nil {
+	looksLikeStructuredConfig := strings.Contains(yamlText, "\n") || strings.HasPrefix(yamlText, "{") || strings.Contains(yamlText, "transport:") || strings.Contains(yamlText, "$type:")
+	var doc yaml.Node
+	dec := yaml.NewDecoder(strings.NewReader(yamlText))
+	if err := dec.Decode(&doc); err != nil {
 		if looksLikeStructuredConfig {
 			return nil, errors.New("outline: invalid YAML transport config")
 		}
-		raw = nil
-	} else if looksLikeStructuredConfig && raw == nil {
-		return nil, errors.New("outline: invalid YAML transport config")
+		return buildSanitizedPipeline(ctx, bridge, yamlText)
 	}
-	if raw != nil {
-		node, err := normalizeYAMLMap(raw)
-		if err != nil {
-			return nil, err
-		}
-		if transportValue, ok := node["transport"]; ok {
-			switch value := transportValue.(type) {
-			case string:
-				built, err := buildPipelineTransport(ctx, bridge, value)
-				if err != nil {
-					return nil, sanitizeError(err)
-				}
-				return built, nil
-			case map[string]interface{}:
-				built, err := buildNodeTransport(ctx, bridge, value, true)
-				if err != nil {
-					return nil, sanitizeError(err)
-				}
-				return built, nil
-			default:
-				return nil, errors.New("outline: transport config: 'transport' must be a string or a mapping")
+	root := &doc
+	if root.Kind == yaml.DocumentNode {
+		if len(root.Content) == 0 {
+			if looksLikeStructuredConfig {
+				return nil, errors.New("outline: invalid YAML transport config")
 			}
+			return buildSanitizedPipeline(ctx, bridge, yamlText)
 		}
-		if _, ok := node["$type"]; ok {
-			built, err := buildNodeTransport(ctx, bridge, node, true)
+		root = root.Content[0]
+	}
+	budget := maxYAMLBudget
+	root, rootDepth, err := resolveYAMLAlias(root, 0, &budget)
+	if err != nil {
+		return nil, err
+	}
+	if root == nil || root.Kind != yaml.MappingNode {
+		if looksLikeStructuredConfig {
+			return nil, errors.New("outline: invalid YAML transport config")
+		}
+		return buildSanitizedPipeline(ctx, bridge, yamlText)
+	}
+	node, err := normalizeYAMLNodeMap(root, rootDepth, &budget)
+	if err != nil {
+		return nil, err
+	}
+	if transportValue, ok := node["transport"]; ok {
+		switch value := transportValue.(type) {
+		case string:
+			return buildSanitizedPipeline(ctx, bridge, value)
+		case map[string]interface{}:
+			built, err := buildNodeTransport(ctx, bridge, value, true)
 			if err != nil {
 				return nil, sanitizeError(err)
 			}
 			return built, nil
+		default:
+			return nil, errors.New("outline: transport config: 'transport' must be a string or a mapping")
 		}
-		return nil, errors.New("outline: transport config: mapping requires a 'transport' or '$type' key")
 	}
-	// Not a YAML mapping: treat the whole string as a configurl pipeline.
-	built, err := buildPipelineTransport(ctx, bridge, trimmed)
+	if _, ok := node["$type"]; ok {
+		built, err := buildNodeTransport(ctx, bridge, node, true)
+		if err != nil {
+			return nil, sanitizeError(err)
+		}
+		return built, nil
+	}
+	return nil, errors.New("outline: transport config: mapping requires a 'transport' or '$type' key")
+}
+
+// buildSanitizedPipeline builds a configurl pipeline and scrubs any error.
+func buildSanitizedPipeline(ctx context.Context, bridge *dialerBridge, text string) (*builtNode, error) {
+	built, err := buildPipelineTransport(ctx, bridge, text)
 	if err != nil {
 		return nil, sanitizeError(err)
 	}
 	return built, nil
 }
 
-// normalizeYAMLMap recursively converts yaml.v2's generic mappings into
-// map[string]interface{} so node fields can be read by name.
-func normalizeYAMLMap(raw map[interface{}]interface{}) (map[string]interface{}, error) {
-	node := make(map[string]interface{}, len(raw))
-	for key, value := range raw {
-		name, ok := key.(string)
-		if !ok {
-			return nil, errors.New("outline: transport config: non-string mapping key")
+// yamlNonString is a sentinel for non-string YAML 1.2 scalars so callers
+// that type-assert .(string) reject them without seeing a coerced value.
+type yamlNonString struct{}
+
+func consumeYAMLBudget(depth int, budget *int) error {
+	if depth > maxYAMLDepth || *budget <= 0 {
+		return errors.New("outline: invalid YAML transport config")
+	}
+	*budget--
+	return nil
+}
+
+func resolveYAMLAlias(node *yaml.Node, depth int, budget *int) (*yaml.Node, int, error) {
+	for node != nil && node.Kind == yaml.AliasNode {
+		if err := consumeYAMLBudget(depth, budget); err != nil {
+			return nil, depth, err
 		}
-		normalized, err := normalizeYAMLValue(value)
+		if node.Alias == nil {
+			return nil, depth, errors.New("outline: invalid YAML transport config")
+		}
+		node = node.Alias
+		depth++
+	}
+	return node, depth, nil
+}
+
+// normalizeYAMLNodeMap walks a yaml.v3 MappingNode with depth and budget
+// limits, resolving aliases and merge keys with YAML 1.2 / fkYAML parity.
+func normalizeYAMLNodeMap(node *yaml.Node, depth int, budget *int) (map[string]interface{}, error) {
+	if err := consumeYAMLBudget(depth, budget); err != nil {
+		return nil, err
+	}
+	if node.Kind != yaml.MappingNode || len(node.Content)%2 != 0 {
+		return nil, errors.New("outline: transport config: expected a mapping with paired keys and values")
+	}
+	seen := make(map[string]bool, len(node.Content)/2)
+	mergeMaps := make([]map[string]interface{}, 0)
+	result := make(map[string]interface{}, len(node.Content)/2)
+	for i := 0; i < len(node.Content); i += 2 {
+		keyNode := node.Content[i]
+		valNode := node.Content[i+1]
+		kNode, _, err := resolveYAMLAlias(keyNode, depth+1, budget)
 		if err != nil {
 			return nil, err
 		}
-		node[name] = normalized
+		if kNode == nil || kNode.Kind != yaml.ScalarNode {
+			return nil, errors.New("outline: transport config: non-string mapping key")
+		}
+		if kNode.Value == "<<" && kNode.ShortTag() != "!!merge" {
+			return nil, errors.New("outline: invalid YAML transport config")
+		}
+		kVal := decodeYAMLScalar(kNode)
+		keyName, ok := kVal.(string)
+		if !ok {
+			return nil, errors.New("outline: transport config: non-string mapping key")
+		}
+		if keyName == "<<" {
+			if seen["<<"] {
+				return nil, errors.New("outline: invalid YAML transport config")
+			}
+			seen["<<"] = true
+			switch {
+			case valNode.Kind == yaml.AliasNode:
+				target, tDepth, err := resolveYAMLAlias(valNode, depth+1, budget)
+				if err != nil {
+					return nil, err
+				}
+				if target.Kind != yaml.MappingNode {
+					return nil, errors.New("outline: invalid YAML transport config")
+				}
+				mergeMap, err := normalizeYAMLNodeMap(target, tDepth, budget)
+				if err != nil {
+					return nil, err
+				}
+				mergeMaps = append(mergeMaps, mergeMap)
+			case valNode.Kind == yaml.MappingNode:
+				mergeMap, err := normalizeYAMLNodeMap(valNode, depth+1, budget)
+				if err != nil {
+					return nil, err
+				}
+				mergeMaps = append(mergeMaps, mergeMap)
+			case valNode.Kind == yaml.SequenceNode:
+				for _, item := range valNode.Content {
+					t, tDepth, err := resolveYAMLAlias(item, depth+1, budget)
+					if err != nil {
+						return nil, err
+					}
+					if t.Kind != yaml.MappingNode {
+						return nil, errors.New("outline: invalid YAML transport config")
+					}
+					mergeMap, err := normalizeYAMLNodeMap(t, tDepth, budget)
+					if err != nil {
+						return nil, err
+					}
+					mergeMaps = append(mergeMaps, mergeMap)
+				}
+			default:
+				return nil, errors.New("outline: invalid YAML transport config")
+			}
+			continue
+		}
+		if seen[keyName] {
+			return nil, errors.New("outline: invalid YAML transport config")
+		}
+		seen[keyName] = true
+		val, err := normalizeYAMLNodeValue(valNode, depth+1, budget)
+		if err != nil {
+			return nil, err
+		}
+		result[keyName] = val
 	}
-	return node, nil
+	for _, mergeMap := range mergeMaps {
+		for k, v := range mergeMap {
+			if _, exists := result[k]; !exists {
+				result[k] = v
+			}
+		}
+	}
+	return result, nil
 }
 
-func normalizeYAMLValue(value interface{}) (interface{}, error) {
-	switch typed := value.(type) {
-	case map[interface{}]interface{}:
-		return normalizeYAMLMap(typed)
-	case []interface{}:
-		normalized := make([]interface{}, len(typed))
-		for index, item := range typed {
-			normalizedItem, err := normalizeYAMLValue(item)
+func normalizeYAMLNodeValue(node *yaml.Node, depth int, budget *int) (interface{}, error) {
+	if err := consumeYAMLBudget(depth, budget); err != nil {
+		return nil, err
+	}
+	switch node.Kind {
+	case yaml.ScalarNode:
+		return decodeYAMLScalar(node), nil
+	case yaml.MappingNode:
+		return normalizeYAMLNodeMap(node, depth, budget)
+	case yaml.SequenceNode:
+		normalized := make([]interface{}, len(node.Content))
+		for i, item := range node.Content {
+			val, err := normalizeYAMLNodeValue(item, depth+1, budget)
 			if err != nil {
 				return nil, err
 			}
-			normalized[index] = normalizedItem
+			normalized[i] = val
 		}
 		return normalized, nil
+	case yaml.AliasNode:
+		target, newDepth, err := resolveYAMLAlias(node, depth, budget)
+		if err != nil {
+			return nil, err
+		}
+		return normalizeYAMLNodeValue(target, newDepth, budget)
 	default:
-		return value, nil
+		return nil, errors.New("outline: invalid YAML transport config")
 	}
+}
+
+// decodeYAMLScalar classifies a YAML 1.2 scalar node per fkYAML node.hpp.
+func decodeYAMLScalar(node *yaml.Node) interface{} {
+	explicitTag := node.Style&yaml.TaggedStyle != 0
+	style := node.Style &^ yaml.TaggedStyle
+	if explicitTag {
+		switch node.ShortTag() {
+		case "!!null":
+			return nil
+		case "!!str":
+			return node.Value
+		case "!!bool", "!!int", "!!float":
+			return yamlNonString{}
+		}
+	}
+	if style != 0 {
+		return node.Value
+	}
+	switch node.Value {
+	case "", "~", "null", "Null", "NULL":
+		return nil
+	case "true", "True", "TRUE", "false", "False", "FALSE":
+		return yamlNonString{}
+	}
+	if isYAML12Number(node.Value) {
+		return yamlNonString{}
+	}
+	return node.Value
+}
+
+var (
+	yaml12OctalRe       = regexp.MustCompile(`^0o[0-7]+$`)
+	yaml12HexRe         = regexp.MustCompile(`^0x[0-9A-Fa-f]+$`)
+	yaml12IntRe         = regexp.MustCompile(`^[-+]?[0-9]+$`)
+	yaml12FloatRe       = regexp.MustCompile(`^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$`)
+	yaml12InfRe         = regexp.MustCompile(`^[-+]?\.inf$|^[-+]?\.Inf$|^[-+]?\.INF$`)
+	yaml12NaNRe         = regexp.MustCompile(`^\.nan$|^\.NaN$|^\.NAN$`)
+)
+
+// isYAML12Number matches fkYAML scalar_scanner::scan number detection.
+func isYAML12Number(s string) bool {
+	if yaml12OctalRe.MatchString(s) {
+		_, err := strconv.ParseUint(s[2:], 8, 64)
+		return err == nil
+	}
+	if yaml12HexRe.MatchString(s) {
+		// fkYAML caps hex digits at 16, so longer tokens stay strings.
+		if len(s)-2 > 16 {
+			return false
+		}
+		_, err := strconv.ParseUint(s[2:], 16, 64)
+		return err == nil
+	}
+	// fkYAML rejects any unsigned multi-digit token with a leading zero.
+	if len(s) >= 2 && s[0] == '0' && s[1] >= '0' && s[1] <= '9' {
+		return false
+	}
+	if yaml12IntRe.MatchString(s) {
+		if _, err := strconv.ParseInt(s, 10, 64); err == nil {
+			return true
+		}
+		if s[0] != '-' {
+			_, err := strconv.ParseUint(strings.TrimPrefix(s, "+"), 10, 64)
+			return err == nil
+		}
+		return false
+	}
+	if yaml12FloatRe.MatchString(s) {
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return false
+		}
+		if v == 0 {
+			// Reject underflow to zero (non-zero mantissa) to match fkYAML's std::from_chars.
+			mantissa := s
+			if idx := strings.IndexAny(mantissa, "eE"); idx >= 0 {
+				mantissa = mantissa[:idx]
+			}
+			return !strings.ContainsAny(mantissa, "123456789")
+		}
+		return true
+	}
+	if yaml12InfRe.MatchString(s) || yaml12NaNRe.MatchString(s) {
+		return true
+	}
+	return false
 }
 
 func buildNodeTransport(ctx context.Context, bridge *dialerBridge, node map[string]interface{}, requireProxy bool) (*builtNode, error) {
