@@ -574,6 +574,10 @@ namespace Engine {
             target.entID, target.defguardTag, target.connectionGeneration);
     }
 
+    void TestRunner::recordSkip(int id, TestKind kind, const QString &reason) {
+        if (skipped_) skipped_->append({id, kind, reason});
+    }
+
     void TestRunner::noteFailed(int id, const QByteArray& pathKey) {
         QMutexLocker locker(&failedMutex_);
         failed_.insert(id, pathKey);
@@ -651,13 +655,18 @@ namespace Engine {
         }
 
         if (!rpcOK) {
+            if (!target.defguardTag.isEmpty()) recordSkip(target.entID, TestKind::Latency, QStringLiteral("live_probe_unavailable"));
             reportProbeFailure(probe.failedText, coreError, target.entID);
             return;
         }
         // The live instance changed under the test, so its answers may describe another exit.
-        if (!targetStillCurrent(target)) return;
+        if (!targetStillCurrent(target)) {
+            if (!target.defguardTag.isEmpty()) recordSkip(target.entID, TestKind::Latency, QStringLiteral("connection_changed"));
+            return;
+        }
         // Do not attribute another outbound’s result to this live location.
         if (!target.defguardTag.isEmpty() && (answers.size() != 1 || answers.first().tag != target.defguardTag)) {
+            recordSkip(target.entID, TestKind::Latency, QStringLiteral("live_probe_unavailable"));
             MW_show_log(MainWindowTr::tr("The core did not test the requested Defguard endpoint. Update ThroneCore."));
             observer_->testProgressed({TestOutcome::Verdict::Skipped});
             return;
@@ -757,6 +766,7 @@ namespace Engine {
     void TestRunner::endSession(const std::function<void()>& onFinished) {
         observer_->testPanelsCleared(interactive_.load());
         observer_->testViewChanged(true);
+        skipped_.reset();
         session_.unlock();
         if (onFinished) onFinished();
     }
@@ -790,6 +800,7 @@ namespace Engine {
                             ? MainWindowTr::tr("Cannot test %1 with Defguard: connect it as the main profile first.")
                             : MainWindowTr::tr("Cannot test %1: connect the Defguard profile first.");
                         MW_show_log(reason.arg(profile->outbound->DisplayTypeAndName()));
+                        if (kind != TestKind::Service) recordSkip(profile->id, kind, QStringLiteral("defguard_not_connected"));
                         observer_->testProgressed({TestOutcome::Verdict::Skipped});
                         continue;
                     }
@@ -806,7 +817,10 @@ namespace Engine {
                 if (stopRequested_.load() || !API::defaultClient->IsConnected()) break;
                 testingCurrent_.store(true);
                 if (targetStillCurrent(target)) probe(target);
-                else observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                else {
+                    if (!target.defguardTag.isEmpty()) recordSkip(target.entID, kind, QStringLiteral("connection_changed"));
+                    observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                }
                 testingCurrent_.store(false);
             }
             if (!liveTargets.isEmpty() && (stopRequested_.load() || !API::defaultClient->IsConnected())) break;
@@ -848,8 +862,8 @@ namespace Engine {
     }
 
     bool TestRunner::runUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive,
-                                 const ResultHook& onResult) {
-        return runLatencyGroup(TestKind::Latency, profileIDs, testRunnerPlainFinish(onFinished), false, interactive, onResult);
+                                 const ResultHook& onResult, const TestSkips& skipped) {
+        return runLatencyGroup(TestKind::Latency, profileIDs, testRunnerPlainFinish(onFinished), false, interactive, onResult, skipped);
     }
 
     void TestRunner::queueUrlTests(const QList<int>& profileIDs, const UrlFinish& onFinished, bool interactive) {
@@ -908,10 +922,11 @@ namespace Engine {
     }
 
     bool TestRunner::runLatencyGroup(TestKind kind, const QList<int>& requestedIDs, const UrlFinish& onFinished,
-                                     bool waitForSession, bool interactive, const ResultHook& onResult) {
+                                     bool waitForSession, bool interactive, const ResultHook& onResult, const TestSkips& skipped) {
         const auto profileIDs = testRunnerWithoutAutoSelectors(requestedIDs);
         if (profileIDs.isEmpty() || !beginSession(interactive, waitForSession)) return testRunnerRefuse([&onFinished] { onFinished({}); });
 
+        skipped_ = skipped;
         runOnNewThread([this, kind, profileIDs, onFinished, onResult] {
             const bool isUrl = kind == TestKind::Latency;
             const auto tested = latencyPass(kind, profileIDs, onResult);
@@ -995,13 +1010,15 @@ namespace Engine {
                    [&](const TestRunnerTarget& target) { runServiceProbe(target, definitions, only); });
     }
 
-    bool TestRunner::runSpeedTests(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive) {
+    bool TestRunner::runSpeedTests(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished,
+                                   bool interactive, const TestSkips& skipped) {
         // A live-connection test stays valid for a selector: it measures whichever member carries traffic.
         const auto liveRules = testCurrent ? Configs::GetRunningRouteRules() : Configs::RunningRouteRules{};
         const auto profileIDs = testCurrent ? QList<int>{runningProfileId()} : testRunnerWithoutAutoSelectors(requestedIDs);
         if (profileIDs.value(0, -1) == -1 || !beginSession(interactive)) return testRunnerRefuse(onFinished);
         testingCurrent_.store(testCurrent);
 
+        skipped_ = skipped;
         runOnNewThread([this, profileIDs, testCurrent, liveRules, onFinished] {
             QHash<int, QList<int>> tested;
             if (testCurrent) {
@@ -1034,7 +1051,7 @@ namespace Engine {
     }
 
     bool TestRunner::runCompoundTests(const QList<int>& requestedIDs, const CompoundPlan& plan, const std::function<void()>& onFinished,
-                                      bool interactive) {
+                                      bool interactive, const TestSkips& skipped) {
         const auto profileIDs = testRunnerWithoutAutoSelectors(requestedIDs);
         if (profileIDs.isEmpty() || (!plan.url && !plan.services && !plan.speed)) return testRunnerRefuse(onFinished);
         if (plan.services && plan.serviceIds.isEmpty()) {
@@ -1048,6 +1065,7 @@ namespace Engine {
         }
         if (!beginSession(interactive)) return testRunnerRefuse(onFinished);
 
+        skipped_ = skipped;
         runOnNewThread([this, profileIDs, plan, onFinished] {
             const auto& repo = Configs::dataManager->profilesRepo;
             QList<int> passed = profileIDs;
@@ -1208,6 +1226,7 @@ namespace Engine {
         if (!target.defguardTag.isEmpty()) {
             if (const auto error = target.defguardProbe.configureSpeed(req); !error.isEmpty()) {
                 MW_show_log(MainWindowTr::tr("Speed test failed: %1").arg(error));
+                recordSkip(target.entID, TestKind::Speed, QStringLiteral("simple_download_url_required"));
                 if (interactive_.load()) PostNotice({NoticeLevel::Warning, MainWindowTr::tr("Speed test"), error});
                 observer_->testProgressed({TestOutcome::Verdict::Skipped});
                 return;
@@ -1222,7 +1241,10 @@ namespace Engine {
         run->gen = sessionGen_.load();
         bool rpcOK = false;
         run->before = API::defaultClient->QueryCurrentSpeedTests(&rpcOK).result.value_or(libcore::SpeedTestResult{});
-        if (!targetStillCurrent(target)) return;
+        if (!targetStillCurrent(target)) {
+            if (!target.defguardTag.isEmpty()) recordSkip(target.entID, TestKind::Speed, QStringLiteral("connection_changed"));
+            return;
+        }
 
         QString coreError;
         libcore::SpeedTestResponse result;
@@ -1236,6 +1258,7 @@ namespace Engine {
         if (!rpcOK) {
             testRunnerStopSpeedTest();
             restorePolledSpeeds();
+            if (!target.defguardTag.isEmpty()) recordSkip(target.entID, TestKind::Speed, QStringLiteral("live_probe_unavailable"));
             reportProbeFailure(MainWindowTr::tr("Speed test failed: %1"), coreError, target.entID);
             return;
         }
@@ -1244,10 +1267,12 @@ namespace Engine {
         const bool exitChanged = !targetStillCurrent(target);
         if (!target.defguardTag.isEmpty()) {
             if (exitChanged) {
+                recordSkip(target.entID, TestKind::Speed, QStringLiteral("connection_changed"));
                 restorePolledSpeeds();
                 return;
             }
             if (result.results.size() != 1 || QString::fromStdString(result.results.front().outbound_tag.value()) != target.defguardTag) {
+                recordSkip(target.entID, TestKind::Speed, QStringLiteral("live_probe_unavailable"));
                 MW_show_log(MainWindowTr::tr("The core did not test the requested Defguard endpoint. Update ThroneCore."));
                 restorePolledSpeeds();
                 return;

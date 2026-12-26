@@ -91,6 +91,13 @@ measurements. The ordinary proxy uses its own test configuration. Switch
 connections during a measurement to check that late results are discarded.
 Scheduled tests never initiate Defguard sign-in.
 
+The API preserves saved values in `results` when a probe is skipped. Check
+`skipped` on a completed test job for the affected `profile_id`, test `kind`
+and `reason`. A disconnected location returns `defguard_not_connected`.
+Missing or unsuitable file URLs return `simple_download_url_required`.
+An unavailable measurement RPC returns `live_probe_unavailable`, and a
+connection change during a probe can return `connection_changed`.
+
 ## Interrupted enrollment
 
 The device-only flow never sets a password or reconfigures account MFA.

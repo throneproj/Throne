@@ -128,7 +128,7 @@ namespace RemoteApi {
         if (kind == QStringLiteral("latency")) testKind = Engine::TestKind::Latency;
         else if (kind == QStringLiteral("ip")) testKind = Engine::TestKind::Ip;
         else if (kind == QStringLiteral("services")) testKind = Engine::TestKind::Service;
-        if (!(compound ? engine_->runCompoundTests(ids, plan, onFinished) : engine_->runTests(testKind, ids, onFinished))) {
+        if (!(compound ? engine_->runCompoundTests(ids, plan, onFinished, job->skipped) : engine_->runTests(testKind, ids, onFinished, job->skipped))) {
             respond(busy);
             return;
         }
@@ -218,6 +218,14 @@ namespace RemoteApi {
             {"finished_at", job.finishedAt},
         };
         if (withResults && job.state != QStringLiteral("running")) {
+            // Results are the saved profile values, which also include earlier measurements.
+            QJsonArray skipped;
+            for (const auto &entry : std::as_const(*job.skipped)) {
+                skipped.append(QJsonObject{{"profile_id", entry.profileId},
+                                           {"kind", entry.kind == Engine::TestKind::Latency ? "latency" : "speed"},
+                                           {"reason", entry.reason}});
+            }
+            if (!skipped.isEmpty()) json.insert(QStringLiteral("skipped"), skipped);
             QJsonArray results;
             for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(job.profileIds)) results.append(profileJson(profile));
             json.insert(QStringLiteral("results"), results);

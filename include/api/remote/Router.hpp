@@ -78,6 +78,7 @@ namespace RemoteApi {
             QString kind;
             QString state;
             QList<int> profileIds;
+            Engine::TestSkips skipped = std::make_shared<QList<Engine::TestSkip>>();
             qint64 startedAt = 0;
             qint64 finishedAt = 0;
             bool cancelRequested = false;

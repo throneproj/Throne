@@ -66,7 +66,7 @@ namespace Engine {
 
         // The run* calls return whether a session started; onFinished fires either way, on a refusal before they return.
         bool runUrlTests(const QList<int>& profileIDs, const std::function<void()>& onFinished = {}, bool interactive = true,
-                         const ResultHook& onResult = {});
+                         const ResultHook& onResult = {}, const TestSkips& skipped = {});
 
         // Waits out a running session instead of refusing it; returns at once and is safe from any thread.
         void queueUrlTests(const QList<int>& profileIDs, const UrlFinish& onFinished, bool interactive = true);
@@ -77,7 +77,7 @@ namespace Engine {
         void queueIpTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive = true);
 
         bool runSpeedTests(const QList<int>& profileIDs, bool testCurrent = false,
-                           const std::function<void()>& onFinished = {}, bool interactive = true);
+                           const std::function<void()>& onFinished = {}, bool interactive = true, const TestSkips& skipped = {});
 
         // Never automatic: every profile sends about 20 requests to third-party services.
         static constexpr int kMaxServiceCheckProfiles = 100;
@@ -88,7 +88,7 @@ namespace Engine {
 
         // Each step tests only the profiles the step before passed: URL test, then service check, then speed test.
         bool runCompoundTests(const QList<int>& profileIDs, const CompoundPlan& plan, const std::function<void()>& onFinished = {},
-                              bool interactive = true);
+                              bool interactive = true, const TestSkips& skipped = {});
 
         // Refused while another test runs. Saves nothing; onDone runs once, on a test thread.
         bool runChainStepTest(const QList<int>& hops, int gid, const std::function<void(const ChainStepReport&)>& onDone);
@@ -113,7 +113,7 @@ namespace Engine {
 
         // Latency or Ip.
         bool runLatencyGroup(TestKind kind, const QList<int>& requestedIDs, const UrlFinish& onFinished,
-                             bool waitForSession = false, bool interactive = true, const ResultHook& onResult = {});
+                             bool waitForSession = false, bool interactive = true, const ResultHook& onResult = {}, const TestSkips& skipped = {});
 
         bool runServiceSession(const QList<int>& requestedIDs, bool testCurrent, const std::function<void()>& onFinished, bool interactive);
 
@@ -162,6 +162,10 @@ namespace Engine {
 
         // Tests bypass the clash tracker, so their bytes are counted only here. result holds the test's totals so far.
         void creditTraffic(TestRunnerSpeedRun& run, const std::shared_ptr<Configs::Profile>& profile, const libcore::SpeedTestResult& result);
+
+        // The session worker writes these before onFinished. The API reads them only after it runs.
+        TestSkips skipped_;
+        void recordSkip(int id, TestKind kind, const QString &reason);
 
         EnginePolicy* policy_;
         TestObserver* observer_;

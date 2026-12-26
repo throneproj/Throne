@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <QFlags>
 #include <QList>
 #include <QStringList>
@@ -90,6 +91,15 @@ namespace Engine {
         Speed,
         Service,
     };
+
+    // A test job can finish without replacing a profile's last saved measurements.
+    struct TestSkip {
+        int profileId;
+        TestKind kind;
+        QString reason;
+    };
+
+    using TestSkips = std::shared_ptr<QList<TestSkip>>;
 
     struct CompoundPlan {
         bool url = true;

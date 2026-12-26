@@ -483,18 +483,20 @@ namespace Engine {
         return m_tests->stopRequested();
     }
 
-    bool EngineHost::runTests(TestKind kind, const QList<int> &profileIds, const std::function<void()> &onFinished) {
+    bool EngineHost::runTests(TestKind kind, const QList<int> &profileIds, const std::function<void()> &onFinished,
+                              const TestSkips &skipped) {
         switch (kind) {
-            case Engine::TestKind::Latency: return m_tests->runUrlTests(profileIds, onFinished, false);
+            case Engine::TestKind::Latency: return m_tests->runUrlTests(profileIds, onFinished, false, {}, skipped);
             case Engine::TestKind::Ip: return m_tests->runIpTests(profileIds, onFinished, false);
             case Engine::TestKind::Service: return m_tests->runServiceChecks(profileIds, onFinished, false);
             case Engine::TestKind::Speed: break;
         }
-        return m_tests->runSpeedTests(profileIds, false, onFinished, false);
+        return m_tests->runSpeedTests(profileIds, false, onFinished, false, skipped);
     }
 
-    bool EngineHost::runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan, const std::function<void()> &onFinished) {
-        return m_tests->runCompoundTests(profileIds, plan, onFinished, false);
+    bool EngineHost::runCompoundTests(const QList<int> &profileIds, const CompoundPlan &plan, const std::function<void()> &onFinished,
+                                      const TestSkips &skipped) {
+        return m_tests->runCompoundTests(profileIds, plan, onFinished, false, skipped);
     }
 
     void EngineHost::queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) {
