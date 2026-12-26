@@ -84,6 +84,511 @@
     </message>
 </context>
 <context>
+    <name>Defguard</name>
+    <message>
+        <source>Connection cancelled</source>
+        <translation>اتصال لغو شد</translation>
+    </message>
+    <message>
+        <source>Defguard authorization is unavailable</source>
+        <translation>دریافت مجوز از Defguard ممکن نیست</translation>
+    </message>
+    <message>
+        <source>Defguard authorization returned an incomplete endpoint</source>
+        <translation>اطلاعات نقطهٔ پایانی دریافتی از Defguard پس از صدور مجوز ناقص است</translation>
+    </message>
+    <message>
+        <source>In Settings, set Simple Download URL to a file reachable through this Defguard location.</source>
+        <translation>در تنظیمات، «نشانی بارگیری ساده» را روی نشانی فایلی بگذارید که از طریق این موقعیت Defguard در دسترس باشد.</translation>
+    </message>
+    <message>
+        <source>Unrecognized Defguard endpoint</source>
+        <translation>نقطهٔ پایانی Defguard ناشناخته است</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore to test a connected Defguard profile.</source>
+        <translation>برای تست نمایهٔ متصل Defguard، ThroneCore را به‌روزرسانی کنید.</translation>
+    </message>
+    <message>
+        <source>Cannot start the unprivileged ThroneDefguard helper</source>
+        <translation>برنامهٔ کمکی ThroneDefguard با دسترسی عادی اجرا نشد</translation>
+    </message>
+    <message>
+        <source>Could not generate a TOTP code from OTP Manager</source>
+        <translation>مدیر OTP نتوانست کد TOTP تولید کند</translation>
+    </message>
+    <message>
+        <source>Could not open browser for Defguard SSO</source>
+        <translation>مرورگر برای ورود یکپارچه به Defguard باز نشد</translation>
+    </message>
+    <message>
+        <source>Could not start the next MFA step</source>
+        <translation>مرحلهٔ بعدی احراز هویت چندعاملی شروع نشد</translation>
+    </message>
+    <message>
+        <source>Defguard MFA method %1 is not available without interaction</source>
+        <translation>استفاده از روش %1 در Defguard به دخالت کاربر نیاز دارد</translation>
+    </message>
+    <message>
+        <source>Defguard MFA requires %1, which is not available without interaction. Configure TOTP in Defguard and OTP Manager.</source>
+        <translation>برای احراز هویت چندعاملی در Defguard به %1 نیاز است که بدون دخالت کاربر در دسترس نیست. TOTP را در Defguard و مدیر OTP تنظیم کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard SSO (OIDC) requires an interactive sign-in</source>
+        <translation>ورود یکپارچه به Defguard از طریق OIDC به دخالت کاربر نیاز دارد</translation>
+    </message>
+    <message>
+        <source>Defguard SSO cancelled or timed out</source>
+        <translation>ورود یکپارچه به Defguard لغو شد یا مهلت آن به پایان رسید</translation>
+    </message>
+    <message>
+        <source>Defguard control process failed</source>
+        <translation>فرایند کنترل Defguard با خطا مواجه شد</translation>
+    </message>
+    <message>
+        <source>Defguard device credentials are missing. Restore a profile backup or enroll again.</source>
+        <translation>اطلاعات احراز هویت دستگاه Defguard موجود نیست. یک نسخهٔ پشتیبان از نمایه‌ها را بازیابی کنید یا دستگاه را دوباره ثبت کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard device storage is unavailable</source>
+        <translation>محل ذخیرهٔ اطلاعات دستگاه‌های Defguard در دسترس نیست</translation>
+    </message>
+    <message>
+        <source>Defguard did not accept the MFA plan</source>
+        <translation>مراحل پیشنهادی احراز هویت چندعاملی در Defguard پذیرفته نشد</translation>
+    </message>
+    <message>
+        <source>Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.</source>
+        <translation>برای اتصال به Defguard منتظر بمانید تا Kill switch و ThroneCore آماده شوند و سپس دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard location is no longer available</source>
+        <translation>این موقعیت Defguard دیگر در دسترس نیست</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>توکن بررسی به‌روزرسانی‌های Defguard موجود نیست</translation>
+    </message>
+    <message>
+        <source>Defguard profile is missing</source>
+        <translation>نمایهٔ Defguard یافت نشد</translation>
+    </message>
+    <message>
+        <source>Defguard request cancelled</source>
+        <translation>درخواست به Defguard لغو شد</translation>
+    </message>
+    <message>
+        <source>Defguard request timed out</source>
+        <translation>مهلت دریافت پاسخ از Defguard به پایان رسید</translation>
+    </message>
+    <message>
+        <source>Invalid response from Defguard control process</source>
+        <translation>پاسخ فرایند کنترل Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>MFA cancelled</source>
+        <translation>احراز هویت چندعاملی لغو شد</translation>
+    </message>
+    <message>
+        <source>MFA did not complete</source>
+        <translation>احراز هویت چندعاملی کامل نشد</translation>
+    </message>
+    <message>
+        <source>MFA did not complete with a valid session key</source>
+        <translation>احراز هویت چندعاملی با کلید نشست معتبر تکمیل نشد</translation>
+    </message>
+    <message>
+        <source>No valid TOTP profile is configured in OTP Manager</source>
+        <translation>هیچ نمایهٔ معتبر TOTP در مدیر OTP تنظیم نشده است</translation>
+    </message>
+    <message>
+        <source>OTP Manager is unavailable</source>
+        <translation>مدیر OTP در دسترس نیست</translation>
+    </message>
+    <message>
+        <source>Profile storage is unavailable</source>
+        <translation>محل ذخیرهٔ نمایه‌ها در دسترس نیست</translation>
+    </message>
+    <message>
+        <source>Required MFA method is not implemented in Throne</source>
+        <translation>روش احراز هویت چندعاملی موردنیاز در Throne پشتیبانی نمی‌شود</translation>
+    </message>
+    <message>
+        <source>Several valid TOTP profiles exist in OTP Manager; cannot choose one automatically</source>
+        <translation>چند نمایهٔ معتبر TOTP در مدیر OTP وجود دارد و انتخاب خودکار یکی از آن‌ها ممکن نیست</translation>
+    </message>
+    <message>
+        <source>The Defguard profile changed during sign-in. Connect again.</source>
+        <translation>نمایهٔ Defguard هنگام ورود تغییر کرد. دوباره متصل شوید.</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>اطلاعات محلی دستگاه Defguard تغییر کرد. نمایه را دوباره باز کنید.</translation>
+    </message>
+    <message>
+        <source>ThroneCore could not prepare the Defguard connection with the kill switch on.</source>
+        <translation>با روشن بودن Kill switch، ThroneCore نتوانست اتصال به Defguard را آماده کند.</translation>
+    </message>
+    <message>
+        <source>Unexpected MFA step response</source>
+        <translation>پاسخ غیرمنتظره در یکی از مراحل احراز هویت چندعاملی</translation>
+    </message>
+    <message>
+        <source>Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.</source>
+        <translation>برای استفاده از Defguard با Kill switch، ThroneCore و ThroneDefguard را به‌روزرسانی کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard requires an HTTPS proxy URL without credentials, query or fragment</source>
+        <translation>برای Defguard نشانی HTTPS پروکسی را بدون اطلاعات ورود، پارامترهای پرس‌وجو یا بخش پس از # وارد کنید</translation>
+    </message>
+    <message>
+        <source>WireGuard key generation failed</source>
+        <translation>تولید کلید WireGuard ناموفق بود</translation>
+    </message>
+    <message>
+        <source>Unknown Defguard operation</source>
+        <translation>عملیات Defguard ناشناخته است</translation>
+    </message>
+    <message>
+        <source>Expected a JSON object</source>
+        <translation>انتظار می‌رفت داده‌ها به شکل یک شیء JSON باشند</translation>
+    </message>
+    <message>
+        <source>Cannot construct Defguard request</source>
+        <translation>ساخت درخواست Defguard ممکن نیست</translation>
+    </message>
+    <message>
+        <source>Missing enrollment session</source>
+        <translation>نشست ثبت دستگاه موجود نیست</translation>
+    </message>
+    <message>
+        <source>Defguard request failed (network/TLS or timeout)</source>
+        <translation>درخواست به Defguard به دلیل مشکل شبکه یا TLS یا پایان مهلت ناموفق بود</translation>
+    </message>
+    <message>
+        <source>Defguard did not return an enrollment session</source>
+        <translation>اطلاعات نشست ثبت دستگاه از Defguard دریافت نشد</translation>
+    </message>
+    <message>
+        <source>Invalid or oversized Defguard response</source>
+        <translation>پاسخ Defguard نامعتبر یا بیش از حد بزرگ است</translation>
+    </message>
+    <message>
+        <source>Defguard returned invalid JSON</source>
+        <translation>پاسخ JSON دریافتی از Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Defguard did not provide a valid session PSK</source>
+        <translation>کلید از پیش مشترک معتبر (PSK) برای این نشست از Defguard دریافت نشد</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard request</source>
+        <translation>درخواست Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard port</source>
+        <translation>درگاه Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard IPv6 address</source>
+        <translation>نشانی IPv6 سرویس Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard host</source>
+        <translation>میزبان Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard relay</source>
+        <translation>رلهٔ Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Defguard relay unavailable</source>
+        <translation>رلهٔ Defguard در دسترس نیست</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::DevicePicker</name>
+    <message>
+        <source> (activation pending)</source>
+        <translation> (در انتظار فعال‌سازی)</translation>
+    </message>
+    <message>
+        <source>Continue enrollment…</source>
+        <translation>ادامهٔ ثبت…</translation>
+    </message>
+    <message>
+        <source>Could not delete local device credentials.</source>
+        <translation>حذف اطلاعات احراز هویت دستگاه از این رایانه ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm an active account.</source>
+        <translation>فعال بودن حساب در Defguard تأیید نشد.</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>توکن بررسی به‌روزرسانی‌های Defguard موجود نیست</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>اطلاعاتی که Defguard فرستاد متعلق به حساب یا دستگاه دیگری است.</translation>
+    </message>
+    <message>
+        <source>Delete local keys</source>
+        <translation>حذف کلیدهای محلی</translation>
+    </message>
+    <message>
+        <source>Delete the local keys for this device</source>
+        <translation>کلیدهای محلی این دستگاه حذف شوند</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>دستگاه</translation>
+    </message>
+    <message>
+        <source>Disconnect this device before removing its credentials.</source>
+        <translation>پیش از حذف اطلاعات احراز هویت این دستگاه، اتصال آن را قطع کنید.</translation>
+    </message>
+    <message>
+        <source>Enter a new configuration token to refresh VPN locations.</source>
+        <translation>برای تازه‌سازی موقعیت‌های VPN، توکن پیکربندی جدیدی وارد کنید.</translation>
+    </message>
+    <message>
+        <source>Forget device…</source>
+        <translation>فراموش کردن دستگاه…</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>اطلاعات احراز هویت WireGuard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>New device…</source>
+        <translation>دستگاه جدید…</translation>
+    </message>
+    <message>
+        <source>No supported locations are available for this device.</source>
+        <translation>برای این دستگاه هیچ موقعیت پشتیبانی‌شده‌ای در دسترس نیست.</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>توکن یک‌بارمصرف</translation>
+    </message>
+    <message>
+        <source>Profiles using this device: %1. They will need a new device selection.
+The device stays registered on the server. Existing backups retain its keys.</source>
+        <translation>از این دستگاه در %1 نمایه استفاده می‌شود. برای این نمایه‌ها باید دستگاه دیگری انتخاب کنید.
+دستگاه همچنان روی سرور ثبت می‌ماند و کلیدهایش در نسخه‌های پشتیبان موجود باقی می‌مانند.</translation>
+    </message>
+    <message>
+        <source>Refresh locations</source>
+        <translation>تازه‌سازی موقعیت‌ها</translation>
+    </message>
+    <message>
+        <source>Select a device</source>
+        <translation>انتخاب دستگاه</translation>
+    </message>
+    <message>
+        <source>Select a local device or enroll a new one.</source>
+        <translation>یک دستگاه محلی انتخاب کنید یا دستگاه جدیدی ثبت کنید.</translation>
+    </message>
+    <message>
+        <source>Select a location</source>
+        <translation>انتخاب موقعیت</translation>
+    </message>
+    <message>
+        <source>Server: %1
+Device: %2</source>
+        <translation>سرور: %1
+دستگاه: %2</translation>
+    </message>
+    <message>
+        <source>The saved location is unavailable. Select another location.</source>
+        <translation>موقعیت ذخیره‌شده در دسترس نیست. موقعیت دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>VPN location</source>
+        <translation>موقعیت VPN</translation>
+    </message>
+</context>
+<context>
+    <name>DefguardUI::Enrollment</name>
+    <message>
+        <source>
+Check the newly created device in Defguard before trying again.</source>
+        <translation>
+پیش از تلاش دوباره، دستگاه جدید را در Defguard بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>
+The device key is saved. Select Continue enrollment to resume with a valid token.</source>
+        <translation>
+کلید دستگاه ذخیره شد. برای ادامه با توکن معتبر، «ادامهٔ ثبت» را انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Account</source>
+        <translation>حساب</translation>
+    </message>
+    <message>
+        <source>Account activation for this device is still pending. Finish it in Defguard before using Client Activation.</source>
+        <translation>فعال‌سازی حساب برای این دستگاه هنوز کامل نشده است. پیش از استفاده از Client Activation، فعال‌سازی را در Defguard تکمیل کنید.</translation>
+    </message>
+    <message>
+        <source>Activate account</source>
+        <translation>فعال‌سازی حساب</translation>
+    </message>
+    <message>
+        <source>Activate account by invitation</source>
+        <translation>فعال‌سازی حساب با دعوت‌نامه</translation>
+    </message>
+    <message>
+        <source>Add device (Client Activation)</source>
+        <translation>افزودن دستگاه (Client Activation)</translation>
+    </message>
+    <message>
+        <source>Adding a device leaves account MFA unchanged. For initial MFA setup, use an account invitation.</source>
+        <translation>افزودن دستگاه تنظیمات احراز هویت چندعاملی حساب را تغییر نمی‌دهد. برای راه‌اندازی اولیهٔ آن از دعوت‌نامهٔ حساب استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Check token</source>
+        <translation>بررسی توکن</translation>
+    </message>
+    <message>
+        <source>Codes saved</source>
+        <translation>کدها را ذخیره کردم</translation>
+    </message>
+    <message>
+        <source>Confirm code</source>
+        <translation>تأیید کد</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>ادامه</translation>
+    </message>
+    <message>
+        <source>Could not activate the account.</source>
+        <translation>فعال‌سازی حساب ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Could not confirm the MFA code.</source>
+        <translation>تأیید کد احراز هویت چندعاملی ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Could not create the device.</source>
+        <translation>ایجاد دستگاه ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Could not generate WireGuard keys</source>
+        <translation>تولید کلیدهای WireGuard ممکن نشد</translation>
+    </message>
+    <message>
+        <source>Could not start MFA setup.</source>
+        <translation>راه‌اندازی احراز هویت چندعاملی شروع نشد.</translation>
+    </message>
+    <message>
+        <source>Could not verify the saved device.</source>
+        <translation>تأیید دستگاه ذخیره‌شده ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Defguard Edge HTTPS URL</source>
+        <translation>نشانی HTTPS سرویس Defguard Edge</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm the account status. Check the Core and Edge versions with your administrator. No device or account changes were requested.</source>
+        <translation>وضعیت حساب در Defguard تأیید نشد. نسخه‌های Core و Edge را با مدیر سیستم بررسی کنید. درخواستی برای تغییر دستگاه یا حساب ارسال نشد.</translation>
+    </message>
+    <message>
+        <source>Defguard reports unfinished account setup. Continue only if you copied the token from My Profile → Devices → Client Activation. Throne will not change your password or MFA settings.</source>
+        <translation>طبق گزارش Defguard، راه‌اندازی حساب کامل نشده است. فقط در صورتی ادامه دهید که توکن را از مسیر My Profile → Devices → Client Activation کپی کرده باشید. Throne گذرواژه یا تنظیمات احراز هویت چندعاملی شما را تغییر نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>نام دستگاه</translation>
+    </message>
+    <message>
+        <source>If Defguard requires MFA, you will set it up after registering the device.</source>
+        <translation>اگر Defguard به احراز هویت چندعاملی نیاز داشته باشد، پس از ثبت دستگاه آن را تنظیم می‌کنید.</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>توکن یک‌بارمصرف</translation>
+    </message>
+    <message>
+        <source>Register device</source>
+        <translation>ثبت دستگاه</translation>
+    </message>
+    <message>
+        <source>Registering the device will activate this account.</source>
+        <translation>با ثبت دستگاه، این حساب فعال می‌شود.</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>سرور</translation>
+    </message>
+    <message>
+        <source>Set a new password to activate this account.</source>
+        <translation>برای فعال‌سازی این حساب، گذرواژهٔ جدیدی تعیین کنید.</translation>
+    </message>
+    <message>
+        <source>Set password</source>
+        <translation>تعیین گذرواژه</translation>
+    </message>
+    <message>
+        <source>Set up MFA after registering the device.</source>
+        <translation>پس از ثبت دستگاه، احراز هویت چندعاملی را تنظیم کنید.</translation>
+    </message>
+    <message>
+        <source>The account is active, but MFA settings could not be updated. Refresh locations before connecting.</source>
+        <translation>حساب فعال است، اما تنظیمات احراز هویت چندعاملی به‌روزرسانی نشد. پیش از اتصال، موقعیت‌ها را تازه‌سازی کنید.</translation>
+    </message>
+    <message>
+        <source>The name “%1” is taken. Confirm the suggested name or enter another one.</source>
+        <translation>نام «%1» قبلاً استفاده شده است. نام پیشنهادی را تأیید کنید یا نام دیگری وارد کنید.</translation>
+    </message>
+    <message>
+        <source>The saved device changed. Go back and check the token again.</source>
+        <translation>اطلاعات دستگاه ذخیره‌شده تغییر کرد. برگردید و توکن را دوباره بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>The saved device was not found on this server. Check it in Defguard or register a different name.</source>
+        <translation>دستگاه ذخیره‌شده روی این سرور پیدا نشد. آن را در Defguard بررسی کنید یا نام دیگری ثبت کنید.</translation>
+    </message>
+    <message>
+        <source>The server did not allow client-managed device enrollment; contact your administrator.</source>
+        <translation>سرور اجازه نداد دستگاه از طریق کلاینت ثبت شود. با مدیر سیستم تماس بگیرید.</translation>
+    </message>
+    <message>
+        <source>The server did not provide TOTP setup information.</source>
+        <translation>سرور اطلاعات لازم برای راه‌اندازی TOTP را نفرستاد.</translation>
+    </message>
+    <message>
+        <source>The token belongs to a different account.</source>
+        <translation>توکن متعلق به حساب دیگری است.</translation>
+    </message>
+    <message>
+        <source>This account is already active. Adding the device will not change MFA.</source>
+        <translation>این حساب از قبل فعال است. افزودن دستگاه تنظیمات احراز هویت چندعاملی را تغییر نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>This name is already in use.</source>
+        <translation>این نام قبلاً استفاده شده است.</translation>
+    </message>
+    <message>
+        <source>Throne stores device keys and any refresh token without encryption in throne.db and includes them in profile backups. The one-time token is not saved.</source>
+        <translation>برنامهٔ Throne کلیدهای دستگاه و توکن تازه‌سازی را در صورت وجود، بدون رمزگذاری در throne.db ذخیره می‌کند و در نسخه‌های پشتیبان نمایه‌ها می‌گنجاند. توکن یک‌بارمصرف ذخیره نمی‌شود.</translation>
+    </message>
+    <message>
+        <source>Throne will verify the public key of the saved device with Defguard.</source>
+        <translation>برنامهٔ Throne کلید عمومی دستگاه ذخیره‌شده را با اطلاعات Defguard تطبیق می‌دهد.</translation>
+    </message>
+    <message>
+        <source>Token purpose</source>
+        <translation>کاربرد توکن</translation>
+    </message>
+    <message>
+        <source>Use saved device</source>
+        <translation>استفاده از دستگاه ذخیره‌شده</translation>
+    </message>
+</context>
+<context>
     <name>DialogEditIpList</name>
     <message>
         <source>Edit IP List</source>
@@ -560,6 +1065,105 @@
     <message>
         <source>Add at least one server.</source>
         <translation>دست‌کم یک سرور بیفزایید.</translation>
+    </message>
+</context>
+<context>
+    <name>EditDefguard</name>
+    <message>
+        <source>Account: %1</source>
+        <translation>حساب: %1</translation>
+    </message>
+    <message>
+        <source>Add this secret to your authenticator:</source>
+        <translation>این کلید مخفی را به برنامهٔ احراز هویت خود اضافه کنید:</translation>
+    </message>
+    <message>
+        <source>Allowed IPs: %1
+Advertised DNS: %2
+Configure private DNS in the routing profile as needed.</source>
+        <translation>نشانی‌های IP مجاز: %1
+سرورهای DNS اعلام‌شده: %2
+در صورت نیاز، DNS خصوصی را در نمایهٔ مسیریابی تنظیم کنید.</translation>
+    </message>
+    <message>
+        <source>Authenticator app (TOTP)</source>
+        <translation>برنامهٔ احراز هویت (TOTP)</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>بازگشت</translation>
+    </message>
+    <message>
+        <source>Confirm password</source>
+        <translation>تکرار گذرواژه</translation>
+    </message>
+    <message>
+        <source>Defguard rejected the code. Enter a new verification code.</source>
+        <translation>این کد در Defguard پذیرفته نشد. کد تأیید جدیدی وارد کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard rejected this password. Choose a different one to continue.</source>
+        <translation>این گذرواژه در Defguard پذیرفته نشد. برای ادامه گذرواژهٔ دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>ایمیل</translation>
+    </message>
+    <message>
+        <source>Email code</source>
+        <translation>کد ایمیل</translation>
+    </message>
+    <message>
+        <source>Enter the verification code sent to your email.</source>
+        <translation>کد تأیید ارسال‌شده به ایمیلتان را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>MFA is required when connecting.</source>
+        <translation>هنگام اتصال، احراز هویت چندعاملی لازم است.</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>گذرواژهٔ جدید</translation>
+    </message>
+    <message>
+        <source>Passwords do not match.</source>
+        <translation>گذرواژه‌ها مطابقت ندارند.</translation>
+    </message>
+    <message>
+        <source>Recovery codes</source>
+        <translation>کدهای بازیابی</translation>
+    </message>
+    <message>
+        <source>Replace the existing TOTP key</source>
+        <translation>جایگزینی کلید فعلی TOTP</translation>
+    </message>
+    <message>
+        <source>Save these codes in a secure place. They will not be stored by Throne.</source>
+        <translation>این کدها را در جای امنی نگه دارید. Throne آن‌ها را ذخیره نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>Set up MFA</source>
+        <translation>راه‌اندازی احراز هویت چندعاملی</translation>
+    </message>
+    <message>
+        <source>TOTP code</source>
+        <translation>کد TOTP</translation>
+    </message>
+    <message>
+        <source>TOTP is already configured. Replacing the key will invalidate codes from your old authenticator.</source>
+        <translation>قبلاً TOTP را تنظیم کرده‌اید. با جایگزینی کلید، کدهای برنامهٔ احراز هویت قبلی دیگر معتبر نخواهند بود.</translation>
+    </message>
+    <message>
+        <source>TOTP key</source>
+        <translation>کلید TOTP</translation>
+    </message>
+    <message>
+        <source>This location does not require MFA.</source>
+        <translation>این موقعیت نیازی به احراز هویت چندعاملی ندارد.</translation>
+    </message>
+    <message>
+        <source>Use 8–128 UTF-8 bytes with uppercase and lowercase Latin letters, a digit and a special character.</source>
+        <translation>گذرواژه باید در UTF-8 بین ۸ تا ۱۲۸ بایت باشد و حروف بزرگ و کوچک لاتین، یک رقم و یک نویسهٔ ویژه داشته باشد.</translation>
     </message>
 </context>
 <context>
@@ -1240,6 +1844,138 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 کنار گذاشته شد، چون فایل جغرافیایی یا دسته‌ای که به آن ارجاع می‌دهد موجود نیست: %2</translation>
     </message>
+    <message>
+        <source>Cancel</source>
+        <translation>لغو</translation>
+    </message>
+    <message>
+        <source>Choose authentication method</source>
+        <translation>انتخاب روش احراز هویت</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>کد</translation>
+    </message>
+    <message>
+        <source>Contacting Defguard…</source>
+        <translation>در حال ارتباط با Defguard…</translation>
+    </message>
+    <message>
+        <source>Could not save local Defguard credentials.</source>
+        <translation>ذخیرهٔ اطلاعات احراز هویت Defguard روی این رایانه ممکن نشد.</translation>
+    </message>
+    <message>
+        <source>Defguard MFA</source>
+        <translation>احراز هویت چندعاملی Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>توکن بررسی به‌روزرسانی‌های Defguard موجود نیست</translation>
+    </message>
+    <message>
+        <source>Defguard requires MFA for this account. Choose a location with MFA or complete account enrollment.</source>
+        <translation>برای این حساب در Defguard احراز هویت چندعاملی الزامی است. موقعیتی با احراز هویت چندعاملی انتخاب کنید یا ثبت حساب را تکمیل کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard requires a local password for this account. Check the account settings with your administrator.</source>
+        <translation>این حساب در Defguard به گذرواژهٔ محلی نیاز دارد. تنظیمات حساب را با مدیر سیستم بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard requires interactive authorization before connecting. Session keys cannot be exported or used for background tests.</source>
+        <translation>پیش از اتصال به Defguard باید شخصاً مجوز بگیرید. کلیدهای نشست را نمی‌توان صادر کرد یا برای تست‌های پس‌زمینه به کار برد.</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>اطلاعاتی که Defguard فرستاد متعلق به حساب یا دستگاه دیگری است.</translation>
+    </message>
+    <message>
+        <source>Defguard says the account is already active. Continue with a Client Activation token. Do not change your password.</source>
+        <translation>طبق گزارش Defguard، حساب از قبل فعال است. با توکن Client Activation ادامه دهید. گذرواژهٔ خود را تغییر ندهید.</translation>
+    </message>
+    <message>
+        <source>Device posture or service-location policies require the official Defguard client.</source>
+        <translation>برای اجرای سیاست‌های بررسی وضعیت دستگاه یا موقعیت‌های سرویس به کلاینت رسمی Defguard نیاز دارید.</translation>
+    </message>
+    <message>
+        <source>Enter manually</source>
+        <translation>ورود دستی</translation>
+    </message>
+    <message>
+        <source>Enter the %1 code for %2 on %3</source>
+        <translation>کد %1 را برای %2 روی %3 وارد کنید</translation>
+    </message>
+    <message>
+        <source>Finish account activation before connecting. Use Continue enrollment with a valid token.</source>
+        <translation>پیش از اتصال، فعال‌سازی حساب را تکمیل کنید. «ادامهٔ ثبت» را انتخاب کنید و توکن معتبری وارد کنید.</translation>
+    </message>
+    <message>
+        <source>Incomplete Defguard configuration.</source>
+        <translation>پیکربندی Defguard ناقص است.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard WireGuard endpoint</source>
+        <translation>نقطهٔ پایانی WireGuard در Defguard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard instance policy.</source>
+        <translation>سیاست این نمونهٔ Defguard نامعتبر است.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard location or MFA configuration.</source>
+        <translation>موقعیت Defguard یا پیکربندی احراز هویت چندعاملی نامعتبر است.</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard MTU or keepalive interval.</source>
+        <translation>مقدار MTU یا فاصلهٔ زمانی keepalive در WireGuard نامعتبر است.</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>اطلاعات احراز هویت WireGuard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid or empty Defguard addresses/allowed IPs</source>
+        <translation>نشانی‌ها یا فهرست IPهای مجاز Defguard خالی یا نامعتبر است</translation>
+    </message>
+    <message>
+        <source>Invalid static WireGuard key</source>
+        <translation>کلید ثابت WireGuard نامعتبر است</translation>
+    </message>
+    <message>
+        <source>OTP Manager</source>
+        <translation>مدیر OTP</translation>
+    </message>
+    <message>
+        <source>The account is disabled. Contact your administrator.</source>
+        <translation>حساب غیرفعال است. با مدیر سیستم تماس بگیرید.</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>اطلاعات محلی دستگاه Defguard تغییر کرد. نمایه را دوباره باز کنید.</translation>
+    </message>
+    <message>
+        <source>The server could not find the saved device. Check its registration in Defguard.</source>
+        <translation>سرور دستگاه ذخیره‌شده را پیدا نکرد. ثبت آن را در Defguard بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>The server rejected the request (HTTP %1).</source>
+        <translation>سرور درخواست را رد کرد (HTTP %1).</translation>
+    </message>
+    <message>
+        <source>The token or session is no longer valid. Request a new enrollment token.</source>
+        <translation>توکن یا نشست دیگر معتبر نیست. توکن ثبت جدیدی درخواست کنید.</translation>
+    </message>
+    <message>
+        <source>This Defguard instance enforces a routing or tunnel policy that the Throne integration does not support. Use the official client.</source>
+        <translation>این نمونهٔ Defguard سیاستی برای مسیریابی یا تونل اعمال می‌کند که Throne از آن پشتیبانی نمی‌کند. از کلاینت رسمی استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>This server does not support the selected MFA method.</source>
+        <translation>این سرور از روش انتخابی احراز هویت چندعاملی پشتیبانی نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>Waiting for Defguard SSO approval…</source>
+        <translation>در انتظار تأیید ورود یکپارچه به Defguard…</translation>
+    </message>
 </context>
 <context>
     <name>DialogAbout</name>
@@ -1744,6 +2480,10 @@ Included: %2</source>
     <message>
         <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
         <translation>برخی از نمایه‌ها از یک فهرست IP یا ورودی OTP استفاده می‌کردند که در این دستگاه پیدا نشد. آن‌ها را دوباره در تنظیمات نمایه‌ها انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard split tunnels use this file for download tests in any speed test mode. Choose a URL reachable inside the tunnel.</source>
+        <translation>تونل‌های تفکیک‌شدهٔ Defguard در همهٔ حالت‌های تست سرعت از این فایل برای تست بارگیری استفاده می‌کنند. نشانی‌ای را انتخاب کنید که از داخل تونل در دسترس باشد.</translation>
     </message>
 </context>
 <context>
@@ -5405,6 +6145,26 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>فهرست «%1» در این نمایهٔ مسیریابی خاموش است؛ آن را فعال کنید و دوباره تلاش کنید.</translation>
     </message>
+    <message>
+        <source>Cannot test %1 with Defguard: connect it as the main profile first.</source>
+        <translation>تست %1 با Defguard ممکن نیست. ابتدا آن را به‌عنوان نمایهٔ اصلی متصل کنید.</translation>
+    </message>
+    <message>
+        <source>Cannot test %1: connect the Defguard profile first.</source>
+        <translation>تست %1 ممکن نیست. ابتدا نمایهٔ Defguard را متصل کنید.</translation>
+    </message>
+    <message>
+        <source>Defguard authorization</source>
+        <translation>دریافت مجوز از Defguard</translation>
+    </message>
+    <message>
+        <source>Locally enrolled devices cannot be shared.</source>
+        <translation>دستگاه‌های ثبت‌شده در این رایانه را نمی‌توان به اشتراک گذاشت.</translation>
+    </message>
+    <message>
+        <source>The core did not test the requested Defguard endpoint. Update ThroneCore.</source>
+        <translation>هسته نقطهٔ پایانی درخواستی Defguard را تست نکرد. ThroneCore را به‌روزرسانی کنید.</translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
@@ -7532,6 +8292,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision را نمی‌توان با سرآیند خام HTTP روی TCP به کار برد؛ مقدار flow را پاک کنید.</translation>
     </message>
+    <message>
+        <source>Select a local Defguard device in Throne.</source>
+        <translation>یک دستگاه محلی Defguard را در Throne انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>To import a Defguard device, restore a profile backup in the Throne desktop app.</source>
+        <translation>برای وارد کردن دستگاه Defguard، یک نسخهٔ پشتیبان از نمایه‌ها را در برنامهٔ دسکتاپ Throne بازیابی کنید.</translation>
+    </message>
 </context>
 <context>
     <name>GuiStartup</name>
@@ -8206,6 +8974,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Route Lookup</source>
         <translation>جستجوی مسیر</translation>
+    </message>
+    <message>
+        <source>Defguard AllowedIPs (%1)</source>
+        <translation>نشانی‌های IP مجاز Defguard (%1)</translation>
     </message>
 </context>
 <context>
