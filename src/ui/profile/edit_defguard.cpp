@@ -11,6 +11,8 @@
 #include <QVBoxLayout>
 
 EditDefguard::EditDefguard(QWidget *parent) : QWidget(parent) {
+    // Keep the full height of wrapped translations inside the profile group.
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
     auto *layout = new QVBoxLayout(this);
     picker = new DefguardUI::DevicePicker(
         [this](const auto &op, const auto &proxy, const auto &data, const auto &cookie) {
