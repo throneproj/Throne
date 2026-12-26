@@ -29,6 +29,7 @@ public:
 public slots:
 
     void accept() override;
+    void reject() override;
 
 private slots:
     void on_certificate_edit_clicked();
@@ -37,6 +38,7 @@ private slots:
     void on_xray_xdrive_template_edit_clicked();
 
 private:
+    bool event(QEvent *event) override;
     Ui::DialogEditProfile *ui;
     Validation::Form *form{};
 

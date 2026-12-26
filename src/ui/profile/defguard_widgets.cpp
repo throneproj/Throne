@@ -1,9 +1,5 @@
 #include "include/ui/profile/defguard_widgets.h"
 
-#include <QDialogButtonBox>
-#include <QPushButton>
-#include <QJsonArray>
-#include <QVBoxLayout>
 #include <QAbstractTextDocumentLayout>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -193,36 +189,5 @@ namespace DefguardUI {
         list->setFixedHeight(lines * list->fontMetrics().lineSpacing() + 2 * padding);
         form->addRow(list);
         setFocusProxy(list);
-    }
-
-    DeviceNameDialog::DeviceNameDialog(const QString &requested, const QJsonArray &taken,
-                                       const std::function<bool(const QString &)> &canReuse, QWidget *parent) : QDialog(parent) {
-        setWindowTitle(tr("Defguard enrollment"));
-        auto *layout = new QVBoxLayout(this);
-        auto *hint = new QLabel(this);
-        hint->setTextFormat(Qt::PlainText);
-        hint->setWordWrap(true);
-        hint->setMinimumWidth(fontMetrics().averageCharWidth() * 38);
-        const auto original = fontMetrics().elidedText(requested, Qt::ElideMiddle, hint->minimumWidth() / 2);
-        hint->setText(tr("The name “%1” is taken. Confirm the suggested name or enter another one.").arg(original));
-        layout->addWidget(hint);
-        field = new QLineEdit(Defguard::availableDeviceName(requested, taken), this);
-        field->selectAll();
-        layout->addWidget(field);
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-        layout->addWidget(buttons);
-        auto *next = buttons->button(QDialogButtonBox::Ok);
-        const auto validate = [this, next, taken, canReuse] {
-            const auto name = deviceName();
-            next->setEnabled(!name.isEmpty() && (Defguard::availableDeviceName(name, taken) == name || canReuse(name)));
-        };
-        connect(field, &QLineEdit::textChanged, this, validate);
-        connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-        connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-        validate();
-    }
-
-    QString DeviceNameDialog::deviceName() const {
-        return field->text().trimmed();
     }
 } // namespace DefguardUI

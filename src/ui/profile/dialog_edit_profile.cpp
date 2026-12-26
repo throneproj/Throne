@@ -335,6 +335,8 @@ void DialogEditProfile::mountEditor(QWidget *widget, ProfileEditor *editor) {
     beanLayout->addWidget(widget);
     innerWidget = widget;
     innerEditor = editor;
+    if (auto *defguard = qobject_cast<EditDefguard *>(widget))
+        defguard->bindButtons(ui->buttonBox, ui->type);
 
     auto *commonRow = editor->commonRowWidget();
     if (commonRow != nullptr) ui->gridLayout_2->addWidget(commonRow, 4, 1);
@@ -417,7 +419,20 @@ void DialogEditProfile::relayout() {
     }, this);
 }
 
+bool DialogEditProfile::event(QEvent *event) {
+    const bool handled = QDialog::event(event);
+    if (event->type() == QEvent::LayoutRequest && type == "defguard" && isVisible()) fitToContent();
+    return handled;
+}
+
 void DialogEditProfile::fitToContent() {
+    if (type == "defguard") {
+        // Fit wrapped notices at the actual editor width. adjustSize() may
+        // clamp width after measuring height, clipping a line of text.
+        resize(sizeHint());
+        if (!isVisible()) adjustPosition(mainwindow);
+        return;
+    }
     adjustSize();
     adjustPosition(mainwindow);
 }
@@ -437,19 +452,30 @@ bool DialogEditProfile::onEnd() {
     return true;
 }
 
+void DialogEditProfile::reject() {
+    if (auto *dg = qobject_cast<EditDefguard *>(innerWidget); dg && dg->handleReject()) return;
+    QDialog::reject();
+}
+
 void DialogEditProfile::accept() {
+    auto *dg = qobject_cast<EditDefguard *>(innerWidget);
+    if (dg && dg->handleAccept()) return;
     if (!onEnd()) return;
+    const auto saveError = [dg](const QString &error) {
+        if (dg) dg->showWarning(error);
+        else MessageBoxWarning(software_name, error);
+    };
     if (newEnt) {
         const int gid = groupId >= 0 ? groupId : Configs::dataManager->settingsRepo->current_group;
         if (const auto error = Engine::ProfileService::Add(ent, gid)) {
-            MessageBoxWarning(software_name, SaveRefusalText(*error, QObject::tr("This group no longer exists.")));
+            saveError(SaveRefusalText(*error, QObject::tr("This group no longer exists.")));
             // The next OK adds it to the current group.
             if (error->code == QLatin1String("not_found")) groupId = Configs::dataManager->settingsRepo->current_group;
             return;
         }
     } else if (const auto error = Engine::ProfileService::Commit(ent)) {
-        MessageBoxWarning(software_name, SaveRefusalText(*error, tr("This profile was deleted while you were editing it.")));
-        if (error->code == QLatin1String("not_found")) QDialog::reject();
+        saveError(SaveRefusalText(*error, tr("This profile was deleted while you were editing it.")));
+        if (!dg && error->code == QLatin1String("not_found")) QDialog::reject();
         return;
     }
     QDialog::accept();

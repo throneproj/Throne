@@ -1,10 +1,9 @@
-#include "include/configs/DefguardDevice.h"
 #include "include/ui/profile/defguard_widgets.h"
 
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
-#include <QJsonArray>
-#include <QLineEdit>
+#include <QJsonObject>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QTest>
@@ -12,29 +11,6 @@
 class DefguardWidgetsTest : public QObject {
     Q_OBJECT
 private slots:
-    void duplicateNameStaysInOneDialog() {
-        const QJsonArray taken{"Throne", "Laptop"};
-        DefguardUI::DeviceNameDialog prompt("Throne", taken, [](const QString &name) { return name == "Laptop"; });
-        prompt.show();
-        auto *field = prompt.findChild<QLineEdit *>();
-        auto *ok = prompt.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
-        QCOMPARE(prompt.deviceName(), "Throne-2");
-        QVERIFY(ok->isEnabled());
-        for (const auto *invalid : {"Throne", "  tHroNe  ", "   "}) {
-            field->setText(invalid);
-            QVERIFY(!ok->isEnabled());
-            QTest::keyClick(field, Qt::Key_Return);
-            QVERIFY(prompt.isVisible());
-            QCOMPARE(field->text(), invalid);
-        }
-        field->setText("Laptop"); // A matching local key can still be verified by Edge.
-        QVERIFY(ok->isEnabled());
-        field->setText("  Throne-2 ");
-        ok->click();
-        QCOMPARE(prompt.result(), QDialog::Accepted);
-        QCOMPARE(prompt.deviceName(), "Throne-2");
-    }
-
     void locationDetailsAfterEnrollment() {
         QDialog dialog;
         auto *form = new QFormLayout(&dialog);
