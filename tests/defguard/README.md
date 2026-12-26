@@ -31,6 +31,12 @@ possibly elevated ThroneCore.
    and complete the location MFA. For TOTP, enter a code manually or select
    an existing TOTP entry from OTP Manager for this sign-in.
 
+Throne asks for a code after Edge accepts the MFA request. If the connection
+fails before the prompt, check whether the current profile can reach Edge.
+When starting without a running profile and with the kill switch enabled,
+ThroneCore uses the configured direct DNS servers, including the rules
+for racing multiple resolvers.
+
 **Refresh locations** updates an existing device. Enterprise instances are
 also polled before each interactive start. Other instances require a fresh
 configuration token for manual refresh. Throne checks the instance, account
@@ -212,9 +218,10 @@ the successful answer wins without querying the default resolver.
 
 The Go suite uses local HTTPS mock servers for enrollment, error sanitization,
 refresh, cookie handling, MFA, PSK validation, redirect rejection and multi-step
-code/SSO exchanges. Kill switch tests exercise the local RPC, bootstrap DNS,
-one-use tokens, certificate checks, a running profile's reject rule and
-stopping the profile during sign-in. They do not install firewall rules.
+code/SSO exchanges. Kill switch tests exercise the local RPC, MFA startup
+when only the second direct DNS server resolves Edge, one-use connections
+over HTTP/2, certificate checks, a running profile's reject rule and stopping
+the profile during sign-in. They do not install firewall rules.
 The offscreen enrollment test drives the compact form
 against an in-memory device database and a simulated Edge transport. It
 checks for extra dialogs, name conflicts, saved key reuse, password and MFA

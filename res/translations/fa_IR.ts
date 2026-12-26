@@ -262,6 +262,14 @@
         <translation>نشست ثبت دستگاه موجود نیست</translation>
     </message>
     <message>
+        <source>Could not start MFA. Throne did not receive a response from Defguard before asking for a code. Check the server connection and TLS settings.</source>
+        <translation>احراز هویت چندعاملی شروع نشد. Throne پیش از درخواست کد پاسخی از Defguard دریافت نکرد. اتصال به سرور و تنظیمات TLS را بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>Could not refresh the device configuration from Defguard. Check the server connection and TLS settings.</source>
+        <translation>پیکربندی دستگاه از سرور Defguard به‌روزرسانی نشد. اتصال به سرور و تنظیمات TLS را بررسی کنید.</translation>
+    </message>
+    <message>
         <source>Defguard request failed (network/TLS or timeout)</source>
         <translation>درخواست به Defguard به دلیل مشکل شبکه یا TLS یا پایان مهلت ناموفق بود</translation>
     </message>

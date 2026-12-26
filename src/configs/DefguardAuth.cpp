@@ -31,9 +31,20 @@ namespace DefguardAuth {
 
         // These are fixed errors from core/internal/defguard. Keep the helper's
         // wire format independent of the desktop language.
-        QString helperError(const QString &error, int status) {
+        QString helperError(const QString &operation, const QString &error, int status) {
             if (error.isEmpty()) return {};
             if (status >= 300) return QObject::tr("The server rejected the request (HTTP %1).").arg(status);
+            static constexpr auto requestFailed = QT_TRANSLATE_NOOP("Defguard", "Defguard request failed (network/TLS or timeout)");
+            if (error == QLatin1String(requestFailed)) {
+                if (operation == QLatin1String("mfa_start") || operation == QLatin1String("mfa_flow_start"))
+                    return QCoreApplication::translate("Defguard",
+                        "Could not start MFA. Throne did not receive a response from Defguard before asking for a code. "
+                        "Check the server connection and TLS settings.");
+                if (operation == QLatin1String("poll"))
+                    return QCoreApplication::translate("Defguard",
+                        "Could not refresh the device configuration from Defguard. Check the server connection and TLS settings.");
+                return QCoreApplication::translate("Defguard", requestFailed);
+            }
             static constexpr const char *messages[] = {
                 QT_TRANSLATE_NOOP("Defguard", "Defguard requires an HTTPS proxy URL without credentials, query or fragment"),
                 QT_TRANSLATE_NOOP("Defguard", "WireGuard key generation failed"),
@@ -41,7 +52,6 @@ namespace DefguardAuth {
                 QT_TRANSLATE_NOOP("Defguard", "Expected a JSON object"),
                 QT_TRANSLATE_NOOP("Defguard", "Cannot construct Defguard request"),
                 QT_TRANSLATE_NOOP("Defguard", "Missing enrollment session"),
-                QT_TRANSLATE_NOOP("Defguard", "Defguard request failed (network/TLS or timeout)"),
                 QT_TRANSLATE_NOOP("Defguard", "Defguard did not return an enrollment session"),
                 QT_TRANSLATE_NOOP("Defguard", "Invalid or oversized Defguard response"),
                 QT_TRANSLATE_NOOP("Defguard", "Defguard returned invalid JSON"),
@@ -166,8 +176,8 @@ namespace DefguardAuth {
             if (payload.contains("guarded_request") && obj.value("error").toString() == QLatin1String("Unknown Defguard operation"))
                 return {{}, {}, QCoreApplication::translate("Defguard", "Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.")};
             const int status = obj.value("status").toInt();
-            return {obj.value("body").toObject(), obj.value("cookie").toString(), helperError(obj.value("error").toString(), status),
-                    status, obj.value("reason").toString()};
+            return {obj.value("body").toObject(), obj.value("cookie").toString(),
+                    helperError(operation, obj.value("error").toString(), status), status, obj.value("reason").toString()};
         }
 
         QString checkCancelled(const Options &options) {

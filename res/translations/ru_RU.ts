@@ -460,6 +460,14 @@ Outbound: %4</translation>
         <translation>Нет сеанса регистрации</translation>
     </message>
     <message>
+        <source>Could not start MFA. Throne did not receive a response from Defguard before asking for a code. Check the server connection and TLS settings.</source>
+        <translation>Не удалось начать MFA. Throne не получил ответ от Defguard до запроса кода. Проверьте подключение к серверу и настройки TLS.</translation>
+    </message>
+    <message>
+        <source>Could not refresh the device configuration from Defguard. Check the server connection and TLS settings.</source>
+        <translation>Не удалось обновить конфигурацию устройства с сервера Defguard. Проверьте подключение к серверу и настройки TLS.</translation>
+    </message>
+    <message>
         <source>Defguard request failed (network/TLS or timeout)</source>
         <translation>Не удалось выполнить запрос к Defguard. Проверьте сеть и TLS. Возможно, истекло время ожидания.</translation>
     </message>

@@ -373,6 +373,14 @@ Outbound: %4</source>
         <translation>缺少注册会话</translation>
     </message>
     <message>
+        <source>Could not start MFA. Throne did not receive a response from Defguard before asking for a code. Check the server connection and TLS settings.</source>
+        <translation>无法启动多因素认证。Throne 在提示输入验证码前未收到 Defguard 的响应。请检查服务器连接和 TLS 设置。</translation>
+    </message>
+    <message>
+        <source>Could not refresh the device configuration from Defguard. Check the server connection and TLS settings.</source>
+        <translation>无法从 Defguard 更新设备配置。请检查服务器连接和 TLS 设置。</translation>
+    </message>
+    <message>
         <source>Defguard request failed (network/TLS or timeout)</source>
         <translation>Defguard 请求失败（网络或 TLS 错误，或请求超时）</translation>
     </message>

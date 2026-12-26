@@ -353,6 +353,14 @@ Outbound: %4</source>
         <translation>جلسة التسجيل مفقودة</translation>
     </message>
     <message>
+        <source>Could not start MFA. Throne did not receive a response from Defguard before asking for a code. Check the server connection and TLS settings.</source>
+        <translation>تعذّر بدء المصادقة متعددة العوامل. لم يتلقَّ Throne ردًا من Defguard قبل طلب إدخال الرمز. تحقق من الاتصال بالخادم وإعدادات TLS.</translation>
+    </message>
+    <message>
+        <source>Could not refresh the device configuration from Defguard. Check the server connection and TLS settings.</source>
+        <translation>تعذّر تحديث إعدادات الجهاز من خادم Defguard. تحقق من الاتصال بالخادم وإعدادات TLS.</translation>
+    </message>
+    <message>
         <source>Defguard request failed (network/TLS or timeout)</source>
         <translation>تعذّر تنفيذ طلب Defguard بسبب مشكلة في الشبكة أو TLS أو انتهاء المهلة</translation>
     </message>
