@@ -24,14 +24,18 @@ func speedTestResultToProto(res probe.SpeedTestResult) *gen.SpeedTestResult {
 	}
 }
 
-func (s *server) SpeedTest(ctx context.Context, in *gen.SpeedTestRequest) (*gen.SpeedTestResponse, error) {
-	options := probe.SpeedTestOptions{
+func speedTestOptions(in *gen.SpeedTestRequest) probe.SpeedTestOptions {
+	return probe.SpeedTestOptions{
 		Download:      in.GetTestDownload(),
 		Upload:        in.GetTestUpload(),
 		Simple:        in.GetSimpleDownload(),
 		SimpleAddress: in.GetSimpleDownloadAddr(),
 		Timeout:       time.Duration(in.GetTimeoutMs()) * time.Millisecond,
 	}
+}
+
+func (s *server) SpeedTest(ctx context.Context, in *gen.SpeedTestRequest) (*gen.SpeedTestResponse, error) {
+	options := speedTestOptions(in)
 	if !options.Download && !options.Upload && !options.Simple {
 		return nil, errors.New("cannot run empty test")
 	}

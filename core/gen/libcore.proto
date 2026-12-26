@@ -8,6 +8,7 @@ service LibcoreService {
   rpc Stop(EmptyReq) returns (ErrorResp);
   rpc CheckConfig(LoadConfigReq) returns (ErrorResp);
   rpc Test(TestReq) returns (TestResp);
+  rpc TestOutbound(TestReq) returns (TestResp);
   rpc StopTest(EmptyReq) returns (EmptyResp);
   rpc QueryURLTest(EmptyReq) returns (QueryURLTestResponse);
   rpc QueryStats(EmptyReq) returns (QueryStatsResp);
@@ -21,6 +22,7 @@ service LibcoreService {
   rpc GetDefaultInterface(EmptyReq) returns (GetDefaultInterfaceResponse);
   //
   rpc SpeedTest(SpeedTestRequest) returns(SpeedTestResponse);
+  rpc SpeedTestOutbound(SpeedTestRequest) returns(SpeedTestResponse);
   rpc QuerySpeedTest(EmptyReq) returns(QuerySpeedTestResponse);
   rpc IPTest(IPTestRequest) returns (IPTestResp);
   rpc QueryIPTest(EmptyReq) returns (QueryIPTestResponse);
@@ -130,6 +132,8 @@ message TestReq {
   optional string xray_outbound_dns_strategy = 14 [default = ""];
   // Whether a server that passes also carries data.
   optional bool check_stall = 15 [default = false];
+  // TestOutbound only. Measure a DNS round trip inside the selected live tunnel.
+  repeated string probe_dns_servers = 16;
 }
 
 message TestResp {
@@ -333,6 +337,8 @@ message SpeedTestRequest {
   reserved "xray_outbound_dns_address";
   // See TestReq.xray_outbound_dns_strategy.
   optional string xray_outbound_dns_strategy = 16 [default = ""];
+  // SpeedTestOutbound only. Resolve the download host through this tunnel's DNS.
+  repeated string probe_dns_servers = 17;
 }
 
 message SpeedTestResult {

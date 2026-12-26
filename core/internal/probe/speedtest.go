@@ -1,11 +1,13 @@
 package probe
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -69,6 +71,8 @@ type SpeedTestOptions struct {
 	Simple        bool
 	SimpleAddress string
 	Timeout       time.Duration
+	// A named tunnel's internal test file must not turn into a redirect or login page.
+	verifyDownload bool
 }
 
 // One tag at a time, as parallel tests would share the bandwidth. Nothing is published before the batch returns.
@@ -140,6 +144,14 @@ func simpleDownloadTest(ctx context.Context, via *route, res *SpeedTestResult, o
 	reqCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, "GET", options.SimpleAddress, nil)
+	if options.verifyDownload {
+		if err != nil || req.URL.Hostname() == "" || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
+			return errors.New("invalid tunnel download URL")
+		}
+		req.Header.Set("Accept-Encoding", "identity")
+		req.Header.Set("Cache-Control", "no-cache")
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	if err != nil {
 		return err
 	}
@@ -157,11 +169,25 @@ func simpleDownloadTest(ctx context.Context, via *route, res *SpeedTestResult, o
 		reqStart := time.Now()
 		resp, err := client.Do(req)
 		if err != nil {
-			downloadErr = err
+			if options.verifyDownload {
+				// net/url.Error includes the URL, which may hold a signed query or a token.
+				downloadErr = errors.New("tunnel download request failed")
+				if errors.Is(err, context.DeadlineExceeded) {
+					downloadErr = context.DeadlineExceeded
+				}
+			} else {
+				downloadErr = err
+			}
 			return
 		}
 		defer resp.Body.Close()
 		latencyMs.Store(int32(time.Since(reqStart).Milliseconds()))
+		if options.verifyDownload {
+			// On a short file the entire response may already be buffered with its headers.
+			startNs.Store(reqStart.UnixNano())
+			downloadErr = readTestFile(resp, &counted)
+			return
+		}
 		startNs.Store(time.Now().UnixNano())
 		// The time a tunnel may take to start does not make the download longer.
 		limit := time.AfterFunc(timeout, cancel)
@@ -182,8 +208,35 @@ func simpleDownloadTest(ctx context.Context, via *route, res *SpeedTestResult, o
 	}
 	res.Error = downloadErr
 	sample()
+	if options.verifyDownload && downloadErr != nil {
+		res.DlSpeed = ""
+	}
 	SpTQuerier.storeResult(res)
 	return downloadErr
+}
+
+func readTestFile(resp *http.Response, dst io.Writer) error {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return fmt.Errorf("tunnel download returned HTTP %d", resp.StatusCode)
+	}
+	isHTML := func(contentType string) bool {
+		mime, _, _ := strings.Cut(contentType, ";")
+		return strings.EqualFold(strings.TrimSpace(mime), "text/html") || strings.EqualFold(strings.TrimSpace(mime), "application/xhtml+xml")
+	}
+	reader := bufio.NewReader(resp.Body)
+	prefix, _ := reader.Peek(512)
+	if isHTML(resp.Header.Get("Content-Type")) || isHTML(http.DetectContentType(prefix)) {
+		return errors.New("tunnel download returned an HTML page")
+	}
+	n, err := io.Copy(dst, reader)
+	// The measurement window can end during a large transfer. Count what arrived, but reject a torn response.
+	if n == 0 {
+		return errors.New("tunnel download returned no data")
+	}
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("incomplete tunnel download")
+	}
+	return nil
 }
 
 func serverSpeedTest(ctx context.Context, via *route, res *SpeedTestResult, options SpeedTestOptions) error {

@@ -31,14 +31,21 @@ const tunnelLookupAttempt = 2 * time.Second
 
 // Resolves names through the endpoint itself, once per client: a warm request that redials reuses the answer.
 func tunnelResolvingDial(dialCtx context.Context, outbound adapter.Outbound) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return tunnelDialWithResolvers(dialCtx, outbound, tunnelResolvers)
+}
+
+func tunnelDialWithResolvers(dialCtx context.Context, outbound adapter.Outbound, servers []M.Socksaddr) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	var (
 		access   sync.Mutex
 		resolved = make(map[string][]netip.Addr)
 	)
 	return func(ctx context.Context, _ string, addr string) (net.Conn, error) {
 		destination := M.ParseSocksaddr(addr)
-		if !destination.IsFqdn() {
+		if destination.IsIP() {
 			return outbound.DialContext(dialCtx, N.NetworkTCP, destination)
+		}
+		if len(servers) == 0 {
+			return nil, errors.New("a tunnel without DNS servers requires a download URL with an IP address")
 		}
 		access.Lock()
 		addresses, cached := resolved[destination.Fqdn]
@@ -51,7 +58,7 @@ func tunnelResolvingDial(dialCtx context.Context, outbound adapter.Outbound) fun
 				defer cancel()
 			}
 			var err error
-			addresses, err = lookupThroughTunnel(lookupCtx, outbound, destination.Fqdn)
+			addresses, err = lookupThroughTunnel(lookupCtx, outbound, destination.Fqdn, servers)
 			if err != nil {
 				return nil, err
 			}
@@ -63,11 +70,11 @@ func tunnelResolvingDial(dialCtx context.Context, outbound adapter.Outbound) fun
 	}
 }
 
-func lookupThroughTunnel(ctx context.Context, dialer N.Dialer, host string) ([]netip.Addr, error) {
-	transports := make([]*transport.UDPTransport, 0, len(tunnelResolvers))
+func lookupThroughTunnel(ctx context.Context, dialer N.Dialer, host string, servers []M.Socksaddr) ([]netip.Addr, error) {
+	transports := make([]*transport.UDPTransport, 0, len(servers))
 	scope := adapter.NewScope(ctx, logger.NOP())
 	defer scope.Close()
-	for _, server := range tunnelResolvers {
+	for _, server := range servers {
 		udp := transport.NewUDPRaw(logger.NOP(), dns.NewTransportAdapter(C.DNSTypeUDP, "", nil), dialer, server)
 		if err := udp.Start(adapter.StartStateStart, scope); err != nil {
 			return nil, err

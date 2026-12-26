@@ -31,17 +31,21 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 	}
 	defer env.Close()
 
+	return urlTestResponse(testCtx, env.Box, env.Tags, in), nil
+}
+
+func urlTestResponse(testCtx context.Context, box probe.Box, tags []string, in *gen.TestReq) *gen.TestResp {
 	outage, stopWatch := probe.WatchOutage(netmon.Monitor())
 	defer stopWatch()
 
 	// A muxed config needs a warm connection; the live instance already is one.
 	twice := !in.GetTestCurrent()
-	results := probe.BatchURLTest(testCtx, env.Box, env.Tags, in.GetUrl(),
+	results := probe.BatchURLTest(testCtx, box, tags, in.GetUrl(),
 		int(in.GetMaxConcurrency()), twice, time.Duration(in.GetTestTimeoutMs())*time.Millisecond, in.GetCheckStall())
 
 	out := &gen.TestResp{
 		Results:   make([]*gen.URLTestResp, 0, len(results)),
-		VpnStatus: vpnStatusesToProto(probe.FailedVPNs(env.Box, in.VpnEndpointTags, results)),
+		VpnStatus: vpnStatusesToProto(probe.FailedVPNs(box, in.VpnEndpointTags, results)),
 	}
 	for _, result := range results {
 		mapped := urlTestResultToProto(result)
@@ -49,7 +53,7 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 		mapped.Stalled = To(result.Froze(outage))
 		out.Results = append(out.Results, mapped)
 	}
-	return out, nil
+	return out
 }
 
 // Leaves out inconclusive, stalled and colo, which one caller each knows.
