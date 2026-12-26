@@ -57,6 +57,20 @@ service LibcoreService {
   rpc ParseServiceChecks(ParseServiceChecksRequest) returns (ParseServiceChecksResponse);
   //
   rpc HttpFetch(HttpFetchRequest) returns (HttpFetchResponse);
+  rpc PrepareDefguardEdge(DefguardEdgeRequest) returns (DefguardEdgeResponse);
+}
+
+// One connection to the selected HTTPS Edge. Credentials and HTTP stay in
+// ThroneDefguard. A caller expecting a live profile omits probe_config.
+message DefguardEdgeRequest {
+  optional string operation = 1;
+  optional string proxy_url = 2;
+  optional string probe_config = 3;
+}
+
+message DefguardEdgeResponse {
+  optional int32 port = 1;
+  optional string token = 2;
 }
 
 message EmptyReq {}

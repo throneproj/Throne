@@ -157,6 +157,7 @@ var handlers = map[string]handlerFn{
 	"QueryServiceTest":     handle(globalServer.QueryServiceTest),
 	"ParseServiceChecks":   handle(globalServer.ParseServiceChecks),
 	"HttpFetch":            handle(globalServer.HttpFetch),
+	"PrepareDefguardEdge":  handle(globalServer.PrepareDefguardEdge),
 }
 
 func dispatch(methodName string, payload []byte) ([]byte, error) {
