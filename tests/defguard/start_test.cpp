@@ -76,13 +76,15 @@ int main() {
     const auto pair = config;
     int pairCalls = 0;
     auto secondFails = [&](int id, QString &error) {
-        if (id == 7) {
-            ++pairCalls;
-            return ok(id, error);
-        }
         ++pairCalls;
-        error = "Second sign-in rejected";
-        return QJsonObject{};
+        if (pairCalls > 1) {
+            error = "Second sign-in rejected";
+            return QJsonObject{};
+        }
+        return QJsonObject{{"type", "wireguard"},
+                           {"private_key", "test-only"},
+                           {"address", QJsonArray{"10.0.0.3/32"}},
+                           {"peers", QJsonArray{QJsonObject{{"allowed_ips", QJsonArray{"10.0.0.0/8"}}}}}};
     };
     assert(!Configs::AuthorizeDefguardEndpoints(config, {7, 8}, secondFails, {}).isEmpty());
     assert(config == pair && pairCalls == 2);
