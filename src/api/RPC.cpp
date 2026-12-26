@@ -488,6 +488,12 @@ namespace API {
         return channel->request<libcore::HttpFetchResponse>("HttpFetch", request, rpcOK, nullptr, timeoutMs);
     }
 
+    libcore::DefguardEdgeResponse Client::PrepareDefguardEdge(bool *rpcOK, const libcore::DefguardEdgeRequest &request,
+                                                            QString *coreError) const {
+        // This only reserves a local socket. DNS and dialing happen after the helper connects.
+        return channel->request<libcore::DefguardEdgeResponse>("PrepareDefguardEdge", request, rpcOK, coreError, 1500);
+    }
+
     QString Client::InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const {
         libcore::InstallDashboardRequest request;
         request.archive_path = archivePath.toStdString();

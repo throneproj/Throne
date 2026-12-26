@@ -1,5 +1,7 @@
 #include "include/configs/DefguardAuth.h"
 
+#include "include/api/RPC.h"
+#include "include/configs/ConfigBuild.h"
 #include "include/configs/DefguardDevice.h"
 #include "include/configs/outbounds/defguard.h"
 #include "include/database/DatabaseManager.h"
@@ -8,6 +10,8 @@
 #include "include/database/ProfilesRepo.h"
 #include "include/database/entities/OtpProfile.h"
 #include "include/database/entities/Profile.h"
+#include "include/engine/Lifecycle.h"
+#include "include/sys/KillSwitch.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -27,6 +31,40 @@ namespace DefguardAuth {
 
         QString tr(const char *text) { return QCoreApplication::translate("Defguard", text); }
 
+        QString guardRequest(const QString &operation, const QString &proxy, QJsonObject &request) {
+            if (operation == QLatin1String("keygen")) return {};
+            using Switch = Sys::KillSwitch;
+            const auto state = Switch::instance()->state();
+            if (state == Switch::State::Disabled && !Configs::dataManager->settingsRepo->kill_switch) return {};
+            if (state != Switch::State::Armed || !API::defaultClient || !API::defaultClient->IsConnected())
+                return tr("Defguard is waiting for the kill switch and ThroneCore. Try again when both are ready.");
+
+            // Never put passwords, cookies or MFA codes on the core's RPC channel.
+            libcore::DefguardEdgeRequest edge;
+            edge.operation = operation.toStdString();
+            edge.proxy_url = proxy.toStdString();
+            if (Engine::Lifecycle::RunningProfileId() < 0) {
+                // As for ResolveDomains, use Throne's dns-direct even before Tun exists.
+                const auto probe = Configs::BuildTestConfig({});
+                if (!probe->error.isEmpty()) return probe->error;
+                auto config = probe->coreConfig;
+                config.remove("ntp");
+                edge.probe_config = QJsonDocument(config).toJson(QJsonDocument::Compact).toStdString();
+            }
+            bool ok = false;
+            QString error;
+            const auto relay = API::defaultClient->PrepareDefguardEdge(&ok, edge, &error);
+            if (!ok && error.startsWith(QLatin1String("unknown method")))
+                return tr("Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.");
+            const int port = relay.port.value_or(0);
+            const auto token = QString::fromStdString(relay.token.value_or(""));
+            if (!ok || port < 1 || port > 65535 || token.size() != 64)
+                return tr("ThroneCore could not prepare the Defguard connection with the kill switch on.");
+            // No top-level operation: an older helper must refuse this instead of dialing directly.
+            request = QJsonObject{{"guarded_request", request}, {"relay_port", port}, {"relay_token", token}};
+            return {};
+        }
+
         Reply callHelper(const QString &operation, const QString &proxy, const QJsonObject &body,
                          const QString &cookie, const CallUi &ui) {
             QProcess process;
@@ -40,9 +78,12 @@ namespace DefguardAuth {
                 program = directory + QStringLiteral("/core/") + binary;
             if (!QFileInfo(program).isExecutable())
                 return {{}, {}, tr("Cannot start the unprivileged ThroneDefguard helper")};
-            const auto request = QJsonDocument(QJsonObject{
+            QJsonObject payload{
                 {"operation", operation}, {"proxy_url", proxy}, {"cookie", cookie}, {"body", body}
-            }).toJson(QJsonDocument::Compact);
+            };
+            if (const auto error = guardRequest(operation, proxy, payload); !error.isEmpty())
+                return {{}, {}, error};
+            const auto request = QJsonDocument(payload).toJson(QJsonDocument::Compact);
             bool cancelled = false;
             bool timedOut = false;
             QEventLoop loop;
@@ -94,6 +135,8 @@ namespace DefguardAuth {
             const auto obj = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
             if (obj.isEmpty())
                 return {{}, {}, tr("Invalid response from Defguard control process")};
+            if (payload.contains("guarded_request") && obj.value("error").toString() == QLatin1String("Unknown Defguard operation"))
+                return {{}, {}, tr("Update ThroneCore and ThroneDefguard to use Defguard with the kill switch.")};
             return {obj.value("body").toObject(), obj.value("cookie").toString(), obj.value("error").toString(),
                     obj.value("status").toInt(), obj.value("reason").toString()};
         }

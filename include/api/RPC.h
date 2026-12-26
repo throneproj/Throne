@@ -102,6 +102,9 @@ namespace API {
         // Answers once the headers are in; the body follows on the DataStream the request names.
         libcore::HttpFetchResponse HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const;
 
+        libcore::DefguardEdgeResponse PrepareDefguardEdge(bool *rpcOK, const libcore::DefguardEdgeRequest &request,
+                                                        QString *coreError) const;
+
         QString InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const;
 
         // Empty name = the OS has no default route.
