@@ -30,6 +30,7 @@
 #include "include/ui/utils/ScreenQrScanner.h"
 
 #include "include/api/RPC.h"
+#include "include/configs/common/Protocols.h"
 #include "include/configs/generate.h"
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/database/GroupsRepo.h"
@@ -193,7 +194,7 @@ void MainWindow::on_menu_copy_links_triggered() {
     QStringList links;
     auto ents = Configs::dataManager->profilesRepo->GetProfileBatch(entIDs);
     for (const auto &ent: ents) {
-        if (ent->outbound->invalid) continue;
+        if (ent->outbound->invalid || Configs::Protocols::Is(ent->type, Configs::Protocols::LocalCredentials)) continue;
         auto link = ent->outbound->ExportToLink();
         if (link.isEmpty()) link = ent->outbound->ExportJsonLink();
         links += link;
@@ -208,7 +209,8 @@ void MainWindow::on_menu_copy_links_nkr_triggered() {
     QStringList links;
     auto ents = Configs::dataManager->profilesRepo->GetProfileBatch(entIDs);
     for (const auto &ent: ents) {
-        if (!ent->outbound->invalid) links += ent->outbound->ExportJsonLink();
+        if (ent->outbound->invalid || Configs::Protocols::Is(ent->type, Configs::Protocols::LocalCredentials)) continue;
+        links += ent->outbound->ExportJsonLink();
     }
     if (links.length() == 0) return;
     QApplication::clipboard()->setText(links.join("\n"));
@@ -345,6 +347,10 @@ void MainWindow::display_qr_link(bool nkrFormat) {
     if (ent->outbound->invalid) {
         MessageBoxWarning(ent->outbound->DisplayTypeAndName(),
                           QCoreApplication::translate("Validation", "Unsupported profile type \"%1\".").arg(ent->type));
+        return;
+    }
+    if (Configs::Protocols::Is(ent->type, Configs::Protocols::LocalCredentials)) {
+        MessageBoxWarning(ent->outbound->DisplayTypeAndName(), tr("Locally enrolled devices cannot be shared."));
         return;
     }
     auto link = ent->outbound->ExportToLink();

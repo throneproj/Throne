@@ -44,10 +44,8 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 	}()
 
 	if debugLog {
-		log.Println("Start:", *in.CoreConfig)
-		if in.XrayConfig != nil {
-			log.Println("Start Xray:", *in.XrayConfig)
-		}
+		// A start can contain private keys and one-session Defguard PSKs.
+		log.Printf("Start: sing-box config %d bytes, Xray config %d bytes", len(in.GetCoreConfig()), len(in.GetXrayConfig()))
 	}
 
 	if *in.NeedExtraProcess {

@@ -118,6 +118,11 @@ namespace Engine {
         return false;
     }
 
+    QJsonObject HeadlessPolicy::authorizeDefguard(int, QString &error) {
+        error = QCoreApplication::translate("Defguard", "Defguard requires an interactive desktop session");
+        return {};
+    }
+
     void HeadlessPolicy::vpnChallenge(const VpnAuthChallenge &challenge) {
         MW_show_log(QStringLiteral("[VPN] %1 asks for a %2 sign-in that nothing here can answer; it is cancelled at its deadline "
                                    "(at most %3 s).")

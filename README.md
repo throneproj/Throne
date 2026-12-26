@@ -51,6 +51,7 @@ brew install --cask throneproj/tap/throne
 - TrustTunnel
 - ShadowTLS
 - WireGuard
+- [Defguard (experimental)](tests/defguard/README.md)
 - AmneziaWG
 - MASQUE (Cloudflare WARP)
 - MASQUE IP (RFC 9484 CONNECT-IP, e.g. 3x-ui)

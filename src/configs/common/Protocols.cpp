@@ -98,7 +98,7 @@ namespace Configs::Protocols {
              .importSchemes = {"awg://", "amneziawg://", "wg://", "wireguard://", "warp://"}, .importSingBox = {"wireguard", "awg"}, .importClash = {"wireguard"},
              .filterRank = 9, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "WireGuard / AmneziaWG")},
             {.id = "defguard", .create = protocolsCreate<defguard>, .flags = Serverless | NoScan | LocalCredentials,
-             .foreignRefusal = QT_TRANSLATE_NOOP("Validation", "Refused to import a Defguard profile: device credentials are local to this installation.")},
+             .foreignRefusal = QT_TRANSLATE_NOOP("Validation", "To import a Defguard device, restore a profile backup in the Throne desktop app.")},
             {.id = "masque", .create = protocolsCreate<masque>,
              .importSchemes = {"masque://"}, .importSingBox = {"masque"}, .importClash = {"masque"},
              .filterRank = 17, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "MASQUE")},

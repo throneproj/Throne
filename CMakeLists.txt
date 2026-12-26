@@ -89,6 +89,17 @@ include("cmake/myproto.cmake")
 list(APPEND NKR_EXTERNAL_TARGETS myproto)
 
 # Sources
+set(THRONE_SQLITE_SOURCES
+        3rdparty/SQLiteCpp/src/Backup.cpp
+        3rdparty/SQLiteCpp/src/Column.cpp
+        3rdparty/SQLiteCpp/src/Database.cpp
+        3rdparty/SQLiteCpp/src/Exception.cpp
+        3rdparty/SQLiteCpp/src/Savepoint.cpp
+        3rdparty/SQLiteCpp/src/sqlite3.c
+        3rdparty/SQLiteCpp/src/Statement.cpp
+        3rdparty/SQLiteCpp/src/Transaction.cpp
+)
+
 set(PROJECT_SOURCES
         ${PLATFORM_SOURCES}
 
@@ -136,14 +147,7 @@ set(PROJECT_SOURCES
         3rdparty/monocypher/monocypher.c
         3rdparty/monocypher/monocypher.h
 
-        3rdparty/SQLiteCpp/src/Backup.cpp
-        3rdparty/SQLiteCpp/src/Column.cpp
-        3rdparty/SQLiteCpp/src/Database.cpp
-        3rdparty/SQLiteCpp/src/Exception.cpp
-        3rdparty/SQLiteCpp/src/Savepoint.cpp
-        3rdparty/SQLiteCpp/src/sqlite3.c
-        3rdparty/SQLiteCpp/src/Statement.cpp
-        3rdparty/SQLiteCpp/src/Transaction.cpp
+        ${THRONE_SQLITE_SOURCES}
 
         src/api/RPC.cpp
         include/api/DataStream.h
@@ -667,6 +671,7 @@ set(PROJECT_SOURCES
         src/configs/outbounds/vmess.cpp
         src/configs/outbounds/wireguard.cpp
         src/configs/outbounds/defguard.cpp
+        src/configs/DefguardDevice.cpp
         src/configs/DefguardStart.cpp
         include/configs/outbounds/masque.h
         src/configs/outbounds/masque.cpp
@@ -735,6 +740,7 @@ set(PROJECT_SOURCES
         include/database/Database.h
         include/database/EntityTable.h
         src/database/Database.cpp
+        include/database/DefguardDevicesRepo.h
         include/database/ProfilesRepo.h
         include/database/GroupsRepo.h
         include/database/RoutesRepo.h
@@ -763,6 +769,7 @@ set(PROJECT_SOURCES
         src/database/entities/IpScan.cpp
         src/database/entities/EndpointSource.cpp
 
+        src/database/DefguardDevicesRepo.cpp
         src/database/ProfilesRepo.cpp
         src/database/GroupsRepo.cpp
         src/database/RoutesRepo.cpp
@@ -977,7 +984,7 @@ set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPref
              src/configs/HopPath.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
-target_compile_definitions(Throne PRIVATE
+set(THRONE_SQLITE_DEFINITIONS
         SQLITE_DQS=0
         SQLITE_DEFAULT_MEMSTATUS=0
         SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
@@ -997,6 +1004,7 @@ target_compile_definitions(Throne PRIVATE
         SQLITE_OMIT_DESERIALIZE
         SQLITE_OMIT_JSON
 )
+target_compile_definitions(Throne PRIVATE ${THRONE_SQLITE_DEFINITIONS})
 
 # Target Source Translations
 
@@ -1028,3 +1036,8 @@ target_link_libraries(Throne PRIVATE
 )
 
 qt_finalize_executable(Throne)
+
+if (BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests/defguard)
+endif ()

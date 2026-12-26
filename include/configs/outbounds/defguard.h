@@ -14,9 +14,11 @@ namespace Configs {
         bool ParseFromJson(const QJsonObject &) override;
         QString ExportToLink() override { return {}; }
         QJsonObject ExportToJson() override;
+        void StripForeignState(Validation::Issues &issues) override;
         BuildResult Build() override;
         QString DisplayType() override { return "Defguard"; }
         QString DisplayAddress() override { return locationName; }
+        SecurityInfo GetSecurity() override { return {QObject::tr("Encrypted"), "WireGuard", SecurityLevel::Secure}; }
         bool IsEndpoint() override { return true; }
         bool HasServerEndpoint() override { return false; }
         void SetAddress(QString) override {}

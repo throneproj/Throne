@@ -409,6 +409,7 @@ namespace Engine {
             const auto& settings = Configs::dataManager->settingsRepo;
             libcore::TestReq req;
             testRunnerFillCommonTestReq(req, target);
+            req.test_current = target.testCurrent;
             req.url = settings->test_latency_url.toStdString();
             req.max_concurrency = settings->test_concurrent;
             req.test_timeout_ms = settings->url_test_timeout_ms;
@@ -451,6 +452,15 @@ namespace Engine {
             target.entID = entID;
             if (const auto ent = Configs::dataManager->profilesRepo->GetProfile(entID)) target.pathKeys.insert(entID, Configs::PathKey(ent));
             return target;
+        }
+
+        bool testRunnerUsesDefguard(const std::shared_ptr<Configs::Profile>& profile, const QSet<int>& defguardIds) {
+            if (defguardIds.isEmpty()) return false;
+            // Like BuildTestConfig, a complete sing-box config ignores the group's proxies.
+            if (const auto* custom = profile->Custom(); custom && custom->type == Configs::Custom::CustomFullConfig) return false;
+            const auto group = Configs::dataManager->groupsRepo->GetGroup(profile->gid);
+            const auto hops = Configs::WithGroupHops(Configs::OwnHops(profile), group);
+            return std::any_of(hops.cbegin(), hops.cend(), [&](int id) { return defguardIds.contains(id); });
         }
 
         // For a run that does not start: a caller may be blocked on onFinished.
@@ -722,17 +732,46 @@ namespace Engine {
                                                   const std::function<void(const TestRunnerTarget&)>& probe) {
         QHash<int, QList<int>> tested;
         Configs::TestBuildRun buildRun{.stopped = [this] { return stopRequested_.load(); }};
+        QSet<int> defguardIds;
+        if (interactive_.load() && (kind == TestKind::Latency || kind == TestKind::Speed)) {
+            const auto ids = Configs::dataManager->profilesRepo->GetProfileIdsByType("defguard");
+            defguardIds = QSet<int>(ids.cbegin(), ids.cend());
+        }
+        const int currentID = defguardIds.isEmpty() ? -1 : runningProfileId();
         for (int i = 0; i < profileIDs.length() && !stopRequested_.load(); i += batchSize) {
             const auto ids = profileIDs.mid(i, batchSize);
-            const auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ids);
+            const auto batch = Configs::dataManager->profilesRepo->GetProfileBatch(ids);
+            QList<std::shared_ptr<Configs::Profile>> profiles;
+            profiles.reserve(batch.size());
             Configs::PathKeys pathKeys;
             QHash<int, QByteArray> otherHops;
-            for (const auto& profile : profiles) {
+            int liveID = -1;
+            for (const auto& profile : batch) {
+                // Defguard session keys stay in the running core. Its "proxy" measures the entire
+                // primary path, never a different selected profile or just one hop of a chain.
+                if (testRunnerUsesDefguard(profile, defguardIds)) {
+                    if (currentID != profile->id) {
+                        MW_show_log(MainWindowTr::tr("Connect %1 as the main profile before testing it with Defguard.")
+                                        .arg(profile->outbound->DisplayTypeAndName()));
+                        observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                        continue;
+                    }
+                    liveID = profile->id;
+                } else {
+                    profiles << profile;
+                    pathKeys.insert(profile->id, Configs::PathKey(profile, &otherHops));
+                }
                 tested[profile->gid] << profile->id;
-                pathKeys.insert(profile->id, Configs::PathKey(profile, &otherHops));
             }
             // Per batch, not per probe: a batch's probes share it, and tags restart each batch.
             sessionGen_.fetch_add(1);
+            if (liveID >= 0) {
+                testingCurrent_.store(true);
+                if (runningProfileId() == liveID) probe(testRunnerLiveTarget(liveID));
+                testingCurrent_.store(false);
+                if (stopRequested_.load() || !API::defaultClient->IsConnected()) break;
+            }
+            if (profiles.isEmpty()) continue;
             const auto build = Configs::BuildTestConfig(profiles, &buildRun);
             if (kind == TestKind::Latency) {
                 TestRunnerUpdates rejected;
@@ -1130,6 +1169,7 @@ namespace Engine {
         run->gen = sessionGen_.load();
         bool rpcOK = false;
         run->before = API::defaultClient->QueryCurrentSpeedTests(&rpcOK).result.value_or(libcore::SpeedTestResult{});
+        if (target.testCurrent && runningProfileId() != target.entID) return;
 
         QString coreError;
         libcore::SpeedTestResponse result;

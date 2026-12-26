@@ -282,6 +282,33 @@ Outbound: %4</translation>
     </message>
 </context>
 <context>
+    <name>Defguard</name>
+    <message>
+        <source>Unrecognized Defguard endpoint</source>
+        <translation>Не удалось распознать точку подключения Defguard</translation>
+    </message>
+    <message>
+        <source>A Defguard location is used by multiple paths; use one endpoint per connection</source>
+        <translation>Одна локация Defguard используется в нескольких цепочках. Оставьте одну точку подключения на соединение.</translation>
+    </message>
+    <message>
+        <source>Defguard requires an interactive sign-in</source>
+        <translation>Для входа в Defguard требуется участие пользователя</translation>
+    </message>
+    <message>
+        <source>Defguard requires an interactive desktop session</source>
+        <translation>Для входа в Defguard откройте графический интерфейс Throne.</translation>
+    </message>
+    <message>
+        <source>Connection cancelled</source>
+        <translation>Подключение отменено</translation>
+    </message>
+    <message>
+        <source>Defguard authorization returned an incomplete endpoint</source>
+        <translation>После входа в Defguard получены неполные параметры подключения</translation>
+    </message>
+</context>
+<context>
     <name>DialogAbout</name>
     <message>
         <source>About Throne</source>
@@ -6046,6 +6073,287 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditDefguard</name>
+    <message>
+        <source>Select a device</source>
+        <translation>Выберите устройство</translation>
+    </message>
+    <message>
+        <source>Select a location</source>
+        <translation>Выберите локацию</translation>
+    </message>
+    <message>
+        <source>Enroll Defguard device…</source>
+        <translation>Зарегистрировать устройство в Defguard…</translation>
+    </message>
+    <message>
+        <source>Refresh locations</source>
+        <translation>Обновить локации</translation>
+    </message>
+    <message>
+        <source>Forget device…</source>
+        <translation>Забыть устройство…</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Устройство</translation>
+    </message>
+    <message>
+        <source>VPN location</source>
+        <translation>Локация VPN</translation>
+    </message>
+    <message>
+        <source>Select a local device or enroll a new one.</source>
+        <translation>Выберите устройство из списка или зарегистрируйте новое.</translation>
+    </message>
+    <message>
+        <source>The saved location is unavailable. Select another location.</source>
+        <translation>Сохранённая локация недоступна. Выберите другую.</translation>
+    </message>
+    <message>
+        <source>No supported locations are available for this device.</source>
+        <translation>Для этого устройства нет доступных локаций.</translation>
+    </message>
+    <message>
+        <source>Allowed IPs: %1
+Advertised DNS: %2
+Configure private DNS in the routing profile as needed.</source>
+        <translation>Разрешённые IP-адреса: %1
+DNS локации: %2
+При необходимости настройте внутренний DNS в профиле маршрутизации.</translation>
+    </message>
+    <message>
+        <source>Defguard</source>
+        <translation>Defguard</translation>
+    </message>
+    <message>
+        <source>Disconnect this device before removing its credentials.</source>
+        <translation>Перед удалением ключей отключите это устройство.</translation>
+    </message>
+    <message>
+        <source>Forget Defguard device</source>
+        <translation>Забыть устройство Defguard</translation>
+    </message>
+    <message>
+        <source>Delete the local keys for %1?</source>
+        <translation>Удалить локальные ключи устройства «%1»?</translation>
+    </message>
+    <message>
+        <source>Profiles using this device: %1. They will need a new device selection.
+The device stays registered on the server. Existing backups retain its keys.</source>
+        <translation>Профилей с этим устройством — %1. В них потребуется заново выбрать устройство.
+На сервере устройство останется зарегистрированным. В прежних резервных копиях сохранятся его ключи.</translation>
+    </message>
+    <message>
+        <source>Could not delete local device credentials.</source>
+        <translation>Не удалось удалить локальные ключи устройства.</translation>
+    </message>
+    <message>
+        <source>Enroll a device and select a supported location first.</source>
+        <translation>Сначала зарегистрируйте устройство и выберите доступную локацию.</translation>
+    </message>
+    <message>
+        <source>The device or location is no longer available.</source>
+        <translation>Устройство или локация больше недоступны.</translation>
+    </message>
+    <message>
+        <source>Defguard enrollment</source>
+        <translation>Регистрация в Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard Edge HTTPS URL</source>
+        <translation>HTTPS-адрес Defguard Edge</translation>
+    </message>
+    <message>
+        <source>One-time token</source>
+        <translation>Одноразовый токен</translation>
+    </message>
+    <message>
+        <source>The server did not allow client-managed device enrollment; contact your administrator.</source>
+        <translation>Сервер запретил самостоятельную регистрацию устройства. Обратитесь к администратору.</translation>
+    </message>
+    <message>
+        <source>Could not generate WireGuard keys</source>
+        <translation>Не удалось создать ключи WireGuard</translation>
+    </message>
+    <message>
+        <source>Register device %1 on %2?</source>
+        <translation>Зарегистрировать устройство «%1» на сервере %2?</translation>
+    </message>
+    <message>
+        <source>Account: %1</source>
+        <translation>Учётная запись — %1</translation>
+    </message>
+    <message>
+        <source>Throne stores device keys and any refresh token without encryption in throne.db and includes them in profile backups. The one-time token is not saved.</source>
+        <translation>Throne хранит ключи устройства и токен обновления в throne.db без шифрования и включает их в резервные копии профилей. Одноразовый токен не сохраняется.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Could not start MFA setup.</source>
+        <translation>Не удалось начать настройку MFA.</translation>
+    </message>
+    <message>
+        <source>Could not confirm the MFA code.</source>
+        <translation>Не удалось подтвердить код MFA.</translation>
+    </message>
+    <message>
+        <source>Could not activate the account.</source>
+        <translation>Не удалось активировать учётную запись.</translation>
+    </message>
+    <message>
+        <source>Create account password</source>
+        <translation>Придумайте пароль учётной записи</translation>
+    </message>
+    <message>
+        <source>Account activation cancelled.</source>
+        <translation>Активация учётной записи отменена.</translation>
+    </message>
+    <message>
+        <source>Passwords do not match.</source>
+        <translation>Пароли не совпадают.</translation>
+    </message>
+    <message>
+        <source>Set up MFA</source>
+        <translation>Настройка многофакторной аутентификации</translation>
+    </message>
+    <message>
+        <source>MFA setup cancelled.</source>
+        <translation>Настройка многофакторной аутентификации отменена.</translation>
+    </message>
+    <message>
+        <source>The server did not provide TOTP setup information.</source>
+        <translation>Сервер не предоставил данные для настройки TOTP.</translation>
+    </message>
+    <message>
+        <source>Set up TOTP</source>
+        <translation>Настройка TOTP</translation>
+    </message>
+    <message>
+        <source>Add this secret to your authenticator:</source>
+        <translation>Скопируйте этот секрет в приложение для генерации кодов.</translation>
+    </message>
+    <message>
+        <source>Enter the verification code</source>
+        <translation>Введите код подтверждения</translation>
+    </message>
+    <message>
+        <source>Recovery codes</source>
+        <translation>Коды восстановления</translation>
+    </message>
+    <message>
+        <source>Save these codes in a secure place. They will not be stored by Throne.</source>
+        <translation>Сохраните эти коды в надёжном месте. Throne их не сохраняет.</translation>
+    </message>
+    <message>
+        <source>Device enrolled, but no supported locations are available.</source>
+        <translation>Устройство зарегистрировано, но доступных локаций нет.</translation>
+    </message>
+    <message>
+        <source> (activation pending)</source>
+        <translation> (не активировано)</translation>
+    </message>
+    <message>
+        <source>Continue enrollment…</source>
+        <translation>Продолжить регистрацию…</translation>
+    </message>
+    <message>
+        <source>Defguard rejected this password. Choose a different one to continue.</source>
+        <translation>Defguard отклонил пароль. Придумайте другой, чтобы продолжить регистрацию.</translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>Новый пароль</translation>
+    </message>
+    <message>
+        <source>Confirm password</source>
+        <translation>Повторите пароль</translation>
+    </message>
+    <message>
+        <source>Use 8–128 UTF-8 bytes with uppercase and lowercase Latin letters, a digit and a special character.</source>
+        <translation>Используйте заглавные и строчные латинские буквы, цифру и спецсимвол. Длина пароля от 8 до 128 байт в UTF-8.</translation>
+    </message>
+    <message>
+        <source>TOTP is already configured. Setting it up again will replace the existing secret. Continue?</source>
+        <translation>TOTP уже настроен. При повторной настройке прежний секрет перестанет действовать. Продолжить?</translation>
+    </message>
+    <message>
+        <source>Defguard rejected the code. Enter a new verification code.</source>
+        <translation>Defguard отклонил код. Введите новый код подтверждения.</translation>
+    </message>
+    <message>
+        <source>
+The device key is saved. Select Continue enrollment to resume with a valid token.</source>
+        <translation>
+Ключ устройства сохранён. Нажмите «Продолжить регистрацию» и введите действующий токен.</translation>
+    </message>
+    <message>
+        <source>Device name</source>
+        <translation>Имя устройства</translation>
+    </message>
+    <message>
+        <source>The token belongs to a different account.</source>
+        <translation>Токен выдан для другой учётной записи.</translation>
+    </message>
+    <message>
+        <source>This device name is already in use. Choose a different name.</source>
+        <translation>Устройство с таким именем уже есть. Выберите другое имя.</translation>
+    </message>
+    <message>
+        <source>Use the saved device %1 on %2?</source>
+        <translation>Использовать сохранённое устройство «%1» на сервере %2?</translation>
+    </message>
+    <message>
+        <source>Could not verify the saved device.</source>
+        <translation>Не удалось подтвердить сохранённое устройство.</translation>
+    </message>
+    <message>
+        <source>Could not create the device.</source>
+        <translation>Не удалось создать устройство.</translation>
+    </message>
+    <message>
+        <source>
+Check the newly created device in Defguard before trying again.</source>
+        <translation>
+Перед повторной попыткой проверьте созданное устройство в Defguard.</translation>
+    </message>
+    <message>
+        <source>The account is active, but MFA settings could not be updated. Refresh locations before connecting.</source>
+        <translation>Учётная запись активирована, но обновить настройки MFA не удалось. Обновите локации перед подключением.</translation>
+    </message>
+    <message>
+        <source>The saved device was not found on this server. Check it in Defguard or register a different name.</source>
+        <translation>Сервер не нашёл сохранённое устройство. Проверьте его в Defguard или зарегистрируйте устройство под другим именем.</translation>
+    </message>
+    <message>
+        <source>Add device (Client Activation)</source>
+        <translation>Добавить устройство (Client Activation)</translation>
+    </message>
+    <message>
+        <source>Activate account by invitation</source>
+        <translation>Активировать учётную запись по приглашению</translation>
+    </message>
+    <message>
+        <source>Token purpose</source>
+        <translation>Назначение токена</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm the account status. Check the Core and Edge versions with your administrator. No device or account changes were requested.</source>
+        <translation>Defguard не подтвердил статус учётной записи. Попросите администратора проверить версии Core и Edge. Throne не отправлял запросов на изменение устройства или учётной записи.</translation>
+    </message>
+    <message>
+        <source>Account activation for this device is still pending. Finish it in Defguard before using Client Activation.</source>
+        <translation>Для этого устройства ещё не завершена активация учётной записи. Завершите её в Defguard, прежде чем использовать Client Activation.</translation>
+    </message>
+    <message>
+        <source>Defguard reports unfinished account setup. Continue only if you copied the token from My Profile → Devices → Client Activation. Throne will not change your password or MFA settings.</source>
+        <translation>По данным Defguard, настройка учётной записи не завершена. Продолжайте, если вы скопировали токен в My Profile → Devices → Client Activation. Throne не изменит пароль и настройки MFA.</translation>
+    </message>
+</context>
+<context>
     <name>EditDirect</name>
     <message>
         <source>Use the Advanced section to specify bind options</source>
@@ -10022,6 +10330,10 @@ Error: %1</source>
         <translation>Тест профиля прерван</translation>
     </message>
     <message>
+        <source>Connect %1 as the main profile before testing it with Defguard.</source>
+        <translation>Чтобы проверить %1 через Defguard, сначала подключите этот профиль как основной.</translation>
+    </message>
+    <message>
         <source>Something is very wrong, the subject ent cannot be found!</source>
         <translation>Что-то явно не так, объект ent не может быть найден!</translation>
     </message>
@@ -10976,6 +11288,22 @@ Error: %2</source>
     <message>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>Список «%1» отключён в этом профиле маршрутизации; включите его и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Defguard authorization</source>
+        <translation>Вход в Defguard</translation>
+    </message>
+    <message>
+        <source>Defguard profile is missing</source>
+        <translation>Профиль Defguard не найден</translation>
+    </message>
+    <message>
+        <source>The Defguard profile changed during sign-in. Connect again.</source>
+        <translation>Профиль Defguard изменился во время входа. Подключитесь заново.</translation>
+    </message>
+    <message>
+        <source>Locally enrolled devices cannot be shared.</source>
+        <translation>Локально зарегистрированные устройства нельзя передавать другим пользователям.</translation>
     </message>
 </context>
 <context>
@@ -12972,6 +13300,214 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 исключён: нет geo-файла или категории, на которые он ссылается: %2</translation>
+    </message>
+    <message>
+        <source>Contacting Defguard…</source>
+        <translation>Подключение к Defguard…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Defguard request cancelled</source>
+        <translation>Запрос к Defguard отменён</translation>
+    </message>
+    <message>
+        <source>Defguard request timed out</source>
+        <translation>Истекло время ожидания ответа от Defguard</translation>
+    </message>
+    <message>
+        <source>Cannot start the unprivileged ThroneDefguard helper</source>
+        <translation>Не удалось запустить вспомогательный процесс ThroneDefguard без повышенных привилегий</translation>
+    </message>
+    <message>
+        <source>Defguard control process failed</source>
+        <translation>Вспомогательный процесс Defguard завершился с ошибкой</translation>
+    </message>
+    <message>
+        <source>Invalid response from Defguard control process</source>
+        <translation>Некорректный ответ вспомогательного процесса Defguard</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard credentials</source>
+        <translation>Некорректные ключи WireGuard</translation>
+    </message>
+    <message>
+        <source>Defguard polling token is missing</source>
+        <translation>Отсутствует токен обновления Defguard</translation>
+    </message>
+    <message>
+        <source>Refresh Defguard locations</source>
+        <translation>Обновление локаций Defguard</translation>
+    </message>
+    <message>
+        <source>Enter a new configuration token for %1</source>
+        <translation>Введите новый токен конфигурации для %1</translation>
+    </message>
+    <message>
+        <source>Defguard returned a different account or device.</source>
+        <translation>Defguard вернул данные другой учётной записи или другого устройства.</translation>
+    </message>
+    <message>
+        <source>Defguard MFA</source>
+        <translation>Вход в Defguard</translation>
+    </message>
+    <message>
+        <source>Enter the %1 code for %2 on %3</source>
+        <translation>Введите код %1 для локации «%2» на сервере %3</translation>
+    </message>
+    <message>
+        <source>Enter manually</source>
+        <translation>Ввести вручную</translation>
+    </message>
+    <message>
+        <source>OTP Manager</source>
+        <translation>Менеджер OTP</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Код</translation>
+    </message>
+    <message>
+        <source>Required MFA method is not implemented in Throne</source>
+        <translation>Throne не поддерживает требуемый способ аутентификации</translation>
+    </message>
+    <message>
+        <source>Choose authentication method</source>
+        <translation>Выберите способ аутентификации</translation>
+    </message>
+    <message>
+        <source>MFA cancelled</source>
+        <translation>Аутентификация отменена</translation>
+    </message>
+    <message>
+        <source>Defguard did not accept the MFA plan</source>
+        <translation>Defguard отклонил выбранную последовательность способов входа</translation>
+    </message>
+    <message>
+        <source>Could not open browser for Defguard SSO</source>
+        <translation>Не удалось открыть браузер для единого входа в Defguard</translation>
+    </message>
+    <message>
+        <source>Waiting for Defguard SSO approval…</source>
+        <translation>Ожидание подтверждения единого входа в Defguard…</translation>
+    </message>
+    <message>
+        <source>Defguard SSO cancelled or timed out</source>
+        <translation>Единый вход в Defguard отменён или время ожидания истекло</translation>
+    </message>
+    <message>
+        <source>Unexpected MFA step response</source>
+        <translation>Неожиданный ответ на этапе аутентификации</translation>
+    </message>
+    <message>
+        <source>MFA did not complete with a valid session key</source>
+        <translation>При входе не удалось получить действительный сеансовый ключ</translation>
+    </message>
+    <message>
+        <source>Could not start the next MFA step</source>
+        <translation>Не удалось начать следующий этап аутентификации</translation>
+    </message>
+    <message>
+        <source>MFA did not complete</source>
+        <translation>Аутентификация не завершена</translation>
+    </message>
+    <message>
+        <source>Defguard device credentials are missing. Restore a profile backup or enroll again.</source>
+        <translation>Ключи устройства Defguard не найдены. Восстановите резервную копию профилей или зарегистрируйте устройство заново.</translation>
+    </message>
+    <message>
+        <source>Defguard location is no longer available</source>
+        <translation>Локация Defguard больше недоступна</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard instance policy.</source>
+        <translation>Некорректная политика сервера Defguard.</translation>
+    </message>
+    <message>
+        <source>This Defguard instance enforces a routing or tunnel policy that the Throne integration does not support. Use the official client.</source>
+        <translation>Throne не поддерживает политику маршрутизации или туннелирования этого сервера Defguard. Используйте официальный клиент.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard location or MFA configuration.</source>
+        <translation>Некорректные настройки локации или аутентификации Defguard.</translation>
+    </message>
+    <message>
+        <source>Device posture or service-location policies require the official Defguard client.</source>
+        <translation>Для проверки состояния устройства и доступа к служебным локациям требуется официальный клиент Defguard.</translation>
+    </message>
+    <message>
+        <source>Invalid Defguard WireGuard endpoint</source>
+        <translation>Некорректный адрес сервера WireGuard для Defguard</translation>
+    </message>
+    <message>
+        <source>Invalid or empty Defguard addresses/allowed IPs</source>
+        <translation>Адреса устройства или разрешённые IP-адреса Defguard не заданы либо указаны неверно</translation>
+    </message>
+    <message>
+        <source>Invalid WireGuard MTU or keepalive interval.</source>
+        <translation>Некорректное значение MTU или интервала поддержания соединения WireGuard.</translation>
+    </message>
+    <message>
+        <source>Invalid static WireGuard key</source>
+        <translation>Некорректный статический ключ WireGuard</translation>
+    </message>
+    <message>
+        <source>Incomplete Defguard configuration.</source>
+        <translation>Получена неполная конфигурация Defguard.</translation>
+    </message>
+    <message>
+        <source>The local Defguard device changed. Open the profile again.</source>
+        <translation>Локальные данные устройства Defguard изменились. Откройте профиль заново.</translation>
+    </message>
+    <message>
+        <source>Could not save local Defguard credentials.</source>
+        <translation>Не удалось сохранить локальные данные доступа Defguard.</translation>
+    </message>
+    <message>
+        <source>Defguard requires interactive authorization before connecting. Session keys cannot be exported or used for background tests.</source>
+        <translation>Перед подключением к Defguard требуется интерактивный вход. Сеансовые ключи нельзя экспортировать или использовать для фоновых проверок.</translation>
+    </message>
+    <message>
+        <source>The token or session is no longer valid. Request a new enrollment token.</source>
+        <translation>Токен или сессия недействительны. Запросите новый токен регистрации.</translation>
+    </message>
+    <message>
+        <source>The account is disabled. Contact your administrator.</source>
+        <translation>Учётная запись отключена. Обратитесь к администратору.</translation>
+    </message>
+    <message>
+        <source>Defguard requires a local password for this account. Check the account settings with your administrator.</source>
+        <translation>Defguard требует локальный пароль. Уточните настройки учётной записи у администратора.</translation>
+    </message>
+    <message>
+        <source>This server does not support the selected MFA method.</source>
+        <translation>Сервер не поддерживает выбранный способ подтверждения.</translation>
+    </message>
+    <message>
+        <source>The server could not find the saved device. Check its registration in Defguard.</source>
+        <translation>Сервер не нашёл сохранённое устройство. Проверьте его регистрацию в Defguard.</translation>
+    </message>
+    <message>
+        <source>The server rejected the request (HTTP %1).</source>
+        <translation>Сервер отклонил запрос (HTTP %1).</translation>
+    </message>
+    <message>
+        <source>Finish account activation before connecting. Use Continue enrollment with a valid token.</source>
+        <translation>Для подключения завершите активацию учётной записи. Нажмите «Продолжить регистрацию» и введите действующий токен.</translation>
+    </message>
+    <message>
+        <source>Defguard did not confirm an active account.</source>
+        <translation>Defguard не подтвердил, что учётная запись активна.</translation>
+    </message>
+    <message>
+        <source>Defguard requires MFA for this account. Choose a location with MFA or complete account enrollment.</source>
+        <translation>Для этой учётной записи Defguard требует MFA. Выберите локацию с MFA или завершите регистрацию учётной записи.</translation>
+    </message>
+    <message>
+        <source>Defguard says the account is already active. Continue with a Client Activation token. Do not change your password.</source>
+        <translation>По данным Defguard, учётная запись уже активна. Используйте токен Client Activation для устройства. Менять пароль не нужно.</translation>
     </message>
 </context>
 <context>
@@ -17555,6 +18091,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision нельзя использовать с необработанным HTTP-заголовком TCP; очистите flow.</translation>
+    </message>
+    <message>
+        <source>Select a local Defguard device in Throne.</source>
+        <translation>Выберите локальное устройство Defguard в Throne.</translation>
+    </message>
+    <message>
+        <source>To import a Defguard device, restore a profile backup in the Throne desktop app.</source>
+        <translation>Для импорта устройства Defguard восстановите резервную копию профилей в настольном приложении Throne.</translation>
     </message>
 </context>
 <context>

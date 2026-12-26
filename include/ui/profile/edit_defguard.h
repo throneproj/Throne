@@ -2,13 +2,14 @@
 #include "include/configs/outbounds/defguard.h"
 #include "profile_editor.h"
 #include <QComboBox>
+#include <QLabel>
 #include <QPushButton>
 #include <QWidget>
 
 namespace DefguardUI {
     // Invoked only during an interactive profile start. The result contains
     // the authorized WireGuard endpoint and must not be persisted or shared.
-    Configs::BuildResult authorize(Configs::defguard &profile, QWidget *parent);
+    Configs::BuildResult authorize(const Configs::defguard &profile, QWidget *parent);
 } // namespace DefguardUI
 
 class EditDefguard : public QWidget, public ProfileEditor {
@@ -22,8 +23,16 @@ private:
     std::shared_ptr<Configs::Profile> ent;
     QComboBox *instances;
     QComboBox *locations;
-    QPushButton *enrollButton;
-    void reloadInstances(const QString &chosen = {});
+    QLabel *details;
+    QPushButton *refreshButton;
+    QPushButton *forgetButton;
+    void reloadInstances(const QString &chosen, const QString &location = {});
     void reloadLocations(const QString &chosen = {});
-    void enroll();
+    void showLocation();
+    void enroll(const QString &resumeId = {});
+    QString accountPassword(bool rejected);
+    QString setupEnrollmentMfa(const QString &proxy, const QString &cookie, const QJsonObject &start, QStringList &codes);
+    QString activateAccount(const QString &proxy, const QString &cookie, QJsonValue password);
+    void refresh();
+    void forget();
 };

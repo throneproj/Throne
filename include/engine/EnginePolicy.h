@@ -79,7 +79,7 @@ namespace Engine {
         virtual bool vpnPromptOpen() const = 0;
 
         // Defguard credentials are collected only for an interactive start.
-        virtual QJsonObject authorizeDefguard(int, QString &error) { error = QStringLiteral("Defguard requires an interactive desktop session"); return {}; }
+        virtual QJsonObject authorizeDefguard(int profileId, QString &error) = 0;
 
         virtual void vpnChallenge(const VpnAuthChallenge &challenge) = 0;
 

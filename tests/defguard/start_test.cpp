@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "include/configs/DefguardStart.h"
 #include <QJsonArray>
 #include <cassert>
@@ -45,4 +48,22 @@ int main() {
     const auto duplicate = config;
     assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, {}).isEmpty());
     assert(config == duplicate && calls == 1);
+
+    // Cancelling after a successful sign-in, or rejecting a later location, must
+    // leave every placeholder intact and keep partial credentials out of the config.
+    config = original;
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7}, true, ok, [&] { return calls == 2; }).isEmpty());
+    assert(config == original && calls == 2);
+    auto other = placeholder;
+    other["_throne_defguard_profile"] = 8;
+    other["tag"] = "route-1";
+    config["endpoints"] = QJsonArray{placeholder, other};
+    const auto pair = config;
+    auto secondFails = [&](int id, QString &error) {
+        if (id == 7) return ok(id, error);
+        error = "Second sign-in rejected";
+        return QJsonObject{};
+    };
+    assert(!Configs::AuthorizeDefguardEndpoints(config, {7, 8}, true, secondFails, {}).isEmpty());
+    assert(config == pair && calls == 3);
 }

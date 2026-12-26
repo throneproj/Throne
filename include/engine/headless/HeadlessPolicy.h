@@ -34,6 +34,8 @@ namespace Engine {
 
         bool vpnPromptOpen() const override;
 
+        QJsonObject authorizeDefguard(int profileId, QString &error) override;
+
         void vpnChallenge(const VpnAuthChallenge &challenge) override;
 
         void vpnCredentialsRejected(int profileId, const VpnAuthChallenge &challenge,

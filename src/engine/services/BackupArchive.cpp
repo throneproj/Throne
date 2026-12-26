@@ -159,6 +159,11 @@ namespace Engine::BackupArchive {
             };
             try {
                 SQLite::Database bak(dbPath.toStdString(), SQLite::OPEN_READONLY);
+                // An enrolled device can exist before its first profile is saved.
+                if (parts.profiles && !BackupTableColumns(bak, "defguard_devices").isEmpty()) {
+                    SQLite::Statement devices(bak, "SELECT 1 FROM defguard_devices LIMIT 1");
+                    if (devices.executeStep()) offend(QStringLiteral("Defguard device credentials"));
+                }
                 if (parts.profiles && !BackupTableColumns(bak, "profiles").isEmpty()) {
                     SQLite::Statement rows(bak, "SELECT id, type, name, outbound_json FROM profiles");
                     while (rows.executeStep()) {

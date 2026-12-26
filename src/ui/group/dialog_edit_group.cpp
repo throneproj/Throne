@@ -11,6 +11,7 @@
 #include <algorithm>
 
 #include "include/configs/HopPath.h"
+#include "include/configs/common/Protocols.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
@@ -106,11 +107,12 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         QStringList links;
         auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ent->Profiles());
         for (const auto &profile: profiles) {
-            if (profile->outbound->invalid) continue;
+            if (profile->outbound->invalid || Configs::Protocols::Is(profile->type, Configs::Protocols::LocalCredentials)) continue;
             auto link = profile->outbound->ExportToLink();
             if (link.isEmpty()) link = profile->outbound->ExportJsonLink();
             links += link;
         }
+        if (links.isEmpty()) return;
         QApplication::clipboard()->setText(links.join("\n"));
         MessageBoxInfo(software_name, tr("Copied"));
     });
@@ -118,8 +120,10 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         QStringList links;
         auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ent->Profiles());
         for (const auto &profile: profiles) {
-            if (!profile->outbound->invalid) links += profile->outbound->ExportJsonLink();
+            if (profile->outbound->invalid || Configs::Protocols::Is(profile->type, Configs::Protocols::LocalCredentials)) continue;
+            links += profile->outbound->ExportJsonLink();
         }
+        if (links.isEmpty()) return;
         QApplication::clipboard()->setText(links.join("\n"));
         MessageBoxInfo(software_name, tr("Copied"));
     });

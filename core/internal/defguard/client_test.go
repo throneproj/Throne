@@ -43,6 +43,82 @@ func TestEnrollment(t *testing.T) {
 	}
 }
 
+func TestEnrollmentRejection(t *testing.T) {
+	for _, tc := range []struct {
+		status       int
+		body, reason string
+	}{
+		{400, `{"error":"password not strong enough","code":null,"detail":"sensitive"}`, "weak_password"},
+		{400, `{"error":"password required for this user"}`, "password_required"},
+		{400, `{"error":"user already enrolled"}`, "already_enrolled"},
+		{400, `{"error":"user already activated"}`, "already_enrolled"},
+		{400, `{"error":"Code invalid"}`, "invalid_code"},
+		{400, `{"error":"Email code invalid"}`, "invalid_code"},
+		{401, `{"error":"Session expired"}`, "invalid_session"},
+		{403, `{"error":"user is disabled"}`, "disabled"},
+		{409, `{"error":"Device name already exists"}`, "name_taken"},
+		{400, `{"error":"password not strong enough: sensitive"}`, ""},
+		{400, `{"error":"password not strong enough"}` + strings.Repeat(" ", 8192), ""},
+		{422, "sensitive", ""},
+		{503, `{"error":"password not strong enough"}`, ""},
+	} {
+		s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Set-Cookie", "defguard_proxy=sensitive; Secure")
+			w.WriteHeader(tc.status)
+			w.Write([]byte(tc.body))
+		}))
+		res := Run(t.Context(), s.Client(), Request{Operation: "enrollment_activate_user",
+			ProxyURL: s.URL, Cookie: "defguard_proxy=test", Body: json.RawMessage(`{}`)})
+		s.Close()
+		if res.Status != tc.status || res.Reason != tc.reason || res.Error == "" ||
+			strings.Contains(res.Error, "sensitive") || res.Cookie != "" || res.Body != nil {
+			t.Errorf("expected status %d and reason %q, got %+v", tc.status, tc.reason, res)
+		}
+	}
+}
+
+func TestLocationRefresh(t *testing.T) {
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body) != 1 {
+			t.Error("unexpected refresh payload")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/v1/enrollment/network_info":
+			if r.Header.Get("Cookie") != "defguard_proxy=session" || body["pubkey"] != "public" {
+				t.Error("invalid session or public key")
+			}
+			w.Write([]byte(`{"configs":[],"token":"first"}`))
+		case "/api/v1/poll":
+			if r.Header.Get("Cookie") != "" || body["token"] != "first" {
+				t.Error("unexpected enrollment cookie or polling token")
+			}
+			w.Write([]byte(`{"device_config":{"configs":[],"token":"second"}}`))
+		default:
+			t.Errorf("unexpected refresh path %v", r.URL.Path)
+		}
+	}))
+	defer s.Close()
+	req := Request{Operation: "enrollment_network_info", ProxyURL: s.URL, Body: json.RawMessage(`{"pubkey":"public"}`)}
+	for _, cookie := range []string{"", "defguard_proxy=", "other=session", "defguard_proxy=session; other=x"} {
+		req.Cookie = cookie
+		if res := Run(t.Context(), s.Client(), req); res.Error == "" || res.Status != 0 {
+			t.Fatal("invalid enrollment session was sent")
+		}
+	}
+	req.Cookie = "defguard_proxy=session"
+	if res := Run(t.Context(), s.Client(), req); res.Error != "" || string(res.Body) != `{"configs":[],"token":"first"}` {
+		t.Fatal("could not refresh an enrolled device")
+	}
+	req.Operation = "poll"
+	req.Body = json.RawMessage(`{"token":"first"}`)
+	if res := Run(t.Context(), s.Client(), req); res.Error != "" || string(res.Body) != `{"device_config":{"configs":[],"token":"second"}}` {
+		t.Fatal("polling token rotation failed")
+	}
+}
+
 func TestMFARejectionAndPSK(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
 	for _, tc := range []struct {

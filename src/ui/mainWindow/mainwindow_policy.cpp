@@ -374,9 +374,17 @@ void MainWindow::systemProxyNeedsMixedInbound() {
 
 QJsonObject MainWindow::authorizeDefguard(int profileId, QString& error) {
     const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
-    auto* dg = profile ? dynamic_cast<Configs::defguard*>(profile->outbound.get()) : nullptr;
-    if (!dg) { error=tr("Defguard profile is missing"); return {}; }
-    auto result = DefguardUI::authorize(*dg, this);
+    const auto outbound = profile ? profile->outbound : nullptr;
+    const auto *dg = dynamic_cast<const Configs::defguard *>(outbound.get());
+    if (!dg) {
+        error = tr("Defguard profile is missing");
+        return {};
+    }
+    const auto result = DefguardUI::authorize(*dg, this);
+    if (profile->outbound != outbound || Configs::dataManager->profilesRepo->GetProfile(profileId) != profile) {
+        error = tr("The Defguard profile changed during sign-in. Connect again.");
+        return {};
+    }
     error = result.error;
     return result.object;
 }

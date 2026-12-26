@@ -22,6 +22,15 @@ namespace Configs {
         return object;
     }
 
+    void defguard::StripForeignState(Validation::Issues &issues) {
+        // Used by remote edits and untrusted restores as well as subscription imports.
+        credentialID.clear();
+        locationID.clear();
+        locationName.clear();
+        issues << Validation::Issue{Validation::Severity::Error, "credential_id",
+                                    QCoreApplication::translate("Validation", "Select a local Defguard device in Throne."), {}};
+    }
+
     BuildResult defguard::Build() {
         if (BuildingStart() && !BuildingTestConfig() && profile_id >= 0 && !credentialID.isEmpty() &&
             !locationID.isEmpty()) {

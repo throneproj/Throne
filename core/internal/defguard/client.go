@@ -34,6 +34,7 @@ type Response struct {
 	Cookie string          `json:"cookie,omitempty"`
 	Status int             `json:"status,omitempty"`
 	Error  string          `json:"error,omitempty"`
+	Reason string          `json:"reason,omitempty"`
 }
 type operation struct {
 	path       string
@@ -94,6 +95,40 @@ func platformHeader() string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
+// Edge's error field is free text and can contain user input. Forward only
+// known reasons, never the response text, to the enrollment dialog.
+func enrollmentReason(body io.Reader) string {
+	var reply struct {
+		Error string `json:"error"`
+	}
+	const limit = 8 << 10
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil || len(data) > limit || json.Unmarshal(data, &reply) != nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(reply.Error)) {
+	case "password not strong enough":
+		return "weak_password"
+	case "password required for this user":
+		return "password_required"
+	case "user already enrolled", "user is already enrolled", "already active", "user already activated":
+		return "already_enrolled"
+	case "user is disabled", "can't add device to disabled user":
+		return "disabled"
+	case "invalid token", "token expired", "session expired":
+		return "invalid_session"
+	case "code invalid", "email code invalid":
+		return "invalid_code"
+	case "method not supported":
+		return "unsupported_method"
+	case "device not found":
+		return "device_not_found"
+	case "device already exists", "device name already exists", "device with this name already exists":
+		return "name_taken"
+	}
+	return ""
+}
+
 func Run(ctx context.Context, client *http.Client, req Request) Response {
 	if req.Operation == "keygen" {
 		var raw [32]byte
@@ -137,10 +172,11 @@ func Run(ctx context.Context, client *http.Client, req Request) Response {
 	// The user-agent identifies Throne; unsupported factors and policies fail closed.
 	r.Header.Set("defguard-client-version", "2.2.0")
 	if op.enrollment && req.Operation != "enrollment_start" {
-		if !strings.HasPrefix(req.Cookie, "defguard_proxy=") || strings.ContainsAny(req.Cookie, "\r\n;") {
+		cookies, err := http.ParseCookie(req.Cookie)
+		if err != nil || len(cookies) != 1 || cookies[0].Name != "defguard_proxy" || cookies[0].Value == "" {
 			return Response{Error: "Missing enrollment session"}
 		}
-		r.Header.Set("Cookie", req.Cookie)
+		r.AddCookie(cookies[0])
 	}
 	res, err := client.Do(r)
 	if err != nil {
@@ -150,6 +186,9 @@ func Run(ctx context.Context, client *http.Client, req Request) Response {
 	out := Response{Status: res.StatusCode}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		out.Error = fmt.Sprintf("Defguard rejected request (HTTP %d)", res.StatusCode)
+		if op.enrollment && res.StatusCode >= 400 && res.StatusCode < 500 {
+			out.Reason = enrollmentReason(res.Body)
+		}
 		return out
 	}
 	if req.Operation == "enrollment_start" {

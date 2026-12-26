@@ -9,6 +9,7 @@ namespace Configs {
     class RoutesRepo;
     class GroupsRepo;
     class ProfilesRepo;
+    class DefguardDevicesRepo;
     class OtpProfilesRepo;
     class IpListsRepo;
     class IpScansRepo;
@@ -34,6 +35,7 @@ namespace Configs {
         void applyMigrations();
     public:
         std::unique_ptr<ProfilesRepo> profilesRepo;
+        std::unique_ptr<DefguardDevicesRepo> defguardDevicesRepo;
         std::unique_ptr<GroupsRepo> groupsRepo;
         std::unique_ptr<RoutesRepo> routesRepo;
         std::unique_ptr<OtpProfilesRepo> otpProfilesRepo;
@@ -44,7 +46,7 @@ namespace Configs {
         std::unique_ptr<IpScansRepo> ipScansRepo;
 
         explicit DatabaseManager(const std::string& dbPath);
-        ~DatabaseManager() = default;
+        ~DatabaseManager();
 
         // Call once, after the UI is up.
         void RunDeferredMaintenance();

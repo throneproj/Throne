@@ -1,3 +1,4 @@
+#include "include/database/DefguardDevicesRepo.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/IpListsRepo.h"
 #include "include/database/IpScansRepo.h"
@@ -78,6 +79,8 @@ namespace Configs {
         applyMigrations();
     }
 
+    DatabaseManager::~DatabaseManager() = default;
+
     void DatabaseManager::createEntityIdsTable(Database& db) {
         // Single row, one column per entity type.
         std::vector<std::pair<std::string, std::string>> counters;
@@ -114,6 +117,7 @@ namespace Configs {
 
     void DatabaseManager::initializeRepos() {
         profilesRepo = std::make_unique<ProfilesRepo>(db);
+        defguardDevicesRepo = std::make_unique<DefguardDevicesRepo>(db);
         groupsRepo = std::make_unique<GroupsRepo>(db);
         routesRepo = std::make_unique<RoutesRepo>(db);
         otpProfilesRepo = std::make_unique<OtpProfilesRepo>(db);

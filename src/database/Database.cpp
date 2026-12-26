@@ -271,7 +271,7 @@ namespace Configs {
 
     namespace {
         // Child-first order: delete order matters once foreign keys are re-enabled.
-        const std::vector<std::string> kProfileTables = {"profiles", "groups_order", "groups"};
+        const std::vector<std::string> kProfileTables = {"profiles", "groups_order", "groups", "defguard_devices"};
         const std::vector<std::string> kRouteTables = {"route_rules", "route_profiles"};
         const std::vector<std::string> kSettingsTables = {"settings", "markers"};
         const std::vector<std::string> kOtpTables = {"otp_profiles"};

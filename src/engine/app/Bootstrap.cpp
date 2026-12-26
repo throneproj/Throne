@@ -18,6 +18,7 @@
 
 #include "include/configs/outbounds/tailscale.h"
 #include "include/database/Database.h"
+#include "include/database/DefguardDevicesRepo.h"
 #include "include/database/MarkersRepo.h"
 #include "include/engine/app/DataDirLock.h"
 #include "include/engine/app/InstanceServer.h"
@@ -384,6 +385,12 @@ namespace Engine::Bootstrap {
         appStartEpoch = QDateTime::currentSecsSinceEpoch();
 
         Configs::initDB(QString(QDir::currentPath() + QDir::separator() + "throne.db").toStdString());
+        const auto legacyRoot = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        auto &markers = *Configs::dataManager->markersRepo;
+        // A leftover file must not bring back a device the user later forgets.
+        if (!legacyRoot.isEmpty() && !markers.IsMarked(Configs::Markers::DefguardDevices) &&
+            Configs::dataManager->defguardDevicesRepo->MigrateLegacy(legacyRoot + "/defguard-devices", !appdataDir.isEmpty()))
+            markers.Mark(Configs::Markers::DefguardDevices);
         bootstrapRemoveTorPsiphonLeftovers();
         Configs::TidyTailscaleState();
 
