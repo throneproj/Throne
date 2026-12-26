@@ -61,6 +61,8 @@ func NewGuardedClient(port int, token string) (*http.Client, error) {
 	client.Transport = &http.Transport{
 		Proxy:             nil,
 		DisableKeepAlives: true,
+		// A custom DialContext otherwise disables the default client's HTTP/2 negotiation.
+		ForceAttemptHTTP2: true,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			if network != "tcp" || used.Swap(true) {
 				return nil, errors.New("Defguard relay unavailable")

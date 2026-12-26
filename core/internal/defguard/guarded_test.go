@@ -126,6 +126,42 @@ func TestGuardedClientTLS(t *testing.T) {
 	}
 }
 
+func TestGuardedClientHTTP2SingleUse(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.ProtoMajor != 2 || r.TLS.NegotiatedProtocol != "h2" {
+			t.Errorf("expected HTTP/2 via ALPN, got %s with %q", r.Proto, r.TLS.NegotiatedProtocol)
+		}
+		if r.TLS.ServerName != "edge.example.com" || r.URL.Path != "/api/v1/client-mfa/start" {
+			t.Error("lost Edge hostname or MFA path")
+		}
+		io.WriteString(w, `{"token":"test"}`)
+	}))
+	listener := &relayListener{Listener: server.Listener}
+	server.Listener = listener
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+
+	client, err := NewGuardedClient(listener.Addr().(*net.TCPAddr).Port, relayToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseIdleConnections()
+	client.Transport.(*http.Transport).TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	req := Request{Operation: "mfa_start", ProxyURL: "https://edge.example.com", Body: json.RawMessage(`{}`)}
+	if res := Run(t.Context(), client, req); res.Error != "" || res.Status != http.StatusOK {
+		t.Fatalf("guarded MFA start failed: %+v", res)
+	}
+	if res := Run(t.Context(), client, req); res.Error == "" || res.Status != 0 {
+		t.Error("a second HTTP/2 stream reused the grant")
+	}
+	if listener.accepted.Load() != 1 || calls.Load() != 1 {
+		t.Errorf("expected one connection and one request, got %d and %d", listener.accepted.Load(), calls.Load())
+	}
+}
+
 func TestServeOneWireFormats(t *testing.T) {
 	serve := func(input string) Response {
 		var out bytes.Buffer
