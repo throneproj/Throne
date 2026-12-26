@@ -28,6 +28,7 @@
 #include <QMutexLocker>
 #include <QRegularExpression>
 #include <QUrl>
+#include <QUrlQuery>
 
 #include <algorithm>
 
@@ -394,9 +395,22 @@ namespace Subscription {
             const auto hostOf = [](const QUrl &u) { return u.host().isEmpty() ? QString(QChar(0x2026)) : u.host(); };
             const QUrl parsed(url);
             QString redacted = text;
-            for (const auto &form : {url, parsed.toString(), parsed.toString(QUrl::FullyEncoded), parsed.toDisplayString()}) {
-                if (!form.isEmpty()) redacted.replace(form, hostOf(parsed));
+            const QString host = hostOf(parsed);
+            QList<QPair<QString, QString>> forms{
+                {url, host},
+                {parsed.toString(), host},
+                {parsed.toString(QUrl::FullyEncoded), host},
+                {parsed.toDisplayString(), host},
+            };
+            // ssconf:// is the https:// spelling of the same subscription; hide both.
+            if (parsed.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0) {
+                forms << QPair<QString, QString>{QStringLiteral("ssconf://") + parsed.toString().mid(8), host};
+                forms << QPair<QString, QString>{QStringLiteral("ssconf://") + parsed.toString(QUrl::FullyEncoded).mid(8), host};
             }
+            for (const auto &form : std::as_const(forms)) {
+                if (!form.first.isEmpty()) redacted.replace(form.first, form.second);
+            }
+            // Any URL still spelled out goes to its host first, before a "<redacted>" token can split it and leak the tail.
             static const QRegularExpression urlRe(R"([A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>]+)");
             QString result;
             qsizetype last = 0;
@@ -407,6 +421,28 @@ namespace Subscription {
                 last = match.capturedEnd();
             }
             result += QStringView(redacted).mid(last);
+            // A long path or query can hold the token even once the host is gone. Longest candidates first,
+            // so a short token never leaves a prefix or suffix of a longer secret behind.
+            const auto mask = QStringLiteral("/<redacted>");
+            const auto maskValue = QStringLiteral("<redacted>");
+            QList<QPair<QString, QString>> bare;
+            for (const auto format : {QUrl::FullyDecoded, QUrl::FullyEncoded}) {
+                const QString path = parsed.path(format);
+                const QString query = parsed.query(format);
+                if (!path.isEmpty() && !query.isEmpty()) bare.append({path + QLatin1Char('?') + query, mask});
+                if (path.size() >= 8) bare.append({path, mask});
+                if (query.size() >= 6) bare.append({query, maskValue});
+                for (const auto &item : QUrlQuery(parsed).queryItems(format)) {
+                    if (item.second.size() >= 8) bare.append({item.second, maskValue});
+                }
+                for (const auto &segment : path.split(QLatin1Char('/'))) {
+                    if (segment.size() >= 8) bare.append({segment, maskValue});
+                }
+            }
+            std::ranges::sort(bare, [](const auto &a, const auto &b) { return a.first.size() > b.first.size(); });
+            for (const auto &form : std::as_const(bare)) {
+                if (!form.first.isEmpty()) result.replace(form.first, form.second);
+            }
             return result;
         }
 
@@ -944,10 +980,30 @@ namespace Subscription {
         return next;
     }
 
+    namespace {
+        // ssconf:// is a display shorthand for https://; the stored url keeps whatever the user typed.
+        QString normalizeSubscriptionUrl(const QString &url) {
+            auto normalized = url.trimmed();
+            if (normalized.startsWith(QLatin1String("ssconf://"), Qt::CaseInsensitive)) normalized.replace(0, 9, QLatin1String("https://"));
+            const auto hash = normalized.indexOf(QLatin1Char('#'));
+            if (hash >= 0) normalized.truncate(hash);
+            return normalized;
+        }
+
+        QString subscriptionFragmentName(const QString &url) {
+            const auto hash = url.trimmed().indexOf(QLatin1Char('#'));
+            if (hash < 0) return QString();
+            return QUrl::fromPercentEncoding(url.trimmed().mid(hash + 1).toUtf8()).trimmed();
+        }
+    }
+
     void GroupUpdater::SubscribeUrl(const QString &url, const QString &name, bool autoUpdate) {
         auto group = Configs::GroupsRepo::NewGroup();
         group->url = url.trimmed();
-        group->name = name.trimmed().isEmpty() ? QUrl(group->url).host() : name.trimmed();
+        const auto fragmentName = subscriptionFragmentName(group->url);
+        group->name = !name.trimmed().isEmpty() ? name.trimmed()
+                   : !fragmentName.isEmpty() ? fragmentName
+                   : QUrl(normalizeSubscriptionUrl(group->url)).host();
         group->skip_auto_update = !autoUpdate;
         // Stored before the download: a failed one is fixed through the group's own TLS, HTTP and User Agent settings.
         if (!Configs::dataManager->groupsRepo->AddGroup(group)) {
@@ -985,22 +1041,27 @@ namespace Subscription {
 
     void GroupUpdater::ImportUrl(int gid, const QString &url, const OutcomeFinish &done) {
         const auto content = url.trimmed();
+        const auto requestUrl = normalizeSubscriptionUrl(content);
         enqueueImport(gid, done, [=, this] {
             QByteArray body;
             Configs::SubUserInfo subInfo;
             QString error;
             FetchAnswer answer;
             const auto identity = ResolveIdentity(nullptr);
-            const bool fetched = fetch(content, QUrl(content).host(), identity, body, subInfo, &error, &answer);
+            const bool fetched = fetch(content, QUrl(requestUrl).host(), identity, body, subInfo, &error, &answer);
             const bool refused = answer.hwid.refused();
             if (fetched && !refused) {
                 const auto emptyReason = groupUpdaterWebPageReason(body);
-                return importDocuments(gid, {std::move(body)}, true, emptyReason);
+                auto outcome = importDocuments(gid, {std::move(body)}, true, emptyReason);
+                outcome.report.redact([&](const QString &s) { return withoutUrls(s, requestUrl); });
+                outcome.error = withoutUrls(outcome.error, requestUrl);
+                return outcome;
             }
             auto outcome = groupUpdaterFailure(gid, UpdateOutcome::Failure::Fetch,
                                                refused ? QStringLiteral("The server refused to serve this device (HWID); nothing was imported.")
                                                        : groupUpdaterFetchError(error));
             outcome.report.addFatal(refused ? hwidImportRefusal(identity.sendHwid, answer.hwid) : fetchFailure(error));
+            outcome.report.redact([&](const QString &s) { return withoutUrls(s, requestUrl); });
             return outcome;
         });
     }
@@ -1121,11 +1182,12 @@ namespace Subscription {
         options.headers = identityHeaders(identity);
         options.tlsProtocol = tlsProtocolOf(identity.tlsVersion);
         options.http2 = identity.httpVersion != Configs::subHttpVersion::http11;
-        auto resp = NetworkRequestHelper::HttpGet(url, options);
+        const QString requestUrl = normalizeSubscriptionUrl(url);
+        auto resp = NetworkRequestHelper::HttpGet(requestUrl, options);
         if (answer != nullptr) answer->hwid = hwidAnswerOf(resp);
         if (!resp.error.isEmpty()) {
-            const auto reason = withoutUrls(resp.error, url);
-            MW_show_log("<<<<<<<< " + QObject::tr("Requesting subscription %1 error: %2").arg(name, reason + "\n" + withoutUrls(QString::fromUtf8(resp.data), url)));
+            const auto reason = withoutUrls(resp.error, requestUrl);
+            MW_show_log("<<<<<<<< " + QObject::tr("Requesting subscription %1 error: %2").arg(name, reason + "\n" + withoutUrls(QString::fromUtf8(resp.data), requestUrl)));
             if (error != nullptr) *error = reason;
             return false;
         }
@@ -1285,7 +1347,7 @@ namespace Subscription {
         const auto identity = ResolveIdentity(group.get());
         const bool fetched = fetch(url, group->name, identity, body, subInfo, &error, &answer);
         // A new subscription still named after its host takes the server's file name (Remnawave: the user name).
-        if (fetched && surface == Surface::Report && !answer.fileName.isEmpty() && group->name == QUrl(url).host()) {
+        if (fetched && surface == Surface::Report && !answer.fileName.isEmpty() && group->name == QUrl(normalizeSubscriptionUrl(url)).host()) {
             runOnUiThreadAndWait([&] { group->name = answer.fileName; });
             if (Configs::dataManager->groupsRepo->Save(group)) Engine::EngineEvents::GroupsChanged();
         }
@@ -1319,6 +1381,7 @@ namespace Subscription {
         auto &groupsRepo = Configs::dataManager->groupsRepo;
         const int gid = group->id;
         const auto options = group->sub_options;
+        const auto requestUrl = normalizeSubscriptionUrl(url);
 
         if (group->url.trimmed() != url) {
             MW_show_log(QObject::tr("The URL of %1 changed during the update, so the result was discarded.").arg(group->name));
@@ -1345,6 +1408,7 @@ namespace Subscription {
                 storeSubInfo(group, subInfo);
             }
             probeReport.addFatal(QObject::tr("No profiles found in the subscription: %1 was left unchanged.").arg(group->name));
+            probeReport.redact([&](const QString &s) { return withoutUrls(s, requestUrl); });
             logImportReport(probeReport);
             offerLinkedSubscriptions(probeReport);
             if (surface != Surface::Log) ShowImportReport(reportTitle(surface, group->name), probeReport);
@@ -1458,6 +1522,7 @@ namespace Subscription {
             if (result.removed == 0 && !old.isEmpty() && deleteProfiles(arrivals, {arrivals.cbegin(), arrivals.cend()}).ok) arrivals.clear();
             report.setImported(result.added = static_cast<int>(arrivals.size()));
             report.addFatal(groupUpdaterLostText(unsaved));
+            report.redact([&](const QString &s) { return withoutUrls(s, requestUrl); });
             logImportReport(report);
             if (surface != Surface::Log) ShowImportReport(reportTitle(surface, group->name), report);
             if (stoppedRunning != nullptr) reconnectSuccessor(members(), stoppedRunning);
@@ -1629,6 +1694,7 @@ namespace Subscription {
         }
 
         MW_show_log("<<<<<<<< " + QObject::tr("Change of %1:").arg(group->name) + "\n" + change_text);
+        report.redact([&](const QString &s) { return withoutUrls(s, requestUrl); });
         if (report.hasProblems()) logImportReport(report);
         if (surface == Surface::Diff && settings->sub_show_change_popup) {
             const auto diffTitle = QObject::tr("Change of %1").arg(group->name);

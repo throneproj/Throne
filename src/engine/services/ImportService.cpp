@@ -37,8 +37,8 @@ namespace Engine::ImportService {
             return ServiceError{400, QStringLiteral("bad_request"), QStringLiteral("Nothing to import")};
         }
         if (request.source == Source::Url &&
-            !Validation::Url(payload, {QStringLiteral("http"), QStringLiteral("https")}, Validation::Empty::Required).isEmpty()) {
-            return ServiceError{400, QStringLiteral("bad_request"), QStringLiteral("Only http and https URLs can be imported")};
+            !Validation::Url(payload, {QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("ssconf")}, Validation::Empty::Required).isEmpty()) {
+            return ServiceError{400, QStringLiteral("bad_request"), QStringLiteral("Only http, https and ssconf URLs can be imported")};
         }
 
         const int gid = request.groupId >= 0 ? request.groupId : Configs::dataManager->settingsRepo->current_group;

@@ -30,6 +30,8 @@ namespace Subscription {
         void addFatal(const QString &reason);
         void setImported(int count);
         void addAction(const QString &label, std::function<void()> run);
+        // Runs scrub over every stored message and example, so the report can be shown without its URLs.
+        void redact(const std::function<QString(const QString &)> &scrub);
 
         [[nodiscard]] int imported() const { return importedCount; }
         [[nodiscard]] int failed() const { return failedCount; }

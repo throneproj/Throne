@@ -3,13 +3,14 @@ package boxmain
 import (
 	"context"
 
+	"ThroneCore/internal/outline"
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/include"
 )
 
 func Check(content []byte) error {
 	ctx := context.Background()
-	ctx = box.Context(ctx, include.InboundRegistry(), include.OutboundRegistry(), include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
+	ctx = box.Context(ctx, include.InboundRegistry(), outline.OutboundRegistry(), include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 	options, err := parseConfig(ctx, content)
 	if err != nil {
 		return err

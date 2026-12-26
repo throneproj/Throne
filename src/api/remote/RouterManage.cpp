@@ -37,12 +37,13 @@ namespace RemoteApi::RouterManageImpl {
         return Response::Error(503, QStringLiteral("exiting"), QStringLiteral("Throne is shutting down"));
     }
 
-    // Only http and https: a file:// URL would make Throne read local files for a remote client.
+    // Only http, https and ssconf (which fetches over https): a file:// URL would make Throne read local files for a remote client.
     bool isHttpUrl(const QString &text) {
         const QUrl url(text, QUrl::StrictMode);
         if (!url.isValid() || url.host().isEmpty()) return false;
         return url.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) == 0 ||
-               url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0;
+               url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0 ||
+               url.scheme().compare(QLatin1String("ssconf"), Qt::CaseInsensitive) == 0;
     }
 
     QString failureText(const Subscription::UpdateOutcome &outcome) {

@@ -67,6 +67,8 @@ namespace Configs {
                 return GenerateServerless::Realm;
             if (const auto *so = profile->Socks(); so != nullptr && so->use_gateway)
                 return GenerateServerless::Gateway;
+            if (const auto *ol = profile->Outline(); ol != nullptr && ol->TransportActive())
+                return GenerateServerless::OutlineTransport;
             return GenerateServerless::None;
         }
 
@@ -273,6 +275,8 @@ namespace Configs {
                     return QObject::tr("Hysteria2 realm profiles have no fixed server to scan");
                 case GenerateServerless::Gateway:
                     return QObject::tr("SOCKS profiles that use the network gateway have no fixed server to scan");
+                case GenerateServerless::OutlineTransport:
+                    return QObject::tr("Outline profiles that use a transport config have no fixed server to scan");
                 case GenerateServerless::None:
                     break;
             }
@@ -419,6 +423,8 @@ namespace Configs {
                 return QObject::tr("Hysteria2 realm profiles have no fixed server address to replace");
             case GenerateServerless::Gateway:
                 return QObject::tr("SOCKS profiles that use the network gateway have no fixed server address to replace");
+            case GenerateServerless::OutlineTransport:
+                return QObject::tr("Outline profiles that use a transport config have no fixed server address to replace");
             case GenerateServerless::None:
                 break;
         }

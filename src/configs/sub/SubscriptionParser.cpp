@@ -7,6 +7,7 @@
 #include "include/configs/common/utils.h"
 #include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/outbounds/masqueClient.h"
+#include "include/configs/outbounds/outline.h"
 #include "include/configs/outbounds/trusttunnel.h"
 #include "include/configs/sub/SubscriptionScan.hpp"
 #include "include/configs/sub/clash.hpp"
@@ -358,6 +359,110 @@ namespace Subscription {
             if (!doc.isArray() || doc.array().isEmpty()) return false;
             const auto first = doc.array().first().toObject();
             return first.contains("server") && first.contains("server_port") && first.contains("method");
+        }
+
+        // An Outline Dynamic Access Key: flat server fields, none of the wrapper shapes.
+        bool isOutlineDynamicJson(const QJsonObject &obj) {
+            if (!obj.contains("server") || !obj.contains("server_port") || !obj.contains("method") || !obj.contains("password")) return false;
+            if (obj.contains("type") || obj.contains("protocol") || obj.contains("outbounds") || obj.contains("proxies") || obj.contains("servers")) return false;
+            if (obj.contains("plugin") || obj.contains("plugin_opts")) return false;
+            return true;
+        }
+
+        // Outline error messages can quote the failing subscription URL or an ss:// key; keep the host only.
+        QString sanitizeOutlineErrorMessage(const QString &raw) {
+            QString folded;
+            folded.reserve(raw.size());
+            bool space = false;
+            for (const QChar c : raw) {
+                const auto u = c.unicode();
+                if (u < 0x20 || u == 0x7F || c == QLatin1Char(' ')) {
+                    space = !folded.isEmpty();
+                    continue;
+                }
+                if (space) folded += QLatin1Char(' ');
+                space = false;
+                folded += c;
+            }
+            folded = folded.trimmed();
+            // Keep the host only for schemes that cannot carry a credential in it; every other scheme is redacted whole.
+            static const QSet<QString> hostSafe{
+                QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("ws"),
+                QStringLiteral("wss"), QStringLiteral("ssconf")};
+            // A colon outside brackets must be followed by a strictly numeric 1 to 5 digit port.
+            const auto hostIsClean = [](const QString &host) {
+                int depth = 0;
+                qsizetype colon = -1;
+                for (qsizetype i = 0; i < host.size(); ++i) {
+                    const auto c = host.at(i);
+                    if (c == QLatin1Char('[')) ++depth;
+                    else if (c == QLatin1Char(']')) --depth;
+                    else if (c == QLatin1Char(':') && depth <= 0) colon = i;
+                }
+                if (colon < 0) return true;
+                const auto port = host.mid(colon + 1);
+                if (port.isEmpty() || port.size() > 5) return false;
+                return std::all_of(port.begin(), port.end(), [](QChar c) { return c.isDigit(); });
+            };
+            static const QRegularExpression urlRe(R"([A-Za-z][A-Za-z0-9+.\-]*://\S+)");
+            QString result;
+            qsizetype last = 0;
+            for (auto it = urlRe.globalMatch(folded); it.hasNext();) {
+                const auto match = it.next();
+                auto token = match.captured();
+                const auto sep = token.indexOf(QStringLiteral("://"));
+                static const QString trailing = QStringLiteral(".,;:)\"'>");
+                while (sep >= 0 && token.size() > sep + 3 && trailing.contains(token.back())) token.chop(1);
+                const auto scheme = token.left(sep).toLower();
+                const auto rest = token.mid(sep + 3);
+                qsizetype end = rest.size();
+                for (qsizetype i = 0; i < rest.size(); ++i) {
+                    if (rest.at(i) == QLatin1Char('/') || rest.at(i) == QLatin1Char('?') || rest.at(i) == QLatin1Char('#')) {
+                        end = i;
+                        break;
+                    }
+                }
+                const auto authority = rest.left(end);
+                const auto at = authority.lastIndexOf(QLatin1Char('@'));
+                // A password holding '/', a quote or a delimiter can push an '@' past the authority; redact whole then.
+                const bool strayAt = at < 0 && token.contains(QLatin1Char('@'));
+                const auto host = at >= 0 ? authority.mid(at + 1) : authority;
+                const bool badHost = strayAt || host.isEmpty() || host.contains(QLatin1Char('"'))
+                                     || host.contains(QLatin1Char('\'')) || host.contains(QLatin1Char(' '))
+                                     || host.contains(QLatin1Char('<')) || host.contains(QLatin1Char('>'))
+                                     || !hostIsClean(host);
+                QString replacement;
+                if (!hostSafe.contains(scheme)) {
+                    replacement = scheme + QStringLiteral("://REDACTED");
+                } else if (badHost) {
+                    replacement = scheme + QStringLiteral("://<redacted>");
+                } else {
+                    replacement = host;
+                }
+                result += QStringView(folded).mid(last, match.capturedStart() - last);
+                result += replacement;
+                last = match.capturedEnd() - (match.captured().size() - token.size());
+            }
+            result += QStringView(folded).mid(last);
+            return result.size() > 256 ? result.left(256) + QChar(0x2026) : result;
+        }
+
+        bool looksLikeOutlineErrorJson(const QJsonObject &obj, QString &message) {
+            if (obj.contains("outbounds") || obj.contains("proxies") || obj.contains("servers") || obj.contains("type") || obj.contains("protocol")) return false;
+            if (!obj.contains("error") || !obj["error"].isObject()) return false;
+            message = sanitizeOutlineErrorMessage(obj["error"].toObject()["message"].toString());
+            return !message.isEmpty();
+        }
+
+        bool looksLikeOutlineTransportJson(const QJsonObject &obj) {
+            if (obj.contains("outbounds") || obj.contains("proxies") || obj.contains("servers") || obj.contains("type") || obj.contains("protocol")) return false;
+            if (!obj.contains("transport")) return false;
+            const auto transport = obj["transport"];
+            if (transport.isString()) return !transport.toString().trimmed().isEmpty();
+            if (!transport.isObject()) return false;
+            // Require "$type" so Hysteria 2 transport mappings are not mistaken for Outline.
+            const auto typeValue = transport.toObject().value("$type");
+            return typeValue.isString() && !typeValue.toString().trimmed().isEmpty();
         }
 
         // The JSON a TrustTunnel endpoint serves at its subscription path (lib/src/subscription.rs).
@@ -963,12 +1068,13 @@ namespace Subscription {
 
             void documentBody(std::string_view text, bool needParse, int depth, const QString &overrideName);
             void reportJsonSyntax(std::string_view text, const QJsonParseError &error);
-            void json(const QJsonDocument &doc, std::string_view text);
+            void json(const QJsonDocument &doc, std::string_view text, const QString &overrideName);
             void singBox(const QJsonDocument &doc, SingBoxSubType type);
             void xray(const QJsonDocument &doc, XraySubType type);
             void xrayOutbound(const QJsonObject &out, int index, Validation::Issues notes);
             void sip008(const QJsonArray &servers);
             void trustTunnelSubscription(const QJsonObject &sub);
+            void outlineJson(const QJsonObject &obj, const QString &overrideName);
             // Both return false when the text holds share links instead, whose lines still have to be read.
             bool clash(std::string_view text);
             bool clashFailed(std::string_view text, const QString &reason);
@@ -1001,7 +1107,7 @@ namespace Subscription {
                     QJsonParseError error{};
                     const auto doc = QJsonDocument::fromJson(stripped, &error);
                     if (error.error == QJsonParseError::NoError) {
-                        json(doc, body);
+                        json(doc, body, overrideName);
                         return;
                     }
                     // Whole documents only: the per-line split of a broken one would repeat the error for every brace line.
@@ -1020,6 +1126,52 @@ namespace Subscription {
 
         void Parser::documentBody(std::string_view text, bool needParse, int depth, const QString &overrideName) {
             if (needParse && looksLikeClash(text) && clash(text)) return;
+
+            // An Outline YAML subscription: transport or error, and none of the Clash/Xray wrappers.
+            if (needParse && (text.find("transport:") != npos || (text.find("error:") != npos && text.find("message:") != npos))) {
+                QString outlineError;
+                bool isOutlineTransport = false;
+                // Only the parse and node reads are caught; report and accept run outside so sink exceptions surface.
+                try {
+                    const auto root = parseClashYaml(text);
+                    if (root.is_mapping() && !root.contains("proxies") && !root.contains("outbounds") && !root.contains("servers")
+                        && !root.contains("type") && !root.contains("protocol")) {
+                        if (root.contains("error")) {
+                            const auto &err = root["error"];
+                            if (err.is_mapping() && err.contains("message")) {
+                                const auto &errMsg = err["message"];
+                                if (errMsg.is_string()) {
+                                    outlineError = sanitizeOutlineErrorMessage(QString::fromStdString(errMsg.get_value<std::string>()));
+                                }
+                            }
+                        }
+                        if (root.contains("transport")) {
+                            const auto &transport = root["transport"];
+                            if (transport.is_string()) {
+                                isOutlineTransport = !QString::fromStdString(transport.get_value<std::string>()).trimmed().isEmpty();
+                            } else if (transport.is_mapping() && transport.contains("$type")) {
+                                const auto &transportType = transport["$type"];
+                                isOutlineTransport = transportType.is_string() && !QString::fromStdString(transportType.get_value<std::string>()).trimmed().isEmpty();
+                            }
+                        }
+                    }
+                } catch (...) {
+                }
+                if (!outlineError.isEmpty()) {
+                    reportDocument(QCoreApplication::translate("Validation", "Outline subscription"), {parserError(outlineError)});
+                    return;
+                }
+                if (isOutlineTransport) {
+                    auto ent = Configs::ProfilesRepo::NewProfile("outline");
+                    auto ol = ent->Outline();
+                    // The raw YAML goes in verbatim: anchors &, aliases * and merge keys << must survive.
+                    ol->use_transport_config = true;
+                    ol->transport_config = toQString(text);
+                    if (ol->name.isEmpty() && !overrideName.isEmpty()) ol->name = overrideName;
+                    accept(ent, true, {}, [&] { return QCoreApplication::translate("Validation", "Outline subscription"); });
+                    return;
+                }
+            }
 
             if (hasWireGuardSections(text)) {
                 wireguardFile(text, overrideName);
@@ -1059,7 +1211,7 @@ namespace Subscription {
             reportDocument({}, {parserError(jsonSyntaxMessage(text, error))});
         }
 
-        void Parser::json(const QJsonDocument &doc, std::string_view text) {
+        void Parser::json(const QJsonDocument &doc, std::string_view text, const QString &overrideName) {
             // Xray first: its configs share the "outbounds" wrapper with sing-box.
             const auto xrayType = getXraySubType(doc);
             if (xrayType == XraySubType::outboundObject) {
@@ -1094,7 +1246,17 @@ namespace Subscription {
                 trustTunnelSubscription(doc.object());
                 return;
             }
-            if (const auto servers = doc.object().value("servers"); servers.isArray() && text.find("version") != npos) {
+            const auto outlineObj = doc.object();
+            QString outlineError;
+            if (looksLikeOutlineErrorJson(outlineObj, outlineError)) {
+                reportDocument(QCoreApplication::translate("Validation", "Outline subscription"), {parserError(outlineError)});
+                return;
+            }
+            if (looksLikeOutlineTransportJson(outlineObj) || isOutlineDynamicJson(outlineObj)) {
+                outlineJson(outlineObj, overrideName);
+                return;
+            }
+            if (const auto servers = outlineObj.value("servers"); servers.isArray() && text.find("version") != npos) {
                 sip008(servers.toArray());
                 return;
             }
@@ -1289,6 +1451,15 @@ namespace Subscription {
             }, issues);
             if (parsed && ent->outbound->name.isEmpty()) ent->outbound->name = sub["hostname"].toString().trimmed();
             accept(ent, parsed, std::move(issues), [&] { return QCoreApplication::translate("Validation", "TrustTunnel subscription"); });
+        }
+
+        void Parser::outlineJson(const QJsonObject &obj, const QString &overrideName) {
+            auto ent = Configs::ProfilesRepo::NewProfile("outline");
+            Validation::Issues issues;
+            const auto parsed = scoped([&] { return ent->Outline()->ParseFromOutlineJson(obj); }, issues);
+            // Parser::finish() already names a lone unnamed profile after fileName, so only a real overrideName is assigned here.
+            if (parsed && ent->outbound->name.isEmpty() && !overrideName.isEmpty()) ent->outbound->name = overrideName;
+            accept(ent, parsed, std::move(issues), [&] { return QCoreApplication::translate("Validation", "Outline subscription"); });
         }
 
         void Parser::sip008(const QJsonArray &servers) {
@@ -1527,6 +1698,8 @@ namespace Subscription {
                 ent = Configs::ProfilesRepo::NewProfile("masterdns");
             } else if (line.starts_with("masque://") && Configs::MasqueLinkIsGeneric(str)) {
                 ent = Configs::ProfilesRepo::NewProfile("masque-client");
+            } else if (line.starts_with("ss://") && Configs::IsOutlineShadowsocksLink(str)) {
+                ent = Configs::ProfilesRepo::NewProfile("outline");
             } else {
                 ent = Configs::ProfilesRepo::NewProfile(protocol->Id());
             }
@@ -1774,6 +1947,17 @@ namespace Subscription {
             fragment = QUrl::fromPercentEncoding(rest.mid(hash + 1).toUtf8()).trimmed();
             rest.truncate(hash);
         }
+        // ssconf://host/path: a dynamic access key shorthand for https://host/path.
+        if (scheme == QLatin1String("ssconf")) {
+            result.url = wrappedHttpUrl(QStringLiteral("https://") + rest);
+            if (result.url.isEmpty()) {
+                result.refusal = QCoreApplication::translate("Validation", "This ssconf:// link carries no http or https subscription URL.");
+                return result;
+            }
+            result.name = fragment;
+            return result;
+        }
+
         qsizetype end = 0;
         while (end < rest.size() && rest[end] != '/' && rest[end] != '?') ++end;
         const auto command = rest.left(end).toLower();

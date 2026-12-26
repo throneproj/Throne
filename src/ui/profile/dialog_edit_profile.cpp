@@ -22,6 +22,7 @@
 #include "include/ui/profile/edit_naive.h"
 #include "include/ui/profile/edit_openconnect.h"
 #include "include/ui/profile/edit_openvpn.h"
+#include "include/ui/profile/edit_outline.h"
 #include "include/ui/profile/edit_shadowsocks.h"
 #include "include/ui/profile/edit_shadowtls.h"
 #include "include/ui/profile/edit_snell.h"
@@ -65,6 +66,7 @@ EditorFactory editorFactory(const QString &type) {
         {"socks", makeEditor<EditSocks>},
         {"http", makeEditor<EditHttp>},
         {"shadowsocks", makeEditor<EditShadowSocks>},
+        {"outline", makeEditor<EditOutline>},
         {"trojan", makeEditor<EditTrojan>},
         {"vmess", makeEditor<EditVMess>},
         {"vless", makeEditor<EditVless>},

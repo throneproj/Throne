@@ -36,6 +36,7 @@
 #include "include/configs/outbounds/direct.h"
 #include "include/configs/outbounds/dnstt.h"
 #include "include/configs/outbounds/masterdns.h"
+#include "include/configs/outbounds/outline.h"
 
 namespace Configs::Protocols {
     namespace {
@@ -56,6 +57,8 @@ namespace Configs::Protocols {
             {.id = "shadowsocks", .create = protocolsCreate<shadowsocks>,
              .importSchemes = {"ss://"}, .importSingBox = {"shadowsocks"}, .importClash = {"ss"},
              .filterRank = 1, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Shadowsocks")},
+            {.id = "outline", .create = protocolsCreate<outline>, .importSingBox = {"outline"},
+             .filterRank = 27, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Outline")},
             {.id = "trojan", .create = protocolsCreate<Trojan>,
              .importSchemes = {"trojan://"}, .importSingBox = {"trojan"}, .importClash = {"trojan"},
              .filterRank = 4, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Trojan")},

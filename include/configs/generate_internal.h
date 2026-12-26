@@ -268,7 +268,7 @@ namespace Configs {
             const ResolverSourceScope resolvers_;
         };
 
-        enum class GenerateServerless { None, Missing, NoServer, Realm, Gateway };
+        enum class GenerateServerless { None, Missing, NoServer, Realm, Gateway, OutlineTransport };
 
         struct ChainBuildRequest {
             QList<int> hopIDs;

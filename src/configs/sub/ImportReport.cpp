@@ -66,6 +66,21 @@ namespace Subscription {
         actionList.append(Action{label, std::move(run)});
     }
 
+    void ImportReport::redact(const std::function<QString(const QString &)> &scrub) {
+        if (!scrub) return;
+        QStringList reasons;
+        for (const auto &reason : std::as_const(fatal)) {
+            const auto text = scrub(reason).trimmed();
+            if (!text.isEmpty() && !reasons.contains(text)) reasons << text;
+        }
+        fatal = std::move(reasons);
+        for (auto &group : groups) {
+            group.message = scrub(group.message);
+            for (auto &example : group.examples) example = scrub(example);
+        }
+        groupIndex.clear();
+    }
+
     bool ImportReport::hasProblems() const {
         return failedCount > 0 || warnedCount > 0 || !fatal.isEmpty() || !groups.isEmpty();
     }
