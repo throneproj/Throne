@@ -29,6 +29,7 @@ public:
     void bindButtons(QDialogButtonBox *buttons, QComboBox *profileType);
     bool handleAccept();
     bool handleReject();
+    bool requiresConfirmation() const;
     void showWarning(const QString &text);
 
 signals:

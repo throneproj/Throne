@@ -47,6 +47,7 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
@@ -420,6 +421,18 @@ void DialogEditProfile::relayout() {
 }
 
 bool DialogEditProfile::event(QEvent *event) {
+    if (event->type() == QEvent::KeyPress && type == "defguard") {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
+            // Holding Return while checking a token must not also register a device.
+            if (key->isAutoRepeat()) return true;
+            if (auto *dg = qobject_cast<EditDefguard *>(innerWidget);
+                dg && dg->requiresConfirmation() && !qobject_cast<QPushButton *>(focusWidget())) {
+                ui->buttonBox->button(QDialogButtonBox::Ok)->setFocus(Qt::TabFocusReason);
+                return true;
+            }
+        }
+    }
     const bool handled = QDialog::event(event);
     if (event->type() == QEvent::LayoutRequest && type == "defguard" && isVisible()) fitToContent();
     return handled;

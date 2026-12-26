@@ -87,6 +87,10 @@ void EditDefguard::bindButtons(QDialogButtonBox *buttons, QComboBox *profileType
     });
 }
 
+bool EditDefguard::requiresConfirmation() const {
+    return enrollment && (enrollment->canBack() || enrollment->showingCodes());
+}
+
 void EditDefguard::showWarning(const QString &text) {
     warning->setText(text);
     warning->setVisible(!text.isEmpty());
