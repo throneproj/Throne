@@ -38,8 +38,8 @@ namespace Engine::GroupService {
         }
         const QString url = spec.url.trimmed();
         if (!url.isEmpty() &&
-            !Validation::Url(url, {QStringLiteral("http"), QStringLiteral("https")}, Validation::Empty::Required).isEmpty()) {
-            return ServiceError{400, QStringLiteral("bad_request"), QStringLiteral("The subscription URL must be an http or https URL")};
+            !Validation::Url(url, {QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("ssconf")}, Validation::Empty::Required).isEmpty()) {
+            return ServiceError{400, QStringLiteral("bad_request"), QStringLiteral("The subscription URL must be an http, https or ssconf URL")};
         }
         if (spec.routeId >= 0 && !Configs::dataManager->routesRepo->HasRouteProfile(spec.routeId)) {
             return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Unknown routing profile %1").arg(spec.routeId)};

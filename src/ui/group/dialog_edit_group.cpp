@@ -39,7 +39,8 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     form->bind(ui->url, [](const QString &text) {
         // The fetcher's QNetworkAccessManager reads file:// URLs too, and those carry no host.
         if (QUrl(text.trimmed()).isLocalFile()) return QString();
-        return Validation::Url(text, {QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("file")}, Validation::Empty::Required);
+        // ssconf:// carries an Outline access key or transport config instead of a host.
+        return Validation::Url(text, {QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("file"), QStringLiteral("ssconf")}, Validation::Empty::Required);
     }).when([this] { return ui->type->currentIndex() == 1; });
 
     ui->name->setText(ent->name);

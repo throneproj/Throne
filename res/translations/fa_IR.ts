@@ -2089,6 +2089,10 @@ Included: %2</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditProfile</name>
@@ -3937,6 +3941,77 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditOutline</name>
+    <message>
+        <source>Access Key (Basic)</source>
+        <translation>کلید دسترسی (پایه)</translation>
+    </message>
+    <message>
+        <source>Bytes prepended to every request; use \xNN escapes or the Presets menu.</source>
+        <translation>بایت‌هایی که به ابتدای هر درخواست اضافه می‌شوند؛ از escapeهای \xNN یا منوِ «پیش‌تنظیم‌ها» استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>رمزنگاری</translation>
+    </message>
+    <message>
+        <source>Insert Example…</source>
+        <translation>درج نمونه…</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>حالت</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>شبکه</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>هیچ</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>گذرواژه</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>پیشوند</translation>
+    </message>
+    <message>
+        <source>Presets…</source>
+        <translation>پیش‌تنظیم‌ها…</translation>
+    </message>
+    <message>
+        <source>Shadowsocks over WebSocket (WSS)</source>
+        <translation>Shadowsocks روی WebSocket (WSS)</translation>
+    </message>
+    <message>
+        <source>TCP/UDP Custom Prefix YAML</source>
+        <translation>YAML با پیشوند TCP/UDP سفارشی</translation>
+    </message>
+    <message>
+        <source>TLS Fragment + Split Pipeline</source>
+        <translation>خط لولهٔ TLS Fragment + Split</translation>
+    </message>
+    <message>
+        <source>Transport Config (YAML / SDK)</source>
+        <translation>پیکربندی ترابرد (YAML / SDK)</translation>
+    </message>
+    <message>
+        <source>Transport config</source>
+        <translation>پیکربندی ترابرد</translation>
+    </message>
+    <message>
+        <source>YAML transport pipeline, or an ss:// link with |split / |tlsfrag markers.</source>
+        <translation>خط لولهٔ ترابرد YAML یا لینک ss:// با نشانگرهای |split / |tlsfrag.</translation>
+    </message>
+</context>
+<context>
     <name>EditSocks</name>
     <message>
         <source>Password</source>
@@ -5679,6 +5754,14 @@ Error: %2</source>
     <message>
         <source>SOCKS profiles that use the network gateway have no fixed server address to replace</source>
         <translation>نمایه‌های SOCKS که از درگاه شبکه استفاده می‌کنند نشانی سرور ثابتی برای جایگزینی ندارند</translation>
+    </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server address to replace</source>
+        <translation>نمایه‌های Outline که از پیکربندی ترابرد استفاده می‌کنند، نشانی سرور ثابتی برای جایگزینی ندارند</translation>
+    </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server to scan</source>
+        <translation>نمایه‌های Outline که از پیکربندی ترابرد استفاده می‌کنند، سرور ثابتی برای اسکن ندارند</translation>
     </message>
 </context>
 <context>
@@ -7595,6 +7678,54 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision را نمی‌توان با سرآیند خام HTTP روی TCP به کار برد؛ مقدار flow را پاک کنید.</translation>
+    </message>
+    <message>
+        <source>Outline subscription</source>
+        <translation>اشتراک Outline</translation>
+    </message>
+    <message>
+        <source>Outline transport mode needs a transport config.</source>
+        <translation>حالت ترابرد Outline به پیکربندی ترابرد نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>SDK pipeline</source>
+        <translation>خط لولهٔ SDK</translation>
+    </message>
+    <message>
+        <source>The \u00HH escape needs four hex digits.</source>
+        <translation>توالی گریز \u00HH به چهار رقم شانزده‌شانزدهی نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>The \xHH escape needs two hex digits.</source>
+        <translation>توالی گریز \xHH به دو رقم شانزده‌شانزدهی نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>The prefix contains the character U+%1, which is outside the 0x00-0xFF byte range.</source>
+        <translation>پیشوند شامل نویسهٔ U+%1 است که خارج از بازهٔ بایتی 0x00-0xFF قرار دارد.</translation>
+    </message>
+    <message>
+        <source>The prefix is at most %1 bytes for %2 (4 bytes stay random salt), but it is %3.</source>
+        <translation>پیشوند برای %2 حداکثر %1 بایت است (4 بایت نمک تصادفی می‌ماند)، اما %3 است.</translation>
+    </message>
+    <message>
+        <source>The transport is neither an object nor a string.</source>
+        <translation>ترابرد نه شیء است و نه رشته.</translation>
+    </message>
+    <message>
+        <source>This ssconf:// link carries no http or https subscription URL.</source>
+        <translation>این لینک ssconf:// هیچ نشانی اشتراک http یا https ندارد.</translation>
+    </message>
+    <message>
+        <source>Unknown Outline method &quot;%1&quot;. Use chacha20-ietf-poly1305, aes-256-gcm, aes-128-gcm or aes-192-gcm.</source>
+        <translation>روش Outline ناشناخته «%1». از chacha20-ietf-poly1305 یا aes-256-gcm یا aes-128-gcm یا aes-192-gcm استفاده کنید.</translation>
+    </message>
+    <message>
+        <source>Unknown escape sequence \%1.</source>
+        <translation>escape ناشناخته \%1.</translation>
+    </message>
+    <message>
+        <source>\uXXXX only takes values up to 0xFF; use \xHH instead.</source>
+        <translation>\uXXXX فقط مقادیر تا 0xFF را می‌پذیرد؛ از \xHH به جای آن استفاده کنید.</translation>
     </message>
 </context>
 <context>

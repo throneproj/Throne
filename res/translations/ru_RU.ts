@@ -2171,6 +2171,10 @@ Throne will restart to complete the restore.</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -8266,6 +8270,77 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditOutline</name>
+    <message>
+        <source>Access Key (Basic)</source>
+        <translation>Ключ доступа (базовый)</translation>
+    </message>
+    <message>
+        <source>Bytes prepended to every request; use \xNN escapes or the Presets menu.</source>
+        <translation>Байты, добавляемые в начало каждого запроса; используйте escape-последовательности \xNN или меню «Шаблоны».</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Шифрование</translation>
+    </message>
+    <message>
+        <source>Insert Example…</source>
+        <translation>Вставить пример…</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Сеть</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>Префикс</translation>
+    </message>
+    <message>
+        <source>Presets…</source>
+        <translation>Шаблоны…</translation>
+    </message>
+    <message>
+        <source>Shadowsocks over WebSocket (WSS)</source>
+        <translation>Shadowsocks через WebSocket (WSS)</translation>
+    </message>
+    <message>
+        <source>TCP/UDP Custom Prefix YAML</source>
+        <translation>YAML с пользовательским префиксом TCP/UDP</translation>
+    </message>
+    <message>
+        <source>TLS Fragment + Split Pipeline</source>
+        <translation>Конвейер TLS Fragment + Split</translation>
+    </message>
+    <message>
+        <source>Transport Config (YAML / SDK)</source>
+        <translation>Конфигурация транспорта (YAML / SDK)</translation>
+    </message>
+    <message>
+        <source>Transport config</source>
+        <translation>Конфигурация транспорта</translation>
+    </message>
+    <message>
+        <source>YAML transport pipeline, or an ss:// link with |split / |tlsfrag markers.</source>
+        <translation>YAML-конвейер транспорта или ссылка ss:// с маркерами |split / |tlsfrag.</translation>
+    </message>
+</context>
+<context>
     <name>EditShadowTLS</name>
     <message>
         <source>Password</source>
@@ -13037,6 +13112,14 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 исключён: нет geo-файла или категории, на которые он ссылается: %2</translation>
     </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server address to replace</source>
+        <translation>Профили Outline, использующие конфигурацию транспорта, не имеют фиксированного адреса сервера для замены</translation>
+    </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server to scan</source>
+        <translation>Профили Outline, использующие конфигурацию транспорта, не имеют фиксированного сервера для сканирования</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17619,6 +17702,54 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision нельзя использовать с необработанным HTTP-заголовком TCP; очистите flow.</translation>
+    </message>
+    <message>
+        <source>Outline subscription</source>
+        <translation>Подписка Outline</translation>
+    </message>
+    <message>
+        <source>Outline transport mode needs a transport config.</source>
+        <translation>Режим транспорта Outline требует конфигурацию транспорта.</translation>
+    </message>
+    <message>
+        <source>SDK pipeline</source>
+        <translation>Конвейер SDK</translation>
+    </message>
+    <message>
+        <source>The \u00HH escape needs four hex digits.</source>
+        <translation>Escape-последовательность \u00HH требует четыре шестнадцатеричные цифры.</translation>
+    </message>
+    <message>
+        <source>The \xHH escape needs two hex digits.</source>
+        <translation>Escape-последовательность \xHH требует две шестнадцатеричные цифры.</translation>
+    </message>
+    <message>
+        <source>The prefix contains the character U+%1, which is outside the 0x00-0xFF byte range.</source>
+        <translation>Префикс содержит символ U+%1, который находится вне диапазона байтов 0x00-0xFF.</translation>
+    </message>
+    <message>
+        <source>The prefix is at most %1 bytes for %2 (4 bytes stay random salt), but it is %3.</source>
+        <translation>Префикс содержит максимум %1 байт для %2 (4 байта остаются случайной солью), но сейчас %3.</translation>
+    </message>
+    <message>
+        <source>The transport is neither an object nor a string.</source>
+        <translation>Транспорт не является ни объектом, ни строкой.</translation>
+    </message>
+    <message>
+        <source>This ssconf:// link carries no http or https subscription URL.</source>
+        <translation>В этой ссылке ssconf:// нет URL-адреса подписки http или https.</translation>
+    </message>
+    <message>
+        <source>Unknown Outline method &quot;%1&quot;. Use chacha20-ietf-poly1305, aes-256-gcm, aes-128-gcm or aes-192-gcm.</source>
+        <translation>Неизвестный метод Outline «%1». Используйте chacha20-ietf-poly1305, aes-256-gcm, aes-128-gcm или aes-192-gcm.</translation>
+    </message>
+    <message>
+        <source>Unknown escape sequence \%1.</source>
+        <translation>Неизвестная escape-последовательность \%1.</translation>
+    </message>
+    <message>
+        <source>\uXXXX only takes values up to 0xFF; use \xHH instead.</source>
+        <translation>\uXXXX принимает значения только до 0xFF; используйте \xHH вместо него.</translation>
     </message>
 </context>
 <context>

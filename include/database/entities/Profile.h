@@ -18,6 +18,7 @@
 #include "include/configs/outbounds/masque.h"
 #include "include/configs/outbounds/masqueClient.h"
 #include "include/configs/outbounds/shadowsocks.h"
+#include "include/configs/outbounds/outline.h"
 #include "include/configs/outbounds/ssh.h"
 #include "include/configs/outbounds/trojan.h"
 #include "include/configs/outbounds/tuic.h"
@@ -124,6 +125,10 @@ namespace Configs {
 
         [[nodiscard]] Configs::shadowsocks *ShadowSocks() const {
             return dynamic_cast<Configs::shadowsocks *>(outbound.get());
+        };
+
+        [[nodiscard]] Configs::outline *Outline() const {
+            return dynamic_cast<Configs::outline *>(outbound.get());
         };
 
         [[nodiscard]] Configs::vmess *VMess() const {

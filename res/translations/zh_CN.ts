@@ -2133,6 +2133,10 @@ Included: %2</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -8212,6 +8216,77 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>EditOutline</name>
+    <message>
+        <source>Access Key (Basic)</source>
+        <translation>访问密钥 (基础)</translation>
+    </message>
+    <message>
+        <source>Bytes prepended to every request; use \xNN escapes or the Presets menu.</source>
+        <translation>添加到每个请求开头的字节；使用 \xNN 转义或预设菜单。</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>加密</translation>
+    </message>
+    <message>
+        <source>Insert Example…</source>
+        <translation>插入示例…</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>网络</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>密码</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>前缀</translation>
+    </message>
+    <message>
+        <source>Presets…</source>
+        <translation>预设…</translation>
+    </message>
+    <message>
+        <source>Shadowsocks over WebSocket (WSS)</source>
+        <translation>基于 WebSocket 的 Shadowsocks (WSS)</translation>
+    </message>
+    <message>
+        <source>TCP/UDP Custom Prefix YAML</source>
+        <translation>TCP/UDP 自定义前缀 YAML</translation>
+    </message>
+    <message>
+        <source>TLS Fragment + Split Pipeline</source>
+        <translation>TLS 分片 + 拆分管道</translation>
+    </message>
+    <message>
+        <source>Transport Config (YAML / SDK)</source>
+        <translation>传输配置 (YAML / SDK)</translation>
+    </message>
+    <message>
+        <source>Transport config</source>
+        <translation>传输配置</translation>
+    </message>
+    <message>
+        <source>YAML transport pipeline, or an ss:// link with |split / |tlsfrag markers.</source>
+        <translation>YAML 传输管道，或带 |split / |tlsfrag 标记的 ss:// 链接。</translation>
+    </message>
+</context>
+<context>
     <name>EditShadowTLS</name>
     <message>
         <source>Password</source>
@@ -13000,6 +13075,14 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
     </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server address to replace</source>
+        <translation>使用传输配置的 Outline 配置文件没有可替换的固定服务器地址</translation>
+    </message>
+    <message>
+        <source>Outline profiles that use a transport config have no fixed server to scan</source>
+        <translation>使用传输配置的 Outline 配置文件没有可扫描的固定服务器</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17499,6 +17582,54 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision 不能与原始 TCP HTTP 头部一起使用；清除 flow。</translation>
+    </message>
+    <message>
+        <source>Outline subscription</source>
+        <translation>Outline 订阅</translation>
+    </message>
+    <message>
+        <source>Outline transport mode needs a transport config.</source>
+        <translation>Outline 传输模式需要传输配置。</translation>
+    </message>
+    <message>
+        <source>SDK pipeline</source>
+        <translation>SDK 管道</translation>
+    </message>
+    <message>
+        <source>The \u00HH escape needs four hex digits.</source>
+        <translation>\u00HH 转义需要四个十六进制数字。</translation>
+    </message>
+    <message>
+        <source>The \xHH escape needs two hex digits.</source>
+        <translation>\xHH 转义需要两个十六进制数字。</translation>
+    </message>
+    <message>
+        <source>The prefix contains the character U+%1, which is outside the 0x00-0xFF byte range.</source>
+        <translation>前缀包含字符 U+%1，它超出了 0x00-0xFF 字节范围。</translation>
+    </message>
+    <message>
+        <source>The prefix is at most %1 bytes for %2 (4 bytes stay random salt), but it is %3.</source>
+        <translation>前缀对于 %2 最多为 %1 字节（4 字节保留为随机盐值），但实际为 %3。</translation>
+    </message>
+    <message>
+        <source>The transport is neither an object nor a string.</source>
+        <translation>传输既不是对象也不是字符串。</translation>
+    </message>
+    <message>
+        <source>This ssconf:// link carries no http or https subscription URL.</source>
+        <translation>此 ssconf:// 链接未携带 http 或 https 订阅 URL。</translation>
+    </message>
+    <message>
+        <source>Unknown Outline method &quot;%1&quot;. Use chacha20-ietf-poly1305, aes-256-gcm, aes-128-gcm or aes-192-gcm.</source>
+        <translation>未知 Outline 方法“%1”。请使用 chacha20-ietf-poly1305、aes-256-gcm、aes-128-gcm 或 aes-192-gcm。</translation>
+    </message>
+    <message>
+        <source>Unknown escape sequence \%1.</source>
+        <translation>未知转义序列 \%1。</translation>
+    </message>
+    <message>
+        <source>\uXXXX only takes values up to 0xFF; use \xHH instead.</source>
+        <translation>\uXXXX 仅接受最大值 0xFF；请改用 \xHH。</translation>
     </message>
 </context>
 <context>
