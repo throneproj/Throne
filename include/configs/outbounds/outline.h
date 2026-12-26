@@ -30,6 +30,8 @@ namespace Configs
 
     // A short, secret-free display label (wss://example.com, host:port, SDK pipeline) for a transport config.
     QString ExtractOutlineTransportSummary(const QString &transportConfig);
+    // A whole-document Outline transport subscription (YAML or JSON): a non-empty `transport` string or a `transport`/root mapping whose `$type` is a non-empty string, merge keys included. Fills *name from a top-level string `name`.
+    bool LooksLikeOutlineTransportDocument(const QString &text, QString *name = nullptr);
 
     namespace Checks {
         QString OutlinePassword(const QString &password);

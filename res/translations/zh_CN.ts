@@ -17659,6 +17659,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Unsupported Outline transport: %1.</source>
         <translation>不支持的 Outline 传输：%1。</translation>
     </message>
+    <message>
+        <source>Put the secret, password and prefix in quotes: the core reads unquoted values such as yes, on or 1_000 as booleans or numbers.</source>
+        <translation>请将 secret、password 和 prefix 放在引号中：核心会把未加引号的值（如 yes、on 或 1_000）读作布尔值或数字。</translation>
+    </message>
 </context>
 <context>
     <name>XrayMuxSettingsWidget</name>

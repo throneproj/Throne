@@ -456,7 +456,11 @@ namespace Subscription {
 
         bool looksLikeOutlineTransportJson(const QJsonObject &obj) {
             if (obj.contains("outbounds") || obj.contains("proxies") || obj.contains("servers") || obj.contains("type") || obj.contains("protocol")) return false;
-            if (!obj.contains("transport")) return false;
+            if (!obj.contains("transport")) {
+                // A bare Outline node such as "$type": "shadowsocks" is a transport document of its own.
+                const auto typeValue = obj.value("$type");
+                return typeValue.isString() && !typeValue.toString().trimmed().isEmpty();
+            }
             const auto transport = obj["transport"];
             if (transport.isString()) return !transport.toString().trimmed().isEmpty();
             if (!transport.isObject()) return false;
@@ -1068,13 +1072,13 @@ namespace Subscription {
 
             void documentBody(std::string_view text, bool needParse, int depth, const QString &overrideName);
             void reportJsonSyntax(std::string_view text, const QJsonParseError &error);
-            void json(const QJsonDocument &doc, std::string_view text, const QString &overrideName);
+            void json(const QJsonDocument &doc, std::string_view text, const QString &overrideName, bool wholeDocument);
             void singBox(const QJsonDocument &doc, SingBoxSubType type);
             void xray(const QJsonDocument &doc, XraySubType type);
             void xrayOutbound(const QJsonObject &out, int index, Validation::Issues notes);
             void sip008(const QJsonArray &servers);
             void trustTunnelSubscription(const QJsonObject &sub);
-            void outlineJson(const QJsonObject &obj, const QString &overrideName);
+            void outlineJson(const QJsonObject &obj, const QString &overrideName, bool wholeDocument);
             // Both return false when the text holds share links instead, whose lines still have to be read.
             bool clash(std::string_view text);
             bool clashFailed(std::string_view text, const QString &reason);
@@ -1107,7 +1111,7 @@ namespace Subscription {
                     QJsonParseError error{};
                     const auto doc = QJsonDocument::fromJson(stripped, &error);
                     if (error.error == QJsonParseError::NoError) {
-                        json(doc, body, overrideName);
+                        json(doc, body, overrideName, needParse);
                         return;
                     }
                     // Whole documents only: the per-line split of a broken one would repeat the error for every brace line.
@@ -1128,9 +1132,9 @@ namespace Subscription {
             if (needParse && looksLikeClash(text) && clash(text)) return;
 
             // An Outline YAML subscription: transport or error, and none of the Clash/Xray wrappers.
-            if (needParse && (text.find("transport:") != npos || (text.find("error:") != npos && text.find("message:") != npos))) {
+            if (needParse && (text.find("transport:") != npos || text.find("$type") != npos
+                             || (text.find("error:") != npos && text.find("message:") != npos))) {
                 QString outlineError;
-                bool isOutlineTransport = false;
                 // Only the parse and node reads are caught; report and accept run outside so sink exceptions surface.
                 try {
                     const auto root = parseClashYaml(text);
@@ -1145,15 +1149,6 @@ namespace Subscription {
                                 }
                             }
                         }
-                        if (root.contains("transport")) {
-                            const auto &transport = root["transport"];
-                            if (transport.is_string()) {
-                                isOutlineTransport = !QString::fromStdString(transport.get_value<std::string>()).trimmed().isEmpty();
-                            } else if (transport.is_mapping() && transport.contains("$type")) {
-                                const auto &transportType = transport["$type"];
-                                isOutlineTransport = transportType.is_string() && !QString::fromStdString(transportType.get_value<std::string>()).trimmed().isEmpty();
-                            }
-                        }
                     }
                 } catch (...) {
                 }
@@ -1161,13 +1156,20 @@ namespace Subscription {
                     reportDocument(QCoreApplication::translate("Validation", "Outline subscription"), {parserError(outlineError)});
                     return;
                 }
+                QString docName;
+                const bool isOutlineTransport = Configs::LooksLikeOutlineTransportDocument(toQString(text), &docName);
                 if (isOutlineTransport) {
                     auto ent = Configs::ProfilesRepo::NewProfile("outline");
                     auto ol = ent->Outline();
                     // The raw YAML goes in verbatim: anchors &, aliases * and merge keys << must survive.
                     ol->use_transport_config = true;
                     ol->transport_config = toQString(text);
-                    if (ol->name.isEmpty() && !overrideName.isEmpty()) ol->name = overrideName;
+                    if (ol->name.isEmpty()) {
+                        if (!docName.isEmpty()) ol->name = docName;
+                        else if (!overrideName.isEmpty()) ol->name = overrideName;
+                        // Not translated on purpose: reconcile matches by name, so it must not change with the UI language.
+                        else if (fileName.isEmpty()) ol->name = QStringLiteral("Outline");
+                    }
                     accept(ent, true, {}, [&] { return QCoreApplication::translate("Validation", "Outline subscription"); });
                     return;
                 }
@@ -1211,7 +1213,7 @@ namespace Subscription {
             reportDocument({}, {parserError(jsonSyntaxMessage(text, error))});
         }
 
-        void Parser::json(const QJsonDocument &doc, std::string_view text, const QString &overrideName) {
+        void Parser::json(const QJsonDocument &doc, std::string_view text, const QString &overrideName, bool wholeDocument) {
             // Xray first: its configs share the "outbounds" wrapper with sing-box.
             const auto xrayType = getXraySubType(doc);
             if (xrayType == XraySubType::outboundObject) {
@@ -1253,7 +1255,7 @@ namespace Subscription {
                 return;
             }
             if (looksLikeOutlineTransportJson(outlineObj) || isOutlineDynamicJson(outlineObj)) {
-                outlineJson(outlineObj, overrideName);
+                outlineJson(outlineObj, overrideName, wholeDocument);
                 return;
             }
             if (const auto servers = outlineObj.value("servers"); servers.isArray() && text.find("version") != npos) {
@@ -1453,12 +1455,18 @@ namespace Subscription {
             accept(ent, parsed, std::move(issues), [&] { return QCoreApplication::translate("Validation", "TrustTunnel subscription"); });
         }
 
-        void Parser::outlineJson(const QJsonObject &obj, const QString &overrideName) {
+        void Parser::outlineJson(const QJsonObject &obj, const QString &overrideName, bool wholeDocument) {
             auto ent = Configs::ProfilesRepo::NewProfile("outline");
             Validation::Issues issues;
             const auto parsed = scoped([&] { return ent->Outline()->ParseFromOutlineJson(obj); }, issues);
-            // Parser::finish() already names a lone unnamed profile after fileName, so only a real overrideName is assigned here.
-            if (parsed && ent->outbound->name.isEmpty() && !overrideName.isEmpty()) ent->outbound->name = overrideName;
+            // A stable name lets reconcile update the profile in place when a dynamic key rotates; finish() names a lone one after fileName.
+            if (parsed) {
+                ent->outbound->name = ent->outbound->name.trimmed();
+                if (ent->outbound->name.isEmpty()) {
+                    if (!overrideName.isEmpty()) ent->outbound->name = overrideName;
+                    else if (wholeDocument && fileName.isEmpty()) ent->outbound->name = QStringLiteral("Outline");
+                }
+            }
             accept(ent, parsed, std::move(issues), [&] { return QCoreApplication::translate("Validation", "Outline subscription"); });
         }
 

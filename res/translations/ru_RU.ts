@@ -17779,6 +17779,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Unsupported Outline transport: %1.</source>
         <translation>Неподдерживаемый транспорт Outline: %1.</translation>
     </message>
+    <message>
+        <source>Put the secret, password and prefix in quotes: the core reads unquoted values such as yes, on or 1_000 as booleans or numbers.</source>
+        <translation>Заключите secret, password и prefix в кавычки: ядро читает значения без кавычек, например yes, on или 1_000, как логические значения или числа.</translation>
+    </message>
 </context>
 <context>
     <name>Sys::CoreElevation</name>

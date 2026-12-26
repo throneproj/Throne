@@ -7755,6 +7755,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Unsupported Outline transport: %1.</source>
         <translation>انتقال Outline پشتیبانی نمی‌شود: %1.</translation>
     </message>
+    <message>
+        <source>Put the secret, password and prefix in quotes: the core reads unquoted values such as yes, on or 1_000 as booleans or numbers.</source>
+        <translation>secret، password و prefix را داخل نقل‌قول بگذارید: هسته مقادیر بدون نقل‌قول مانند yes، on یا 1_000 را بولی یا عدد می‌خواند.</translation>
+    </message>
 </context>
 <context>
     <name>GuiStartup</name>

@@ -7,6 +7,9 @@
 #include <QRegularExpression>
 #include <QStringDecoder>
 #include <QUrl>
+#include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <optional>
 
 #include <include/global/Utils.hpp>
@@ -16,6 +19,9 @@
 
 namespace Configs {
     namespace {
+        // yaml.v2 merge keys resolve in document order, so the Outline validator reads ordered mappings.
+        using OutlineYamlNode = fkyaml::basic_node<std::vector, fkyaml::ordered_map>;
+
         // Share links use either base64 alphabet.
         QString outlineDecodeBase64(const QString &text) {
             auto decoded = DecodeB64IfValid(text, QByteArray::Base64UrlEncoding);
@@ -130,39 +136,44 @@ namespace Configs {
         }
 
         // Read-only bounded lookup following YAML "<<:" merge keys without copying fkYAML nodes.
-        const fkyaml::node *yamlLookup(const fkyaml::node &node, const QString &key, int depth, int &budget,
-                                       bool *badKey, bool *exhausted) {
+        // yaml.v2 walks the pairs in order: the last explicit key wins, and within "<<:" the earliest
+        // sequence item wins, since Go walks the list backwards and overwrites.
+        const OutlineYamlNode *yamlLookup(const OutlineYamlNode &node, const QString &key, int depth, int &budget,
+                                          bool *badKey, bool *exhausted) {
             if (depth > 16 || budget <= 0) {
                 if (exhausted != nullptr) *exhausted = true;
                 return nullptr;
             }
             --budget;
             if (!node.is_mapping()) return nullptr;
-            const fkyaml::node *merge = nullptr;
+            const OutlineYamlNode *result = nullptr;
             for (const auto &[keyNode, valueNode] : node.as_map()) {
                 if (!keyNode.is_string()) {
                     if (badKey != nullptr) *badKey = true;
                     return nullptr;
                 }
                 const QString keyText = QString::fromStdString(keyNode.as_str());
-                if (keyText == key) return &valueNode;
-                if (keyText == QStringLiteral("<<")) merge = &valueNode;
-            }
-            if (merge != nullptr) {
-                if (merge->is_sequence()) {
-                    for (const auto &item : merge->as_seq()) {
-                        const fkyaml::node *found = yamlLookup(item, key, depth + 1, budget, badKey, exhausted);
-                        if (found != nullptr || (badKey != nullptr && *badKey) ||
-                            (exhausted != nullptr && *exhausted)) return found;
+                if (keyText == key) {
+                    result = &valueNode;
+                } else if (keyText == QStringLiteral("<<")) {
+                    const OutlineYamlNode *found = nullptr;
+                    if (valueNode.is_mapping()) {
+                        found = yamlLookup(valueNode, key, depth + 1, budget, badKey, exhausted);
+                        if ((badKey != nullptr && *badKey) || (exhausted != nullptr && *exhausted)) return nullptr;
+                    } else if (valueNode.is_sequence()) {
+                        for (const auto &item : valueNode.as_seq()) {
+                            found = yamlLookup(item, key, depth + 1, budget, badKey, exhausted);
+                            if ((badKey != nullptr && *badKey) || (exhausted != nullptr && *exhausted)) return nullptr;
+                            if (found != nullptr) break;
+                        }
                     }
-                } else {
-                    return yamlLookup(*merge, key, depth + 1, budget, badKey, exhausted);
+                    if (found != nullptr) result = found;
                 }
             }
-            return nullptr;
+            return result;
         }
 
-        QString yamlText(const fkyaml::node &node) {
+        QString yamlText(const OutlineYamlNode &node) {
             return node.is_string() ? QString::fromStdString(node.as_str()) : QString();
         }
 
@@ -176,6 +187,186 @@ namespace Configs {
 
         QString invalidPipelineError() {
             return QCoreApplication::translate("Validation", "Invalid Outline transport pipeline configuration.");
+        }
+
+        // gopkg.in/yaml.v2 (YAML 1.1) resolves a plain yes, on, y or 1_000 as a bool or number, where fkYAML keeps it a string.
+        bool yamlV11ReadsAsNonString(const QString &value) {
+            static const QStringList booleans = {QStringLiteral("y"), QStringLiteral("Y"), QStringLiteral("yes"),
+                                                 QStringLiteral("Yes"), QStringLiteral("YES"), QStringLiteral("n"),
+                                                 QStringLiteral("N"), QStringLiteral("no"), QStringLiteral("No"),
+                                                 QStringLiteral("NO"), QStringLiteral("on"), QStringLiteral("On"),
+                                                 QStringLiteral("ON"), QStringLiteral("off"), QStringLiteral("Off"),
+                                                 QStringLiteral("OFF")};
+            if (booleans.contains(value)) return true;
+            if (value.isEmpty()) return false;
+            const QChar first = value.at(0);
+            if ((first < u'0' || first > u'9') && first != u'+' && first != u'-' && first != u'.') return false;
+            QString digits = value;
+            digits.remove(u'_');
+            // Binary: 0b1010 with an optional sign, or the sign after the prefix as in 0b-1010.
+            static const QRegularExpression binaryRe(QRegularExpression::anchoredPattern(QStringLiteral("(?:[-+]?)0[bB][01]+|0b[-+][01]+")));
+            if (binaryRe.match(digits).hasMatch()) return true;
+            // 0x, 0o and 0O prefixes: the magnitude must fit, with the sign limits of a 64-bit integer.
+            static const QRegularExpression prefixedRe(QRegularExpression::anchoredPattern(QStringLiteral("([-+]?)0([xXoO])([0-9A-Fa-f]+)")));
+            if (const auto match = prefixedRe.match(digits); match.hasMatch()) {
+                const QString sign = match.captured(1);
+                const QChar baseChar = match.captured(2).at(0);
+                const quint64 base = baseChar == u'x' || baseChar == u'X' ? 16 : 8;
+                const quint64 maxMagnitude = std::numeric_limits<quint64>::max();
+                quint64 magnitude = 0;
+                bool overflow = false;
+                for (const QChar c : match.captured(3)) {
+                    int digit;
+                    if (c >= u'0' && c <= u'9')
+                        digit = c.unicode() - u'0';
+                    else if (c >= u'a' && c <= u'f')
+                        digit = c.unicode() - u'a' + 10;
+                    else
+                        digit = c.unicode() - u'A' + 10;
+                    if (base == 8 && digit > 7) return false;
+                    if (magnitude > (maxMagnitude - static_cast<quint64>(digit)) / base) {
+                        overflow = true;
+                        break;
+                    }
+                    magnitude = magnitude * base + static_cast<quint64>(digit);
+                }
+                if (sign.isEmpty()) return !overflow;
+                const quint64 signedLimit = sign.at(0) == u'+' ? 9223372036854775807ull : 9223372036854775808ull;
+                return !overflow && magnitude <= signedLimit;
+            }
+            // Decimal and float: yaml.v2 keeps an overflowing 1e999 as a string, so only finite results count.
+            static const QRegularExpression floatRe(QRegularExpression::anchoredPattern(QStringLiteral("[-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)([eE][-+]?[0-9]+)?")));
+            if (floatRe.match(digits).hasMatch()) return std::isfinite(std::strtod(digits.toLatin1().constData(), nullptr));
+            return false;
+        }
+
+        QString yamlV11StringError() {
+            return QCoreApplication::translate("Validation", "Put the secret, password and prefix in quotes: the core reads unquoted values such as yes, on or 1_000 as booleans or numbers.");
+        }
+
+        // yaml.v2 reads plain scalars as bool or number where fkYAML keeps strings, so mask the quoted
+        // scalars out of the raw text and scan the rest: merge keys, plain keys and plain secret values.
+        QString yamlV11Problem(const QString &doc) {
+            // CRLF and lone CR both become LF, so a value behind them is still seen.
+            QString text = doc;
+            text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+            text.replace(u'\r', u'\n');
+
+            // One walk over the text. prev is the last appended char that is not a space or tab,
+            // gap says the char right before the cursor was one.
+            QString masked;
+            masked.reserve(text.size());
+            QChar prev = u'\n';
+            bool gap = false;
+            qsizetype i = 0;
+            while (i < text.size()) {
+                const QChar c = text.at(i);
+                // A comment runs to the end of the line; its newline is kept by the next step.
+                if (c == u'#' && (prev == u'\n' || gap)) {
+                    while (i < text.size() && text.at(i) != u'\n') ++i;
+                    continue;
+                }
+                // A quote opens a scalar only at a token start, so Bob's stays a plain scalar.
+                const bool tokenStart = prev == u'\n' || prev == u':' || prev == u'-' || prev == u',' ||
+                                        prev == u'[' || prev == u'{' || prev == u'?' || gap;
+                if ((c == u'\'' || c == u'"') && tokenStart) {
+                    const QChar quote = c;
+                    qsizetype j = i + 1;
+                    bool closed = false;
+                    while (j < text.size()) {
+                        if (quote == u'\'') {
+                            if (text.at(j) != u'\'') {
+                                ++j;
+                                continue;
+                            }
+                            // A doubled '' inside '...' is an escaped quote.
+                            if (j + 1 < text.size() && text.at(j + 1) == u'\'') {
+                                j += 2;
+                                continue;
+                            }
+                            closed = true;
+                            break;
+                        }
+                        // Inside "..." a backslash escapes the next character.
+                        if (text.at(j) == u'\\') {
+                            j += 2;
+                            continue;
+                        }
+                        if (text.at(j) == u'"') {
+                            closed = true;
+                            break;
+                        }
+                        ++j;
+                    }
+                    if (!closed) {
+                        masked.append(text.mid(i));
+                        prev = quote;
+                        i = text.size();
+                        continue;
+                    }
+                    // A quoted scalar followed by ':' is a key and keeps its text; a value becomes one Q.
+                    qsizetype k = j + 1;
+                    while (k < text.size() && (text.at(k) == u' ' || text.at(k) == u'\t')) ++k;
+                    const bool isKey = k < text.size() && text.at(k) == u':';
+                    masked.append(quote);
+                    masked.append(isKey ? text.mid(i + 1, j - i - 1) : QStringLiteral("Q"));
+                    masked.append(quote);
+                    prev = quote;
+                    gap = false;
+                    i = j + 1;
+                    continue;
+                }
+                masked.append(c);
+                if (c == u' ' || c == u'\t') {
+                    gap = true;
+                } else {
+                    prev = c;
+                    gap = false;
+                }
+                ++i;
+            }
+
+            // A quoted "<<" merge key is a plain string key to yaml.v2, not a merge.
+            static const QRegularExpression quotedMergeRe(QStringLiteral(R"(["']<<["'][ \t]*:)"),
+                                                          QRegularExpression::MultilineOption);
+            if (quotedMergeRe.match(masked).hasMatch()) return invalidYamlError();
+
+            // A plain block key that yaml.v2 reads as a bool or number.
+            static const QRegularExpression plainKeyRe(QStringLiteral(R"((?:^|[\s{,]|-[ \t]+)([^\s"'#,\[\]{}:&*!|>?][^\s,\[\]{}:]*)[ \t]*:(?=[ \t\n]|$))"),
+                                                       QRegularExpression::MultilineOption);
+            // An explicit "? key" line carries no colon of its own.
+            static const QRegularExpression explicitKeyRe(QStringLiteral(R"((?:^|[\s{,]|-[ \t]+)\?[ \t]+([^\s"'#,\[\]{}:&*!|>?][^\s,\[\]{}]*)[ \t]*$)"),
+                                                          QRegularExpression::MultilineOption);
+            const auto checkKeys = [](const QRegularExpression &re, const QString &scan) {
+                for (auto it = re.globalMatch(scan); it.hasNext();) {
+                    if (yamlV11ReadsAsNonString(it.next().captured(1))) return true;
+                }
+                return false;
+            };
+            if (checkKeys(plainKeyRe, masked) || checkKeys(explicitKeyRe, masked)) return invalidYamlError();
+
+            // Anchors on plain scalars, so an aliased secret value can still be resolved.
+            static const QRegularExpression anchorRe(QStringLiteral(R"(&([^\s,\[\]{}]+)[ \t]+([^\s"'|>!*&,\[\]{}][^\s,\[\]{}]*)[ \t]*(?=$|[,}\]]))"),
+                                                     QRegularExpression::MultilineOption);
+            QHash<QString, QString> anchors;
+            for (auto it = anchorRe.globalMatch(masked); it.hasNext();) {
+                const auto match = it.next();
+                anchors.insert(match.captured(1), match.captured(2));
+            }
+
+            // A plain secret, password or prefix value, possibly aliased or on the next line.
+            static const QRegularExpression secretValueRe(QStringLiteral(R"((?:^|[\s{,])["']?(?:secret|password|prefix)["']?[ \t]*:\s*(?:&[^\s,\[\]{}]+[ \t]+)?(\*[^\s,\[\]{}]+|[^\s"'|>!*&,\[\]{}][^\s,\[\]{}]*)[ \t]*(?=$|[,}\]]))"),
+                                                          QRegularExpression::MultilineOption);
+            for (auto it = secretValueRe.globalMatch(masked); it.hasNext();) {
+                QString value = it.next().captured(1);
+                if (value.startsWith(u'*')) {
+                    const QString alias = value.mid(1);
+                    if (!anchors.contains(alias)) continue;
+                    value = anchors.value(alias);
+                }
+                if (yamlV11ReadsAsNonString(value)) return yamlV11StringError();
+            }
+            return {};
         }
 
         QString unsupportedTransportError(const QString &typeName) {
@@ -240,7 +431,7 @@ namespace Configs {
 
         // One full-document walk sharing the lookup budget and the depth cap: every mapping key must
         // be a string, and every "<<:" value must be a mapping or a sequence whose items are mappings.
-        bool checkYamlStructure(const fkyaml::node &node, int depth, int &budget, QString *error) {
+        bool checkYamlStructure(const OutlineYamlNode &node, int depth, int &budget, QString *error) {
             if (depth > 16 || budget <= 0) {
                 if (error != nullptr) *error = invalidYamlError();
                 return false;
@@ -253,6 +444,11 @@ namespace Configs {
                         return false;
                     }
                     if (QString::fromStdString(keyNode.as_str()) == QStringLiteral("<<")) {
+                        // yaml.v2 refuses an alias to a sequence as a merge value.
+                        if (valueNode.is_alias() && valueNode.is_sequence()) {
+                            if (error != nullptr) *error = invalidYamlError();
+                            return false;
+                        }
                         if (valueNode.is_mapping()) {
                             if (!checkYamlStructure(valueNode, depth + 1, budget, error)) return false;
                         } else if (valueNode.is_sequence()) {
@@ -434,7 +630,7 @@ namespace Configs {
             return {};
         }
 
-        NodeCaps validateNode(const fkyaml::node &node, bool requireProxy, int &budget, int depth = 0) {
+        NodeCaps validateNode(const OutlineYamlNode &node, bool requireProxy, int &budget, int depth = 0) {
             NodeCaps caps;
             if (depth > 16) {
                 caps.error = invalidYamlError();
@@ -442,7 +638,7 @@ namespace Configs {
             }
             bool badKey = false;
             bool exhausted = false;
-            const fkyaml::node *typeNode = yamlLookup(node, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
+            const OutlineYamlNode *typeNode = yamlLookup(node, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
             if (badKey || exhausted) {
                 caps.error = invalidYamlError();
                 return caps;
@@ -464,7 +660,7 @@ namespace Configs {
             if (typeName == QStringLiteral("tcpudp")) {
                 bool hasTcp = false;
                 bool hasUdp = false;
-                const fkyaml::node *tcpNode = yamlLookup(node, QStringLiteral("tcp"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *tcpNode = yamlLookup(node, QStringLiteral("tcp"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -481,7 +677,7 @@ namespace Configs {
                     }
                     hasTcp = true;
                 }
-                const fkyaml::node *udpNode = yamlLookup(node, QStringLiteral("udp"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *udpNode = yamlLookup(node, QStringLiteral("udp"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -508,7 +704,7 @@ namespace Configs {
                 return caps;
             }
             if (typeName == QStringLiteral("shadowsocks")) {
-                const fkyaml::node *cipherNode = yamlLookup(node, QStringLiteral("cipher"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *cipherNode = yamlLookup(node, QStringLiteral("cipher"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -532,7 +728,7 @@ namespace Configs {
                     return caps;
                 }
                 QString secret;
-                const fkyaml::node *secretNode = yamlLookup(node, QStringLiteral("secret"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *secretNode = yamlLookup(node, QStringLiteral("secret"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -545,7 +741,7 @@ namespace Configs {
                     secret = yamlText(*secretNode);
                 }
                 if (secret.isEmpty()) {
-                    const fkyaml::node *passwordNode = yamlLookup(node, QStringLiteral("password"), 0, budget, &badKey, &exhausted);
+                    const OutlineYamlNode *passwordNode = yamlLookup(node, QStringLiteral("password"), 0, budget, &badKey, &exhausted);
                     if (badKey || exhausted) {
                         caps.error = invalidYamlError();
                         return caps;
@@ -562,7 +758,7 @@ namespace Configs {
                     caps.error = invalidNodeError();
                     return caps;
                 }
-                const fkyaml::node *prefixNode = yamlLookup(node, QStringLiteral("prefix"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *prefixNode = yamlLookup(node, QStringLiteral("prefix"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -572,8 +768,9 @@ namespace Configs {
                         caps.error = invalidNodeError();
                         return caps;
                     }
+                    const QString prefixText = yamlText(*prefixNode);
                     QString prefixError;
-                    const QByteArray decoded = DecodeOutlinePrefixJson(yamlText(*prefixNode), &prefixError);
+                    const QByteArray decoded = DecodeOutlinePrefixJson(prefixText, &prefixError);
                     if (!prefixError.isEmpty()) {
                         caps.error = prefixError;
                         return caps;
@@ -584,7 +781,7 @@ namespace Configs {
                         return caps;
                     }
                 }
-                const fkyaml::node *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -618,7 +815,7 @@ namespace Configs {
                 return caps;
             }
             if (typeName == QStringLiteral("websocket")) {
-                const fkyaml::node *urlNode = yamlLookup(node, QStringLiteral("url"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *urlNode = yamlLookup(node, QStringLiteral("url"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -637,7 +834,7 @@ namespace Configs {
                     caps.error = invalidNodeError();
                     return caps;
                 }
-                const fkyaml::node *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -666,7 +863,7 @@ namespace Configs {
                 return caps;
             }
             if (typeName == QStringLiteral("tcp") || typeName == QStringLiteral("udp")) {
-                const fkyaml::node *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *endpointNode = yamlLookup(node, QStringLiteral("endpoint"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) {
                     caps.error = invalidYamlError();
                     return caps;
@@ -998,6 +1195,46 @@ namespace Configs {
         return QCoreApplication::translate("Validation", "SDK pipeline");
     }
 
+    bool LooksLikeOutlineTransportDocument(const QString &text, QString *name) {
+        QString sanitized = text.trimmed();
+        if (sanitized.isEmpty() || sanitized.contains(QChar::Null)) return false;
+        if (!sanitized.isEmpty() && sanitized.at(0).unicode() == 0xFEFF) sanitized.remove(0, 1);
+        try {
+            const std::string utf8 = sanitized.toStdString();
+            const auto root = OutlineYamlNode::deserialize(utf8.data(), utf8.data() + utf8.size());
+            if (!root.is_mapping()) return false;
+            for (const auto &entry : root.as_map()) {
+                if (!entry.first.is_string()) return false;
+                const QString key = QString::fromStdString(entry.first.as_str());
+                if (key == "proxies" || key == "outbounds" || key == "servers" || key == "type" || key == "protocol") return false;
+            }
+            int budget = 4096;
+            bool badKey = false;
+            bool exhausted = false;
+            const OutlineYamlNode *transportNode = yamlLookup(root, QStringLiteral("transport"), 0, budget, &badKey, &exhausted);
+            if (badKey || exhausted) return false;
+            bool found = false;
+            if (transportNode != nullptr && transportNode->is_string()) {
+                found = !yamlText(*transportNode).trimmed().isEmpty();
+            } else if (transportNode != nullptr && transportNode->is_mapping()) {
+                const OutlineYamlNode *typeNode = yamlLookup(*transportNode, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
+                if (badKey || exhausted) return false;
+                found = typeNode != nullptr && typeNode->is_string() && !yamlText(*typeNode).trimmed().isEmpty();
+            } else if (transportNode == nullptr) {
+                const OutlineYamlNode *typeNode = yamlLookup(root, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
+                if (badKey || exhausted) return false;
+                found = typeNode != nullptr && typeNode->is_string() && !yamlText(*typeNode).trimmed().isEmpty();
+            }
+            if (found && name != nullptr) {
+                const OutlineYamlNode *nameNode = yamlLookup(root, QStringLiteral("name"), 0, budget, &badKey, &exhausted);
+                if (nameNode != nullptr && nameNode->is_string()) *name = yamlText(*nameNode).trimmed();
+            }
+            return found;
+        } catch (...) {
+            return false;
+        }
+    }
+
     namespace Checks {
         QString OutlinePassword(const QString &password) {
             return password.trimmed().isEmpty() ? Validation::Required(password) : QString();
@@ -1027,23 +1264,24 @@ namespace Configs {
             if (!sanitized.isEmpty() && sanitized.at(0).unicode() == 0xFEFF) sanitized.remove(0, 1);
             try {
                 const std::string utf8 = sanitized.toStdString();
-                const auto root = fkyaml::node::deserialize(utf8.data(), utf8.data() + utf8.size());
+                const auto root = OutlineYamlNode::deserialize(utf8.data(), utf8.data() + utf8.size());
                 if (!root.is_mapping()) {
                     return looksLikeStructured ? invalidYamlError() : validatePipeline(trimmed);
                 }
+                if (auto problem = yamlV11Problem(sanitized); !problem.isEmpty()) return problem;
                 int budget = 4096;
                 QString structError;
                 if (!checkYamlStructure(root, 0, budget, &structError)) return structError;
                 bool badKey = false;
                 bool exhausted = false;
-                const fkyaml::node *transportNode = yamlLookup(root, QStringLiteral("transport"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *transportNode = yamlLookup(root, QStringLiteral("transport"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) return invalidYamlError();
                 if (transportNode != nullptr) {
                     if (transportNode->is_string()) return validatePipeline(yamlText(*transportNode).trimmed());
                     if (transportNode->is_mapping()) return validateNode(*transportNode, true, budget).error;
                     return invalidNodeError();
                 }
-                const fkyaml::node *typeNode = yamlLookup(root, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
+                const OutlineYamlNode *typeNode = yamlLookup(root, QStringLiteral("$type"), 0, budget, &badKey, &exhausted);
                 if (badKey || exhausted) return invalidYamlError();
                 if (typeNode != nullptr) return validateNode(root, true, budget).error;
                 return QCoreApplication::translate("Validation", "The transport mapping requires a 'transport' or '$type' key.");
@@ -1203,10 +1441,39 @@ namespace Configs {
                 ParseDiag::Error("transport", QCoreApplication::translate("Validation", "The transport is neither an object nor a string."));
                 return false;
             }
+        } else {
+            // A bare Outline node such as "$type": "shadowsocks" is a transport config of its own.
+            const auto typeValue = object.value("$type");
+            if (typeValue.isString() && !typeValue.toString().trimmed().isEmpty()) {
+                transport_config = serializeJsonAsciiEscaped(object);
+                use_transport_config = true;
+            }
         }
         if (object.contains("name")) name = object["name"].toString();
-        if (object.contains("server")) server = object["server"].toString();
-        if (object.contains("server_port")) server_port = object["server_port"].toInt();
+        if (object.contains("server")) server = toAceHost(object["server"].toString());
+        if (object.contains("server_port")) {
+            const auto portValue = object["server_port"];
+            if (portValue.isString()) {
+                // A string counts only as 1 to 5 ASCII digits in range; anything else stays 0.
+                const auto text = portValue.toString();
+                server_port = 0;
+                if (!text.isEmpty() && text.size() <= 5) {
+                    bool digits = true;
+                    for (const QChar c : text) {
+                        if (c < u'0' || c > u'9') {
+                            digits = false;
+                            break;
+                        }
+                    }
+                    if (digits) {
+                        const int port = text.toInt();
+                        if (port >= 1 && port <= 65535) server_port = port;
+                    }
+                }
+            } else {
+                server_port = portValue.toInt();
+            }
+        }
         if (object.contains("method")) method = object["method"].toString();
         if (ParseDiag::Active()) method = outlineMethodName(method);
         if (object.contains("password")) password = object["password"].toString();
@@ -1296,8 +1563,9 @@ namespace Configs {
             // The cipher salt is the prefix itself: keep at least 4 bytes of random entropy.
             if (const int salt = OutlineCipherSaltSize(method); salt > 0 && !prefix.isEmpty() && prefix.size() > salt - 4)
                 issues.append({Severity::Error, "prefix", QCoreApplication::translate("Validation", "The prefix is at most %1 bytes for %2 (4 bytes stay random salt), but it is %3.").arg(QString::number(salt - 4), method, QString::number(prefix.size())), FormatOutlinePrefixForEdit(prefix)});
+            // Build() ignores network in transport mode, so it is checked only in Basic mode.
+            if (auto message = Validation::OneOf(network, outlineNetworks); !message.isEmpty())
+                issues.append({Severity::Error, "network", message, network});
         }
-        if (auto message = Validation::OneOf(network, outlineNetworks); !message.isEmpty())
-            issues.append({Severity::Error, "network", message, network});
     }
 }
