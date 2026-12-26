@@ -56,6 +56,10 @@ namespace Engine {
         emit instance()->groupsChanged();
     }
 
+    void EngineEvents::GroupTabOrderChanged() {
+        emit instance()->groupTabOrderChanged();
+    }
+
     void EngineEvents::ProfilesRemoved(const QList<int> &profileIds) {
         emit instance()->profilesRemoved(profileIds);
     }

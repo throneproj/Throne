@@ -395,6 +395,7 @@ namespace Engine::Bootstrap {
         Configs::TidyTailscaleState();
 
         Logging::SetLevel(Logging::LevelFromString(Configs::dataManager->settingsRepo->log_file_level));
+        ApplyLogFileLimits();
 
         Stats::trafficStatsManager->Init();
 
@@ -456,6 +457,18 @@ namespace Engine::Bootstrap {
         Windows_SetCrashDumpPath();
         Windows_ConfigureWER();
 #endif
+    }
+
+    void ApplyLogFileLimits() {
+        constexpr qint64 mib = 1024 * 1024;
+        const auto &settings = *Configs::dataManager->settingsRepo;
+        Logging::SetFileLimits({
+            .fileBytes = settings.log_file_max_mb * mib,
+            .totalBytes = settings.log_file_total_mb * mib,
+            .files = settings.log_file_count,
+            .fileHours = settings.log_file_hours,
+            .keepDays = settings.log_file_keep_days,
+        });
     }
 
     bool ExitInProgress() {

@@ -23,6 +23,7 @@ namespace Engine {
         static void GroupOrderChanged(const QList<int> &groupIds);
         static void ExtraCoreExited();
         static void GroupsChanged();
+        static void GroupTabOrderChanged();
         static void ProfilesRemoved(const QList<int> &profileIds);
         static void ProfilesChanged(const QList<int> &profileIds);
         static void RoutesChanged();
@@ -44,6 +45,8 @@ namespace Engine {
         void extraCoreExited();
         // Groups were added, edited, deleted or repaired: committed by a service, from the window or the API.
         void groupsChanged();
+        // The groups themselves are unchanged; only their place in the tab strip is.
+        void groupTabOrderChanged();
         void profilesRemoved(const QList<int> &profileIds);
         // Profiles were added or edited: committed by a service, from the window or the API.
         void profilesChanged(const QList<int> &profileIds);

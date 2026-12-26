@@ -85,6 +85,13 @@ namespace Configs {
         int log_font_size = 0;
         // On-disk diagnostic log only; log_level is the core's browser verbosity.
         QString log_file_level = "debug";
+        int log_file_total_mb = 16;
+        int log_file_max_mb = 4;
+        int log_file_count = 100;
+        // 0 = only when the file is full.
+        int log_file_hours = 0;
+        // 0 = never.
+        int log_file_keep_days = 0;
         QString splitter_state = "";
         bool enable_stats = true;
         int stats_tab = 0; // either connection or log
@@ -190,6 +197,8 @@ namespace Configs {
         // Generated on first use; an empty name means the host name.
         QString device_id = "";
         QString device_name = "";
+        // Folder of the backup file last created or restored; empty means the home folder.
+        QString backup_dir = "";
         // "gid=md5" of each subscription announcement already opened in the details dialog; device-local UI state.
         QStringList sub_announce_seen = {};
 

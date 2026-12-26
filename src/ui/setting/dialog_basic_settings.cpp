@@ -36,12 +36,14 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QFile>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QLocale>
 #include <QPointer>
 #include <QProgressDialog>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QSysInfo>
 #include <QTreeWidget>
 #include <QUrl>
@@ -152,6 +154,19 @@ namespace {
         const QStringList names = Engine::BackupArchive::PartNames(parts);
         if (settings.backup_parts == names) return;
         settings.backup_parts = names;
+        settings.Save();
+    }
+
+    QString basicSettingsBackupDir() {
+        const QString &saved = Configs::dataManager->settingsRepo->backup_dir;
+        return !saved.isEmpty() && QFileInfo(saved).isDir() ? saved : QDir::homePath();
+    }
+
+    void basicSettingsRememberBackupDir(const QString &filePath) {
+        auto &settings = *Configs::dataManager->settingsRepo;
+        const QString dir = QFileInfo(filePath).absolutePath();
+        if (settings.backup_dir == dir) return;
+        settings.backup_dir = dir;
         settings.Save();
     }
 
@@ -306,6 +321,16 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->log_level->setCurrentText(snapshot_.log_level);
     ui->xray_loglevel->setCurrentText(snapshot_.xray_log_level);
     ui->log_exclude_regex->setText(snapshot_.log_exclude_regex.join("|"));
+    const auto loadSpin = [](QSpinBox *spin, int value) {
+        const auto range = basicSettingsRange(spin->objectName(), {0, std::numeric_limits<int>::max()});
+        spin->setRange(range.min, range.max);
+        spin->setValue(value);
+    };
+    loadSpin(ui->log_file_total_mb, snapshot_.log_file_total_mb);
+    loadSpin(ui->log_file_max_mb, snapshot_.log_file_max_mb);
+    loadSpin(ui->log_file_count, snapshot_.log_file_count);
+    loadSpin(ui->log_file_hours, snapshot_.log_file_hours);
+    loadSpin(ui->log_file_keep_days, snapshot_.log_file_keep_days);
 
     ui->connection_statistics->setChecked(snapshot_.enable_stats);
     ui->disable_traffic_aggregation->setChecked(snapshot_.disable_traffic_aggregation);
@@ -551,6 +576,9 @@ void DialogBasicSettings::bindValidation() {
 
     form->bind(ui->max_log_line, Rules::Int(1, std::numeric_limits<int>::max(), Empty::Required)).label(ui->label_17->text());
     form->bind(ui->log_exclude_regex, Rules::Regex());
+    form->addRule({ui->log_file_max_mb, ui->log_file_total_mb}, [this] {
+        return ui->log_file_max_mb->value() > ui->log_file_total_mb->value() ? tr("A log file cannot be larger than the total size.") : QString();
+    }, nullptr, Severity::Error, ui->label_log_file_max_mb->text());
 
     form->bind(ui->user_agent, [](const QString &text) { return basicSettingsHeaderValueError(text); });
     form->bind(ui->sub_custom_hwid_params, [](const QString &text) { return basicSettingsHwidParamsError(text); });
@@ -643,6 +671,11 @@ void DialogBasicSettings::accept() {
     proposed.xray_log_level = ui->xray_loglevel->currentText().trimmed();
     const auto logExcludeRegex = ui->log_exclude_regex->text().trimmed();
     proposed.log_exclude_regex = logExcludeRegex.isEmpty() ? QStringList() : QStringList{logExcludeRegex};
+    proposed.log_file_total_mb = ui->log_file_total_mb->value();
+    proposed.log_file_max_mb = ui->log_file_max_mb->value();
+    proposed.log_file_count = ui->log_file_count->value();
+    proposed.log_file_hours = ui->log_file_hours->value();
+    proposed.log_file_keep_days = ui->log_file_keep_days->value();
 
     proposed.enable_stats = ui->connection_statistics->isChecked();
     proposed.disable_traffic_aggregation = ui->disable_traffic_aggregation->isChecked();
@@ -807,11 +840,12 @@ void DialogBasicSettings::on_backup_create_clicked() {
     QString filePath = NativeFileDialog::getSaveFileName(
         this,
         tr("Create backup"),
-        QDir::homePath() + "/Throne-backup.thrbackup",
+        QDir(basicSettingsBackupDir()).filePath("Throne-backup.thrbackup"),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
     basicSettingsRememberCheckedParts(parts);
+    basicSettingsRememberBackupDir(filePath);
 
     if (const auto error = Engine::BackupArchive::Build(parts, filePath); !error.isEmpty()) {
         QMessageBox::critical(this, tr("Backup failed"), basicSettingsBackupError(error));
@@ -836,10 +870,11 @@ void DialogBasicSettings::on_backup_restore_clicked() {
     QString filePath = NativeFileDialog::getOpenFileName(
         this,
         tr("Restore backup"),
-        QDir::homePath(),
+        basicSettingsBackupDir(),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
+    basicSettingsRememberBackupDir(filePath);
     restoreBackupFile(filePath, {});
 }
 

@@ -82,6 +82,15 @@ namespace Engine::GroupService {
         return std::nullopt;
     }
 
+    std::optional<ServiceError> Reorder(const QList<int> &order) {
+        ENGINE_CHECK_MAIN_THREAD();
+        if (!Configs::dataManager->groupsRepo->SetGroupsTabOrder(order)) {
+            return ServiceError{500, QStringLiteral("internal"), QStringLiteral("Could not save the group order")};
+        }
+        EngineEvents::GroupTabOrderChanged();
+        return std::nullopt;
+    }
+
     std::optional<ServiceError> Update(int groupId, const UpdateDone &done) {
         ENGINE_CHECK_MAIN_THREAD();
         const auto group = Configs::dataManager->groupsRepo->GetGroup(groupId);

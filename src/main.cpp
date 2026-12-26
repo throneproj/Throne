@@ -200,7 +200,7 @@ int main(int argc, char* argv[]) {
 
     GuiStartup::LoadTranslator();
 
-    // Must follow the single-instance check: opening the log earlier truncates the running instance's file and fakes a crash marker.
+    // Must follow the single-instance check: opening the log earlier moves the running instance's file away and fakes a crash marker.
     Engine::Bootstrap::StartLogging(dataDir);
     GuiStartup::InstallSessionEndHooks(a, signal_handler);
 

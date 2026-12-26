@@ -99,7 +99,8 @@ namespace Engine::Bootstrap {
     // A no-op elsewhere.
     void AttachParentConsole();
 
-    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale state folders, log level, stats DB, launch flags.
+    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale state folders, log level and limits, stats DB, launch
+    // flags.
     // Throws when a database cannot be opened; DescribeDatabaseFailure puts that into words.
     void OpenDataDir(const DataDir &dataDir, const QStringList &arguments);
 
@@ -119,8 +120,10 @@ namespace Engine::Bootstrap {
     // PrepareRuntime's plugin half alone (--check probes TLS without starting DS_cores).
     void AddBundledPluginPath();
 
-    // Must follow the lock: Init truncates the log and writes the crash marker.
+    // Must follow the lock: Init moves the previous log aside and writes the crash marker.
     void StartLogging(const DataDir &dataDir);
+
+    void ApplyLogFileLimits();
 
     // False before initDB.
     bool ExitInProgress();

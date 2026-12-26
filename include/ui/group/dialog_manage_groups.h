@@ -26,8 +26,12 @@ private:
 
     void addGroupItem(int groupId);
 
-    // Drops the rows of groups that no longer exist and appends the groups added elsewhere.
+    // Drops the rows of groups that no longer exist, adds the groups added elsewhere and follows the stored order.
     void refreshGroups();
+
+    [[nodiscard]] int groupIdAt(int row) const;
+
+    void moveGroup(int from, int to);
 
 private slots:
 

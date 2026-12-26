@@ -254,8 +254,8 @@ func StartURLTest(current *Instance, platform PlatformInterface, request *TestRe
 	if err != nil {
 		return err
 	}
-	// A muxed config needs a warm connection; the live instance already is one.
-	twice := !request.TestCurrent
+	// The live instance too: without mux, a lone request also pays for the proxy's handshakes.
+	const twice = true
 	timeout := time.Duration(request.TimeoutMs) * time.Millisecond
 	// A probe box's monitor follows the same default network as the running box's, and is the only one when none runs.
 	outage, stopWatch := probe.WatchOutage(env.Box.Network().InterfaceMonitor())
