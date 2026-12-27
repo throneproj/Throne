@@ -88,11 +88,12 @@ void DataViewGenerator::setDownloadReport(const DownloadProgressReport &report, 
     download_.report = report;
 }
 
-void DataViewGenerator::seedSpeedTest(int totalProfiles) {
+void DataViewGenerator::seedSpeedTest(int totalProfiles, const QString &groupName) {
     QMutexLocker lk(&mu_);
     speedtest_ = {};
     speedtest_.visible = true;
     speedtest_.totalProfiles = totalProfiles;
+    speedtest_.groupName = groupName;
     beginTestRun(Engine::TestKind::Speed);
 }
 
@@ -106,11 +107,12 @@ void DataViewGenerator::setSpeedtestProgress(const QString &profileName, const l
     speedtest_.serverName = QString::fromStdString(result.server_name.value());
 }
 
-void DataViewGenerator::seedLatencyTest(Engine::TestKind kind, int totalProfiles) {
+void DataViewGenerator::seedLatencyTest(Engine::TestKind kind, int totalProfiles, const QString &groupName) {
     QMutexLocker lk(&mu_);
     latencyTest_.visible = true;
     latencyTest_.kind = kind;
     latencyTest_.totalProfiles = totalProfiles;
+    latencyTest_.groupName = groupName;
     beginTestRun(kind);
 }
 
@@ -318,15 +320,19 @@ DataViewContent DataViewGenerator::latencyTestContent() const {
         title = MainWindowTr::tr("Running URL test");
     }
     Row row;
+    const QString &groupName = latencyTest_.groupName;
     if (total > 1) {
         // Everything is timed, but the core still loads data from what passed last.
         const bool checkingStalls = kind == Engine::TestKind::Latency && counts.tested >= total &&
                                     Configs::dataManager->settingsRepo->url_test_check_stall;
         res.rows << testBar(kind, counts, counts.tested, total);
-        row.spans << Span{checkingStalls ? MainWindowTr::tr("Checking for stalls") : title + dataViewCount(counts.tested, total)};
+        row.spans << Span{checkingStalls ? MainWindowTr::tr("Checking for stalls") : title};
+        if (!groupName.isEmpty()) row.spans << Span{QStringLiteral(" · ") + groupName, Tone::Faded, {}, true};
+        row.spans << Span{dataViewCount(counts.tested, total)};
         if (counts.tested > 0) appendVerdicts(row.spans, counts);
     } else {
         row.spans << Span{title};
+        if (!groupName.isEmpty()) row.spans << Span{QStringLiteral(" · ") + groupName, Tone::Faded, {}, true};
     }
     appendStop(row.spans);
     res.rows << row;
@@ -344,6 +350,7 @@ DataViewContent DataViewGenerator::speedTestContent() const {
     row.spans << Span{.text = speedtest_.profileName.isEmpty() ? MainWindowTr::tr("Running speed test")
                                                                : MainWindowTr::tr("Running speed test: %1").arg(speedtest_.profileName),
                       .elidable = true};
+    if (!speedtest_.groupName.isEmpty()) row.spans << Span{QStringLiteral(" · ") + speedtest_.groupName, Tone::Faded, {}, true};
     if (total > 1) {
         // Progress counts started probes, and the last one is still running.
         res.rows << testBar(Engine::TestKind::Speed, counts, qMax(0, counts.tested - 1), total);
@@ -397,6 +404,7 @@ DataViewContent DataViewGenerator::testSummaryContent() const {
 
     Row row;
     row.spans << Span{title};
+    if (!summary.groupName.isEmpty()) row.spans << Span{QStringLiteral(" · ") + summary.groupName, Tone::Faded, {}, true};
     if (speed) {
         row.spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 tested").arg(counts.passed)};
     } else {
