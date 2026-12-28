@@ -206,3 +206,5 @@ replace github.com/sagernet/cronet-go/lib/darwin_amd64 => github.com/throneproj/
 replace github.com/sagernet/cronet-go/lib/darwin_arm64 => github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261220012007-ec91b7844222
 
 replace github.com/sagernet/sing-openvpn => github.com/throneproj/sing-openvpn v0.1.1-0.20261218105747-dc2fdfe32418
+
+replace github.com/sagernet/sing-openconnect => github.com/throneproj/sing-openconnect v0.1.1-0.20261228120428-967ad175e339

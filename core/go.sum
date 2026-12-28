@@ -307,8 +307,6 @@ github.com/sagernet/sing-ikev2 v0.0.0-20261222092754-9048c43ef92e h1:sgFhR3lkood
 github.com/sagernet/sing-ikev2 v0.0.0-20261222092754-9048c43ef92e/go.mod h1:kHl0bBqg0L/IWwA8eNZPFfsz0pc9jB9i8tdecH53aYE=
 github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34 h1:T60n+ZeCLavZrTdIEwjrj1tSJkdO/Iosxbl56Norug8=
 github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34/go.mod h1:jricpwCOndDsTEM1TM3piJvhL/2Mm7OhLkm+JadJJ1Q=
-github.com/sagernet/sing-openconnect v0.1.1-0.20261220134724-1a09e4663452 h1:8XZGm4cvjTD+2yVKgNUD1M0pIDO6XnVTSbcLktwI6Hk=
-github.com/sagernet/sing-openconnect v0.1.1-0.20261220134724-1a09e4663452/go.mod h1:ReTIMbOo8OZs50vtemGpY/nh0K/77YAoHJVqHWC9Fbc=
 github.com/sagernet/sing-quic v0.7.2-0.20261223024356-8f876198ea59 h1:vggh018+rLq/zzdso3eOBZkpKhURTR1ANPPWfS8DLK4=
 github.com/sagernet/sing-quic v0.7.2-0.20261223024356-8f876198ea59/go.mod h1:KeWhvh2LMLjXS92V6DYVdH2xcjHaA1psaCcN2XVEdAk=
 github.com/sagernet/sing-shadowsocks v0.2.9-0.20261222105445-c2a6315dad87 h1:PQ78t8uEfzCGGBoAxv3gBSUHEdwufMLsE/U4N41jT80=
@@ -350,6 +348,8 @@ github.com/throneproj/sing v0.9.4-0.20261223133013-3cbd95873781 h1:FaXphx6BFYdeg
 github.com/throneproj/sing v0.9.4-0.20261223133013-3cbd95873781/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
 github.com/throneproj/sing-box v1.11.16-0.20261224121630-2cfd02932e41 h1:BdDdJblZTjoyM0+Y5y58ffE9m2NzV6UsCQN/W64evec=
 github.com/throneproj/sing-box v1.11.16-0.20261224121630-2cfd02932e41/go.mod h1:z5xLMURxM7CmLWj/yNOAqU/AWODsVnB4qP2UTPrclWw=
+github.com/throneproj/sing-openconnect v0.1.1-0.20261228120428-967ad175e339 h1:cDBSg9KH0Ba96a2qEKiLkvSP4zM+4yf7s9GP9GA2H5s=
+github.com/throneproj/sing-openconnect v0.1.1-0.20261228120428-967ad175e339/go.mod h1:ReTIMbOo8OZs50vtemGpY/nh0K/77YAoHJVqHWC9Fbc=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261218105747-dc2fdfe32418 h1:wBvm0NUF4Sdozzyrb9t8AbgTkjhwfOUk91InWGhUV5I=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261218105747-dc2fdfe32418/go.mod h1:fFI1S197VpSyYCjdjzrOv2JT3j3tLfUGEabYrHKzd1U=
 github.com/throneproj/sing-wireguard v0.0.0-20261223141057-ee19110c75f3 h1:3hCpJCLNUSnnl25PJDiukgvhNqj8/RiT7Y+LNyFocUs=
