@@ -2137,6 +2137,10 @@ Included: %2</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>NetBird</source>
+        <translation>NetBird</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -4997,6 +5001,22 @@ Close without saving?</source>
         <source>Submitting...</source>
         <translation>正在提交...</translation>
     </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>获取新代码</translation>
+    </message>
+    <message>
+        <source>Sign in at the address below. This window closes once the server accepts it.</source>
+        <translation>在下方地址登录。服务器接受后，此窗口会自动关闭。</translation>
+    </message>
+    <message>
+        <source>The sign-in code expired.</source>
+        <translation>登录代码已过期。</translation>
+    </message>
+    <message>
+        <source>Code: %1</source>
+        <translation>代码：%1</translation>
+    </message>
 </context>
 <context>
     <name>DialogWarpFinder</name>
@@ -7167,6 +7187,93 @@ Close without saving?</source>
     <message>
         <source>Open a fresh connection for new streams after this long, such as 10m.</source>
         <translation>经过此时长后为新流打开新连接，例如 10m。</translation>
+    </message>
+</context>
+<context>
+    <name>EditNetBird</name>
+    <message>
+        <source>Management URL</source>
+        <translation>管理服务器 URL</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>设置密钥</translation>
+    </message>
+    <message>
+        <source>Empty: sign in through the browser.</source>
+        <translation>留空：通过浏览器登录。</translation>
+    </message>
+    <message>
+        <source>Hostname</source>
+        <translation>主机名</translation>
+    </message>
+    <message>
+        <source>Exit node</source>
+        <translation>出口节点</translation>
+    </message>
+    <message>
+        <source>Network ID, or a peer&apos;s name or address. Empty: the one the server applies.</source>
+        <translation>网络 ID，或对等节点的名称或地址。留空：使用服务器指定的出口节点。</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>隧道 DNS</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the management server pushes.</source>
+        <translation>DNS 如何使用管理服务器推送的解析器。</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>预共享密钥</translation>
+    </message>
+    <message>
+        <source>Must be the same on every peer.</source>
+        <translation>每个对等节点上都必须相同。</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>后量子</translation>
+    </message>
+    <message>
+        <source>Preferred also connects to peers without it.</source>
+        <translation>“优先”也会连接到不支持它的对等节点。</translation>
+    </message>
+    <message>
+        <source>Extra DNS labels</source>
+        <translation>额外 DNS 标签</translation>
+    </message>
+    <message>
+        <source>More DNS names for this device, comma-separated.</source>
+        <translation>此设备的其他 DNS 名称，以逗号分隔。</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>优先</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>严格</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>优先</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>必需</translation>
     </message>
 </context>
 <context>
@@ -13023,12 +13130,12 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect、IKEv2 或 SSTP 配置档</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect、IKEv2、SSTP 或 NetBird 配置档</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>OpenVPN、OpenConnect、IKEv2 或 SSTP 配置档</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>OpenVPN、OpenConnect、IKEv2、SSTP 或 NetBird 配置档</translation>
     </message>
     <message>
         <source>Off</source>
@@ -13097,6 +13204,14 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
+    </message>
+    <message>
+        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
+        <translation>%1 在此配置中会运行两次，但一个 NetBird 配置档只能运行一次</translation>
+    </message>
+    <message>
+        <source>NetBird profiles cannot be tested</source>
+        <translation>NetBird 配置档无法测试</translation>
     </message>
 </context>
 <context>
@@ -13586,12 +13701,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>选择一个配置档</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
-        <translation>为这个出口后的每个 OpenVPN、OpenConnect、IKEv2 或 SSTP 跳点添加规则。</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
+        <translation>为这个出口后的每个 OpenVPN、OpenConnect、IKEv2、SSTP 或 NetBird 跳点添加规则。</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>OpenVPN、OpenConnect、IKEv2 和 SSTP 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>OpenVPN、OpenConnect、IKEv2、SSTP 和 NetBird 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
     </message>
 </context>
 <context>
@@ -17633,6 +17748,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>TLS is used only with the HTTP mask, so it is ignored.</source>
         <translation>TLS 仅与 HTTP 伪装一起使用，因此被忽略。</translation>
+    </message>
+    <message>
+        <source>Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead.</source>
+        <translation>已从导入的配置中移除 NetBird 状态文件夹：它可能会复用另一个配置档的 NetBird 设备。现在改用默认状态文件夹。</translation>
     </message>
 </context>
 <context>

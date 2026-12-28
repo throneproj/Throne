@@ -45,14 +45,8 @@ namespace Configs
         void DetourTraffic(QJsonObject& endpoint) const;
     };
 
-    // A profile's node state, relative to the core's working directory (the config folder); the core accepts no other name.
-    QString TailscaleStateFolder(int profileId);
-
-    // For deleted profiles, of any type; a folder the running core still uses waits for TidyTailscaleState at the next launch.
-    void RemoveTailscaleState(const QList<int>& profileIds);
-
-    // At startup, before any core runs: gives the node all profiles shared to the oldest Tailscale profile once, drops deleted ones' folders.
-    void TidyTailscaleState();
+    // At startup, before any core runs: gives the node all profiles shared to the oldest Tailscale profile once.
+    void AdoptSharedTailscaleNode();
 
     namespace Checks {
         QString TailscaleControlUrl(const QString& text);

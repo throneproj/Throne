@@ -1,5 +1,6 @@
-// Package vpnauth reads the openvpn/openconnect/ikev2/sstp endpoints of a started box and answers the sign-in challenges
-// the first two park on, for the desktop's VPN status RPCs and the mobile instance alike. JSON keys follow libcore.proto.
+// Package vpnauth reads the openvpn/openconnect/ikev2/sstp/netbird endpoints of a started box and answers the sign-in
+// challenges openvpn, openconnect and netbird park on, for the desktop's VPN status RPCs and the mobile instance alike.
+// JSON keys follow libcore.proto.
 package vpnauth
 
 import (
@@ -22,7 +23,8 @@ const StateError = adapter.VPNStateError
 // ErrAuthenticationFailed.
 var authFailureTexts = []string{"authentication failed", "IKEv2 client authentication failed", "PPP authentication failed"}
 
-// OpenVPN's kinds are rebuilt from its form, which the GUI prompts for in its own way; the rest are openconnect's shapes.
+// OpenVPN's kinds are rebuilt from its form, which the GUI prompts for in its own way; form and browser are openconnect's
+// shapes, login is netbird's.
 const (
 	KindCredentials = "credentials"
 	KindSecret      = "secret"
@@ -30,6 +32,7 @@ const (
 	KindOpenURL     = "open-url"
 	KindForm        = "form"
 	KindBrowser     = "browser"
+	KindLogin       = "login"
 )
 
 type Choice struct {
@@ -51,13 +54,16 @@ type Field struct {
 type Challenge struct {
 	EndpointTag string `json:"endpoint_tag"`
 	ID          string `json:"id"`
-	// openvpn: credentials|secret|message|open-url   openconnect: form|browser
+	// openvpn: credentials|secret|message|open-url   openconnect: form|browser   netbird: login
 	Kind     string `json:"kind,omitempty"`
 	Username string `json:"username,omitempty"`
 	Message  string `json:"message,omitempty"`
 	Banner   string `json:"banner,omitempty"`
 	Error    string `json:"error,omitempty"`
-	URL      string `json:"url,omitempty"`
+	// login: changes while the challenge lasts, and is empty once a device code has expired.
+	URL string `json:"url,omitempty"`
+	// login: the device code to confirm at URL.
+	UserCode string `json:"user_code,omitempty"`
 	// false => the answer is a secret and must be masked.
 	Echo bool `json:"echo,omitempty"`
 	// Unix seconds, 0 = none.
@@ -90,7 +96,7 @@ type Status struct {
 }
 
 // Answer to a challenge: openvpn reads username/password/secret, openconnect form_values keyed by submission_key. An
-// empty answer acknowledges.
+// empty answer acknowledges, and asks netbird for a new device code.
 type Answer struct {
 	Username   string            `json:"username,omitempty"`
 	Password   string            `json:"password,omitempty"`
@@ -158,6 +164,14 @@ func challengeOf(tag string, protocol string, challenge *adapter.VPNAuthChalleng
 		out.URL = challenge.Browser.URL
 		if out.URL == "" && challenge.Browser.Cookies != nil {
 			out.URL = challenge.Browser.Cookies.FinalURL
+		}
+	case protocol == C.VPNNetBird:
+		out.Kind = KindLogin
+		if challenge.Links != nil && len(challenge.Links.URLs) > 0 {
+			link := challenge.Links.URLs[0]
+			out.URL = link.URL
+			out.UserCode = link.Code
+			out.Deadline = unixSecondsOrZero(link.Deadline)
 		}
 	case challenge.Links != nil && len(challenge.Links.URLs) > 0:
 		out.Kind = KindOpenURL
@@ -355,6 +369,11 @@ func Submit(boxCtx context.Context, tag string, id string, answer Answer) error 
 	}
 	if _, isVPN := found.(adapter.VPNEndpoint); !isVPN {
 		return notVPNEndpoint(tag)
+	}
+	if requester, requests := found.(adapter.VPNDeviceCodeRequester); requests {
+		ctx, cancel := context.WithTimeout(boxCtx, C.TCPTimeout)
+		defer cancel()
+		return challengeError("submit", tag, id, requester.RequestDeviceCode(ctx, id))
 	}
 	endpoint, answers := found.(adapter.VPNAuthResponder)
 	if !answers {

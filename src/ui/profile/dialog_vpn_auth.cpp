@@ -20,6 +20,8 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <algorithm>
+
 #include "include/global/Utils.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
@@ -98,6 +100,14 @@ DialogVpnAuth::DialogVpnAuth(QWidget *parent, Engine::VpnAuthController *_auth, 
         }
         // The server resolves this one out of band, so dismissing must not cancel it.
         closeAction = CloseAction::None;
+    } else if (challenge.kind == "login") {
+        addStandard(QDialogButtonBox::Close);
+        dismissButton = ui->buttonBox->button(QDialogButtonBox::Close);
+        openUrlButton = ui->buttonBox->addButton(tr("Open in browser"), QDialogButtonBox::ActionRole);
+        renewButton = ui->buttonBox->addButton(tr("Get a new code"), QDialogButtonBox::ActionRole);
+        closeAction = CloseAction::None;
+        refreshLogin();
+        connect(auth, &Engine::VpnAuthController::pendingChallengesPolled, this, [this] { followLogin(); });
     } else if (challenge.kind == "browser") {
         vpnAuthSetLabel(ui->label_url, challenge.url);
         vpnAuthSetLabel(ui->label_message,
@@ -120,7 +130,7 @@ DialogVpnAuth::DialogVpnAuth(QWidget *parent, Engine::VpnAuthController *_auth, 
             QDesktopServices::openUrl(QUrl(challenge.url));
             return;
         }
-        if (button == submitButton) {
+        if (button == submitButton || button == renewButton) {
             submit();
             return;
         }
@@ -132,16 +142,46 @@ DialogVpnAuth::DialogVpnAuth(QWidget *parent, Engine::VpnAuthController *_auth, 
         if (button == dismissButton) reject();
     });
 
-    if (challenge.deadline > 0) {
+    if (challenge.deadline > 0 || challenge.kind == "login") {
         deadlineTimer = new QTimer(this);
         deadlineTimer->setInterval(1000);
         connect(deadlineTimer, &QTimer::timeout, this, [this] { refreshDeadline(); });
         deadlineTimer->start();
-        vpnAuthSetLabel(ui->label_deadline,
-                        tr("Expires in %1").arg(vpnAuthRemainingText(challenge.deadline - QDateTime::currentSecsSinceEpoch())));
+        refreshDeadline();
     }
 
     fitToContent();
+}
+
+// One sign-in keeps its id while its address and code change under it: a refused attempt gets a new pair, an expired code none.
+void DialogVpnAuth::followLogin() {
+    if (finishing || auth == nullptr) return;
+    const auto pending = auth->pendingChallenges();
+    const auto live = std::find_if(pending.cbegin(), pending.cend(), [this](const VpnAuthChallenge &other) {
+        return other.endpointTag == challenge.endpointTag && other.id == challenge.id;
+    });
+    if (live == pending.cend()) {
+        reject();
+        return;
+    }
+    if (live->url == challenge.url && live->userCode == challenge.userCode && live->error == challenge.error &&
+        live->deadline == challenge.deadline) return;
+    challenge = *live;
+    refreshLogin();
+    refreshDeadline();
+    fitToContent();
+}
+
+void DialogVpnAuth::refreshLogin() {
+    const bool open = !challenge.url.isEmpty();
+    vpnAuthSetLabel(ui->label_error, challenge.error);
+    vpnAuthSetLabel(ui->label_message, open ? tr("Sign in at the address below. This window closes once the server accepts it.")
+                                            : tr("The sign-in code expired."));
+    vpnAuthSetLabel(ui->label_url, challenge.userCode.isEmpty() ? challenge.url
+                                                                : challenge.url + QStringLiteral("\n\n") + tr("Code: %1").arg(challenge.userCode));
+    vpnAuthSetLabel(ui->label_status, {});
+    openUrlButton->setVisible(open);
+    renewButton->setVisible(!open);
 }
 
 void DialogVpnAuth::fitToContent() {
@@ -243,11 +283,17 @@ void DialogVpnAuth::buildFormFields() {
 void DialogVpnAuth::setFieldsEnabled(bool enabled) {
     ui->form_container->setEnabled(enabled);
     if (submitButton != nullptr) submitButton->setEnabled(enabled);
+    if (renewButton != nullptr) renewButton->setEnabled(enabled);
 }
 
 void DialogVpnAuth::refreshDeadline() {
+    if (challenge.kind == "login" && challenge.deadline <= 0) {
+        vpnAuthSetLabel(ui->label_deadline, {});
+        return;
+    }
     const auto remaining = challenge.deadline - QDateTime::currentSecsSinceEpoch();
-    if (remaining <= 0) {
+    // The poll soon reports a login code's end, and the sign-in itself goes on.
+    if (remaining <= 0 && challenge.kind != "login") {
         if (deadlineTimer != nullptr) deadlineTimer->stop();
         // The core drops an expired challenge itself, so cancelling it would only error.
         closeAction = CloseAction::None;
@@ -295,6 +341,11 @@ void DialogVpnAuth::submit() {
     auth->answer(challenge.endpointTag, challenge.id, {username, password, secret, formValues}, [self](const QString &error) {
         if (self == nullptr) return;
         self->submitting = false;
+        if (error.isEmpty() && self->renewButton != nullptr) {
+            // The next poll brings the new code.
+            self->setFieldsEnabled(true);
+            return;
+        }
         if (error.isEmpty()) {
             self->finishing = true;
             self->done(QDialog::Accepted);

@@ -251,6 +251,7 @@ namespace Engine {
                     challenge.banner = QString::fromStdString(raw.banner.value());
                     challenge.error = QString::fromStdString(raw.error.value());
                     challenge.url = QString::fromStdString(raw.url.value());
+                    challenge.userCode = QString::fromStdString(raw.user_code.value());
                     challenge.echo = raw.echo.value();
                     challenge.deadline = raw.deadline.value();
                     for (const auto &rawField : raw.fields) {
@@ -274,7 +275,7 @@ namespace Engine {
             runOnUiThread([=, this] {
                 m_vpnChallengeBusy.store(false);
                 if (m_vpnChallengeTimer == nullptr || !m_vpnChallengeTimer->isActive()) return;
-                // The core lists every OpenVPN/OpenConnect/IKEv2/SSTP endpoint of the box, custom configs included, so none means this run
+                // The core lists every OpenVPN/OpenConnect/IKEv2/SSTP/NetBird endpoint of the box, custom configs included, so none means this run
                 // has nothing to poll (#2171). The serial keeps an answer from the previous run from stopping this one.
                 if (rpcOK && endpointStates.isEmpty() && runSerial == m_vpnRunSerial) {
                     m_vpnChallengeTimer->stop();
@@ -286,6 +287,7 @@ namespace Engine {
                     if (autoAnswer(challenge)) continue;
                     showChallenge(challenge);
                 }
+                if (rpcOK) emit pendingChallengesPolled();
                 for (const auto &[tag, error] : authFailures) showAuthFailure(tag, error);
             });
         });

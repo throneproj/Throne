@@ -29,6 +29,7 @@
 #include "include/ui/profile/edit_ssh.h"
 #include "include/ui/profile/edit_sstp.h"
 #include "include/ui/profile/edit_sudoku.h"
+#include "include/ui/profile/edit_netbird.h"
 #include "include/ui/profile/edit_tailscale.h"
 #include "include/ui/profile/edit_trojan.h"
 #include "include/ui/profile/edit_trusttunnel.h"
@@ -87,6 +88,7 @@ EditorFactory editorFactory(const QString &type) {
         {"ikev2", makeEditor<EditIKEv2>},
         {"sstp", makeEditor<EditSSTP>},
         {"tailscale", makeEditor<EditTailScale>},
+        {"netbird", makeEditor<EditNetBird>},
         {"ssh", makeEditor<EditSSH>},
         {"dnstt", makeEditor<EditDnstt>},
         {"masterdns", makeEditor<EditMasterDns>},

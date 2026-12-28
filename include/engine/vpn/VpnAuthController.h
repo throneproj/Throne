@@ -18,7 +18,7 @@ namespace Engine {
     class EngineControl;
     class EnginePolicy;
 
-    // Sign-in side of the running profile's OpenVPN/OpenConnect endpoints: polls them, answers OTP challenges, asks the policy
+    // Sign-in side of the running profile's OpenVPN/OpenConnect/NetBird endpoints: polls them, answers OTP challenges, asks the policy
     // for the rest.
     class VpnAuthController final : public QObject {
         Q_OBJECT
@@ -47,7 +47,7 @@ namespace Engine {
 
         void cancel(const QString &endpointTag, const QString &challengeId);
 
-        // Challenges of the current run left to a person, as of the last poll; nothing reads it yet.
+        // Challenges of the current run left to a person, as of the last poll.
         QList<VpnAuthChallenge> pendingChallenges() const;
 
         QString exitStateText() const;
@@ -64,6 +64,9 @@ namespace Engine {
 
         // After a poll changed the status line; follows endpointStatusChanged.
         void exitStateChanged();
+
+        // After a poll the core answered; pendingChallenges() then holds what is still open.
+        void pendingChallengesPolled();
 
         // An endpoint's tunnel is up on this poll and was not on the one before.
         void endpointConnected();

@@ -36,6 +36,9 @@ replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wiregua
 
 replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261228151332-2c474626c5c6
 
+// sing-netbird derives a low-order key at init, on which nacl/box panics since v0.60.0; drop this once it no longer does.
+replace golang.org/x/crypto => golang.org/x/crypto v0.59.0
+
 replace github.com/metacubex/utls => github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0
 
 require (

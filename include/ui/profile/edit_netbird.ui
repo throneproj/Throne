@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditNetBird</class>
+ <widget class="QWidget" name="EditNetBird">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>400</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string notr="true">Form</string>
+  </property>
+  <layout class="QFormLayout" name="formLayout">
+   <item row="0" column="0">
+    <widget class="QLabel" name="management_url_l">
+     <property name="text">
+      <string>Management URL</string>
+     </property>
+     <property name="buddy">
+      <cstring>management_url</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QLineEdit" name="management_url"/>
+   </item>
+   <item row="1" column="0">
+    <widget class="QLabel" name="setup_key_l">
+     <property name="toolTip">
+      <string>Empty: sign in through the browser.</string>
+     </property>
+     <property name="text">
+      <string>Setup key</string>
+     </property>
+     <property name="buddy">
+      <cstring>setup_key</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QLineEdit" name="setup_key"/>
+   </item>
+   <item row="2" column="0">
+    <widget class="QLabel" name="hostname_l">
+     <property name="text">
+      <string>Hostname</string>
+     </property>
+     <property name="buddy">
+      <cstring>hostname</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QLineEdit" name="hostname"/>
+   </item>
+   <item row="3" column="0">
+    <widget class="QLabel" name="exit_node_l">
+     <property name="toolTip">
+      <string>Network ID, or a peer's name or address. Empty: the one the server applies.</string>
+     </property>
+     <property name="text">
+      <string>Exit node</string>
+     </property>
+     <property name="buddy">
+      <cstring>exit_node</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QLineEdit" name="exit_node"/>
+   </item>
+   <item row="4" column="0">
+    <widget class="QLabel" name="tunnel_dns_l">
+     <property name="toolTip">
+      <string>How DNS uses the resolvers the management server pushes.</string>
+     </property>
+     <property name="text">
+      <string>Tunnel DNS</string>
+     </property>
+     <property name="buddy">
+      <cstring>tunnel_dns</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QComboBox" name="tunnel_dns"/>
+   </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="DisclosureButton" name="advanced_toggle">
+     <property name="text">
+      <string>Advanced</string>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="0" colspan="2">
+    <widget class="QWidget" name="advanced_box" native="true">
+     <layout class="QGridLayout" name="advanced_layout" columnstretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="pre_shared_key_l">
+        <property name="toolTip">
+         <string>Must be the same on every peer.</string>
+        </property>
+        <property name="text">
+         <string>Pre-shared key</string>
+        </property>
+        <property name="buddy">
+         <cstring>pre_shared_key</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="pre_shared_key"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="post_quantum_l">
+        <property name="toolTip">
+         <string>Preferred also connects to peers without it.</string>
+        </property>
+        <property name="text">
+         <string>Post-quantum</string>
+        </property>
+        <property name="buddy">
+         <cstring>post_quantum</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="post_quantum"/>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="extra_dns_labels_l">
+        <property name="toolTip">
+         <string>More DNS names for this device, comma-separated.</string>
+        </property>
+        <property name="text">
+         <string>Extra DNS labels</string>
+        </property>
+        <property name="buddy">
+         <cstring>extra_dns_labels</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLineEdit" name="extra_dns_labels"/>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>DisclosureButton</class>
+   <extends>QToolButton</extends>
+   <header>include/ui/widget/DisclosureButton.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <tabstops>
+  <tabstop>management_url</tabstop>
+  <tabstop>setup_key</tabstop>
+  <tabstop>hostname</tabstop>
+  <tabstop>exit_node</tabstop>
+  <tabstop>tunnel_dns</tabstop>
+  <tabstop>advanced_toggle</tabstop>
+  <tabstop>pre_shared_key</tabstop>
+  <tabstop>post_quantum</tabstop>
+  <tabstop>extra_dns_labels</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

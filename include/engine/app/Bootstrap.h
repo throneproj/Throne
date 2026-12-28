@@ -99,7 +99,7 @@ namespace Engine::Bootstrap {
     // A no-op elsewhere.
     void AttachParentConsole();
 
-    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale state folders, log level and limits, stats DB, launch
+    // CWD to <config>, temp wipe, legacy geo assets, start epoch, initDB, Tailscale and NetBird state folders, log level and limits, stats DB, launch
     // flags.
     // Throws when a database cannot be opened; DescribeDatabaseFailure puts that into words.
     void OpenDataDir(const DataDir &dataDir, const QStringList &arguments);

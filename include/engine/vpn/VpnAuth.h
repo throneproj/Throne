@@ -24,6 +24,7 @@ struct VpnAuthChallenge {
     QString banner;
     QString error;
     QString url;
+    QString userCode;
     bool echo = false;
     qint64 deadline = 0;
     QList<VpnAuthField> fields;

@@ -60,6 +60,10 @@ private:
 
     void refreshDeadline();
 
+    void followLogin();
+
+    void refreshLogin();
+
     void fitToContent();
 
     Ui::DialogVpnAuth *ui;
@@ -74,6 +78,7 @@ private:
     QPushButton *cancelButton = nullptr;
     QPushButton *dismissButton = nullptr;
     QAbstractButton *openUrlButton = nullptr;
+    QAbstractButton *renewButton = nullptr;
 
     QLineEdit *usernameEdit = nullptr;
     QLineEdit *passwordEdit = nullptr;

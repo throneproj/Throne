@@ -119,6 +119,12 @@ namespace Engine {
     }
 
     void HeadlessPolicy::vpnChallenge(const VpnAuthChallenge &challenge) {
+        if (challenge.kind == QStringLiteral("login")) {
+            const auto code = challenge.userCode.isEmpty() ? QString() : QStringLiteral(" (code %1)").arg(challenge.userCode);
+            MW_show_log(QStringLiteral("[VPN] %1 waits for a sign-in at %2%3; a setup key in the profile signs it in without one.")
+                            .arg(Stats::VpnEndpointDisplayName(challenge.endpointTag), challenge.url, code));
+            return;
+        }
         MW_show_log(QStringLiteral("[VPN] %1 asks for a %2 sign-in that nothing here can answer; it is cancelled at its deadline "
                                    "(at most %3 s).")
                         .arg(Stats::VpnEndpointDisplayName(challenge.endpointTag), challenge.kind)

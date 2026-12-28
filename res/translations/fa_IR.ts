@@ -643,6 +643,93 @@
     </message>
 </context>
 <context>
+    <name>EditNetBird</name>
+    <message>
+        <source>Management URL</source>
+        <translation>نشانی سرور مدیریت</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>کلید راه‌اندازی</translation>
+    </message>
+    <message>
+        <source>Empty: sign in through the browser.</source>
+        <translation>خالی: ورود از طریق مرورگر.</translation>
+    </message>
+    <message>
+        <source>Hostname</source>
+        <translation>نام میزبان</translation>
+    </message>
+    <message>
+        <source>Exit node</source>
+        <translation>گرهٔ خروجی</translation>
+    </message>
+    <message>
+        <source>Network ID, or a peer&apos;s name or address. Empty: the one the server applies.</source>
+        <translation>شناسهٔ شبکه، یا نام یا نشانی یک همتا. خالی: همانی که سرور تعیین می‌کند.</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS تونل</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the management server pushes.</source>
+        <translation>نحوهٔ استفادهٔ DNS از ریزالورهایی که سرور مدیریت می‌فرستد.</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>کلید ازپیش‌مشترک</translation>
+    </message>
+    <message>
+        <source>Must be the same on every peer.</source>
+        <translation>باید در همهٔ همتاها یکسان باشد.</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>پساکوانتومی</translation>
+    </message>
+    <message>
+        <source>Preferred also connects to peers without it.</source>
+        <translation>«ترجیحی» به همتاهای بدون آن هم وصل می‌شود.</translation>
+    </message>
+    <message>
+        <source>Extra DNS labels</source>
+        <translation>برچسب‌های DNS اضافی</translation>
+    </message>
+    <message>
+        <source>More DNS names for this device, comma-separated.</source>
+        <translation>نام‌های DNS بیشتر برای این دستگاه، جداشده با ویرگول.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>هیچ</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>ترجیح</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>سخت‌گیرانه</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>خاموش</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>ترجیحی</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>الزامی</translation>
+    </message>
+</context>
+<context>
     <name>IpListItem</name>
     <message>
         <source>%1 d</source>
@@ -1262,6 +1349,14 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 کنار گذاشته شد، چون فایل جغرافیایی یا دسته‌ای که به آن ارجاع می‌دهد موجود نیست: %2</translation>
+    </message>
+    <message>
+        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
+        <translation>%1 در این پیکربندی دو بار اجرا می‌شود، اما هر نمایهٔ NetBird فقط یک بار می‌تواند اجرا شود</translation>
+    </message>
+    <message>
+        <source>NetBird profiles cannot be tested</source>
+        <translation>نمایه‌های NetBird قابل آزمایش نیستند</translation>
     </message>
 </context>
 <context>
@@ -2115,6 +2210,10 @@ Included: %2</source>
     <message>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
+    </message>
+    <message>
+        <source>NetBird</source>
+        <translation>NetBird</translation>
     </message>
 </context>
 <context>
@@ -6111,12 +6210,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>قانون نقطهٔ پایانی</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
-        <translation>برای هر هاپ OpenVPN، OpenConnect، IKEv2 یا SSTP پشت این خروجی یک قانون اضافه می‌کند.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
+        <translation>برای هر هاپ OpenVPN، OpenConnect، IKEv2، SSTP یا NetBird پشت این خروجی یک قانون اضافه می‌کند.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>نمایه‌های OpenVPN، OpenConnect، IKEv2 و SSTP که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>نمایه‌های OpenVPN، OpenConnect، IKEv2، SSTP و NetBird که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
     </message>
 </context>
 <context>
@@ -7733,6 +7832,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>TLS is used only with the HTTP mask, so it is ignored.</source>
         <translation>TLS فقط با پوشش HTTP استفاده می‌شود، بنابراین نادیده گرفته می‌شود.</translation>
+    </message>
+    <message>
+        <source>Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead.</source>
+        <translation>پوشهٔ وضعیت NetBird از پیکربندی واردشده حذف شد: ممکن بود دستگاه NetBird نمایهٔ دیگری را دوباره به کار ببرد. به‌جای آن از پوشهٔ وضعیت پیش‌فرض استفاده می‌شود.</translation>
     </message>
 </context>
 <context>
@@ -9717,6 +9820,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Open in browser</source>
         <translation>باز کردن در مرورگر</translation>
+    </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>دریافت کد جدید</translation>
+    </message>
+    <message>
+        <source>Sign in at the address below. This window closes once the server accepts it.</source>
+        <translation>در نشانی زیر وارد شوید. این پنجره پس از پذیرش سرور بسته می‌شود.</translation>
+    </message>
+    <message>
+        <source>The sign-in code expired.</source>
+        <translation>کد ورود منقضی شد.</translation>
+    </message>
+    <message>
+        <source>Code: %1</source>
+        <translation>کد: %1</translation>
     </message>
 </context>
 <context>

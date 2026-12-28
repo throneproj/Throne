@@ -368,6 +368,10 @@ namespace Configs
                 strip("state_directory",
                       QCoreApplication::translate("Validation", "Removed the Tailscale state folder from the imported configuration: it could reuse the Tailscale device of another profile. The default state folder is used instead."),
                       true);
+            } else if (type == "netbird") {
+                strip("state_directory",
+                      QCoreApplication::translate("Validation", "Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead."),
+                      true);
             }
             return removed;
         }

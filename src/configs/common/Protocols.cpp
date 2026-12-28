@@ -29,6 +29,7 @@
 #include "include/configs/outbounds/openconnect.h"
 #include "include/configs/outbounds/ikev2.h"
 #include "include/configs/outbounds/sstp.h"
+#include "include/configs/outbounds/netbird.h"
 #include "include/configs/outbounds/tailscale.h"
 #include "include/configs/outbounds/ssh.h"
 #include "include/configs/outbounds/custom.h"
@@ -121,6 +122,9 @@ namespace Configs::Protocols {
             {.id = "tailscale", .create = protocolsCreate<tailscale>, .flags = Serverless | NoScan,
              .importSchemes = {"ts://"}, .importSingBox = {"tailscale"}, .importClash = {"tailscale"},
              .filterRank = 26, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Tailscale")},
+            {.id = "netbird", .create = protocolsCreate<netbird>, .flags = VpnEndpoint | Serverless | NoScan,
+             .importSingBox = {"netbird"},
+             .filterRank = 27, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "NetBird")},
             {.id = "ssh", .create = protocolsCreate<ssh>,
              .importSchemes = {"ssh://"}, .importSingBox = {"ssh"}, .importClash = {"ssh"},
              .filterRank = 12, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "SSH")},
@@ -133,7 +137,7 @@ namespace Configs::Protocols {
              .filterRank = 21, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "MasterDNS")},
             {.id = "direct", .create = protocolsCreate<direct>, .flags = Serverless | NoScan},
             {.id = "custom", .create = protocolsCreate<Custom>, .flags = Serverless | NoScan,
-             .filterRank = 27, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Custom (JSON)")},
+             .filterRank = 28, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Custom (JSON)")},
             {.id = "extracore", .create = protocolsCreate<extracore>, .flags = Serverless | NoScan | RunsProgram,
              .foreignRefusal = QT_TRANSLATE_NOOP("Validation", "Refused to import an Extra Core profile: it would run a program on this computer.")},
             {.id = "chain", .create = protocolsCreate<chain>, .flags = Serverless | Composite,

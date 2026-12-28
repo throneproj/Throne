@@ -157,6 +157,7 @@ namespace Configs {
             const auto *ocon = hop.OpenConnect();
             const auto *ike = hop.IKEv2();
             const auto *sst = hop.SSTP();
+            const auto *nb = hop.NetBird();
             const bool gated = !auxiliary &&
                                ((ovpn != nullptr && ovpn->only_advertised_routes) ||
                                 (ocon != nullptr && ocon->only_advertised_routes) ||
@@ -165,7 +166,8 @@ namespace Configs {
             const QString tunnelDns = ovpn != nullptr ? ovpn->tunnel_dns
                                     : ocon != nullptr ? ocon->tunnel_dns
                                     : ike != nullptr ? ike->tunnel_dns
-                                    : sst != nullptr ? sst->tunnel_dns : QString();
+                                    : sst != nullptr ? sst->tunnel_dns
+                                    : nb != nullptr ? nb->tunnel_dns : QString();
             if (tunnelDns != kTunnelDnsNone) needs.vpnEndpointTags.insert(tag, hop.type);
             // Only the main profile owns the remote queries; an auxiliary tunnel keeps to the names it claims.
             if (tunnelDns == kTunnelDnsStrict && (tag == tags::proxy || tag == tags::warpBypass)) needs.vpnStrictTag = tag;
@@ -213,6 +215,7 @@ namespace Configs {
                 if (opts.warpWrap && idx == 0) object["detour"] = tags::warpBypass;
                 if (nextTag.isEmpty() && !opts.handshakeTag.isEmpty()) object["handshake_detour"] = opts.handshakeTag;
                 if (const auto *ts = ent->Tailscale(); ts != nullptr && object.contains("detour")) ts->DetourTraffic(object);
+                if (const auto *nb = ent->NetBird(); nb != nullptr && object.contains("detour")) nb->DetourTraffic(object);
                 // A detour gets the server hostname unresolved; endpoints look it up via DNS rules, which end at dns-remote over the proxy.
                 const bool detourResolvesViaDns = tail ? opts.tailResolvesViaDns
                                                        : !nextTag.isEmpty() && opts.link && resolvesHostnamesViaDnsRules(*ents[idx + 1]);
@@ -496,7 +499,12 @@ namespace Configs {
             ctx.tunnels.insert(out.tunnels);
             ctx.carriers.insert(out.carriers);
             for (const auto &[tag, hop] : out.vpnHops) {
-                if (Protocols::Is(hop->type, Protocols::VpnEndpoint)) ctx.result->vpnEndpointProfiles.insert(tag, hop->id);
+                if (!Protocols::Is(hop->type, Protocols::VpnEndpoint)) continue;
+                // One node per state folder: the core refuses a second endpoint on it.
+                if (hop->NetBird() != nullptr && ctx.result->vpnEndpointProfiles.values().contains(hop->id)) {
+                    ctx.error = QObject::tr("%1 would run twice in this configuration, but a NetBird profile can only run once").arg(hop->outbound->DisplayTypeAndName());
+                }
+                ctx.result->vpnEndpointProfiles.insert(tag, hop->id);
             }
             if (out.xrayFullConfig.isEmpty()) return;
             if (out.sideXrayInstance) {

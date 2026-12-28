@@ -2175,6 +2175,10 @@ Throne will restart to complete the restore.</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>NetBird</source>
+        <translation>NetBird</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -5043,6 +5047,22 @@ Close without saving?</source>
         <source>Submitting...</source>
         <translation>Отправка...</translation>
     </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>Получить новый код</translation>
+    </message>
+    <message>
+        <source>Sign in at the address below. This window closes once the server accepts it.</source>
+        <translation>Войдите по адресу ниже. Это окно закроется, как только сервер примет вход.</translation>
+    </message>
+    <message>
+        <source>The sign-in code expired.</source>
+        <translation>Срок действия кода входа истек.</translation>
+    </message>
+    <message>
+        <source>Code: %1</source>
+        <translation>Код: %1</translation>
+    </message>
 </context>
 <context>
     <name>DialogWarpFinder</name>
@@ -7221,6 +7241,93 @@ Close without saving?</source>
     <message>
         <source>Open a fresh connection for new streams after this long, such as 10m.</source>
         <translation>Открывать новое соединение для новых потоков по истечении этого времени, например 10m.</translation>
+    </message>
+</context>
+<context>
+    <name>EditNetBird</name>
+    <message>
+        <source>Management URL</source>
+        <translation>URL сервера управления</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>Ключ установки</translation>
+    </message>
+    <message>
+        <source>Empty: sign in through the browser.</source>
+        <translation>Пусто: вход через браузер.</translation>
+    </message>
+    <message>
+        <source>Hostname</source>
+        <translation>Имя хоста</translation>
+    </message>
+    <message>
+        <source>Exit node</source>
+        <translation>Выходной узел</translation>
+    </message>
+    <message>
+        <source>Network ID, or a peer&apos;s name or address. Empty: the one the server applies.</source>
+        <translation>ID сети либо имя или адрес узла. Пусто: узел, который назначает сервер.</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS туннеля</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the management server pushes.</source>
+        <translation>Как DNS использует резолверы, которые передает сервер управления.</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Доп. настройки</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>Общий ключ (PSK)</translation>
+    </message>
+    <message>
+        <source>Must be the same on every peer.</source>
+        <translation>Должен совпадать на всех узлах.</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>Постквантовая защита</translation>
+    </message>
+    <message>
+        <source>Preferred also connects to peers without it.</source>
+        <translation>«Предпочтительно» подключается и к узлам без нее.</translation>
+    </message>
+    <message>
+        <source>Extra DNS labels</source>
+        <translation>Дополнительные DNS-имена</translation>
+    </message>
+    <message>
+        <source>More DNS names for this device, comma-separated.</source>
+        <translation>Другие DNS-имена этого устройства через запятую.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>Предпочитать</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>Строго</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выкл.</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>Предпочтительно</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Обязательно</translation>
     </message>
 </context>
 <context>
@@ -13060,12 +13167,12 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect, IKEv2 или SSTP</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect, IKEv2, SSTP или NetBird</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>профиль OpenVPN, OpenConnect, IKEv2 или SSTP</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>профиль OpenVPN, OpenConnect, IKEv2, SSTP или NetBird</translation>
     </message>
     <message>
         <source>Off</source>
@@ -13134,6 +13241,14 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 исключён: нет geo-файла или категории, на которые он ссылается: %2</translation>
+    </message>
+    <message>
+        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
+        <translation>%1 запустился бы в этой конфигурации дважды, но профиль NetBird может работать только в одном экземпляре</translation>
+    </message>
+    <message>
+        <source>NetBird profiles cannot be tested</source>
+        <translation>Профили NetBird нельзя протестировать</translation>
     </message>
 </context>
 <context>
@@ -13644,12 +13759,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Выберите профиль</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
-        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect, IKEv2 или SSTP перед этим выходом.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
+        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect, IKEv2, SSTP или NetBird перед этим выходом.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Профили OpenVPN, OpenConnect, IKEv2 и SSTP, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Профили OpenVPN, OpenConnect, IKEv2, SSTP и NetBird, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
     </message>
 </context>
 <context>
@@ -17753,6 +17868,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>TLS is used only with the HTTP mask, so it is ignored.</source>
         <translation>TLS используется только с HTTP-маскировкой, поэтому он игнорируется.</translation>
+    </message>
+    <message>
+        <source>Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead.</source>
+        <translation>Папка состояния NetBird удалена из импортированной конфигурации: из-за нее могло бы повторно использоваться устройство NetBird другого профиля. Вместо нее используется папка состояния по умолчанию.</translation>
     </message>
 </context>
 <context>

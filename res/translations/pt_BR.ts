@@ -2140,6 +2140,10 @@ Incluído: %2</translation>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>NetBird</source>
+        <translation>NetBird</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -5020,6 +5024,22 @@ Fechar sem salvar?</translation>
         <source>Submitting...</source>
         <translation>Enviando...</translation>
     </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>Obter um novo código</translation>
+    </message>
+    <message>
+        <source>Sign in at the address below. This window closes once the server accepts it.</source>
+        <translation>Faça login no endereço abaixo. Esta janela fecha assim que o servidor aceitar.</translation>
+    </message>
+    <message>
+        <source>The sign-in code expired.</source>
+        <translation>O código de login expirou.</translation>
+    </message>
+    <message>
+        <source>Code: %1</source>
+        <translation>Código: %1</translation>
+    </message>
 </context>
 <context>
     <name>DialogWarpFinder</name>
@@ -7194,6 +7214,93 @@ Fechar sem salvar?</translation>
     <message>
         <source>Open a fresh connection for new streams after this long, such as 10m.</source>
         <translation>Abrir uma conexão nova para novos fluxos depois deste tempo, como 10m.</translation>
+    </message>
+</context>
+<context>
+    <name>EditNetBird</name>
+    <message>
+        <source>Management URL</source>
+        <translation>URL de gerenciamento</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>Chave de configuração</translation>
+    </message>
+    <message>
+        <source>Empty: sign in through the browser.</source>
+        <translation>Vazio: login pelo navegador.</translation>
+    </message>
+    <message>
+        <source>Hostname</source>
+        <translation>Nome de host</translation>
+    </message>
+    <message>
+        <source>Exit node</source>
+        <translation>Nó de saída</translation>
+    </message>
+    <message>
+        <source>Network ID, or a peer&apos;s name or address. Empty: the one the server applies.</source>
+        <translation>ID da rede, ou o nome ou endereço de um par. Vazio: o que o servidor aplicar.</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS do túnel</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the management server pushes.</source>
+        <translation>Como o DNS usa os resolvedores enviados pelo servidor de gerenciamento.</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avançado</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>Chave pré-compartilhada</translation>
+    </message>
+    <message>
+        <source>Must be the same on every peer.</source>
+        <translation>Precisa ser a mesma em todos os pares.</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>Pós-quântico</translation>
+    </message>
+    <message>
+        <source>Preferred also connects to peers without it.</source>
+        <translation>Preferido também conecta a pares sem esse recurso.</translation>
+    </message>
+    <message>
+        <source>Extra DNS labels</source>
+        <translation>Rótulos DNS extras</translation>
+    </message>
+    <message>
+        <source>More DNS names for this device, comma-separated.</source>
+        <translation>Mais nomes DNS para este dispositivo, separados por vírgula.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nenhum</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>Preferir</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>Estrito</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Desativado</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>Preferido</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>Obrigatório</translation>
     </message>
 </context>
 <context>
@@ -13058,12 +13165,12 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>%1 está listado como endpoint do perfil de roteamento, então o último salto dele precisa ser um perfil OpenVPN, OpenConnect, IKEv2 ou SSTP</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>%1 está listado como endpoint do perfil de roteamento, então o último salto dele precisa ser um perfil OpenVPN, OpenConnect, IKEv2, SSTP ou NetBird</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>Perfil OpenVPN, OpenConnect, IKEv2 ou SSTP</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>Perfil OpenVPN, OpenConnect, IKEv2, SSTP ou NetBird</translation>
     </message>
     <message>
         <source>Off</source>
@@ -13132,6 +13239,14 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>%1 foi deixado de fora porque falta um arquivo geo ou uma categoria que ele cita: %2</translation>
+    </message>
+    <message>
+        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
+        <translation>%1 seria executado duas vezes nesta configuração, mas um perfil NetBird só pode ser executado uma vez</translation>
+    </message>
+    <message>
+        <source>NetBird profiles cannot be tested</source>
+        <translation>Perfis NetBird não podem ser testados</translation>
     </message>
 </context>
 <context>
@@ -13622,12 +13737,12 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <translation>Escolha um perfil</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
-        <translation>Adicionar uma regra para cada salto OpenVPN, OpenConnect, IKEv2 ou SSTP atrás desta saída.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
+        <translation>Adicionar uma regra para cada salto OpenVPN, OpenConnect, IKEv2, SSTP ou NetBird atrás desta saída.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Perfis OpenVPN, OpenConnect, IKEv2 e SSTP iniciados junto com este perfil de roteamento. Cada um adiciona à lista uma regra de endpoint, que você pode mover, mas não editar.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Perfis OpenVPN, OpenConnect, IKEv2, SSTP e NetBird iniciados junto com este perfil de roteamento. Cada um adiciona à lista uma regra de endpoint, que você pode mover, mas não editar.</translation>
     </message>
 </context>
 <context>
@@ -17700,6 +17815,10 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>TLS is used only with the HTTP mask, so it is ignored.</source>
         <translation>O TLS só é usado com a máscara HTTP, então é ignorado.</translation>
+    </message>
+    <message>
+        <source>Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead.</source>
+        <translation>A pasta de estado do NetBird foi removida da configuração importada: ela poderia reutilizar o dispositivo NetBird de outro perfil. Em vez dela, é usada a pasta de estado padrão.</translation>
     </message>
 </context>
 <context>

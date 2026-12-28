@@ -5,7 +5,7 @@
 #include "include/database/EntityTable.h"
 #include "include/database/GroupsRepo.h"
 #include "include/configs/common/OutboundFactory.h"
-#include "include/configs/outbounds/tailscale.h"
+#include "include/configs/common/NodeState.h"
 #include "include/engine/Lifecycle.h"
 #include "include/global/Configs.hpp"
 #include "include/global/Logger.hpp"
@@ -322,7 +322,7 @@ namespace Configs {
             for (const int id : deletedIds) identityMap.erase(id);
             ++revision;
         }
-        RemoveTailscaleState(deletedIds);
+        NodeState::Remove(deletedIds);
         return true;
     }
 

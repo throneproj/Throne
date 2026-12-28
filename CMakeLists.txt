@@ -379,6 +379,9 @@ set(PROJECT_SOURCES
         include/ui/profile/edit_sudoku.h
         src/ui/profile/edit_sudoku.cpp
         include/ui/profile/edit_sudoku.ui
+        include/ui/profile/edit_netbird.h
+        src/ui/profile/edit_netbird.cpp
+        include/ui/profile/edit_netbird.ui
         include/ui/profile/edit_tailscale.h
         src/ui/profile/edit_tailscale.cpp
         include/ui/profile/edit_tailscale.ui
@@ -688,6 +691,10 @@ set(PROJECT_SOURCES
         src/configs/outbounds/ikev2.cpp
         include/configs/outbounds/sstp.h
         src/configs/outbounds/sstp.cpp
+        include/configs/outbounds/netbird.h
+        src/configs/outbounds/netbird.cpp
+        include/configs/common/NodeState.h
+        src/configs/common/NodeState.cpp
         include/configs/outbounds/dnstt.h
         src/configs/outbounds/dnstt.cpp
         include/configs/outbounds/masterdns.h
@@ -984,7 +991,8 @@ set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPref
              src/ui/widget/DisclosureButton.cpp
              src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
              src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp
-             src/configs/outbounds/sudoku.cpp src/ui/profile/edit_sudoku.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/configs/outbounds/sudoku.cpp src/ui/profile/edit_sudoku.cpp
+             src/configs/common/NodeState.cpp src/configs/outbounds/netbird.cpp src/ui/profile/edit_netbird.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

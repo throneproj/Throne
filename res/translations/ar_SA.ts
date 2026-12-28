@@ -2116,6 +2116,10 @@ Included: %2</source>
         <source>Tailscale</source>
         <translation>Tailscale</translation>
     </message>
+    <message>
+        <source>NetBird</source>
+        <translation>NetBird</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -5064,6 +5068,22 @@ Close without saving?</source>
         <source>Submitting...</source>
         <translation>جارٍ الإرسال...</translation>
     </message>
+    <message>
+        <source>Get a new code</source>
+        <translation>الحصول على رمز جديد</translation>
+    </message>
+    <message>
+        <source>Sign in at the address below. This window closes once the server accepts it.</source>
+        <translation>سجّل الدخول على العنوان أدناه. تُغلق هذه النافذة بمجرد أن يقبله الخادم.</translation>
+    </message>
+    <message>
+        <source>The sign-in code expired.</source>
+        <translation>انتهت صلاحية رمز تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Code: %1</source>
+        <translation>الرمز: %1</translation>
+    </message>
 </context>
 <context>
     <name>DialogWarpFinder</name>
@@ -6833,6 +6853,93 @@ Close without saving?</source>
     <message>
         <source>Open a fresh connection for new streams after this long, such as 10m.</source>
         <translation>يفتح اتصالًا جديدًا للتدفقات الجديدة بعد هذه المدة، مثل 10m.</translation>
+    </message>
+</context>
+<context>
+    <name>EditNetBird</name>
+    <message>
+        <source>Management URL</source>
+        <translation>عنوان URL للإدارة</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>مفتاح الإعداد</translation>
+    </message>
+    <message>
+        <source>Empty: sign in through the browser.</source>
+        <translation>فارغ: تسجيل الدخول عبر المتصفح.</translation>
+    </message>
+    <message>
+        <source>Hostname</source>
+        <translation>اسم المضيف</translation>
+    </message>
+    <message>
+        <source>Exit node</source>
+        <translation>عقدة الخروج</translation>
+    </message>
+    <message>
+        <source>Network ID, or a peer&apos;s name or address. Empty: the one the server applies.</source>
+        <translation>معرّف الشبكة، أو اسم نظير أو عنوانه. فارغ: ما يطبّقه الخادم.</translation>
+    </message>
+    <message>
+        <source>Tunnel DNS</source>
+        <translation>DNS النفق</translation>
+    </message>
+    <message>
+        <source>How DNS uses the resolvers the management server pushes.</source>
+        <translation>كيفية استخدام DNS للمحلّلات التي يرسلها خادم الإدارة.</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
+    </message>
+    <message>
+        <source>Pre-shared key</source>
+        <translation>المفتاح المشترك مسبقًا</translation>
+    </message>
+    <message>
+        <source>Must be the same on every peer.</source>
+        <translation>يجب أن يكون نفسه على كل نظير.</translation>
+    </message>
+    <message>
+        <source>Post-quantum</source>
+        <translation>ما بعد الكم</translation>
+    </message>
+    <message>
+        <source>Preferred also connects to peers without it.</source>
+        <translation>«مفضّل» يتصل أيضًا بالنظراء الذين لا يدعمونه.</translation>
+    </message>
+    <message>
+        <source>Extra DNS labels</source>
+        <translation>تسميات DNS إضافية</translation>
+    </message>
+    <message>
+        <source>More DNS names for this device, comma-separated.</source>
+        <translation>أسماء DNS أخرى لهذا الجهاز، مفصولة بفواصل.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>لا شيء</translation>
+    </message>
+    <message>
+        <source>Prefer</source>
+        <translation>تفضيل</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>صارم</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Preferred</source>
+        <translation>مفضّل</translation>
+    </message>
+    <message>
+        <source>Required</source>
+        <translation>مطلوب</translation>
     </message>
 </context>
 <context>
@@ -12479,12 +12586,12 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>`scramble` تمويه خاص بنسخة OpenVPN معدّلة لا تنفّذه نقطة نهاية OpenVPN، لذلك سيرفض الخادم كل اتصال.</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP.</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو NetBird.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 or SSTP profile</source>
-        <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
+        <translation>ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو NetBird</translation>
     </message>
     <message>
         <source>Off</source>
@@ -12557,6 +12664,14 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>%1 is left out because a geo file or category it names is missing: %2</source>
         <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
+    </message>
+    <message>
+        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
+        <translation>سيعمل %1 مرتين في هذا التكوين، لكن ملف تعريف NetBird لا يمكن أن يعمل إلا مرة واحدة</translation>
+    </message>
+    <message>
+        <source>NetBird profiles cannot be tested</source>
+        <translation>لا يمكن اختبار ملفات تعريف NetBird</translation>
     </message>
 </context>
 <context>
@@ -13043,12 +13158,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اختر ملف تعريف</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2 or SSTP hop behind this exit.</source>
-        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 أو SSTP خلف هذا الخروج.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
+        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو NetBird خلف هذا الخروج.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2 and SSTP profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 و SSTP التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 و SSTP و NetBird التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
     </message>
 </context>
 <context>
@@ -16981,6 +17096,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>TLS is used only with the HTTP mask, so it is ignored.</source>
         <translation>يُستخدم TLS مع قناع HTTP فقط، لذلك يُتجاهل.</translation>
+    </message>
+    <message>
+        <source>Removed the NetBird state folder from the imported configuration: it could reuse the NetBird device of another profile. The default state folder is used instead.</source>
+        <translation>تمت إزالة مجلد حالة NetBird من التكوين المستورد: فقد يعيد استخدام جهاز NetBird الخاص بملف تعريف آخر. يُستخدم مجلد الحالة الافتراضي بدلًا منه.</translation>
     </message>
 </context>
 <context>

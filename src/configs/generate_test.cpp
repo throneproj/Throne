@@ -259,6 +259,12 @@ namespace Configs {
                 if (!trialBuildError(ownHops).isEmpty()) res->rejected.insert(item->id);
                 continue;
             }
+            // The first box to run a node locks its state folder, so a second one fails to start.
+            if (std::any_of(out.vpnHops.cbegin(), out.vpnHops.cend(), [](const auto &hop) { return hop.second->NetBird() != nullptr; }))
+            {
+                logSkipped(item->outbound->DisplayTypeAndName(), QObject::tr("NetBird profiles cannot be tested"));
+                continue;
+            }
             absorbChain(ctx, out);
             if (alone && !out.endpoints.isEmpty() && !ctx.tunnels.contains(ownTunnel))
                 ctx.tunnels.insert(ownTunnel, {out.ingressTag, getProfile(ownTunnel.first)});

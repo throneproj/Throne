@@ -94,7 +94,7 @@ namespace Configs {
                                  QList<HopReference>* clearedHops = nullptr, int onlyIn = -1);
 
         // Runs deleteRows under this repo's lock; when it returns true, the ids it filled leave the identity map, and once the lock
-        // is released their Tailscale state folders go too. Lock order: this repo, then GroupsRepo.
+        // is released their Tailscale and NetBird state folders go too. Lock order: this repo, then GroupsRepo.
         bool DeleteAndForget(const std::function<bool(QList<int>& deletedIds)>& deleteRows);
         
         QList<int> GetAllProfileIds() const;

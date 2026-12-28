@@ -16,6 +16,7 @@
 
 #include <3rdparty/SQLiteCpp/include/sqlite3.h>
 
+#include "include/configs/common/NodeState.h"
 #include "include/configs/outbounds/tailscale.h"
 #include "include/database/Database.h"
 #include "include/database/MarkersRepo.h"
@@ -385,7 +386,8 @@ namespace Engine::Bootstrap {
 
         Configs::initDB(QString(QDir::currentPath() + QDir::separator() + "throne.db").toStdString());
         bootstrapRemoveTorPsiphonLeftovers();
-        Configs::TidyTailscaleState();
+        Configs::AdoptSharedTailscaleNode();
+        Configs::NodeState::Tidy();
 
         Logging::SetLevel(Logging::LevelFromString(Configs::dataManager->settingsRepo->log_file_level));
         ApplyLogFileLimits();

@@ -249,7 +249,7 @@ namespace Configs {
                     const auto obj = item.toObject();
                     if (obj.value("tag").toString() != tags::proxy) continue;
                     const auto type = obj.value("type").toString();
-                    return type != "direct" && (type != "tailscale" || !obj.value("exit_node").toString().isEmpty());
+                    return type != "direct" && ((type != "tailscale" && type != "netbird") || !obj.value("exit_node").toString().isEmpty());
                 }
             }
             return false;

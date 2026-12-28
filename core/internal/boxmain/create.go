@@ -20,6 +20,7 @@ import (
 const (
 	tailscaleStateDirectory    = "tailscale"
 	tailscaleTaildropDirectory = "Taildrop"
+	netbirdStateDirectory      = "netbird"
 )
 
 func parseConfig(ctx context.Context, configContent []byte) (*option.Options, error) {
@@ -30,26 +31,30 @@ func parseConfig(ctx context.Context, configContent []byte) (*option.Options, er
 	return &options, nil
 }
 
-// Fixed so that a config cannot point Tailscale's state or received files at an arbitrary folder; received files stay shared.
-func pinTailscaleDirectories(options *option.Options) {
+// Fixed so that a config cannot point a node's state or received files at an arbitrary folder; received files stay shared.
+func pinNodeDirectories(options *option.Options) {
 	for _, endpoint := range options.Endpoints {
-		if tailscaleOptions, isTailscale := endpoint.Options.(*option.TailscaleEndpointOptions); isTailscale {
-			if !isProfileStateDirectory(tailscaleOptions.StateDirectory) {
-				tailscaleOptions.StateDirectory = tailscaleStateDirectory
-			}
-			tailscaleOptions.TaildropDirectory = tailscaleTaildropDirectory
+		switch endpointOptions := endpoint.Options.(type) {
+		case *option.TailscaleEndpointOptions:
+			endpointOptions.StateDirectory = profileStateDirectory(tailscaleStateDirectory, endpointOptions.StateDirectory)
+			endpointOptions.TaildropDirectory = tailscaleTaildropDirectory
+		case *option.NetBirdEndpointOptions:
+			endpointOptions.StateDirectory = profileStateDirectory(netbirdStateDirectory, endpointOptions.StateDirectory)
 		}
 	}
 }
 
-// tailscale/<profile id> in canonical decimal: no separator, traversal or second spelling of one folder.
-func isProfileStateDirectory(directory string) bool {
-	id, found := strings.CutPrefix(directory, tailscaleStateDirectory+"/")
+// Keeps <root>/<profile id> in canonical decimal: no separator, traversal or second spelling of one folder. Otherwise root.
+func profileStateDirectory(root string, directory string) string {
+	id, found := strings.CutPrefix(directory, root+"/")
 	if !found {
-		return false
+		return root
 	}
 	value, err := strconv.ParseUint(id, 10, 31)
-	return err == nil && strconv.FormatUint(value, 10) == id
+	if err != nil || strconv.FormatUint(value, 10) != id {
+		return root
+	}
+	return directory
 }
 
 // Otherwise sing-box serves pprof on debug.listen and applies the config's GC and memory limits to this whole process.
@@ -67,7 +72,7 @@ func Create(configContent []byte, onCreated func(context.Context), adjust ...fun
 	if err != nil {
 		return nil, nil, err
 	}
-	pinTailscaleDirectories(options)
+	pinNodeDirectories(options)
 	dropDebugOptions(options)
 	if disableColor {
 		if options.Log == nil {

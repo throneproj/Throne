@@ -17,6 +17,7 @@ func vpnChallengeToProto(challenge *vpnauth.Challenge) *gen.VPNChallenge {
 		Banner:      To(challenge.Banner),
 		Error:       To(challenge.Error),
 		Url:         To(challenge.URL),
+		UserCode:    To(challenge.UserCode),
 		Echo:        To(challenge.Echo),
 		Deadline:    To(challenge.Deadline),
 	}

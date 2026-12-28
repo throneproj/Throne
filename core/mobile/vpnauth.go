@@ -15,7 +15,7 @@ import (
 // connected:
 // [{"tag", "state", "error", "connected", "auth_failed", "ipv4": [], "ipv6": [], "dns": [], "mtu", "connected_since",
 // "server", "network", "routes": [], "excluded_routes": [], "search_domains": [], "cipher", "challenge": {"endpoint_tag",
-// "id", "kind", "username", "message", "banner", "error", "url", "echo", "deadline", "fields": [{"submission_key",
+// "id", "kind", "username", "message", "banner", "error", "url", "user_code", "echo", "deadline", "fields": [{"submission_key",
 // "name", "label", "kind", "value", "options": [{"value", "label"}]}]}}].
 
 // VPNStatusListener hears the openvpn/openconnect endpoints of an instance; statusJSON is what VPNStatus(0) returns.

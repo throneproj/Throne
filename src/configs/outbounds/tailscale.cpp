@@ -2,38 +2,22 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QDirIterator>
 #include <QFileInfo>
 #include <QHostAddress>
 #include <QJsonArray>
-#include <QSet>
 #include <QUrlQuery>
 #include <include/global/Utils.hpp>
 
 #include "include/configs/ParseDiagnostics.h"
+#include "include/configs/common/NodeState.h"
 #include "include/configs/common/utils.h"
 #include "include/database/MarkersRepo.h"
 #include "include/database/ProfilesRepo.h"
-#include "include/engine/Lifecycle.h"
 #include "include/global/Configs.hpp"
 #include "include/global/Logger.hpp"
-#include "include/global/RunningProfiles.hpp"
-
-#ifdef Q_OS_UNIX
-#include <cerrno>
-#include <cstring>
-#include <dirent.h>
-#include <fcntl.h>
-#include <string>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <vector>
-#endif
 
 namespace Configs {
     namespace {
-        // The core's tailscaleStateDirectory: it falls back to this folder, where older versions ran one node for every profile.
-        constexpr auto kTailscaleStateRoot = "tailscale";
         constexpr auto kTailscaleNodeState = "tailscaled.state";
         // What tsnet keeps next to the node state.
         constexpr const char* kTailscaleNodeExtras[] = {"tailscaled.log.conf", "tailscaled.log1.txt", "tailscaled.log2.txt",
@@ -77,102 +61,18 @@ namespace Configs {
             return KeepItemsOnImport("derp_servers", servers, Validation::Rules::HostPort(false));
         }
 
-        bool tailscaleIsLink(const QFileInfo& info)
-        {
-            return info.isSymLink() || info.isJunction();
-        }
-
-        // The folder names TailscaleStateFolder gives; -1 for any other.
-        int tailscaleStateFolderId(const QString& name)
-        {
-            bool ok = false;
-            const int id = name.toInt(&ok);
-            return ok && id >= 0 && QString::number(id) == name ? id : -1;
-        }
-
-        // Profiles with a state folder; none while the root folder is missing or a link.
-        QSet<int> tailscaleStateFolderIds()
-        {
-            const QDir root(QString::fromLatin1(kTailscaleStateRoot));
-            QSet<int> ids;
-            if (const QFileInfo info(root.path()); tailscaleIsLink(info) || !info.isDir()) return ids;
-            for (const auto& name : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-                if (const int id = tailscaleStateFolderId(name); id >= 0) ids.insert(id);
-            }
-            return ids;
-        }
-
-#ifdef Q_OS_UNIX
-        // Dir fds opened with O_NOFOLLOW: the data dir's owner may swap a folder for a link at any moment; a link is only unlinked.
-        bool tailscaleRemoveTree(int parentFd, const char* name, int depth)
-        {
-            const int fd = ::openat(parentFd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-            if (fd < 0) {
-                if (errno == ENOENT) return true;
-                return (errno == ELOOP || errno == ENOTDIR) && ::unlinkat(parentFd, name, 0) == 0;
-            }
-            std::vector<std::string> entries;
-            const int listFd = ::dup(fd);
-            if (DIR* dir = listFd >= 0 ? ::fdopendir(listFd) : nullptr; dir != nullptr) {
-                while (const dirent* entry = ::readdir(dir)) {
-                    if (std::strcmp(entry->d_name, ".") != 0 && std::strcmp(entry->d_name, "..") != 0) entries.emplace_back(entry->d_name);
-                }
-                ::closedir(dir);
-            } else if (listFd >= 0) {
-                ::close(listFd);
-            }
-            for (const auto& entry : entries) {
-                struct stat st{};
-                if (::fstatat(fd, entry.c_str(), &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
-                if (!S_ISDIR(st.st_mode)) ::unlinkat(fd, entry.c_str(), 0);
-                else if (depth < 64) tailscaleRemoveTree(fd, entry.c_str(), depth + 1);
-            }
-            ::close(fd);
-            return ::unlinkat(parentFd, name, AT_REMOVEDIR) == 0;
-        }
-#else
-        // As on Unix: a link or junction is only unlinked, never entered.
-        bool tailscaleRemoveTree(const QString& path, int depth)
-        {
-            const QFileInfo info(path);
-            if (tailscaleIsLink(info)) return QDir().rmdir(path) || QFile::remove(path);
-            if (!info.exists()) return true;
-            if (!info.isDir()) return QFile::remove(path);
-            if (depth < 64) {
-                QDirIterator it(path, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
-                while (it.hasNext()) tailscaleRemoveTree(it.next(), depth + 1);
-            }
-            return QDir().rmdir(path);
-        }
-#endif
-
-        // True once the folder is gone; a link in its place or above it is never followed.
-        bool tailscaleRemoveStateFolder(int profileId)
-        {
-#ifdef Q_OS_UNIX
-            const int rootFd = ::open(kTailscaleStateRoot, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-            if (rootFd < 0) return errno == ENOENT;
-            const bool removed = tailscaleRemoveTree(rootFd, QByteArray::number(profileId).constData(), 0);
-            ::close(rootFd);
-            return removed;
-#else
-            if (tailscaleIsLink(QFileInfo(QString::fromLatin1(kTailscaleStateRoot)))) return false;
-            return tailscaleRemoveTree(TailscaleStateFolder(profileId), 0);
-#endif
-        }
-
         // The oldest Tailscale profile keeps the shared node, so its users stay logged in; false to try again at the next launch.
         bool tailscaleAdoptSharedNode()
         {
-            QDir root(QString::fromLatin1(kTailscaleStateRoot));
+            QDir root(QString::fromLatin1(NodeState::kTailscaleRoot));
             const QFileInfo state(root.filePath(QString::fromLatin1(kTailscaleNodeState)));
-            if (tailscaleIsLink(QFileInfo(root.path())) || tailscaleIsLink(state) || !state.isFile()) return true;
+            if (NodeState::IsLink(QFileInfo(root.path())) || NodeState::IsLink(state) || !state.isFile()) return true;
             const auto ids = dataManager->profilesRepo->GetProfileIdsByType("tailscale");
             // With no Tailscale profile it stays where custom configs still run their nodes.
             if (ids.isEmpty()) return true;
             const QString folder = QString::number(ids.first());
             const QFileInfo target(root.filePath(folder));
-            if (tailscaleIsLink(target) || QFileInfo::exists(target.filePath() + QLatin1Char('/') + state.fileName())) return true;
+            if (NodeState::IsLink(target) || QFileInfo::exists(target.filePath() + QLatin1Char('/') + state.fileName())) return true;
             if (!target.isDir()) {
                 if (!root.mkdir(folder)) {
                     LOG_WARN(QString("Tailscale: could not create %1 for the shared node").arg(target.absoluteFilePath()));
@@ -196,39 +96,11 @@ namespace Configs {
         }
     }
 
-    QString TailscaleStateFolder(int profileId)
-    {
-        return QString::fromLatin1(kTailscaleStateRoot) + QLatin1Char('/') + QString::number(profileId);
-    }
-
-    void RemoveTailscaleState(const QList<int>& profileIds)
-    {
-        if (profileIds.isEmpty()) return;
-        const auto folders = tailscaleStateFolderIds();
-        for (const int id : profileIds) {
-            if (!folders.contains(id)) continue;
-            if (RunningUsesProfile(id) || Engine::Lifecycle::RunningProfileId() == id) {
-                LOG_INFO(QString("Tailscale: the running core still uses deleted profile %1; its state folder goes at the next launch").arg(id));
-                continue;
-            }
-            if (!tailscaleRemoveStateFolder(id)) {
-                LOG_WARN(QString("Tailscale: could not remove all of %1").arg(QDir::current().absoluteFilePath(TailscaleStateFolder(id))));
-            }
-        }
-    }
-
-    void TidyTailscaleState()
+    void AdoptSharedTailscaleNode()
     {
         auto& markers = *dataManager->markersRepo;
         if (!markers.IsMarked(Markers::TailscaleStatePerProfile) && tailscaleAdoptSharedNode()) {
             markers.Mark(Markers::TailscaleStatePerProfile);
-        }
-        // Folders of profiles deleted while the core still ran them, or whose removal was cut short.
-        const auto folders = tailscaleStateFolderIds();
-        if (folders.isEmpty()) return;
-        // nullopt after a database error, when no folder is known to be orphaned.
-        if (const auto missing = dataManager->profilesRepo->MissingIds(folders)) {
-            RemoveTailscaleState(QList<int>(missing->cbegin(), missing->cend()));
         }
     }
 
@@ -395,7 +267,7 @@ namespace Configs {
     {
         auto object = Fields();
         // An unsaved profile has no folder of its own and runs in the one the core falls back to.
-        if (profile_id >= 0) object["state_directory"] = TailscaleStateFolder(profile_id);
+        if (profile_id >= 0) object["state_directory"] = NodeState::Folder(NodeState::kTailscaleRoot, profile_id);
         return {object, ""};
     }
 
