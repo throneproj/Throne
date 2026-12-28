@@ -15,6 +15,8 @@ namespace Ui {
 }
 QT_END_NAMESPACE
 
+class HandshakePicker;
+
 class EditWireguard : public QWidget, public ProfileEditor {
     Q_OBJECT
 
@@ -33,6 +35,7 @@ private:
     Ui::EditWireguard *ui;
     std::shared_ptr<Configs::Profile> ent;
     QPointer<Validation::Form> form;
+    HandshakePicker *handshake;
 
     void updateWarpFind();
 

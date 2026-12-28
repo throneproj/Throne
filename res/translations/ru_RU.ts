@@ -6770,6 +6770,25 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>HandshakePicker</name>
+    <message>
+        <source>Proxy handshake through</source>
+        <translation>Рукопожатие через</translation>
+    </message>
+    <message>
+        <source>Select a profile</source>
+        <translation>Выберите профиль</translation>
+    </message>
+    <message>
+        <source>Select the profile that carries the handshake.</source>
+        <translation>Выберите профиль, через который пойдет рукопожатие.</translation>
+    </message>
+    <message>
+        <source>Only the handshake goes through that profile; the traffic goes straight to the server.</source>
+        <translation>Через этот профиль идет только рукопожатие, а трафик идет на сервер напрямую.</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
@@ -6842,6 +6861,10 @@ Close without saving?</source>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
         <translation>Найти конечную точку WARP, которая работает в этой сети.</translation>
+    </message>
+    <message>
+        <source>Works only with HTTP/3.</source>
+        <translation>Работает только с HTTP/3.</translation>
     </message>
 </context>
 <context>
@@ -17615,6 +17638,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision нельзя использовать с необработанным HTTP-заголовком TCP; очистите flow.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it runs through that profile itself.</source>
+        <translation>«%1» не может передавать рукопожатие «%2», потому что сам работает через этот профиль.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it does not support UDP.</source>
+        <translation>«%1» не может передавать рукопожатие «%2», потому что не поддерживает UDP.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;; pick another profile.</source>
+        <translation>«%1» не может передавать рукопожатие «%2»; выберите другой профиль.</translation>
+    </message>
+    <message>
+        <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
+        <translation>Профиль, через который шло рукопожатие «%1», удален; выберите другой.</translation>
     </message>
 </context>
 <context>

@@ -6743,6 +6743,25 @@ Fechar sem salvar?</translation>
     </message>
 </context>
 <context>
+    <name>HandshakePicker</name>
+    <message>
+        <source>Proxy handshake through</source>
+        <translation>Handshake através de</translation>
+    </message>
+    <message>
+        <source>Select a profile</source>
+        <translation>Selecione um perfil</translation>
+    </message>
+    <message>
+        <source>Select the profile that carries the handshake.</source>
+        <translation>Selecione o perfil que transporta o handshake.</translation>
+    </message>
+    <message>
+        <source>Only the handshake goes through that profile; the traffic goes straight to the server.</source>
+        <translation>Só o handshake passa por esse perfil; o tráfego vai direto ao servidor.</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
@@ -6815,6 +6834,10 @@ Fechar sem salvar?</translation>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
         <translation>Procurar um endpoint WARP que funcione nesta rede.</translation>
+    </message>
+    <message>
+        <source>Works only with HTTP/3.</source>
+        <translation>Funciona apenas com HTTP/3.</translation>
     </message>
 </context>
 <context>
@@ -17562,6 +17585,22 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>O XTLS Vision não pode ser usado com o cabeçalho HTTP do TCP raw; limpe o flow.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it runs through that profile itself.</source>
+        <translation>&quot;%1&quot; não pode transportar o handshake de &quot;%2&quot;, porque ele próprio passa por esse perfil.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it does not support UDP.</source>
+        <translation>&quot;%1&quot; não pode transportar o handshake de &quot;%2&quot;, porque não oferece suporte a UDP.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;; pick another profile.</source>
+        <translation>&quot;%1&quot; não pode transportar o handshake de &quot;%2&quot;; escolha outro perfil.</translation>
+    </message>
+    <message>
+        <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
+        <translation>O perfil que transporta o handshake de &quot;%1&quot; foi excluído; escolha outro.</translation>
     </message>
 </context>
 <context>

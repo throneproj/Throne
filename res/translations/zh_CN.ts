@@ -6716,6 +6716,25 @@ Close without saving?</source>
     </message>
 </context>
 <context>
+    <name>HandshakePicker</name>
+    <message>
+        <source>Proxy handshake through</source>
+        <translation>握手经由</translation>
+    </message>
+    <message>
+        <source>Select a profile</source>
+        <translation>选择配置档</translation>
+    </message>
+    <message>
+        <source>Select the profile that carries the handshake.</source>
+        <translation>请选择承载握手的配置档。</translation>
+    </message>
+    <message>
+        <source>Only the handshake goes through that profile; the traffic goes straight to the server.</source>
+        <translation>只有握手经过该配置档，流量直接发往服务器。</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Base64 DER of the enrolled ECDSA P-256 key.</source>
@@ -6788,6 +6807,10 @@ Close without saving?</source>
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
         <translation>搜索在这个网络上可用的 WARP 端点。</translation>
+    </message>
+    <message>
+        <source>Works only with HTTP/3.</source>
+        <translation>仅适用于 HTTP/3。</translation>
     </message>
 </context>
 <context>
@@ -17495,6 +17518,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision 不能与原始 TCP HTTP 头部一起使用；清除 flow。</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it runs through that profile itself.</source>
+        <translation>“%1”本身就经过“%2”，因此无法承载其握手。</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it does not support UDP.</source>
+        <translation>“%1”不支持 UDP，因此无法承载“%2”的握手。</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;; pick another profile.</source>
+        <translation>“%1”无法承载“%2”的握手，请选择其他配置档。</translation>
+    </message>
+    <message>
+        <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
+        <translation>承载“%1”握手的配置档已被删除，请选择其他配置档。</translation>
     </message>
 </context>
 <context>

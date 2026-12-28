@@ -18,6 +18,8 @@ namespace Ui {
 }
 QT_END_NAMESPACE
 
+class HandshakePicker;
+
 class EditMasque : public QWidget, public ProfileEditor {
     Q_OBJECT
 
@@ -38,6 +40,7 @@ public:
 private:
     Ui::EditMasque *ui;
     std::shared_ptr<Configs::Profile> ent;
+    HandshakePicker *handshake;
 
     void generateWarpIdentity();
 

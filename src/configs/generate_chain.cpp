@@ -108,6 +108,8 @@ namespace Configs {
             std::optional<BridgeEndpoint> xrayFullConfigBridge;
             // Off while a custom DNS object leaves out the dns-ech servers.
             bool echResolverServers = true;
+            // The outbound that carries the last hop's handshakes.
+            QString handshakeTag;
         };
 
     } // namespace
@@ -209,6 +211,7 @@ namespace Configs {
                 if (!nextTag.isEmpty() && opts.link) object["detour"] = nextTag;
                 if (tail) object["detour"] = opts.tailDetour;
                 if (opts.warpWrap && idx == 0) object["detour"] = tags::warpBypass;
+                if (nextTag.isEmpty() && !opts.handshakeTag.isEmpty()) object["handshake_detour"] = opts.handshakeTag;
                 if (const auto *ts = ent->Tailscale(); ts != nullptr && object.contains("detour")) ts->DetourTraffic(object);
                 // A detour gets the server hostname unresolved; endpoints look it up via DNS rules, which end at dns-remote over the proxy.
                 const bool detourResolvesViaDns = tail ? opts.tailResolvesViaDns
@@ -261,6 +264,44 @@ namespace Configs {
             }
         }
 
+        // Sets out.ingressTag to the outbound that carries hop's handshakes; the rest is empty when another hop has it built already.
+        ChainOutput buildHandshakeCarrier(const BuildContext &ctx, const std::shared_ptr<Profile> &hop, bool trial)
+        {
+            ChainOutput out;
+            if (out.error = HandshakeProblem(hop, getProfile); !out.error.isEmpty()) return out;
+            const auto carrier = getProfile(HandshakeCarrier(*hop));
+            const auto hopIDs = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
+            const std::pair ownTunnel{carrier->id, QString()};
+            out.ingressTag = ctx.carriers.value(carrier->id);
+            if (out.ingressTag.isEmpty() && hopIDs.size() == 1) out.ingressTag = ctx.tunnels.value(ownTunnel).first;
+            if (!out.ingressTag.isEmpty()) return out;
+            out = buildOutboundChain(ctx, {
+                .hopIDs = hopIDs,
+                .prefix = hopTag(tags::handshakePrefix, carrier->id),
+                .trial = trial,
+                .sideXrayInstance = true,
+                .auxiliary = true,
+            });
+            if (hopIDs.size() == 1 && !out.endpoints.isEmpty()) out.tunnels.insert(ownTunnel, {out.ingressTag, carrier});
+            out.carriers.insert(carrier->id, out.ingressTag);
+            return out;
+        }
+
+        void joinCarrier(ChainOutput &out, const ChainOutput &carrier)
+        {
+            QJSONARRAY_ADD(out.outbounds, carrier.outbounds)
+            QJSONARRAY_ADD(out.endpoints, carrier.endpoints)
+            QJSONARRAY_ADD(out.xrayOutbounds, carrier.xrayOutbounds)
+            out.bridges << carrier.bridges;
+            out.vpnHops << carrier.vpnHops;
+            out.tunnels.insert(carrier.tunnels);
+            out.carriers.insert(carrier.carriers);
+            out.needs.merge(carrier.needs);
+            if (carrier.xrayFullConfig.isEmpty()) return;
+            out.xrayFullConfig = carrier.xrayFullConfig;
+            out.sideXrayInstance = carrier.sideXrayInstance;
+        }
+
     } // namespace
 
     namespace gen {
@@ -284,6 +325,12 @@ namespace Configs {
             out.error = hopError;
             // After an earlier failure only the hops are resolved: absorbChain lets a hop error replace that failure.
             if (!out.error.isEmpty() || !ctx.error.isEmpty()) return out;
+
+            ChainOutput carrier;
+            if (!ents.isEmpty() && req.tailDetour.isEmpty() && HandshakeCarrier(*ents.last()) >= 0) {
+                carrier = buildHandshakeCarrier(ctx, ents.last(), req.trial);
+                if (out.error = carrier.error; !out.error.isEmpty()) return out;
+            }
 
             const auto takePort = [&] { return req.trial ? 1 : ctx.ports.take(); };
             std::optional<BridgeEndpoint> fullConfigBridge;
@@ -393,6 +440,7 @@ namespace Configs {
                 .tailResolvesViaDns = req.tailResolvesViaDns,
                 .xrayFullConfigBridge = fullConfigBridge,
                 .echResolverServers = echResolverServers,
+                .handshakeTag = xrayEnts.isEmpty() ? carrier.ingressTag : QString(),
             };
             if (!initialSingEnts.isEmpty()) {
                 buildSingboxChain(out, initialSingEnts, leadingOpts);
@@ -410,6 +458,7 @@ namespace Configs {
                     .tailDetour = req.tailDetour,
                     .tailResolvesViaDns = req.tailResolvesViaDns,
                     .echResolverServers = echResolverServers,
+                    .handshakeTag = carrier.ingressTag,
                 });
             }
 
@@ -432,6 +481,7 @@ namespace Configs {
             } else if (firstHop.first >= 0 && out.error.isEmpty() && ents.last()->outbound->IsEndpoint()) {
                 out.tunnels.insert(firstHop, {out.endpoints.last().toObject()["tag"].toString(), ents.last()});
             }
+            joinCarrier(out, carrier);
             return out;
         }
 
@@ -444,6 +494,7 @@ namespace Configs {
             for (const auto &bridge : out.bridges) ctx.bridges.add(bridge);
             ctx.needs.merge(out.needs);
             ctx.tunnels.insert(out.tunnels);
+            ctx.carriers.insert(out.carriers);
             for (const auto &[tag, hop] : out.vpnHops) {
                 if (Protocols::Is(hop->type, Protocols::VpnEndpoint)) ctx.result->vpnEndpointProfiles.insert(tag, hop->id);
             }

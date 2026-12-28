@@ -64,6 +64,8 @@ namespace Configs {
         std::shared_ptr<Configs::outbound> outbound;
         // Inherit, Own or IpList.
         EndpointSource endpoint;
+        // The profile that carries this one's handshakes, -1 for none; read it through HandshakeCarrier().
+        int handshake_via = -1;
 
         qint64 traffic_downlink = 0;
         qint64 traffic_uplink = 0;

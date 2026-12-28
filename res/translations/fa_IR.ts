@@ -563,6 +563,25 @@
     </message>
 </context>
 <context>
+    <name>HandshakePicker</name>
+    <message>
+        <source>Proxy handshake through</source>
+        <translation>دست‌دهی از طریق</translation>
+    </message>
+    <message>
+        <source>Select a profile</source>
+        <translation>یک پروفایل انتخاب کنید</translation>
+    </message>
+    <message>
+        <source>Select the profile that carries the handshake.</source>
+        <translation>پروفایلی را که دست‌دهی از آن عبور می‌کند انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Only the handshake goes through that profile; the traffic goes straight to the server.</source>
+        <translation>فقط دست‌دهی از آن پروفایل عبور می‌کند؛ ترافیک مستقیم به سرور می‌رود.</translation>
+    </message>
+</context>
+<context>
     <name>EditMasque</name>
     <message>
         <source>Find WARP endpoint</source>
@@ -571,6 +590,10 @@
     <message>
         <source>Search for a WARP endpoint that works on this network.</source>
         <translation>یک نقطهٔ پایانی WARP پیدا کنید که در این شبکه کار کند.</translation>
+    </message>
+    <message>
+        <source>Works only with HTTP/3.</source>
+        <translation>فقط با HTTP/3 کار می‌کند.</translation>
     </message>
 </context>
 <context>
@@ -7595,6 +7618,22 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>XTLS Vision را نمی‌توان با سرآیند خام HTTP روی TCP به کار برد؛ مقدار flow را پاک کنید.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it runs through that profile itself.</source>
+        <translation>«%1» نمی‌تواند دست‌دهی «%2» را حمل کند، چون خودش از همان پروفایل عبور می‌کند.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;, because it does not support UDP.</source>
+        <translation>«%1» نمی‌تواند دست‌دهی «%2» را حمل کند، چون از UDP پشتیبانی نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot carry the handshake of &quot;%2&quot;; pick another profile.</source>
+        <translation>«%1» نمی‌تواند دست‌دهی «%2» را حمل کند؛ پروفایل دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
+        <translation>پروفایلی که دست‌دهی «%1» را حمل می‌کرد حذف شده است؛ پروفایل دیگری انتخاب کنید.</translation>
     </message>
 </context>
 <context>

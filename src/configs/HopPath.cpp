@@ -2,6 +2,8 @@
 
 #include "include/configs/outbounds/chain.h"
 #include "include/configs/outbounds/custom.h"
+#include "include/configs/outbounds/dnstt.h"
+#include "include/configs/outbounds/naive.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/entities/Group.h"
@@ -60,8 +62,44 @@ namespace Configs
             return problem == HopProblem::None ? QString() : hopPathGroupClash(name, path, group, problem);
         }
 
+        bool hopPathCarriesUdp(const Profile &hop)
+        {
+            static const QSet<QString> tcpOnly = {"masterdns", "shadowtls", "ssh"};
+            if (const auto *naive = hop.Naive(); naive != nullptr) return naive->uot;
+            if (const auto *dnstt = hop.Dnstt(); dnstt != nullptr)
+            {
+                if (dnstt->backend == QLatin1String("socks")) return dnstt->socks_udp_over_tcp;
+                return dnstt->backend == QLatin1String("shadowsocks") && dnstt->ss_udp_over_tcp;
+            }
+            return !tcpOnly.contains(hop.type);
+        }
+
+        // The hops that carry hop's handshakes, and those that carry theirs; stops at a hop that comes twice, which *looped then tells.
+        QList<int> hopPathHandshakeHops(std::shared_ptr<Profile> hop, const ProfileGetter &getProfile, bool *looped = nullptr)
+        {
+            QList<int> hops;
+            QSet<int> seen;
+            while (hop != nullptr)
+            {
+                seen.insert(hop->id);
+                const int id = HandshakeCarrier(*hop);
+                const auto carrier = id < 0 ? nullptr : getProfile(id);
+                if (carrier == nullptr) break;
+                const auto path = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
+                if (path.isEmpty()) break;
+                if (std::any_of(path.cbegin(), path.cend(), [&seen](int id) { return seen.contains(id); }))
+                {
+                    if (looped != nullptr) *looped = true;
+                    break;
+                }
+                hops << path;
+                hop = getProfile(path.last());
+            }
+            return hops;
+        }
+
         // Without the name.
-        QByteArray hopPathSettings(const std::shared_ptr<Profile> &hop)
+        QByteArray hopPathOwnSettings(const std::shared_ptr<Profile> &hop)
         {
             const auto kind = HopKindOf(hop);
             // An auto selector's settings hold the state of its run.
@@ -69,6 +107,16 @@ namespace Configs
             auto settings = hop->outbound->ExportToJson();
             settings.remove(settings.contains("tag") ? "tag" : "name");
             return QJsonObject2QString(QJsonObject{{"endpoint", hop->endpoint.ToJson()}, {"outbound", settings}}, true).toUtf8();
+        }
+
+        QByteArray hopPathSettings(const std::shared_ptr<Profile> &hop)
+        {
+            auto settings = hopPathOwnSettings(hop);
+            if (hop == nullptr || HandshakeCarrier(*hop) < 0) return settings;
+            const auto getProfile = [](int id) { return dataManager->profilesRepo->GetProfile(id); };
+            settings += "handshake";
+            for (const int id : hopPathHandshakeHops(hop, getProfile)) settings += hopPathOwnSettings(getProfile(id));
+            return settings;
         }
     } // namespace
 
@@ -239,6 +287,35 @@ namespace Configs
         const auto path = hopPathKinds(inGroup, getProfile);
         const auto problem = ScanHops(path).problem;
         return problem == HopProblem::None ? QString() : hopPathGroupClash(name, path, group, problem);
+    }
+
+    int HandshakeCarrier(const Profile &profile)
+    {
+        const auto *masque = profile.Masque();
+        // HTTP/2 runs over TCP, which cannot move to another path.
+        const bool movable = profile.Wireguard() != nullptr || (masque != nullptr && masque->http_version != 2);
+        return movable ? profile.handshake_via : -1;
+    }
+
+    QString HandshakeProblem(const std::shared_ptr<Profile> &hop, const ProfileGetter &getProfile)
+    {
+        const int id = HandshakeCarrier(*hop);
+        if (id < 0) return {};
+        const auto name = hop->outbound->DisplayName();
+        const auto carrier = getProfile(id);
+        const auto kind = HopKindOf(carrier);
+        if (kind == HopKind::Missing)
+            return QCoreApplication::translate("Validation", "The profile that carries the handshake of \"%1\" has been deleted; pick another one.").arg(name);
+        bool looped = false;
+        hopPathHandshakeHops(hop, getProfile, &looped);
+        if (looped)
+            return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\", because it runs through that profile itself.").arg(carrier->outbound->DisplayName(), name);
+        if (kind == HopKind::Direct || !RouteOutboundProblem(carrier, getProfile).text.isEmpty())
+            return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\"; pick another profile.").arg(carrier->outbound->DisplayName(), name);
+        const auto path = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
+        if (const auto exit = getProfile(path.first()); exit != nullptr && !hopPathCarriesUdp(*exit))
+            return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\", because it does not support UDP.").arg(carrier->outbound->DisplayName(), name);
+        return HandshakeProblem(getProfile(path.last()), getProfile);
     }
 
     RouteOutboundIssue RouteOutboundProblem(const std::shared_ptr<Profile> &ent, const ProfileGetter &getProfile)

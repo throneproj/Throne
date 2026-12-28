@@ -40,6 +40,7 @@ namespace Configs {
                 {"endpoint_json", "TEXT NOT NULL DEFAULT '{}'", [](const Profile& p) { return EntityJsonText(p.endpoint.ToJson()); },
                  [](Profile& p, const Value& value) { p.endpoint = EndpointSource::FromJson(EntityJson(value).object()); }},
                 Column::text<&Profile::service_checks>("service_checks", "TEXT NOT NULL DEFAULT ''"),
+                Column::number<&Profile::handshake_via>("handshake_via", "INTEGER NOT NULL DEFAULT -1"),
             }, "FOREIGN KEY(gid) REFERENCES groups(id) ON DELETE CASCADE");
             return table;
         }
@@ -79,6 +80,7 @@ namespace Configs {
         clone->gid = source.gid;
         clone->name = source.name;
         clone->endpoint = source.endpoint;
+        clone->handshake_via = source.handshake_via;
         // ResolveVpnCredentials finds the in-memory credential override by the original profile's id.
         clone->outbound->profile_id = source.id >= 0 ? source.id : source.outbound->profile_id;
         return clone;

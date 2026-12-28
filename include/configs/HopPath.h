@@ -81,6 +81,12 @@ namespace Configs
     // The same for an unsaved chain or a part of one, exit first, in a group whose proxies are usable. inGroup: with those proxies.
     QString GroupHopsProblem(const QString &name, const QList<int> &own, const QList<int> &inGroup, const Group &group, const ProfileGetter &getProfile);
 
+    // The profile that carries profile's handshakes while it is dialed directly; -1 when it sends them itself.
+    int HandshakeCarrier(const Profile &profile);
+
+    // Why the handshakes of a hop dialed directly cannot be carried; empty when they can or need not be.
+    QString HandshakeProblem(const std::shared_ptr<Profile> &hop, const ProfileGetter &getProfile);
+
     struct RouteOutboundIssue
     {
         // Empty when a routing rule can send traffic to the profile.

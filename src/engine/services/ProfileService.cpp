@@ -84,6 +84,7 @@ namespace Engine::ProfileService {
             const auto before = *live;
             live->type = draft.type;
             live->endpoint = draft.endpoint;
+            live->handshake_via = draft.handshake_via;
             live->outbound = draft.outbound;
             live->outbound->profile_id = live->id;
             live->name = live->outbound->name;
@@ -418,6 +419,7 @@ namespace Engine::ProfileService {
         if (!errors.isEmpty()) return profileServiceInvalid(QStringLiteral("The profile is not valid"), errors);
 
         parsedProfile->endpoint = profile->endpoint;
+        parsedProfile->handshake_via = profile->handshake_via;
         if (auto refusal = profileServiceSwap(profile, *parsedProfile)) return refusal;
         if (applied != nullptr) applied->warnings = warnings;
         return std::nullopt;

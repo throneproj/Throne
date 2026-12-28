@@ -9,6 +9,7 @@
 #include "include/configs/sub/warp.h"
 #include "include/global/Utils.hpp"
 #include "include/scanner/ScanProfiles.h"
+#include "include/ui/profile/HandshakePicker.h"
 #include "include/ui/scanner/dialog_warp_finder.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -23,6 +24,8 @@ namespace {
 
 EditWireguard::EditWireguard(QWidget *parent) : QWidget(parent), ui(new Ui::EditWireguard) {
     ui->setupUi(this);
+    handshake = new HandshakePicker(this);
+    handshake->addTo(ui->formLayout_3, ui->formLayout_3->rowCount() - 1);
 
     connect(ui->amnezia_options, &QPushButton::clicked, this, [=, this] {
         if (ent == nullptr) return;
@@ -105,6 +108,7 @@ void EditWireguard::onStart(std::shared_ptr<Configs::Profile> _ent) {
     ui->workers->setText(Int2String(outbound->worker_count));
 
     ui->enable_amnezia->setChecked(outbound->enable_amnezia);
+    handshake->load(ent);
     updateWarpFind();
 }
 
@@ -123,6 +127,7 @@ bool EditWireguard::onEnd() {
     outbound->worker_count = ui->workers->text().trimmed().toInt();
 
     outbound->enable_amnezia = ui->enable_amnezia->isChecked();
+    handshake->store();
 
     return true;
 }
@@ -141,6 +146,7 @@ void EditWireguard::bindValidation(Validation::Form &form) {
     form.bind(ui->local_addr, Rules::List(Split::Comma, Rules::Cidr(Family::Any, true), Empty::Required), this);
     form.bind(ui->mtu, Rules::Int(0, kIntMax), this);
     form.bind(ui->workers, Rules::Int(0, kIntMax), this);
+    handshake->bindValidation(form);
     form.addRule({ui->enable_amnezia}, [this] {
         if (!ui->enable_amnezia->isChecked() || ent == nullptr) return QString();
         for (const auto &issue: ent->Wireguard()->AmneziaIssues()) {

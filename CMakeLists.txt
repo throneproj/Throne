@@ -323,6 +323,8 @@ set(PROJECT_SOURCES
         include/ui/utils/MyPlainTextEdit.h
         include/ui/utils/GuiUtils.hpp
         src/ui/utils/GuiUtils.cpp
+        include/ui/utils/SearchListPopup.h
+        src/ui/utils/SearchListPopup.cpp
         include/ui/utils/PemDialog.h
         src/ui/utils/PemDialog.cpp
         include/ui/utils/Disclosure.hpp
@@ -420,6 +422,9 @@ set(PROJECT_SOURCES
         include/ui/profile/edit_wireguard_amnezia.h
         src/ui/profile/edit_wireguard_amnezia.cpp
         include/ui/profile/edit_wireguard_amnezia.ui
+
+        include/ui/profile/HandshakePicker.h
+        src/ui/profile/HandshakePicker.cpp
 
         include/ui/profile/edit_masque.h
         src/ui/profile/edit_masque.cpp
@@ -973,7 +978,7 @@ set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
              src/ui/widget/DisclosureButton.cpp
              src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
-             src/configs/HopPath.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

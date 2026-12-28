@@ -253,7 +253,9 @@ namespace Configs {
                 }
                 const auto problem = GroupPathProblem(item, getProfile);
                 logSkipped(item->outbound->DisplayTypeAndName(), problem.isEmpty() ? out.error : problem);
-                // One that builds without its group's proxies and without ports is not at fault itself.
+                // One that builds without its group's proxies and without ports is not at fault itself, nor for the profile that carries its handshakes.
+                const auto dialed = getProfile(request.hopIDs.last());
+                if (dialed != nullptr && !HandshakeProblem(dialed, getProfile).isEmpty()) continue;
                 if (!trialBuildError(ownHops).isEmpty()) res->rejected.insert(item->id);
                 continue;
             }

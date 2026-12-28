@@ -58,6 +58,7 @@ namespace Configs {
             constexpr auto auxEndpointPrefix = "aux";
             constexpr auto poolChainPrefix = "pool";
             constexpr auto selectorUpstreamPrefix = "upstream";
+            constexpr auto handshakePrefix = "handshake";
             constexpr auto chainSelector = "auto-selector";
             constexpr auto testChainPrefix = "proxy";
             constexpr auto bridgePrefix = "bridge";
@@ -228,6 +229,8 @@ namespace Configs {
             mutable BridgePorts ports;
             // For later paths to share.
             FirstTunnels tunnels;
+            // Profile id -> tag, of the outbounds that carry handshakes.
+            QHash<int, QString> carriers;
             // Filled by selectorPlan(): a selector is planned once per build, so the prerequisites and its group agree on members.
             QHash<int, AutoSelectorPlan> selectorPlans;
             std::shared_ptr<BuildConfigResult> result = std::make_shared<BuildConfigResult>();
@@ -299,6 +302,7 @@ namespace Configs {
             // VPN and Tailscale hops with their tags, exit first.
             QList<std::pair<QString, std::shared_ptr<Profile>>> vpnHops;
             FirstTunnels tunnels;
+            QHash<int, QString> carriers;
             HopNeeds needs;
             QString error;
         };
