@@ -1368,6 +1368,9 @@ QToolButton::menu-indicator {
    <property name="text">
     <string>Edit</string>
    </property>
+   <property name="shortcut">
+    <string notr="true">F2</string>
+   </property>
   </action>
   <action name="menu_add_subscription">
    <property name="text">

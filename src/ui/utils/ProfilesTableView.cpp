@@ -14,6 +14,7 @@
 #include <QHeaderView>
 #include <QHelpEvent>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMimeData>
 #include <QPaintEvent>
 #include <QPainter>
@@ -336,6 +337,18 @@ QPoint ProfilesTableView::contextMenuViewportPos() {
     return viewport()->rect().center();
 }
 
+void ProfilesTableView::openMenuFromKeyboard() {
+    emit customContextMenuRequested(contextMenuViewportPos());
+    // Qt's AT-SPI bridge drops the menu-opened event, so a screen reader hears nothing until an item is active.
+    auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    if (menu == nullptr || menu->activeAction() != nullptr) return;
+    for (QAction *action : menu->actions()) {
+        if (action->isSeparator() || !action->isVisible() || !action->isEnabled()) continue;
+        menu->setActiveAction(action);
+        break;
+    }
+}
+
 bool ProfilesTableView::event(QEvent *event) {
     if (event->type() == QEvent::ShortcutOverride) {
         const auto *key = static_cast<QKeyEvent *>(event);
@@ -347,7 +360,7 @@ bool ProfilesTableView::event(QEvent *event) {
     } else if (event->type() == QEvent::ContextMenu) {
         auto *contextEvent = static_cast<QContextMenuEvent *>(event);
         if (contextEvent->reason() == QContextMenuEvent::Keyboard) {
-            emit customContextMenuRequested(contextMenuViewportPos());
+            openMenuFromKeyboard();
             contextEvent->accept();
             return true;
         }
@@ -358,7 +371,7 @@ bool ProfilesTableView::event(QEvent *event) {
 void ProfilesTableView::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Menu
         || (event->key() == Qt::Key_F10 && event->modifiers() == Qt::ShiftModifier)) {
-        emit customContextMenuRequested(contextMenuViewportPos());
+        openMenuFromKeyboard();
         event->accept();
         return;
     }
