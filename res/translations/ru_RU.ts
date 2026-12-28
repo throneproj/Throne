@@ -11131,6 +11131,10 @@ Error: %2</source>
         <translation>Экспортировать конфиг</translation>
     </message>
     <message>
+        <source>Cannot write to: %1</source>
+        <translation>Не удается записать файл: %1</translation>
+    </message>
+    <message>
         <source>Connection list options</source>
         <translation>Параметры списка подключений</translation>
     </message>

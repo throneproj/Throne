@@ -5,8 +5,11 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QGuiApplication>
+#include <QHostAddress>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QMenu>
@@ -14,6 +17,8 @@
 #include <QModelIndex>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QScreen>
 #include <QScrollBar>
 #include <QTabWidget>
@@ -30,10 +35,12 @@
 #include "include/ui/utils/ScreenQrScanner.h"
 
 #include "include/api/RPC.h"
+#include "include/configs/DnsAddress.h"
 #include "include/configs/generate.h"
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
+#include "include/database/entities/RouteProfile.h"
 #include "include/engine/EditLocks.h"
 #include "include/engine/EngineHost.h"
 #include "include/engine/Lifecycle.h"
@@ -41,6 +48,7 @@
 #include "include/global/OtpPlaceholder.hpp"
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/ui/profile/dialog_edit_profile.h"
+#include "include/ui/utils/NativeFileDialog.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ProfilesTableMotion.h"
 #include "include/ui/widget/json/JsonCodeEdit.h"
@@ -81,6 +89,27 @@ namespace {
             keepRunning();
         }
         if (const auto refusal = Engine::ProfileService::Delete(ids, nullptr, {.stopRunning = stopRunning})) reportProfileDeleteRefusal(*refusal);
+    }
+
+    // The profile stores no DNS server, and a full tunnel without one often leaves the client unable to resolve:
+    // the .conf gets those of Remote DNS that are IP addresses, the only kind it can hold, or Google's when none is.
+    QStringList exportConfDns() {
+        QStringList servers;
+        for (const auto &address : Configs::SplitDnsAddresses(Configs::RouteDns::Current().remote_dns)) {
+            Configs::DnsAddress dns;
+            if (Configs::ParseDnsAddress(address, &dns) && !QHostAddress(dns.server).isNull()) servers << dns.server;
+        }
+        servers.removeDuplicates();
+        return servers.isEmpty() ? QStringList{"8.8.8.8", "8.8.4.4"} : servers;
+    }
+
+    QString exportFileName(QString name, bool conf) {
+        static const QRegularExpression unsafe(QStringLiteral(R"([\\/:*?"<>|\x00-\x1f]+)"));
+        // The WireGuard apps name the tunnel after the file, in at most 15 of these characters.
+        static const QRegularExpression notTunnel(QStringLiteral("[^A-Za-z0-9_=+.-]+"));
+        static const QRegularExpression leading(QStringLiteral("^[-.\\s]+"));
+        name = name.replace(conf ? notTunnel : unsafe, QStringLiteral("-")).remove(leading).left(conf ? 15 : 60);
+        return (name.isEmpty() ? QStringLiteral("throne") : name) + QLatin1String(conf ? ".conf" : ".json");
     }
 }
 
@@ -248,9 +277,16 @@ void MainWindow::on_menu_export_config_triggered() {
     for (int i = 0; i < xrayConfigs.size(); i++) {
         addConfigTab(xrayConfigs.size() == 1 ? QString("Xray") : QString("Xray %1").arg(i + 1), xrayConfigs[i]);
     }
+    int confTab = -1;
+    if (const auto *wireguard = ent->Wireguard()) {
+        auto *view = new QPlainTextEdit(wireguard->ExportToConf(exportConfDns()), tabs);
+        view->setReadOnly(true);
+        view->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        confTab = tabs->addTab(view, wireguard->enable_amnezia ? "AmneziaWG" : "WireGuard");
+    }
     layout->addWidget(tabs, 1);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Close, &dialog);
     const QString copyText = tr("Copy");
     const QString copiedText = tr("Copied");
     auto *copy = buttons->addButton(copyText, QDialogButtonBox::ActionRole);
@@ -262,6 +298,17 @@ void MainWindow::on_menu_export_config_triggered() {
         QApplication::clipboard()->setText(static_cast<QPlainTextEdit *>(tabs->currentWidget())->toPlainText());
         copy->setText(copiedText);
         QTimer::singleShot(1500, copy, [=] { copy->setText(copyText); });
+    });
+    connect(buttons->button(QDialogButtonBox::Save), &QPushButton::clicked, &dialog, [&dialog, tabs, confTab, name = ent->outbound->name] {
+        const bool conf = tabs->currentIndex() == confTab;
+        const auto data = static_cast<QPlainTextEdit *>(tabs->currentWidget())->toPlainText().toUtf8();
+        const auto path = NativeFileDialog::getSaveFileName(&dialog, dialog.windowTitle(), QDir::home().absoluteFilePath(exportFileName(name, conf)),
+                                                            conf ? "WireGuard (*.conf)" : "JSON (*.json)");
+        if (path.isEmpty()) return;
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+            QMessageBox::warning(&dialog, dialog.windowTitle(), tr("Cannot write to: %1").arg(QDir::toNativeSeparators(path)));
+        }
     });
 
     dialog.resize(QSize(900, 600).boundedTo(dialog.screen()->availableGeometry().size()));

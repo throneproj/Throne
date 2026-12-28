@@ -11075,6 +11075,10 @@ Erro: %2</translation>
         <translation>Exportar configuração</translation>
     </message>
     <message>
+        <source>Cannot write to: %1</source>
+        <translation>Não foi possível gravar em: %1</translation>
+    </message>
+    <message>
         <source>Connection list options</source>
         <translation>Opções da lista de conexões</translation>
     </message>

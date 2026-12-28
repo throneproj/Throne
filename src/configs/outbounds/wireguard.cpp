@@ -430,6 +430,12 @@ namespace Configs {
         return kind == Key ? Validation::Base64Key(value, 32, false, true, Validation::Empty::Allowed) : QString();
     }
 
+    QString AmneziaOption::confKey() const {
+        QString res;
+        for (const auto& word : key.split(u'_')) res += word.left(1).toUpper() + word.mid(1);
+        return res;
+    }
+
     // value comes from a link, a .conf line or a Clash node.
     static void SetAmneziaOption(wireguard& bean, const AmneziaOption& option, const QString& field, const QString& value) {
         bean.enable_amnezia = true;
@@ -874,6 +880,37 @@ namespace Configs {
         
         if (!query.isEmpty()) url.setQuery(query);
         return url.toString(QUrl::FullyEncoded);
+    }
+
+    QString wireguard::ExportToConf(const QStringList& dns) const {
+        QStringList lines;
+        const auto add = [&lines](const QString& key, const QString& value) {
+            // simplified() keeps a line break in a value from starting a line of its own.
+            if (!value.isEmpty()) lines << key + QStringLiteral(" = ") + value.simplified();
+        };
+
+        lines << QStringLiteral("[Interface]");
+        add("# Name", name);
+        add("PrivateKey", private_key);
+        add("Address", address.join(", "));
+        add("DNS", dns.join(", "));
+        add("MTU", QString::number(wireguardMtu(mtu)));
+        const auto amnezia = AmneziaToJson();
+        for (const auto& option : AmneziaOptions()) {
+            const auto value = amnezia.value(option.key);
+            add(option.confKey(), value.isBool() ? QStringLiteral("on") : value.toVariant().toString());
+        }
+
+        lines << QString() << QStringLiteral("[Peer]");
+        add("PublicKey", peer->public_key);
+        add("PresharedKey", peer->pre_shared_key);
+        add("AllowedIPs", "0.0.0.0/0, ::/0");
+        add("Endpoint", ::DisplayAddress(toAceHost(peer->address), peer->port));
+        // Only AmneziaWG reads a range here.
+        add("PersistentKeepalive", enable_amnezia ? peer->persistent_keepalive : peer->persistent_keepalive.section(u'-', 0, 0));
+        // WARP's client id has no key in these files.
+        add("# Reserved", QListInt2QListString(peer->reserved).join(", "));
+        return lines.join(u'\n') + u'\n';
     }
 
     QJsonObject wireguard::Fields() const {

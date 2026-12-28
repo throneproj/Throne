@@ -5549,6 +5549,10 @@ Error: %2</source>
         <translation>استخراج پیکربندی</translation>
     </message>
     <message>
+        <source>Cannot write to: %1</source>
+        <translation>نوشتن در این مسیر ممکن نیست: %1</translation>
+    </message>
+    <message>
         <source>Open Network Settings</source>
         <translation>باز کردن تنظیمات شبکه</translation>
     </message>

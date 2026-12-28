@@ -11045,6 +11045,10 @@ Error: %2</source>
         <translation>导出配置</translation>
     </message>
     <message>
+        <source>Cannot write to: %1</source>
+        <translation>无法写到: %1</translation>
+    </message>
+    <message>
         <source>Connection list options</source>
         <translation>连接列表选项</translation>
     </message>

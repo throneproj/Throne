@@ -91,6 +91,8 @@ namespace Configs
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
         QString ExportToLink() override;
+        // A wg-quick .conf holding only the keys the WireGuard and AmneziaWG apps know; they refuse a file with any other.
+        [[nodiscard]] QString ExportToConf(const QStringList& dns) const;
         // The keys the stored form and the core's config spell alike.
         QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
@@ -135,6 +137,8 @@ namespace Configs
             return pointer != nullptr ? &(bean.*(*pointer)) : nullptr;
         }
         [[nodiscard]] QString check(const QString& value) const;
+        // header_protection_key is HeaderProtectionKey in a .conf file.
+        [[nodiscard]] QString confKey() const;
     };
 
     const QList<AmneziaOption>& AmneziaOptions();

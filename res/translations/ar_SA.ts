@@ -10564,6 +10564,10 @@ Error: %2</source>
         <translation>تصدير التكوين</translation>
     </message>
     <message>
+        <source>Cannot write to: %1</source>
+        <translation>تعذّر الكتابة إلى: %1</translation>
+    </message>
+    <message>
         <source>Connection list options</source>
         <translation>خيارات قائمة الاتصالات</translation>
     </message>
