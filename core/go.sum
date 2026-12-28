@@ -309,8 +309,6 @@ github.com/sagernet/sing-ikev2 v0.0.0-20261228091829-f5e460948da9 h1:BXgBdjhlUgF
 github.com/sagernet/sing-ikev2 v0.0.0-20261228091829-f5e460948da9/go.mod h1:kHl0bBqg0L/IWwA8eNZPFfsz0pc9jB9i8tdecH53aYE=
 github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34 h1:T60n+ZeCLavZrTdIEwjrj1tSJkdO/Iosxbl56Norug8=
 github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34/go.mod h1:jricpwCOndDsTEM1TM3piJvhL/2Mm7OhLkm+JadJJ1Q=
-github.com/sagernet/sing-netbird v0.0.0-20261228130444-6569766d03f4 h1:xGj6+kIJNQ119XjdDNWzdSLNMJxc+TAgaIml2MOjSPE=
-github.com/sagernet/sing-netbird v0.0.0-20261228130444-6569766d03f4/go.mod h1:hEhPO1bsMCCpP4KwDUJZSPXTDb42nVgvCze/eVGaVmc=
 github.com/sagernet/sing-quic v0.7.2-0.20261228055929-c0505a53b223 h1:Ubz8quXgzCP7nnNWsnpIGrs7CsajIqh4xf4CmBaFhUA=
 github.com/sagernet/sing-quic v0.7.2-0.20261228055929-c0505a53b223/go.mod h1:wYjTbSyTJDLPwiArzPu30wt8EY2n8SaFmKuPy1uRF9M=
 github.com/sagernet/sing-shadowsocks v0.2.9-0.20261222105445-c2a6315dad87 h1:PQ78t8uEfzCGGBoAxv3gBSUHEdwufMLsE/U4N41jT80=
@@ -350,8 +348,10 @@ github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261220012007-ec91b7844
 github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261220012007-ec91b7844222/go.mod h1:kojvtUc29KKnk8hs2QIANynVR59921SnGWA9kXohHc0=
 github.com/throneproj/sing v0.9.4-0.20261228151332-2c474626c5c6 h1:r63Iupcd6aCf+JUAGk/cKzZRDjCHici5G+5D4VScXBg=
 github.com/throneproj/sing v0.9.4-0.20261228151332-2c474626c5c6/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
-github.com/throneproj/sing-box v1.11.16-0.20261228161638-337c5b9c76ca h1:A1UersK3v0marVVoNvtzE29BCMuh1Z/pZUwP+69bWrI=
-github.com/throneproj/sing-box v1.11.16-0.20261228161638-337c5b9c76ca/go.mod h1:DDsgBnJqkBTxhRjCodb9oKAT/mYlx4M5Tfj7W008x6Q=
+github.com/throneproj/sing-box v1.11.16-0.20261228211952-05199d52bec6 h1:rSytxfkUUUZZaYYPoAf5RSUT0x3YDdYbhhSM4b7nk+0=
+github.com/throneproj/sing-box v1.11.16-0.20261228211952-05199d52bec6/go.mod h1:qBVoK5px+8Fny9ATwFPDYkI7N8NFuan8UY6frOJY5sw=
+github.com/throneproj/sing-netbird v0.0.0-20261228211450-f73c4e91e4d7 h1:54S+bt0BhxIN0Xus+6zpkNdzCxsgZIlnnTb4AGhKmkI=
+github.com/throneproj/sing-netbird v0.0.0-20261228211450-f73c4e91e4d7/go.mod h1:hEhPO1bsMCCpP4KwDUJZSPXTDb42nVgvCze/eVGaVmc=
 github.com/throneproj/sing-openconnect v0.1.1-0.20261228151342-57bd47389859 h1:4QR4G1PhCWe0FEifA346uIL7/rkdmkb2mK5Tq+JlRRQ=
 github.com/throneproj/sing-openconnect v0.1.1-0.20261228151342-57bd47389859/go.mod h1:ReTIMbOo8OZs50vtemGpY/nh0K/77YAoHJVqHWC9Fbc=
 github.com/throneproj/sing-openvpn v0.1.1-0.20261228151341-9ff963b79814 h1:wa7PsqVGGghVh1oQZxfgEfz1l0RNGllGsJozssU5krg=
@@ -421,8 +421,6 @@ golang.org/x/crypto v0.13.0/go.mod h1:y6Z2r+Rw4iayiXXAIxJIDAJ1zMW4yaTpebo8fPOliY
 golang.org/x/crypto v0.19.0/go.mod h1:Iy9bg/ha4yyC70EfRS8jz+B6ybOBKMaSxLj6P6oBDfU=
 golang.org/x/crypto v0.23.0/go.mod h1:CKFgDieR+mRhux2Lsu27y0fO304Db0wZe70UKqHu0v8=
 golang.org/x/crypto v0.30.0/go.mod h1:kDsLvtWBEx7MV9tJOj9bnXsPbxwJQ6csT/x4KIN4Ssk=
-golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
-golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4U=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
 golang.org/x/crypto/x509roots/fallback v0.0.0-20261020153306-9f2b28d4331a h1:V5oicZXS0oqZx30gY/apgSVD7YvNBfrIOdcMnlelJY4=

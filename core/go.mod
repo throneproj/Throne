@@ -30,14 +30,13 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261223140228-6347fce92e09
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261228161638-337c5b9c76ca
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261228211952-05199d52bec6
 
 replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261228160157-c8b065c96843
 
 replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261228151332-2c474626c5c6
 
-// sing-netbird derives a low-order key at init, on which nacl/box panics since v0.60.0; drop this once it no longer does.
-replace golang.org/x/crypto => golang.org/x/crypto v0.59.0
+replace github.com/sagernet/sing-netbird => github.com/throneproj/sing-netbird v0.0.0-20261228211450-f73c4e91e4d7
 
 replace github.com/metacubex/utls => github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0
 
