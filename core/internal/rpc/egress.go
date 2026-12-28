@@ -58,7 +58,7 @@ func (scanEgress) Control() (control.Func, error) {
 	}
 	var bind control.Func
 	if box != nil {
-		bind = box.Network().AutoDetectInterfaceFunc()
+		bind = box.Network().AutoDetectInterfaceFunc(nil)
 	}
 	if bind == nil {
 		bind = coreAutoDetectInterfaceFunc()

@@ -159,9 +159,9 @@ func challengeOf(tag string, protocol string, challenge *adapter.VPNAuthChalleng
 		if out.URL == "" && challenge.Browser.Cookies != nil {
 			out.URL = challenge.Browser.Cookies.FinalURL
 		}
-	case challenge.OpenURL != "":
+	case challenge.Links != nil && len(challenge.Links.URLs) > 0:
 		out.Kind = KindOpenURL
-		out.URL = challenge.OpenURL
+		out.URL = challenge.Links.URLs[0].URL
 	case protocol == C.VPNOpenVPN && challenge.Form == nil:
 		out.Kind = KindMessage
 	case protocol == C.VPNOpenVPN:
@@ -356,7 +356,7 @@ func Submit(boxCtx context.Context, tag string, id string, answer Answer) error 
 	if _, isVPN := found.(adapter.VPNEndpoint); !isVPN {
 		return notVPNEndpoint(tag)
 	}
-	endpoint, answers := found.(adapter.VPNAuthEndpoint)
+	endpoint, answers := found.(adapter.VPNAuthResponder)
 	if !answers {
 		return noChallenges(tag)
 	}
@@ -378,6 +378,10 @@ func Submit(boxCtx context.Context, tag string, id string, answer Answer) error 
 	return challengeError("submit", tag, id, err)
 }
 
+type challengeCanceler interface {
+	CancelAuthChallenge(challengeID string) error
+}
+
 // Cancel gives up challenge id on endpoint tag.
 func Cancel(boxCtx context.Context, tag string, id string) error {
 	found, err := Lookup(boxCtx, tag)
@@ -387,7 +391,7 @@ func Cancel(boxCtx context.Context, tag string, id string) error {
 	if _, isVPN := found.(adapter.VPNEndpoint); !isVPN {
 		return notVPNEndpoint(tag)
 	}
-	endpoint, answers := found.(adapter.VPNAuthEndpoint)
+	endpoint, answers := found.(challengeCanceler)
 	if !answers {
 		return noChallenges(tag)
 	}

@@ -223,7 +223,7 @@ func (s *platformInterfaceStub) ReadSystemSSHHostKey() ([]byte, error) {
 	return nil, os.ErrInvalid
 }
 
-func (s *platformInterfaceStub) TailscaleHostname() string {
+func (s *platformInterfaceStub) DeviceHostname() string {
 	return ""
 }
 
