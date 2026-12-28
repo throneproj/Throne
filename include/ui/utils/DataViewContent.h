@@ -32,6 +32,8 @@ struct DataViewContent {
         QString action;
         // Gives up its width first when the row does not fit.
         bool elidable = false;
+        // At the end of a row: stays when the row is cut.
+        bool pinned = false;
         bool operator==(const Span &) const = default;
     };
 

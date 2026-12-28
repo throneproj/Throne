@@ -296,8 +296,9 @@ void DataViewGenerator::appendVerdicts(QList<Span> &spans, const TestCounts &cou
 
 void DataViewGenerator::appendStop(QList<Span> &spans) const {
     spans << dataViewSeparator();
-    if (testsStopping_) spans << Span{MainWindowTr::tr("Stopping"), Tone::Faded};
-    else spans << Span{MainWindowTr::tr("Stop"), Tone::Accent, QString::fromLatin1(StopTestsActionUrl)};
+    spans.last().pinned = true;
+    if (testsStopping_) spans << Span{.text = MainWindowTr::tr("Stopping"), .tone = Tone::Faded, .pinned = true};
+    else spans << Span{.text = MainWindowTr::tr("Stop"), .tone = Tone::Accent, .action = QString::fromLatin1(StopTestsActionUrl), .pinned = true};
 }
 
 void DataViewGenerator::appendSpeeds(QList<Span> &spans) const {

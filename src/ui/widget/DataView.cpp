@@ -91,7 +91,7 @@ namespace {
         return std::min(width, metrics.horizontalAdvance(text, int(keep)) + metrics.horizontalAdvance(kEllipsis) + 1);
     }
 
-    // Shortens texts until widths sum to at most available; true when anything was cut.
+    // Shortens texts until widths sum to at most available; true when anything was cut. A dropped span keeps its place, empty.
     bool fitRow(const QList<DataViewContent::Span> &spans, const QFontMetricsF &metrics, qreal available, QList<QString> &texts,
                 QList<qreal> &widths) {
         const qsizetype count = spans.size();
@@ -149,34 +149,42 @@ namespace {
             if (total <= available) return true;
         }
 
-        // Still too wide: the row is cut at its end. A stub of the cut span, or a bare separator, gives way to the ellipsis.
+        // Still too wide: the row is cut at its end, before any pinned spans. A stub of the cut span, or a bare separator, gives way
+        // to the ellipsis.
         const qreal ellipsisWidth = metrics.horizontalAdvance(kEllipsis);
         if (available < ellipsisWidth) {
             texts.clear();
             widths.clear();
             return true;
         }
+        qsizetype end = count;
+        qreal room = available;
+        while (end > 0 && spans.at(end - 1).pinned) room -= widths.at(--end);
+        if (end == 0 || room < ellipsisWidth) {
+            end = count;
+            room = available;
+        }
         qsizetype kept = 0;
         qreal used = 0;
-        while (kept < count && used + widths.at(kept) <= available - ellipsisWidth) used += widths.at(kept++);
-        if (kept == count) return true;
+        while (kept < end && used + widths.at(kept) <= room - ellipsisWidth) used += widths.at(kept++);
+        if (kept == end) return true;
         // A limit under the span's own width makes elidedText cut it even where the span alone would fit.
-        QString cut = metrics.elidedText(texts.at(kept), Qt::ElideRight, std::min(available - used, widths.at(kept) - 1));
+        QString cut = metrics.elidedText(texts.at(kept), Qt::ElideRight, std::min(room - used, widths.at(kept) - 1));
         if (kept == 0 || letterCount(cut) >= 3) {
             if (cut.isEmpty()) cut = kEllipsis;
             widths[kept] = metrics.horizontalAdvance(cut);
             texts[kept] = std::move(cut);
             ++kept;
         }
-        texts.resize(kept);
-        widths.resize(kept);
-        while (texts.size() > 1 && letterCount(texts.constLast()) == 0) {
-            texts.removeLast();
-            widths.removeLast();
+        while (kept > 1 && letterCount(texts.at(kept - 1)) == 0) --kept;
+        QString &last = texts[kept - 1];
+        if (!last.endsWith(kEllipsis) && !last.endsWith(QLatin1String("..."))) {
+            last += kEllipsis;
+            widths[kept - 1] = metrics.horizontalAdvance(last);
         }
-        if (!texts.isEmpty() && !texts.constLast().endsWith(kEllipsis) && !texts.constLast().endsWith(QLatin1String("..."))) {
-            texts.last() += kEllipsis;
-            widths.last() = metrics.horizontalAdvance(texts.constLast());
+        for (qsizetype i = kept; i < end; ++i) {
+            texts[i].clear();
+            widths[i] = 0;
         }
         return true;
     }
