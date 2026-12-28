@@ -2102,6 +2102,10 @@ Included: %2</source>
         <translation>Snell</translation>
     </message>
     <message>
+        <source>Sudoku</source>
+        <translation>Sudoku</translation>
+    </message>
+    <message>
         <source>TUIC</source>
         <translation>TUIC</translation>
     </message>
@@ -8321,6 +8325,81 @@ Close without saving?</source>
     <message>
         <source>Network gateway</source>
         <translation>网络网关</translation>
+    </message>
+</context>
+<context>
+    <name>EditSudoku</name>
+    <message>
+        <source>Private Key</source>
+        <translation>私钥</translation>
+    </message>
+    <message>
+        <source>Server Public Key</source>
+        <translation>服务器公钥</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</source>
+        <translation>启用 HTTP 伪装时，UDP 在其中传输，QUIC 即为 HTTP/3。</translation>
+    </message>
+    <message>
+        <source>UDP Mode</source>
+        <translation>UDP 模式</translation>
+    </message>
+    <message>
+        <source>UDP over QUIC</source>
+        <translation>UDP 经由 QUIC</translation>
+    </message>
+    <message>
+        <source>Everything over TCP</source>
+        <translation>全部经由 TCP</translation>
+    </message>
+    <message>
+        <source>Everything over QUIC</source>
+        <translation>全部经由 QUIC</translation>
+    </message>
+    <message>
+        <source>Carries the traffic in HTTP requests; the server must have it enabled.</source>
+        <translation>通过 HTTP 请求传输流量；服务器也须启用。</translation>
+    </message>
+    <message>
+        <source>HTTP mask</source>
+        <translation>HTTP 伪装</translation>
+    </message>
+    <message>
+        <source>Host header, and the TLS name if SNI is unset. Empty: the server.</source>
+        <translation>Host 标头；未设置 SNI 时也用作 TLS 名称。留空：服务器地址。</translation>
+    </message>
+    <message>
+        <source>HTTP Mask Host</source>
+        <translation>HTTP 伪装主机</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>TCP connections that share the traffic. Empty: 2.</source>
+        <translation>分担流量的 TCP 连接数。留空：2。</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>连接数</translation>
+    </message>
+    <message>
+        <source>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</source>
+        <translation>向流量添加的填充比例，0 到 1；建议不超过 0.2。</translation>
+    </message>
+    <message>
+        <source>Padding Rate</source>
+        <translation>填充率</translation>
+    </message>
+    <message>
+        <source>How the encrypted bytes look on the wire; the server accepts both.</source>
+        <translation>加密字节在线路上的外观；服务器两种都接受。</translation>
+    </message>
+    <message>
+        <source>Table Type</source>
+        <translation>表类型</translation>
     </message>
 </context>
 <context>
@@ -17534,6 +17613,26 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
         <translation>承载“%1”握手的配置档已被删除，请选择其他配置档。</translation>
+    </message>
+    <message>
+        <source>Must be a number from 0 to 1, for example 0.1.</source>
+        <translation>必须是 0 到 1 之间的数字，例如 0.1。</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, everything over QUIC means HTTP/3, which needs TLS.</source>
+        <translation>启用 HTTP 伪装时，“全部经由 QUIC”即为 HTTP/3，需要 TLS。</translation>
+    </message>
+    <message>
+        <source>Only Sudoku v2 is supported; this profile is for v1.</source>
+        <translation>仅支持 Sudoku v2；此配置用于 v1。</translation>
+    </message>
+    <message>
+        <source>The path of the HTTP mask address is not supported, so it was ignored.</source>
+        <translation>不支持 HTTP 伪装地址中的路径，因此已忽略。</translation>
+    </message>
+    <message>
+        <source>TLS is used only with the HTTP mask, so it is ignored.</source>
+        <translation>TLS 仅与 HTTP 伪装一起使用，因此被忽略。</translation>
     </message>
 </context>
 <context>

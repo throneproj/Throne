@@ -2140,6 +2140,10 @@ Throne will restart to complete the restore.</source>
         <translation>Snell</translation>
     </message>
     <message>
+        <source>Sudoku</source>
+        <translation>Sudoku</translation>
+    </message>
+    <message>
         <source>TUIC</source>
         <translation>TUIC</translation>
     </message>
@@ -8375,6 +8379,81 @@ Close without saving?</source>
     <message>
         <source>Network gateway</source>
         <translation>Шлюз сети</translation>
+    </message>
+</context>
+<context>
+    <name>EditSudoku</name>
+    <message>
+        <source>Private Key</source>
+        <translation>Приватный ключ (Private Key)</translation>
+    </message>
+    <message>
+        <source>Server Public Key</source>
+        <translation>Публичный ключ сервера</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</source>
+        <translation>С HTTP-маскировкой UDP идёт внутри неё, а QUIC означает HTTP/3.</translation>
+    </message>
+    <message>
+        <source>UDP Mode</source>
+        <translation>Режим UDP</translation>
+    </message>
+    <message>
+        <source>UDP over QUIC</source>
+        <translation>UDP через QUIC</translation>
+    </message>
+    <message>
+        <source>Everything over TCP</source>
+        <translation>Всё через TCP</translation>
+    </message>
+    <message>
+        <source>Everything over QUIC</source>
+        <translation>Всё через QUIC</translation>
+    </message>
+    <message>
+        <source>Carries the traffic in HTTP requests; the server must have it enabled.</source>
+        <translation>Передаёт трафик в HTTP-запросах; должно быть включено и на сервере.</translation>
+    </message>
+    <message>
+        <source>HTTP mask</source>
+        <translation>HTTP-маскировка</translation>
+    </message>
+    <message>
+        <source>Host header, and the TLS name if SNI is unset. Empty: the server.</source>
+        <translation>Заголовок Host и имя TLS, если SNI не задан. Пусто: сервер.</translation>
+    </message>
+    <message>
+        <source>HTTP Mask Host</source>
+        <translation>Хост HTTP-маскировки</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
+    <message>
+        <source>TCP connections that share the traffic. Empty: 2.</source>
+        <translation>Число TCP-соединений, между которыми делится трафик. Пусто: 2.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Соединения</translation>
+    </message>
+    <message>
+        <source>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</source>
+        <translation>Доля дополнения в трафике, от 0 до 1; рекомендуется не больше 0.2.</translation>
+    </message>
+    <message>
+        <source>Padding Rate</source>
+        <translation>Доля дополнения (Padding)</translation>
+    </message>
+    <message>
+        <source>How the encrypted bytes look on the wire; the server accepts both.</source>
+        <translation>Как выглядят зашифрованные байты в сети; сервер принимает оба варианта.</translation>
+    </message>
+    <message>
+        <source>Table Type</source>
+        <translation>Тип таблицы</translation>
     </message>
 </context>
 <context>
@@ -17654,6 +17733,26 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
         <translation>Профиль, через который шло рукопожатие «%1», удален; выберите другой.</translation>
+    </message>
+    <message>
+        <source>Must be a number from 0 to 1, for example 0.1.</source>
+        <translation>Должно быть числом от 0 до 1, например 0.1.</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, everything over QUIC means HTTP/3, which needs TLS.</source>
+        <translation>С HTTP-маскировкой «Всё через QUIC» означает HTTP/3, а ему нужен TLS.</translation>
+    </message>
+    <message>
+        <source>Only Sudoku v2 is supported; this profile is for v1.</source>
+        <translation>Поддерживается только Sudoku v2, а этот профиль для v1.</translation>
+    </message>
+    <message>
+        <source>The path of the HTTP mask address is not supported, so it was ignored.</source>
+        <translation>Путь в адресе HTTP-маскировки не поддерживается, поэтому он проигнорирован.</translation>
+    </message>
+    <message>
+        <source>TLS is used only with the HTTP mask, so it is ignored.</source>
+        <translation>TLS используется только с HTTP-маскировкой, поэтому он игнорируется.</translation>
     </message>
 </context>
 <context>

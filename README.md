@@ -47,6 +47,7 @@ brew install --cask throneproj/tap/throne
 - AnyTLS
 - Mieru
 - Snell
+- Sudoku (v2)
 - NaïveProxy
 - TrustTunnel
 - ShadowTLS

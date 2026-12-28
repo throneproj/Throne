@@ -2085,6 +2085,10 @@ Included: %2</source>
         <translation>Snell</translation>
     </message>
     <message>
+        <source>Sudoku</source>
+        <translation>Sudoku</translation>
+    </message>
+    <message>
         <source>TUIC</source>
         <translation>TUIC</translation>
     </message>
@@ -7825,6 +7829,81 @@ Close without saving?</source>
     <message>
         <source>Network gateway</source>
         <translation>بوابة الشبكة</translation>
+    </message>
+</context>
+<context>
+    <name>EditSudoku</name>
+    <message>
+        <source>Private Key</source>
+        <translation>المفتاح الخاص</translation>
+    </message>
+    <message>
+        <source>Server Public Key</source>
+        <translation>المفتاح العام للخادم</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</source>
+        <translation>مع قناع HTTP يمر UDP بداخله، ويعني QUIC استخدام HTTP/3.</translation>
+    </message>
+    <message>
+        <source>UDP Mode</source>
+        <translation>وضع UDP</translation>
+    </message>
+    <message>
+        <source>UDP over QUIC</source>
+        <translation>UDP عبر QUIC</translation>
+    </message>
+    <message>
+        <source>Everything over TCP</source>
+        <translation>كل شيء عبر TCP</translation>
+    </message>
+    <message>
+        <source>Everything over QUIC</source>
+        <translation>كل شيء عبر QUIC</translation>
+    </message>
+    <message>
+        <source>Carries the traffic in HTTP requests; the server must have it enabled.</source>
+        <translation>ينقل حركة البيانات داخل طلبات HTTP؛ يجب أن يكون مفعّلًا على الخادم.</translation>
+    </message>
+    <message>
+        <source>HTTP mask</source>
+        <translation>قناع HTTP</translation>
+    </message>
+    <message>
+        <source>Host header, and the TLS name if SNI is unset. Empty: the server.</source>
+        <translation>ترويسة Host، واسم TLS إن لم يُحدَّد SNI. فارغ: الخادم.</translation>
+    </message>
+    <message>
+        <source>HTTP Mask Host</source>
+        <translation>مضيف قناع HTTP</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
+    </message>
+    <message>
+        <source>TCP connections that share the traffic. Empty: 2.</source>
+        <translation>عدد اتصالات TCP التي تتقاسم حركة البيانات. فارغ: 2.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>الاتصالات</translation>
+    </message>
+    <message>
+        <source>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</source>
+        <translation>الحشو المضاف إلى حركة البيانات، من 0 إلى 1؛ يُنصح بألا يتجاوز 0.2.</translation>
+    </message>
+    <message>
+        <source>Padding Rate</source>
+        <translation>معدل الحشو</translation>
+    </message>
+    <message>
+        <source>How the encrypted bytes look on the wire; the server accepts both.</source>
+        <translation>شكل البايتات المشفّرة على الشبكة؛ يقبل الخادم النوعين.</translation>
+    </message>
+    <message>
+        <source>Table Type</source>
+        <translation>نوع الجدول</translation>
     </message>
 </context>
 <context>
@@ -16882,6 +16961,26 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
         <translation>لا يمكن استخدام XTLS Vision مع ترويسة HTTP الخام لـ TCP؛ امسح قيمة flow.</translation>
+    </message>
+    <message>
+        <source>Must be a number from 0 to 1, for example 0.1.</source>
+        <translation>يجب أن يكون رقمًا من 0 إلى 1، مثل 0.1.</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, everything over QUIC means HTTP/3, which needs TLS.</source>
+        <translation>مع قناع HTTP، يعني «كل شيء عبر QUIC» استخدام HTTP/3 الذي يحتاج إلى TLS.</translation>
+    </message>
+    <message>
+        <source>Only Sudoku v2 is supported; this profile is for v1.</source>
+        <translation>لا يُدعم إلا Sudoku v2؛ هذا الملف الشخصي مخصص لـ v1.</translation>
+    </message>
+    <message>
+        <source>The path of the HTTP mask address is not supported, so it was ignored.</source>
+        <translation>المسار في عنوان قناع HTTP غير مدعوم، لذلك تم تجاهله.</translation>
+    </message>
+    <message>
+        <source>TLS is used only with the HTTP mask, so it is ignored.</source>
+        <translation>يُستخدم TLS مع قناع HTTP فقط، لذلك يُتجاهل.</translation>
     </message>
 </context>
 <context>

@@ -28,6 +28,7 @@
 #include "include/ui/profile/edit_socks.h"
 #include "include/ui/profile/edit_ssh.h"
 #include "include/ui/profile/edit_sstp.h"
+#include "include/ui/profile/edit_sudoku.h"
 #include "include/ui/profile/edit_tailscale.h"
 #include "include/ui/profile/edit_trojan.h"
 #include "include/ui/profile/edit_trusttunnel.h"
@@ -76,6 +77,7 @@ EditorFactory editorFactory(const QString &type) {
         {"anytls", makeEditor<EditAnyTLS>},
         {"mieru", makeEditor<EditMieru>},
         {"snell", makeEditor<EditSnell>},
+        {"sudoku", makeEditor<EditSudoku>},
         {"shadowtls", makeEditor<EditShadowTLS>},
         {"wireguard", makeEditor<EditWireguard>},
         {"masque", makeEditor<EditMasque>},

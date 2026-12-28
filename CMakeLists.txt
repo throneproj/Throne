@@ -376,6 +376,9 @@ set(PROJECT_SOURCES
         include/ui/profile/edit_snell.h
         src/ui/profile/edit_snell.cpp
         include/ui/profile/edit_snell.ui
+        include/ui/profile/edit_sudoku.h
+        src/ui/profile/edit_sudoku.cpp
+        include/ui/profile/edit_sudoku.ui
         include/ui/profile/edit_tailscale.h
         src/ui/profile/edit_tailscale.cpp
         include/ui/profile/edit_tailscale.ui
@@ -651,12 +654,14 @@ set(PROJECT_SOURCES
         include/configs/outbounds/anyTLS.h
         include/configs/outbounds/mieru.h
         include/configs/outbounds/snell.h
+        include/configs/outbounds/sudoku.h
         include/configs/outbounds/ssh.h
         
         # outbounds impl
         src/configs/outbounds/anyTLS.cpp
         src/configs/outbounds/mieru.cpp
         src/configs/outbounds/snell.cpp
+        src/configs/outbounds/sudoku.cpp
         src/configs/outbounds/http.cpp
         src/configs/outbounds/hysteria.cpp
         src/configs/outbounds/shadowsocks.cpp
@@ -978,7 +983,8 @@ set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
              src/ui/widget/DisclosureButton.cpp
              src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
-             src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp
+             src/configs/outbounds/sudoku.cpp src/ui/profile/edit_sudoku.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

@@ -2105,6 +2105,10 @@ Incluído: %2</translation>
         <translation>Snell</translation>
     </message>
     <message>
+        <source>Sudoku</source>
+        <translation>Sudoku</translation>
+    </message>
+    <message>
         <source>TUIC</source>
         <translation>TUIC</translation>
     </message>
@@ -8348,6 +8352,81 @@ Fechar sem salvar?</translation>
     <message>
         <source>Network gateway</source>
         <translation>Gateway da rede</translation>
+    </message>
+</context>
+<context>
+    <name>EditSudoku</name>
+    <message>
+        <source>Private Key</source>
+        <translation>Chave privada</translation>
+    </message>
+    <message>
+        <source>Server Public Key</source>
+        <translation>Chave pública do servidor</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</source>
+        <translation>Com a máscara HTTP, o UDP vai dentro dela e QUIC significa HTTP/3.</translation>
+    </message>
+    <message>
+        <source>UDP Mode</source>
+        <translation>Modo UDP</translation>
+    </message>
+    <message>
+        <source>UDP over QUIC</source>
+        <translation>UDP sobre QUIC</translation>
+    </message>
+    <message>
+        <source>Everything over TCP</source>
+        <translation>Tudo sobre TCP</translation>
+    </message>
+    <message>
+        <source>Everything over QUIC</source>
+        <translation>Tudo sobre QUIC</translation>
+    </message>
+    <message>
+        <source>Carries the traffic in HTTP requests; the server must have it enabled.</source>
+        <translation>Leva o tráfego em requisições HTTP; precisa estar ativada no servidor.</translation>
+    </message>
+    <message>
+        <source>HTTP mask</source>
+        <translation>Máscara HTTP</translation>
+    </message>
+    <message>
+        <source>Host header, and the TLS name if SNI is unset. Empty: the server.</source>
+        <translation>Cabeçalho Host, e o nome TLS se o SNI não estiver definido. Vazio: o servidor.</translation>
+    </message>
+    <message>
+        <source>HTTP Mask Host</source>
+        <translation>Host da máscara HTTP</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avançado</translation>
+    </message>
+    <message>
+        <source>TCP connections that share the traffic. Empty: 2.</source>
+        <translation>Conexões TCP que dividem o tráfego. Vazio: 2.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Conexões</translation>
+    </message>
+    <message>
+        <source>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</source>
+        <translation>Padding adicionado ao tráfego, de 0 a 1; recomenda-se no máximo 0.2.</translation>
+    </message>
+    <message>
+        <source>Padding Rate</source>
+        <translation>Taxa de padding</translation>
+    </message>
+    <message>
+        <source>How the encrypted bytes look on the wire; the server accepts both.</source>
+        <translation>Aparência dos bytes criptografados na rede; o servidor aceita as duas.</translation>
+    </message>
+    <message>
+        <source>Table Type</source>
+        <translation>Tipo de tabela</translation>
     </message>
 </context>
 <context>
@@ -17601,6 +17680,26 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
         <translation>O perfil que transporta o handshake de &quot;%1&quot; foi excluído; escolha outro.</translation>
+    </message>
+    <message>
+        <source>Must be a number from 0 to 1, for example 0.1.</source>
+        <translation>Precisa ser um número de 0 a 1, por exemplo 0.1.</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, everything over QUIC means HTTP/3, which needs TLS.</source>
+        <translation>Com a máscara HTTP, tudo sobre QUIC significa HTTP/3, que precisa de TLS.</translation>
+    </message>
+    <message>
+        <source>Only Sudoku v2 is supported; this profile is for v1.</source>
+        <translation>Só o Sudoku v2 é suportado; este perfil é para o v1.</translation>
+    </message>
+    <message>
+        <source>The path of the HTTP mask address is not supported, so it was ignored.</source>
+        <translation>O caminho no endereço da máscara HTTP não é suportado, então foi ignorado.</translation>
+    </message>
+    <message>
+        <source>TLS is used only with the HTTP mask, so it is ignored.</source>
+        <translation>O TLS só é usado com a máscara HTTP, então é ignorado.</translation>
     </message>
 </context>
 <context>

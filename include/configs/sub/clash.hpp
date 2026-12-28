@@ -256,6 +256,12 @@ struct realmOpts {
     TextList alpn;
 };
 
+struct sudokuHttpMask {
+    MyBool disable;
+    MyBool tls;
+    std::string host;
+};
+
 struct wgPeer {
     std::string server;
     MyInt port;
@@ -473,6 +479,12 @@ struct Proxies {
     std::optional<MyBool> accept_routes;
     std::string exit_node;
     std::optional<MyBool> exit_node_allow_lan_access;
+    std::string server_key;
+    std::string udp_mode;
+    MyInt conns;
+    std::string padding_rate;
+    std::string table_type;
+    std::optional<sudokuHttpMask> httpmask;
 };
 
 // An entry of the top-level proxy-providers mapping, named by its key.
@@ -506,6 +518,7 @@ void from_node(const fkyaml::node& node, v2rayPlugin& opts);
 void from_node(const fkyaml::node& node, shadowTlsPlugin& opts);
 void from_node(const fkyaml::node& node, trojanSSOpts& opts);
 void from_node(const fkyaml::node& node, realmOpts& opts);
+void from_node(const fkyaml::node& node, sudokuHttpMask& opts);
 void from_node(const fkyaml::node& node, wgPeer& peer);
 void from_node(const fkyaml::node& node, wgAmneziaOpts& opts);
 void from_node(const fkyaml::node& node, Proxies& p);

@@ -538,6 +538,12 @@ void from_node(const fkyaml::node& node, realmOpts& opts) {
     load_opt(node, "alpn", opts.alpn);
 }
 
+void from_node(const fkyaml::node& node, sudokuHttpMask& opts) {
+    load_opt(node, "disable", opts.disable);
+    load_opt(node, "tls", opts.tls);
+    load_opt(node, "host", opts.host);
+}
+
 void from_node(const fkyaml::node& node, wgPeer& peer) {
     load_opt(node, "server", peer.server);
     load_opt(node, "port", peer.port);
@@ -761,6 +767,12 @@ void from_node(const fkyaml::node& node, Proxies& p) {
     load_present(node, "accept-routes", p.accept_routes);
     load_opt(node, "exit-node", p.exit_node);
     load_present(node, "exit-node-allow-lan-access", p.exit_node_allow_lan_access);
+    load_opt(node, "server-key", p.server_key);
+    load_opt(node, "udp-mode", p.udp_mode);
+    load_opt(node, "conns", p.conns);
+    load_opt(node, "padding-rate", p.padding_rate);
+    load_opt(node, "table-type", p.table_type);
+    load_present(node, "httpmask", p.httpmask);
 }
 
 std::vector<proxyProvider> ReadProxyProviders(const fkyaml::node& providers) {

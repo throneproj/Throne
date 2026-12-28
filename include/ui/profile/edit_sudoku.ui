@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditSudoku</class>
+ <widget class="QWidget" name="EditSudoku">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>400</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string notr="true">EditSudoku</string>
+  </property>
+  <layout class="QGridLayout" name="gridLayout">
+   <item row="0" column="0">
+    <widget class="QLabel" name="private_key_l">
+     <property name="text">
+      <string>Private Key</string>
+     </property>
+     <property name="buddy">
+      <cstring>private_key</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="MyLineEdit" name="private_key"/>
+   </item>
+   <item row="1" column="0">
+    <widget class="QLabel" name="server_public_key_l">
+     <property name="text">
+      <string>Server Public Key</string>
+     </property>
+     <property name="buddy">
+      <cstring>server_public_key</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="MyLineEdit" name="server_public_key"/>
+   </item>
+   <item row="2" column="0">
+    <widget class="QLabel" name="udp_mode_l">
+     <property name="toolTip">
+      <string>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</string>
+     </property>
+     <property name="text">
+      <string>UDP Mode</string>
+     </property>
+     <property name="buddy">
+      <cstring>udp_mode</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QComboBox" name="udp_mode">
+     <item>
+      <property name="text">
+       <string>UDP over QUIC</string>
+      </property>
+     </item>
+     <item>
+      <property name="text">
+       <string>Everything over TCP</string>
+      </property>
+     </item>
+     <item>
+      <property name="text">
+       <string>Everything over QUIC</string>
+      </property>
+     </item>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QCheckBox" name="http_mask">
+     <property name="toolTip">
+      <string>Carries the traffic in HTTP requests; the server must have it enabled.</string>
+     </property>
+     <property name="text">
+      <string>HTTP mask</string>
+     </property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QLabel" name="http_mask_host_l">
+     <property name="toolTip">
+      <string>Host header, and the TLS name if SNI is unset. Empty: the server.</string>
+     </property>
+     <property name="text">
+      <string>HTTP Mask Host</string>
+     </property>
+     <property name="buddy">
+      <cstring>http_mask_host</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="MyLineEdit" name="http_mask_host"/>
+   </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="DisclosureButton" name="advanced_toggle">
+     <property name="text">
+      <string>Advanced</string>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="0" colspan="2">
+    <widget class="QWidget" name="advanced_box" native="true">
+     <layout class="QGridLayout" name="advanced_layout" columnstretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item row="0" column="0">
+       <widget class="QLabel" name="connections_l">
+        <property name="toolTip">
+         <string>TCP connections that share the traffic. Empty: 2.</string>
+        </property>
+        <property name="text">
+         <string>Connections</string>
+        </property>
+        <property name="buddy">
+         <cstring>connections</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="connections"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="padding_rate_l">
+        <property name="toolTip">
+         <string>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</string>
+        </property>
+        <property name="text">
+         <string>Padding Rate</string>
+        </property>
+        <property name="buddy">
+         <cstring>padding_rate</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="padding_rate"/>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="table_type_l">
+        <property name="toolTip">
+         <string>How the encrypted bytes look on the wire; the server accepts both.</string>
+        </property>
+        <property name="text">
+         <string>Table Type</string>
+        </property>
+        <property name="buddy">
+         <cstring>table_type</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="table_type"/>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>MyLineEdit</class>
+   <extends>QLineEdit</extends>
+   <header>include/ui/utils/MyLineEdit.h</header>
+  </customwidget>
+  <customwidget>
+   <class>DisclosureButton</class>
+   <extends>QToolButton</extends>
+   <header>include/ui/widget/DisclosureButton.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <tabstops>
+  <tabstop>private_key</tabstop>
+  <tabstop>server_public_key</tabstop>
+  <tabstop>udp_mode</tabstop>
+  <tabstop>http_mask</tabstop>
+  <tabstop>http_mask_host</tabstop>
+  <tabstop>advanced_toggle</tabstop>
+  <tabstop>connections</tabstop>
+  <tabstop>padding_rate</tabstop>
+  <tabstop>table_type</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>

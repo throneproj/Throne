@@ -2077,6 +2077,10 @@ Included: %2</source>
         <translation>Snell</translation>
     </message>
     <message>
+        <source>Sudoku</source>
+        <translation>Sudoku</translation>
+    </message>
+    <message>
         <source>TUIC</source>
         <translation>TUIC</translation>
     </message>
@@ -3984,6 +3988,81 @@ Close without saving?</source>
     <message>
         <source>Network gateway</source>
         <translation>درگاه شبکه</translation>
+    </message>
+</context>
+<context>
+    <name>EditSudoku</name>
+    <message>
+        <source>Private Key</source>
+        <translation>کلید خصوصی</translation>
+    </message>
+    <message>
+        <source>Server Public Key</source>
+        <translation>کلید عمومی سرور</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, UDP goes inside it and QUIC means HTTP/3.</source>
+        <translation>با پوشش HTTP، ترافیک UDP درون آن می‌رود و QUIC به معنی HTTP/3 است.</translation>
+    </message>
+    <message>
+        <source>UDP Mode</source>
+        <translation>حالت UDP</translation>
+    </message>
+    <message>
+        <source>UDP over QUIC</source>
+        <translation>UDP روی QUIC</translation>
+    </message>
+    <message>
+        <source>Everything over TCP</source>
+        <translation>همه چیز روی TCP</translation>
+    </message>
+    <message>
+        <source>Everything over QUIC</source>
+        <translation>همه چیز روی QUIC</translation>
+    </message>
+    <message>
+        <source>Carries the traffic in HTTP requests; the server must have it enabled.</source>
+        <translation>ترافیک را درون درخواست‌های HTTP می‌برد؛ باید در سرور هم فعال باشد.</translation>
+    </message>
+    <message>
+        <source>HTTP mask</source>
+        <translation>پوشش HTTP</translation>
+    </message>
+    <message>
+        <source>Host header, and the TLS name if SNI is unset. Empty: the server.</source>
+        <translation>سربرگ Host، و اگر SNI تنظیم نشده باشد نام TLS. خالی: خود سرور.</translation>
+    </message>
+    <message>
+        <source>HTTP Mask Host</source>
+        <translation>میزبان پوشش HTTP</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
+    </message>
+    <message>
+        <source>TCP connections that share the traffic. Empty: 2.</source>
+        <translation>تعداد اتصال‌های TCP که ترافیک میانشان تقسیم می‌شود. خالی: 2.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>اتصال‌ها</translation>
+    </message>
+    <message>
+        <source>Padding added to the traffic, from 0 to 1; at most 0.2 is recommended.</source>
+        <translation>مقدار پدینگ افزوده به ترافیک، از 0 تا 1؛ حداکثر 0.2 توصیه می‌شود.</translation>
+    </message>
+    <message>
+        <source>Padding Rate</source>
+        <translation>نرخ پدینگ</translation>
+    </message>
+    <message>
+        <source>How the encrypted bytes look on the wire; the server accepts both.</source>
+        <translation>شکل بایت‌های رمزشده در شبکه؛ سرور هر دو را می‌پذیرد.</translation>
+    </message>
+    <message>
+        <source>Table Type</source>
+        <translation>نوع جدول</translation>
     </message>
 </context>
 <context>
@@ -7634,6 +7713,26 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>The profile that carries the handshake of &quot;%1&quot; has been deleted; pick another one.</source>
         <translation>پروفایلی که دست‌دهی «%1» را حمل می‌کرد حذف شده است؛ پروفایل دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Must be a number from 0 to 1, for example 0.1.</source>
+        <translation>باید عددی از 0 تا 1 باشد، برای مثال 0.1.</translation>
+    </message>
+    <message>
+        <source>With the HTTP mask, everything over QUIC means HTTP/3, which needs TLS.</source>
+        <translation>با پوشش HTTP، «همه چیز روی QUIC» به معنی HTTP/3 است که به TLS نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>Only Sudoku v2 is supported; this profile is for v1.</source>
+        <translation>فقط Sudoku v2 پشتیبانی می‌شود؛ این پروفایل برای v1 است.</translation>
+    </message>
+    <message>
+        <source>The path of the HTTP mask address is not supported, so it was ignored.</source>
+        <translation>مسیر در نشانی پوشش HTTP پشتیبانی نمی‌شود، بنابراین نادیده گرفته شد.</translation>
+    </message>
+    <message>
+        <source>TLS is used only with the HTTP mask, so it is ignored.</source>
+        <translation>TLS فقط با پوشش HTTP استفاده می‌شود، بنابراین نادیده گرفته می‌شود.</translation>
     </message>
 </context>
 <context>

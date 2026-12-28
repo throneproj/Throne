@@ -347,6 +347,7 @@ namespace Configs {
             if (auto *ike = profile.IKEv2(); ike != nullptr && ike->remote_id.isEmpty() && ike->auth != kIKEv2AuthPsk)
                 ike->remote_id = original;
             if (auto *ss = profile.ShadowSocks(); ss != nullptr) ss->NamePluginHost(original);
+            if (auto *sdk = profile.Sudoku(); sdk != nullptr && sdk->http_mask && sdk->http_mask_host.isEmpty()) sdk->http_mask_host = sdk->DefaultHttpMaskHost();
             // sing-sstp and the MASQUE client default the Host to the TLS name, with the dialed port unless that is 443.
             if (port > 0 && port != originalPort) {
                 const auto defaultHost = [originalPort](QString name) {

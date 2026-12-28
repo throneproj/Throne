@@ -203,7 +203,7 @@ void DialogEditProfile::saveSingboxStream() {
 void DialogEditProfile::updateSingboxRows() {
     const auto outbound = ent->outbound;
     const bool hasTransport = outbound->HasTransport();
-    const bool hasTLS = outbound->HasTLS();
+    const bool hasTLS = outbound->HasTLS() && innerEditor->usesTls();
     const bool hasMux = outbound->HasMux();
 
     setRowVisible(ui->network_l, ui->network, hasTransport);
