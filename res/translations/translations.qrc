@@ -4,5 +4,6 @@
         <file>fa_IR.qm</file>
         <file>ru_RU.qm</file>
         <file>ar_SA.qm</file>
+        <file>pt_BR.qm</file>
     </qresource>
 </RCC>
