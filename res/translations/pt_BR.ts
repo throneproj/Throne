@@ -177,6 +177,22 @@ Outbound: %4</translation>
         <source>Closed %1 s ago</source>
         <translation>Fechada há %1 s</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>Duração: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>Maior duração: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>Fechar conexão</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>Fechar todas as conexões (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>
@@ -567,6 +583,14 @@ Outbound: %4</translation>
     <message>
         <source>URL test timeout in ms; multiplexed profiles need more time.</source>
         <translation>Tempo limite do teste de URL em ms; perfis com multiplexação precisam de mais tempo.</translation>
+    </message>
+    <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>Após um teste aprovado, carregar 32 KB: algumas redes congelam a conexão depois de cerca de 16 KB.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>Detectar servidores que travam</translation>
     </message>
     <message>
         <source>Register throne:// links at startup</source>
@@ -1552,6 +1576,70 @@ Incluído: %2</translation>
         <translation>As linhas de log que correspondem a esta expressão regular são descartadas antes de chegar ao log.</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>Arquivos de log</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>Tamanho total máximo</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>Os arquivos de log mais antigos são excluídos para não passar deste tamanho.</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>Tamanho máximo do arquivo</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>Um novo arquivo de log é iniciado quando este tamanho é atingido.</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>Máximo de arquivos</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>Os arquivos de log mais antigos são excluídos para não passar deste número.</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>Novo arquivo a cada</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>Um novo arquivo de log também é iniciado cada vez que o Throne inicia.</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>Só quando encher</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> h</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>Excluir após</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>Os arquivos de log, incluindo os de falhas, são excluídos quando se passa este tempo desde a última linha.</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> d</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Nunca</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>Um arquivo de log não pode ser maior que o tamanho total.</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -1562,6 +1650,14 @@ Incluído: %2</translation>
     <message>
         <source>TLS engine</source>
         <translation>Mecanismo TLS</translation>
+    </message>
+    <message>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>Alguns perfis de roteamento usavam um perfil que não foi encontrado neste dispositivo. O proxy é usado no lugar dele, e os endpoints desse tipo foram removidos.</translation>
+    </message>
+    <message>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>Alguns perfis usavam uma lista de IPs ou uma entrada de OTP que não foi encontrada neste dispositivo. Escolha-as de novo nas configurações dos perfis.</translation>
     </message>
 </context>
 <context>
@@ -2035,6 +2131,10 @@ Incluído: %2</translation>
     <message>
         <source>SSTP</source>
         <translation>SSTP</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -3580,6 +3680,10 @@ Incluído: %2</translation>
     <message>
         <source>Default DNS server</source>
         <translation>Servidor DNS padrão</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: direto para um perfil que só usa proxy nos sites listados; caso contrário, remoto.</translation>
     </message>
     <message>
         <source>Enable FakeIP</source>
@@ -5426,6 +5530,14 @@ Fechar sem salvar?</translation>
         <translation>Só países</translation>
     </message>
     <message>
+        <source>Only reaching</source>
+        <translation>Só os que alcançam</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>Conforme a última verificação de serviços; perfis não verificados são ignorados.</translation>
+    </message>
+    <message>
         <source>Profiles from every checked group are pooled.</source>
         <translation>Os perfis de todos os grupos marcados são reunidos.</translation>
     </message>
@@ -5811,6 +5923,10 @@ Fechar sem salvar?</translation>
         <translation>Conexão OK</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>Trava</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -5837,6 +5953,10 @@ Fechar sem salvar?</translation>
     <message>
         <source>Works through every hop above it.</source>
         <translation>Funciona através de todos os saltos acima dele.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>Passa no teste, mas congela assim que os dados começam a fluir.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5887,6 +6007,10 @@ Fechar sem salvar?</translation>
         <translation>Todos os saltos funcionam, mas o proxy final do grupo está indisponível.</translation>
     </message>
     <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>Todos os saltos funcionam, mas o proxy final do grupo trava.</translation>
+    </message>
+    <message>
         <source>Every hop works through the ones above it.</source>
         <translation>Todos os saltos funcionam através dos que estão acima deles.</translation>
     </message>
@@ -5909,6 +6033,18 @@ Fechar sem salvar?</translation>
     <message>
         <source>Hop %1 uses TLS fragment Disorder, which works only on the top hop.</source>
         <translation>O salto %1 usa a fragmentação TLS &quot;Fora de ordem&quot;, que só funciona no salto do topo.</translation>
+    </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>Uma cadeia não pode ser um salto de outra cadeia.</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>Um seletor automático não pode ser usado como salto; ele não é um servidor fixo.</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>Um perfil direto só pode ser o último salto; mova-o para o topo da lista.</translation>
     </message>
 </context>
 <context>
@@ -6497,10 +6633,6 @@ Fechar sem salvar?</translation>
     <message>
         <source>Strict</source>
         <translation>Estrito</translation>
-    </message>
-    <message>
-        <source>Already set</source>
-        <translation>Já definido</translation>
     </message>
     <message>
         <source>Advanced: %1</source>
@@ -7180,10 +7312,6 @@ Fechar sem salvar?</translation>
         <translation>%1 é substituído na hora de conectar</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Já definido</translation>
-    </message>
-    <message>
         <source>This protocol does not accept the reported OS &quot;%1&quot; set under Advanced.</source>
         <translation>Este protocolo não aceita o SO informado &quot;%1&quot; definido em Avançado.</translation>
     </message>
@@ -7850,10 +7978,6 @@ Fechar sem salvar?</translation>
         <translation>Chave de encapsulamento do canal de controle</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Já definido</translation>
-    </message>
-    <message>
         <source>Control Channel Wrap Type</source>
         <translation>Tipo de encapsulamento do canal de controle</translation>
     </message>
@@ -7936,10 +8060,6 @@ Fechar sem salvar?</translation>
         <translation>Avançado: %1</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>Já definido</translation>
-    </message>
-    <message>
         <source>Authentication</source>
         <translation>Autenticação</translation>
     </message>
@@ -8012,8 +8132,8 @@ Fechar sem salvar?</translation>
         <translation>Identidade EAP. Vazio: o nome de usuário; senão, obtida do certificado do cliente.</translation>
     </message>
     <message>
-        <source>Host header of the SSTP request. Empty: the server address.</source>
-        <translation>Cabeçalho Host da requisição SSTP. Vazio: o endereço do servidor.</translation>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>Cabeçalho Host da requisição SSTP. Vazio: o nome do servidor TLS ou o endereço.</translation>
     </message>
 </context>
 <context>
@@ -8260,6 +8380,34 @@ Fechar sem salvar?</translation>
     <message>
         <source>Global DNS</source>
         <translation>DNS global</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Avançado</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>ID da região de retransmissão a usar. Vazio: a mais próxima.</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>Região DERP</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>Seus próprios servidores de retransmissão como host ou host:porta, separados por vírgula.</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>Servidores DERP</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>Nunca retransmitir pelos servidores que o servidor de controle lista.</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>Ignorar os servidores DERP do servidor de controle</translation>
     </message>
 </context>
 <context>
@@ -8752,6 +8900,18 @@ Fechar sem salvar?</translation>
         <source>Registration failed: %1</source>
         <translation>Falha no registro: %1</translation>
     </message>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>A conexão com o compositor Wayland foi perdida.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>O ambiente de trabalho não permite esta tecla.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>O ambiente de trabalho não permite esta tecla: %1</translation>
+    </message>
 </context>
 <context>
     <name>GroupItem</name>
@@ -8786,14 +8946,6 @@ Fechar sem salvar?</translation>
     <message>
         <source>This group was deleted while you were editing it.</source>
         <translation>Este grupo foi excluído enquanto você o editava.</translation>
-    </message>
-    <message>
-        <source>Confirmation</source>
-        <translation>Confirmação</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>Remover %1?</translation>
     </message>
 </context>
 <context>
@@ -9370,10 +9522,6 @@ Fechar sem salvar?</translation>
         <translation>Falha ao fechar as conexões: %1</translation>
     </message>
     <message>
-        <source>IPC error</source>
-        <translation>Erro de IPC</translation>
-    </message>
-    <message>
         <source>Collapse all</source>
         <translation>Recolher tudo</translation>
     </message>
@@ -9858,10 +10006,6 @@ Fechar sem salvar?</translation>
         <translation>Falha ao iniciar o perfil %1</translation>
     </message>
     <message>
-        <source>Stop return error</source>
-        <translation>Stop retornou erro</translation>
-    </message>
-    <message>
         <source>Stopping profile %1</source>
         <translation>Parando o perfil %1</translation>
     </message>
@@ -10205,6 +10349,10 @@ Fechar sem salvar?</translation>
         <translation>Indisponível</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>Trava</translation>
+    </message>
+    <message>
         <source>Failed to stop tests</source>
         <translation>Falha ao parar os testes</translation>
     </message>
@@ -10243,10 +10391,6 @@ Fechar sem salvar?</translation>
     <message>
         <source>Exit IP test finished!</source>
         <translation>Teste de IP de saída concluído!</translation>
-    </message>
-    <message>
-        <source>Failed to build batch test config: </source>
-        <translation>Falha ao montar a configuração do teste em lote: </translation>
     </message>
     <message>
         <source>Speed test finished!</source>
@@ -10426,10 +10570,6 @@ URL: %2</translation>
         <translation>Desativado</translation>
     </message>
     <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>Baixando %1: %2 %3</translation>
-    </message>
-    <message>
         <source>Geo assets were downloaded successfully.
 
 Please try again.</source>
@@ -10466,6 +10606,10 @@ Tente de novo.</translation>
         <translation>Executando teste de URL</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>Verificando travamentos</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>Executando verificação de serviços</translation>
     </message>
@@ -10490,12 +10634,20 @@ Tente de novo.</translation>
         <translation>%1 ok</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 travando</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 com falha</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 abaixo de 100 ms · %2 abaixo de 300 ms · %3 mais lentos · %4 com falha</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 abaixo de 100 ms · %2 abaixo de 300 ms · %3 mais lentos · %4 travando · %5 com falha</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -10710,6 +10862,14 @@ Erro: %2</translation>
         <translation>Exportar configuração</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>Opções da lista de conexões</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>Mostrar conexões fechadas recentemente</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>Opções do gráfico</translation>
     </message>
@@ -10815,6 +10975,14 @@ Erro: %2</translation>
     <message>
         <source>Search logs</source>
         <translation>Pesquisar nos logs</translation>
+    </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>Os domínios já estão sendo resolvidos; tente de novo quando isso terminar.</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>A lista %1 está desativada neste perfil de roteamento; ative-a e tente de novo.</translation>
     </message>
 </context>
 <context>
@@ -10980,6 +11148,10 @@ Erro: %2</translation>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>A rede estava fora do ar durante o teste, então ele não diz nada sobre este perfil.</translation>
     </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>Passa no teste, mas congela assim que os dados começam a fluir.</translation>
+    </message>
 </context>
 <context>
     <name>ProxyItem</name>
@@ -11052,6 +11224,18 @@ Erro: %2</translation>
     <message>
         <source>filtered out by country</source>
         <translation>filtrado pelo país</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>excluído pelo filtro de serviços</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>não verificado para os serviços escolhidos</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>O seletor automático não tem membros utilizáveis</translation>
     </message>
     <message>
         <source>Xray full config cannot be combined with the group&apos;s proxies</source>
@@ -11266,10 +11450,6 @@ Erro: %2</translation>
         <translation>%1 perfis inválidos removidos:</translation>
     </message>
     <message>
-        <source>The running profile was kept.</source>
-        <translation>O perfil em execução foi mantido.</translation>
-    </message>
-    <message>
         <source>Removed %1 unavailable profiles:</source>
         <translation>%1 perfis indisponíveis removidos:</translation>
     </message>
@@ -11394,6 +11574,10 @@ Deleted %5 Profiles:
     <message>
         <source>could not parse a routing profile from the response</source>
         <translation>não foi possível interpretar um perfil de roteamento na resposta</translation>
+    </message>
+    <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>O download falhou (%1). A cópia que veio com o Throne é usada até a próxima atualização.</translation>
     </message>
     <message>
         <source>the routing profile is not in the Happ format</source>
@@ -11710,6 +11894,10 @@ Deleted %5 Profiles:
     <message>
         <source>Download failed: the file arrived incomplete.</source>
         <translation>Falha no download: o arquivo chegou incompleto.</translation>
+    </message>
+    <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>Falha no download: o arquivo não corresponde à soma de verificação publicada com a versão.</translation>
     </message>
     <message>
         <source>Could not open file.</source>
@@ -12072,6 +12260,10 @@ Como atualizar?</translation>
         <translation>Desconhecido</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>Trava</translation>
+    </message>
+    <message>
         <source>The schema is empty</source>
         <translation>O esquema está vazio</translation>
     </message>
@@ -12306,14 +12498,6 @@ Como atualizar?</translation>
         <translation>Varredura %1 em andamento %2/%3 (%4%)</translation>
     </message>
     <message>
-        <source> · %1 found</source>
-        <translation> · %1 encontrados</translation>
-    </message>
-    <message>
-        <source>+%1 more</source>
-        <translation>+%1 outros</translation>
-    </message>
-    <message>
         <source>Scanning %1</source>
         <translation>Varrendo %1</translation>
     </message>
@@ -12488,15 +12672,11 @@ Como atualizar?</translation>
         <source>The WARP profile could not be built</source>
         <translation>Não foi possível montar o perfil WARP</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>O perfil de roteamento envia tráfego para %1, que contém um seletor automático; uma cadeia assim só pode ser iniciada, não usada em regras de roteamento</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[Seletor automático] %n perfil que não pode ser alcançado pelos saltos à frente do seletor foi deixado de fora (configurações Xray personalizadas, ou trocas demais entre %1 e o Xray).</numerusform>
-            <numerusform>[Seletor automático] %n perfis que não podem ser alcançados pelos saltos à frente do seletor foram deixados de fora (configurações Xray personalizadas, ou trocas demais entre %1 e o Xray).</numerusform>
+            <numerusform>[Seletor automático] %n perfil que não pode ser alcançado pelos saltos à frente do seletor foi deixado de fora (perfis diretos, configurações Xray personalizadas, ou trocas demais entre %1 e o Xray).</numerusform>
+            <numerusform>[Seletor automático] %n perfis que não podem ser alcançados pelos saltos à frente do seletor foram deixados de fora (perfis diretos, configurações Xray personalizadas, ou trocas demais entre %1 e o Xray).</numerusform>
         </translation>
     </message>
     <message>
@@ -12510,10 +12690,6 @@ Como atualizar?</translation>
     <message>
         <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
         <translation>O grupo de um seletor automático não pode usar um perfil de núcleo extra ou uma configuração personalizada como proxy de entrada ou proxy final</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>O proxy de entrada ou o proxy final do grupo não existe mais</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -12648,6 +12824,10 @@ Como atualizar?</translation>
         <translation>%1 suspeitos</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>%1 travando</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>Seletor automático em %1, nível %2 (%3 de %4 funcionando)</translation>
     </message>
@@ -12660,12 +12840,16 @@ Como atualizar?</translation>
 
 Windows then ignores the adapter binding that keeps Throne&apos;s own connections out of the Tun, so they loop back into it and fail.
 
-To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.</source>
+To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.
+
+If throne-tun is missing from Windows Settings, see https://throneproj.github.io/guides/recipes/#hotspot for the workaround.</source>
         <translation>O encaminhamento de IPv4 está ativado no adaptador de rede &quot;%1&quot;, geralmente porque o Hotspot Móvel ou o Compartilhamento de Conexão com a Internet o está compartilhando.
 
 Assim, o Windows ignora o vínculo de adaptador que mantém as conexões do próprio Throne fora do TUN, então elas voltam para ele e falham.
 
-Para corrigir, compartilhe o hotspot a partir do adaptador throne-tun em vez de &quot;%1&quot; (Configurações &gt; Hotspot Móvel &gt; Compartilhar minha conexão com a Internet de) ou desligue o hotspot enquanto usa o modo TUN.</translation>
+Para corrigir, compartilhe o hotspot a partir do adaptador throne-tun em vez de &quot;%1&quot; (Configurações &gt; Hotspot Móvel &gt; Compartilhar minha conexão com a Internet de) ou desligue o hotspot enquanto usa o modo TUN.
+
+Se o throne-tun não aparecer nas Configurações do Windows, veja a solução alternativa em https://throneproj.github.io/guides/recipes/#hotspot.</translation>
     </message>
     <message>
         <source>System DNS not restored</source>
@@ -12722,6 +12906,10 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
     <message>
         <source>real connections failing — retried soon</source>
         <translation>conexões reais falhando — nova tentativa em breve</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>as conexões congelam assim que os dados começam a fluir</translation>
     </message>
     <message>
         <source>recovering</source>
@@ -12794,6 +12982,58 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
     <message>
         <source>Record</source>
         <translation>Registro TLS</translation>
+    </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>Não foi possível salvar as alterações.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>O grupo &quot;%1&quot; não pode usar &quot;%2&quot; como proxy de entrada; escolha outro nas configurações do grupo.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>O grupo &quot;%1&quot; não pode usar &quot;%2&quot; como proxy final; escolha outro nas configurações do grupo.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>&quot;%1&quot; não funciona com o proxy de entrada ou o proxy final do grupo dele, &quot;%2&quot;. %3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>&quot;%1&quot; só pode ser conectado diretamente, então não pode rodar atrás do proxy de entrada do grupo dele, &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>atrás de um proxy do grupo que não pode ser usado</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[Seletor automático] %1 foi deixado de fora, porque os outros perfis já passam por ele.</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>foi editado ou excluído durante o download</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>%1 foi deixado de fora porque o núcleo o recusa sem a seção env, que só é usada quando o próprio perfil é iniciado: %2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>Perfil direto atrás do proxy de entrada do grupo</translation>
+    </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>Conteúdo de arquivos não importado: %1. Cole-o no editor de perfil ou defina o caminho completo em Avançado.</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` foi ignorado; o servidor ainda é verificado com o certificado da CA.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>%1 foi deixado de fora porque falta um arquivo geo ou uma categoria que ele cita: %2</translation>
     </message>
 </context>
 <context>
@@ -12901,8 +13141,8 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
         <translation>Impedir modificações</translation>
     </message>
     <message>
-        <source>Use the route object as written, without Throne&apos;s DNS and Xray additions.</source>
-        <translation>Usar o objeto route como está escrito, sem os acréscimos de DNS e Xray do Throne.</translation>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>Usar o objeto route como está escrito; o Throne só adiciona as regras de que os perfis Xray e os endpoints precisam.</translation>
     </message>
     <message>
         <source>Format JSON</source>
@@ -13063,6 +13303,10 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
     <message>
         <source>Default DNS server</source>
         <translation>Servidor DNS padrão</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: direto para um perfil que só usa proxy nos sites listados; caso contrário, remoto.</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -15939,8 +16183,8 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <translation>DNS direto &quot;%1&quot;: %2</translation>
     </message>
     <message>
-        <source>The default DNS server must be remote or direct, not &quot;%1&quot;.</source>
-        <translation>O servidor DNS padrão precisa ser remoto ou direto, não &quot;%1&quot;.</translation>
+        <source>The default DNS server must be auto, remote or direct, not &quot;%1&quot;.</source>
+        <translation>O servidor DNS padrão precisa ser auto, remoto ou direto, não &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>The profile&apos;s own DNS settings were dropped, so it uses the global ones: %1</source>
@@ -16021,14 +16265,6 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>Add a value after &quot;%1:&quot;.</source>
         <translation>Adicione um valor depois de &quot;%1:&quot;.</translation>
-    </message>
-    <message>
-        <source>Start the line with domain:, suffix:, keyword:, regex:, ruleset: or ip:.</source>
-        <translation>Comece a linha com domain:, suffix:, keyword:, regex:, ruleset: ou ip:.</translation>
-    </message>
-    <message>
-        <source>Start the line with processName: or processPath:.</source>
-        <translation>Comece a linha com processName: ou processPath:.</translation>
     </message>
     <message>
         <source>Write only the domain, without a scheme such as https://; as written, this never matches.</source>
@@ -17040,10 +17276,6 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <translation>O sing-box não consegue rodar esta máscara do Xray, e o servidor precisa dela. Importe a configuração Xray do servidor.</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>O sing-box não consegue verificar a chave ML-DSA-65 do REALITY, e ignorá-la enfraqueceria a verificação do servidor. O Throne só roda %1 no sing-box.</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>O sing-box não lê as configurações de QUIC do Xray, então elas foram descartadas.</translation>
     </message>
@@ -17302,6 +17534,38 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>A rotação de conexão precisa de HTTP/2 ou HTTP/3.</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>Estas opções de servidor DERP não são suportadas e foram ignoradas: %1.</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>Uma região DERP é uma das regiões do servidor de controle; limpe-a para usar seus próprios servidores.</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>As regras de roteamento não podem usar a cadeia &quot;%1&quot;. %2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>O Xray não consegue enviar um certificado do cliente, então um servidor que exige um recusa a conexão.</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>Isto parece o endereço de uma assinatura, então não foi adicionado como perfil.</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>O Xray precisa da configuração ECH ou de um servidor DNS para consultá-la, então o ECH ficou desativado.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>Esta cadeia se conecta sem &quot;%1&quot;, que não está no texto importado. Para mantê-lo, importe a configuração inteira.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>O XTLS Vision não pode ser usado com o cabeçalho HTTP do TCP raw; limpe o flow.</translation>
     </message>
 </context>
 <context>
@@ -18867,6 +19131,13 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <source>Select a rule to edit it.</source>
         <translation>Selecione uma regra para editá-la.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>%n regra selecionada</numerusform>
+            <numerusform>%n regras selecionadas</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>Regra %1 &quot;%2&quot;</translation>
@@ -18898,21 +19169,6 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>%1 copy</source>
         <translation>Cópia de %1</translation>
-    </message>
-    <message>
-        <source>Delete rule</source>
-        <translation>Excluir regra</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>Excluir a regra &quot;%1&quot;?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>Remover a %n entrada da lista %1?</numerusform>
-            <numerusform>Remover todas as %n entradas da lista %1?</numerusform>
-        </translation>
     </message>
     <message>
         <source>Move to top</source>
@@ -19048,6 +19304,29 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>unsupported protocol version</source>
         <translation>versão de protocolo não suportada</translation>
+    </message>
+</context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>Escolher arquivo</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>Certificados e chaves (*.pem *.crt *.cer *.der *.key);;Todos os arquivos (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>Este arquivo não contém nenhum certificado.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>Este arquivo não contém nenhuma chave privada.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>Este arquivo não contém nenhuma chave OpenVPN.</translation>
     </message>
 </context>
 </TS>
