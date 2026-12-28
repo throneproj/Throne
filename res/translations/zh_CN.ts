@@ -13130,8 +13130,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
-        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect、IKEv2、SSTP 或 NetBird 配置档</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird profile</source>
+        <translation>%1 被列为路由配置档端点，因此它的最后一跳节点必须是 OpenVPN、OpenConnect、IKEv2、SSTP、Tailscale 或 NetBird 配置档</translation>
     </message>
     <message>
         <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
@@ -13206,12 +13206,12 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
     </message>
     <message>
-        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
-        <translation>%1 在此配置中会运行两次，但一个 NetBird 配置档只能运行一次</translation>
+        <source>%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once</source>
+        <translation>%1 在此配置中会运行两次，但一个 Tailscale 或 NetBird 配置档只能运行一次</translation>
     </message>
     <message>
-        <source>NetBird profiles cannot be tested</source>
-        <translation>NetBird 配置档无法测试</translation>
+        <source>Tailscale and NetBird profiles cannot be tested</source>
+        <translation>Tailscale 和 NetBird 配置档无法测试</translation>
     </message>
 </context>
 <context>
@@ -13701,12 +13701,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>选择一个配置档</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
-        <translation>为这个出口后的每个 OpenVPN、OpenConnect、IKEv2、SSTP 或 NetBird 跳点添加规则。</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit.</source>
+        <translation>为这个出口后的每个 OpenVPN、OpenConnect、IKEv2、SSTP、Tailscale 或 NetBird 跳点添加规则。</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>OpenVPN、OpenConnect、IKEv2、SSTP 和 NetBird 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>OpenVPN、OpenConnect、IKEv2、SSTP、Tailscale 和 NetBird 配置档会与这个路由配置档一起启动。每个都会向列表中添加一个端点规则，你可以移动它，但不能编辑。</translation>
     </message>
 </context>
 <context>

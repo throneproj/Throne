@@ -307,6 +307,19 @@ namespace Configs {
         return true;
     }
 
+    bool tailscale::SupportsCredentialStrip() const
+    {
+        return true;
+    }
+
+    void tailscale::StripCredentials()
+    {
+        auth_key.clear();
+        // What this device offers its tailnet; a recipient's device must not start offering its own network.
+        advertise_routes.clear();
+        advertise_exit_node = false;
+    }
+
     void tailscale::Validate(Validation::Issues& issues)
     {
         outbound::Validate(issues);

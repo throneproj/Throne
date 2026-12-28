@@ -18,7 +18,7 @@ namespace Engine {
     class EngineControl;
     class EnginePolicy;
 
-    // Sign-in side of the running profile's OpenVPN/OpenConnect/NetBird endpoints: polls them, answers OTP challenges, asks the policy
+    // Sign-in side of the running profile's OpenVPN/OpenConnect/Tailscale/NetBird endpoints: polls them, answers OTP challenges, asks the policy
     // for the rest.
     class VpnAuthController final : public QObject {
         Q_OBJECT

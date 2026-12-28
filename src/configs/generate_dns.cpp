@@ -429,12 +429,17 @@ namespace Configs {
                     if (!vpnDnsOrder.contains(it.key())) vpnDnsOrder << it.key();
                 }
                 for (const auto &endpointTag : vpnDnsOrder) {
+                    // The exit's own node has its server and rules above.
+                    if (endpointTag == ctx.tailscaleDns.value("endpoint").toString()) continue;
                     const auto dnsTag = QString(tags::dnsVpnPrefix) + "-" + endpointTag;
+                    const auto type = needs.vpnEndpointTags.value(endpointTag);
                     QJsonObject server{
                         {"tag", dnsTag},
-                        {"type", needs.vpnEndpointTags.value(endpointTag)},
+                        {"type", type},
                         {"endpoint", endpointTag},
                     };
+                    // The route gate takes a device's short name too, and the endpoint resolves it through these rules.
+                    if (type == "tailscale") server["accept_search_domain"] = true;
                     if (endpointTag == needs.vpnStrictTag) {
                         server["accept_default_resolvers"] = true;
                         server["accept_search_domain"] = true;

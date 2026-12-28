@@ -54,6 +54,10 @@ namespace Stats {
     // The VPN endpoint a profile exits through, itself or the last hop of its chain; null when none.
     std::shared_ptr<Configs::Profile> VpnExitEndpoint(const std::shared_ptr<Configs::Profile> &ent);
 
+    // Whether a connected VPN on this tag shows its state where other profiles show their exit country. A Tailscale exit
+    // node leads to the internet like any proxy, so its country is looked up instead.
+    bool VpnStateHidesCountry(const QString &tag);
+
     QString VpnExitStateText(const QString &state, const QString &error);
 
     // The running profile's VPN exit state; blocks on an RPC, so never call it from the UI thread. Empty without one.

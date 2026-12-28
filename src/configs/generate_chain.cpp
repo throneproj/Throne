@@ -186,7 +186,7 @@ namespace Configs {
                 const auto& ent = ents[idx];
                 // Only the head hop (and the exit's wrapped outbound) gets a tag rules can name.
                 const bool addressableHop = idx == 0 || (opts.warpWrap && idx == 1) || opts.addressableTags.contains(tag);
-                if (Protocols::Is(ent->type, Protocols::VpnEndpoint) || ent->type == "tailscale") out.vpnHops.append({tag, ent});
+                if (Protocols::Is(ent->type, Protocols::VpnEndpoint)) out.vpnHops.append({tag, ent});
                 if (addressableHop) noteNamedVpn(out.needs, tag, *ent, opts.auxiliary);
                 auto [object, error] = opts.xrayFullConfigBridge && ent->outbound->IsXrayFullConfig()
                                            ? BuildResult{socksBridgeOutbound(*opts.xrayFullConfigBridge), {}}
@@ -499,10 +499,9 @@ namespace Configs {
             ctx.tunnels.insert(out.tunnels);
             ctx.carriers.insert(out.carriers);
             for (const auto &[tag, hop] : out.vpnHops) {
-                if (!Protocols::Is(hop->type, Protocols::VpnEndpoint)) continue;
                 // One node per state folder: the core refuses a second endpoint on it.
-                if (hop->NetBird() != nullptr && ctx.result->vpnEndpointProfiles.values().contains(hop->id)) {
-                    ctx.error = QObject::tr("%1 would run twice in this configuration, but a NetBird profile can only run once").arg(hop->outbound->DisplayTypeAndName());
+                if ((hop->Tailscale() != nullptr || hop->NetBird() != nullptr) && ctx.result->vpnEndpointProfiles.values().contains(hop->id)) {
+                    ctx.error = QObject::tr("%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once").arg(hop->outbound->DisplayTypeAndName());
                 }
                 ctx.result->vpnEndpointProfiles.insert(tag, hop->id);
             }

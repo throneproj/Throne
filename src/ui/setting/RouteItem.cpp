@@ -435,7 +435,7 @@ void RouteItem::addEndpointRow(int profileId, bool innerHops) {
     if (hasInnerHops) {
         row.toggle = new QCheckBox(tr("Allow routing to inner hops"), frame);
         row.toggle->setChecked(row.innerHops);
-        row.toggle->setToolTip(tr("Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit."));
+        row.toggle->setToolTip(tr("Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit."));
         connect(row.toggle, &QCheckBox::toggled, this, [this, profileId](const bool on) {
             for (auto& listedRow : endpointRows) {
                 if (listedRow.profileId == profileId) listedRow.innerHops = on;

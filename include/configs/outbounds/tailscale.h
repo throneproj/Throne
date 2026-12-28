@@ -39,6 +39,8 @@ namespace Configs
         QString DisplayType() override;
         SecurityInfo GetSecurity() override;
         bool IsEndpoint() override;
+        bool SupportsCredentialStrip() const override;
+        void StripCredentials() override;
         void Validate(Validation::Issues& issues) override;
 
         // The core's detour carries the control connection only; this sends relayed and direct peer traffic the same way.

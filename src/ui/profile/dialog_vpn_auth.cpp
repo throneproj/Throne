@@ -180,7 +180,9 @@ void DialogVpnAuth::refreshLogin() {
     vpnAuthSetLabel(ui->label_url, challenge.userCode.isEmpty() ? challenge.url
                                                                 : challenge.url + QStringLiteral("\n\n") + tr("Code: %1").arg(challenge.userCode));
     vpnAuthSetLabel(ui->label_status, {});
-    openUrlButton->setVisible(open);
+    // The address is the control server's word: anything but a web page would open some other program.
+    const auto scheme = QUrl(challenge.url).scheme();
+    openUrlButton->setVisible(scheme == "https" || scheme == "http");
     renewButton->setVisible(!open);
 }
 

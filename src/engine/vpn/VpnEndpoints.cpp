@@ -2,6 +2,7 @@
 
 #include "include/api/RPC.h"
 #include "include/configs/ConfigBuild.h"
+#include "include/configs/outbounds/tailscale.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/SettingsRepo.h"
@@ -37,6 +38,12 @@ namespace {
         }
         return out;
     }
+
+    bool endpointDetailsHasExitNode(const std::shared_ptr<Configs::Profile> &ent) {
+        const auto *tailscale = ent != nullptr ? ent->Tailscale() : nullptr;
+        return tailscale != nullptr && !tailscale->exit_node.isEmpty();
+    }
+
     QMutex endpointDetailsProfilesMu;
     QMap<QString, int> endpointDetailsProfiles;
     QString endpointDetailsExitTag = QStringLiteral("proxy");
@@ -121,6 +128,11 @@ namespace Stats {
         return Configs::CanBeAuxEndpoint(hop) ? hop : nullptr;
     }
 
+    bool VpnStateHidesCountry(const QString &tag) {
+        const int id = VpnEndpointProfileID(tag);
+        return id >= 0 && !endpointDetailsHasExitNode(Configs::dataManager->profilesRepo->GetProfile(id));
+    }
+
     QString VpnExitStateText(const QString &state, const QString &error) {
         if (state == "connected") return MainWindowTr::tr("Connect OK");
         if (state == "connecting") return MainWindowTr::tr("Connecting");
@@ -136,12 +148,15 @@ namespace Stats {
         if (connected != nullptr) *connected = false;
         const int startedID = Engine::Lifecycle::RunningProfileId();
         if (startedID < 0) return {};
-        if (VpnExitEndpoint(Configs::dataManager->profilesRepo->GetProfile(startedID)) == nullptr) return {};
+        const auto exit = VpnExitEndpoint(Configs::dataManager->profilesRepo->GetProfile(startedID));
+        if (exit == nullptr) return {};
 
         bool ok = false;
         const auto status = API::defaultClient->QueryVPNStatus(&ok, {VpnExitTag()});
         if (!ok || status.results.empty()) return {};
         const auto &res = status.results.front();
+        // Through an exit node a failed test means what it means for a proxy.
+        if (res.connected.value() && endpointDetailsHasExitNode(exit)) return {};
         if (connected != nullptr) *connected = res.connected.value();
         return VpnExitStateText(QString::fromStdString(res.state.value()), QString::fromStdString(res.error.value()));
     }

@@ -13167,8 +13167,8 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
-        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect, IKEv2, SSTP или NetBird</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird profile</source>
+        <translation>%1 указан как конечная точка профиля маршрутизации, поэтому его последним звеном должен быть профиль OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale или NetBird</translation>
     </message>
     <message>
         <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
@@ -13243,12 +13243,12 @@ Throne продолжает попытки в фоне; перезапуск Thr
         <translation>%1 исключён: нет geo-файла или категории, на которые он ссылается: %2</translation>
     </message>
     <message>
-        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
-        <translation>%1 запустился бы в этой конфигурации дважды, но профиль NetBird может работать только в одном экземпляре</translation>
+        <source>%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once</source>
+        <translation>%1 запустился бы в этой конфигурации дважды, но профиль Tailscale или NetBird может работать только в одном экземпляре</translation>
     </message>
     <message>
-        <source>NetBird profiles cannot be tested</source>
-        <translation>Профили NetBird нельзя протестировать</translation>
+        <source>Tailscale and NetBird profiles cannot be tested</source>
+        <translation>Профили Tailscale и NetBird нельзя протестировать</translation>
     </message>
 </context>
 <context>
@@ -13759,12 +13759,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Выберите профиль</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
-        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect, IKEv2, SSTP или NetBird перед этим выходом.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit.</source>
+        <translation>Добавить правило для каждого звена OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale или NetBird перед этим выходом.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Профили OpenVPN, OpenConnect, IKEv2, SSTP и NetBird, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Профили OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale и NetBird, которые запускаются вместе с этим профилем маршрутизации. Каждый из них добавляет в список правило конечной точки: его можно перемещать, но не изменять.</translation>
     </message>
 </context>
 <context>

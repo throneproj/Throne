@@ -13165,8 +13165,8 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
         <translation>IPsec</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
-        <translation>%1 está listado como endpoint do perfil de roteamento, então o último salto dele precisa ser um perfil OpenVPN, OpenConnect, IKEv2, SSTP ou NetBird</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird profile</source>
+        <translation>%1 está listado como endpoint do perfil de roteamento, então o último salto dele precisa ser um perfil OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale ou NetBird</translation>
     </message>
     <message>
         <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
@@ -13241,12 +13241,12 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
         <translation>%1 foi deixado de fora porque falta um arquivo geo ou uma categoria que ele cita: %2</translation>
     </message>
     <message>
-        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
-        <translation>%1 seria executado duas vezes nesta configuração, mas um perfil NetBird só pode ser executado uma vez</translation>
+        <source>%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once</source>
+        <translation>%1 seria executado duas vezes nesta configuração, mas um perfil Tailscale ou NetBird só pode ser executado uma vez</translation>
     </message>
     <message>
-        <source>NetBird profiles cannot be tested</source>
-        <translation>Perfis NetBird não podem ser testados</translation>
+        <source>Tailscale and NetBird profiles cannot be tested</source>
+        <translation>Perfis Tailscale e NetBird não podem ser testados</translation>
     </message>
 </context>
 <context>
@@ -13737,12 +13737,12 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <translation>Escolha um perfil</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
-        <translation>Adicionar uma regra para cada salto OpenVPN, OpenConnect, IKEv2, SSTP ou NetBird atrás desta saída.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit.</source>
+        <translation>Adicionar uma regra para cada salto OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale ou NetBird atrás desta saída.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>Perfis OpenVPN, OpenConnect, IKEv2, SSTP e NetBird iniciados junto com este perfil de roteamento. Cada um adiciona à lista uma regra de endpoint, que você pode mover, mas não editar.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>Perfis OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale e NetBird iniciados junto com este perfil de roteamento. Cada um adiciona à lista uma regra de endpoint, que você pode mover, mas não editar.</translation>
     </message>
 </context>
 <context>

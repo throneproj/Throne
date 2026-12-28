@@ -260,9 +260,9 @@ namespace Configs {
                 continue;
             }
             // The first box to run a node locks its state folder, so a second one fails to start.
-            if (std::any_of(out.vpnHops.cbegin(), out.vpnHops.cend(), [](const auto &hop) { return hop.second->NetBird() != nullptr; }))
+            if (std::any_of(out.vpnHops.cbegin(), out.vpnHops.cend(), [](const auto &hop) { return hop.second->Tailscale() != nullptr || hop.second->NetBird() != nullptr; }))
             {
-                logSkipped(item->outbound->DisplayTypeAndName(), QObject::tr("NetBird profiles cannot be tested"));
+                logSkipped(item->outbound->DisplayTypeAndName(), QObject::tr("Tailscale and NetBird profiles cannot be tested"));
                 continue;
             }
             absorbChain(ctx, out);

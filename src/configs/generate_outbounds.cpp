@@ -56,12 +56,9 @@ namespace Configs {
                                               [id](const auto &vpnHop) { return vpnHop.second->id == id; });
                 if (hop == out.vpnHops.cend()) continue;
                 const auto &[tag, profile] = *hop;
+                ctx.result->vpnExitTag = tag;
                 const auto *tailscale = profile->Tailscale();
-                if (tailscale == nullptr)
-                {
-                    ctx.result->vpnExitTag = tag;
-                    continue;
-                }
+                if (tailscale == nullptr) continue;
                 ctx.tailscaleDns = QJsonObject{
                     {"type", "tailscale"},
                     {"tag", tags::dnsTailscale},

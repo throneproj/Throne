@@ -119,7 +119,7 @@ namespace Configs::Protocols {
             {.id = "sstp", .alias = "sstp-client", .create = protocolsCreate<sstp>, .flags = VpnEndpoint,
              .importSingBox = {"sstp-client"},
              .filterRank = 25, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "SSTP")},
-            {.id = "tailscale", .create = protocolsCreate<tailscale>, .flags = Serverless | NoScan,
+            {.id = "tailscale", .create = protocolsCreate<tailscale>, .flags = VpnEndpoint | Serverless | NoScan,
              .importSchemes = {"ts://"}, .importSingBox = {"tailscale"}, .importClash = {"tailscale"},
              .filterRank = 26, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "Tailscale")},
             {.id = "netbird", .create = protocolsCreate<netbird>, .flags = VpnEndpoint | Serverless | NoScan,

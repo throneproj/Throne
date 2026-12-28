@@ -12586,8 +12586,8 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>`scramble` تمويه خاص بنسخة OpenVPN معدّلة لا تنفّذه نقطة نهاية OpenVPN، لذلك سيرفض الخادم كل اتصال.</translation>
     </message>
     <message>
-        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
-        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو NetBird.</translation>
+        <source>%1 is listed as a routing profile endpoint, so its last hop must be an OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird profile</source>
+        <translation>%1 مُدرَج كنقطة نهاية لملف تعريف التوجيه، لذلك يجب أن تكون آخر قفزة فيه ملف تعريف OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو Tailscale أو NetBird.</translation>
     </message>
     <message>
         <source>OpenVPN, OpenConnect, IKEv2, SSTP or NetBird profile</source>
@@ -12666,12 +12666,12 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
         <translation>تم استبعاد %1 لأن ملف البيانات الجغرافية أو الفئة التي يشير إليها غير موجودة: %2</translation>
     </message>
     <message>
-        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
-        <translation>سيعمل %1 مرتين في هذا التكوين، لكن ملف تعريف NetBird لا يمكن أن يعمل إلا مرة واحدة</translation>
+        <source>%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once</source>
+        <translation>سيعمل %1 مرتين في هذا التكوين، لكن ملف تعريف Tailscale أو NetBird لا يمكن أن يعمل إلا مرة واحدة</translation>
     </message>
     <message>
-        <source>NetBird profiles cannot be tested</source>
-        <translation>لا يمكن اختبار ملفات تعريف NetBird</translation>
+        <source>Tailscale and NetBird profiles cannot be tested</source>
+        <translation>لا يمكن اختبار ملفات تعريف Tailscale و NetBird</translation>
     </message>
 </context>
 <context>
@@ -13158,12 +13158,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اختر ملف تعريف</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
-        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو NetBird خلف هذا الخروج.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit.</source>
+        <translation>أضف قاعدة لكل قفزة OpenVPN أو OpenConnect أو IKEv2 أو SSTP أو Tailscale أو NetBird خلف هذا الخروج.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 و SSTP و NetBird التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>ملفات تعريف OpenVPN و OpenConnect و IKEv2 و SSTP و Tailscale و NetBird التي تُشغَّل مع ملف تعريف التوجيه هذا. يضيف كل منها قاعدة نقطة نهاية إلى القائمة، ويمكن نقلها ولكن لا يمكن تعديلها.</translation>
     </message>
 </context>
 <context>

@@ -1351,12 +1351,12 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <translation>%1 کنار گذاشته شد، چون فایل جغرافیایی یا دسته‌ای که به آن ارجاع می‌دهد موجود نیست: %2</translation>
     </message>
     <message>
-        <source>%1 would run twice in this configuration, but a NetBird profile can only run once</source>
-        <translation>%1 در این پیکربندی دو بار اجرا می‌شود، اما هر نمایهٔ NetBird فقط یک بار می‌تواند اجرا شود</translation>
+        <source>%1 would run twice in this configuration, but a Tailscale or NetBird profile can only run once</source>
+        <translation>%1 در این پیکربندی دو بار اجرا می‌شود، اما هر نمایهٔ Tailscale یا NetBird فقط یک بار می‌تواند اجرا شود</translation>
     </message>
     <message>
-        <source>NetBird profiles cannot be tested</source>
-        <translation>نمایه‌های NetBird قابل آزمایش نیستند</translation>
+        <source>Tailscale and NetBird profiles cannot be tested</source>
+        <translation>نمایه‌های Tailscale و NetBird قابل آزمایش نیستند</translation>
     </message>
 </context>
 <context>
@@ -6210,12 +6210,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>قانون نقطهٔ پایانی</translation>
     </message>
     <message>
-        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP or NetBird hop behind this exit.</source>
-        <translation>برای هر هاپ OpenVPN، OpenConnect، IKEv2، SSTP یا NetBird پشت این خروجی یک قانون اضافه می‌کند.</translation>
+        <source>Add a rule for each OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale or NetBird hop behind this exit.</source>
+        <translation>برای هر هاپ OpenVPN، OpenConnect، IKEv2، SSTP، Tailscale یا NetBird پشت این خروجی یک قانون اضافه می‌کند.</translation>
     </message>
     <message>
-        <source>OpenVPN, OpenConnect, IKEv2, SSTP and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
-        <translation>نمایه‌های OpenVPN، OpenConnect، IKEv2، SSTP و NetBird که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
+        <source>OpenVPN, OpenConnect, IKEv2, SSTP, Tailscale and NetBird profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
+        <translation>نمایه‌های OpenVPN، OpenConnect، IKEv2، SSTP، Tailscale و NetBird که همراه این نمایهٔ مسیریابی اجرا می‌شوند. هر کدام یک قانون نقطهٔ پایانی به فهرست اضافه می‌کند که می‌توانید جابه‌جایش کنید اما نمی‌توانید ویرایشش کنید.</translation>
     </message>
 </context>
 <context>

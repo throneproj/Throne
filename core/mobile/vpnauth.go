@@ -96,7 +96,7 @@ func (i *Instance) WatchVPNStatus(listener VPNStatusListener) (bool, error) {
 		go func() {
 			for {
 				// Subscribed before the signal, so the snapshot it triggers cannot miss a change.
-				updated := endpoint.Updated()
+				updated := endpoint.Updated(boxCtx)
 				select {
 				case changed <- struct{}{}:
 				default:

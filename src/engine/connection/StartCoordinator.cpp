@@ -100,7 +100,7 @@ namespace Engine {
             const auto ent = m_state->running();
             if (ent == nullptr || !ent->runningCountryInfo.isEmpty()) return;
             // A VPN that holds the "proxy" tag is the exit itself, and "Only route advertised network" rejects this probe.
-            if (Stats::VpnEndpointProfileID(QStringLiteral("proxy")) < 0) lookupExitCountry(ent);
+            if (!Stats::VpnStateHidesCountry(QStringLiteral("proxy"))) lookupExitCountry(ent);
         });
     }
 

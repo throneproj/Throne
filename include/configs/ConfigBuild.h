@@ -142,7 +142,7 @@ namespace Configs
         ScopedOfflineValidation &operator=(const ScopedOfflineValidation &) = delete;
     };
 
-    // Eligible: an openvpn/openconnect profile, or a chain whose exit hop is one, never the reverse.
+    // Eligible: a profile whose protocol is a VpnEndpoint, or a chain whose exit hop is one, never the reverse.
     bool CanBeAuxEndpoint(const std::shared_ptr<Profile> &ent);
 
     // Hops behind the exit of a chain endpoint that are endpoints themselves, exit-first.

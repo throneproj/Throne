@@ -157,7 +157,7 @@ message VPNChallengeField {
 message VPNChallenge {
   optional string endpoint_tag = 1 [default = ""];
   optional string id = 2 [default = ""];
-  // openvpn: credentials|secret|message|open-url   openconnect: form|browser   netbird: login
+  // openvpn: credentials|secret|message|open-url   openconnect: form|browser   netbird, tailscale: login
   optional string kind = 3 [default = ""];
   optional string username = 4 [default = ""];
   optional string message = 5 [default = ""];
