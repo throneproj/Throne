@@ -37,6 +37,11 @@ namespace {
         return {QStringLiteral("  ·  ")};
     }
 
+    void dataViewAppendGroup(QList<DataViewContent::Span> &spans, const QString &name) {
+        if (name.isEmpty()) return;
+        spans << dataViewSeparator() << DataViewContent::Span{.text = name, .tone = DataViewContent::Tone::Faded, .elidable = true};
+    }
+
     QString dataViewPercent(qint64 done, qint64 total) {
         const qint64 percent = total > 0 ? std::clamp<qint64>(100 * done / total, 0, 100) : 0;
         return QString::number(percent) + QLatin1Char('%');
@@ -88,11 +93,12 @@ void DataViewGenerator::setDownloadReport(const DownloadProgressReport &report, 
     download_.report = report;
 }
 
-void DataViewGenerator::seedSpeedTest(int totalProfiles) {
+void DataViewGenerator::seedSpeedTest(int totalProfiles, const QString &groupName) {
     QMutexLocker lk(&mu_);
     speedtest_ = {};
     speedtest_.visible = true;
     speedtest_.totalProfiles = totalProfiles;
+    speedtest_.groupName = groupName;
     beginTestRun(Engine::TestKind::Speed);
 }
 
@@ -106,11 +112,12 @@ void DataViewGenerator::setSpeedtestProgress(const QString &profileName, const l
     speedtest_.serverName = QString::fromStdString(result.server_name.value());
 }
 
-void DataViewGenerator::seedLatencyTest(Engine::TestKind kind, int totalProfiles) {
+void DataViewGenerator::seedLatencyTest(Engine::TestKind kind, int totalProfiles, const QString &groupName) {
     QMutexLocker lk(&mu_);
     latencyTest_.visible = true;
     latencyTest_.kind = kind;
     latencyTest_.totalProfiles = totalProfiles;
+    latencyTest_.groupName = groupName;
     beginTestRun(kind);
 }
 
@@ -324,9 +331,11 @@ DataViewContent DataViewGenerator::latencyTestContent() const {
                                     Configs::dataManager->settingsRepo->url_test_check_stall;
         res.rows << testBar(kind, counts, counts.tested, total);
         row.spans << Span{checkingStalls ? MainWindowTr::tr("Checking for stalls") : title + dataViewCount(counts.tested, total)};
+        dataViewAppendGroup(row.spans, latencyTest_.groupName);
         if (counts.tested > 0) appendVerdicts(row.spans, counts);
     } else {
         row.spans << Span{title};
+        dataViewAppendGroup(row.spans, latencyTest_.groupName);
     }
     appendStop(row.spans);
     res.rows << row;
@@ -348,6 +357,7 @@ DataViewContent DataViewGenerator::speedTestContent() const {
         // Progress counts started probes, and the last one is still running.
         res.rows << testBar(Engine::TestKind::Speed, counts, qMax(0, counts.tested - 1), total);
         row.spans << Span{dataViewCount(counts.tested, total)};
+        dataViewAppendGroup(row.spans, speedtest_.groupName);
         if (speedsKnown) {
             row.spans << dataViewSeparator();
             appendSpeeds(row.spans);
@@ -355,6 +365,7 @@ DataViewContent DataViewGenerator::speedTestContent() const {
         appendStop(row.spans);
         res.rows << row;
     } else {
+        dataViewAppendGroup(row.spans, speedtest_.groupName);
         appendStop(row.spans);
         res.rows << row;
         if (speedsKnown) {
@@ -397,6 +408,7 @@ DataViewContent DataViewGenerator::testSummaryContent() const {
 
     Row row;
     row.spans << Span{title};
+    dataViewAppendGroup(row.spans, summary.groupName);
     if (speed) {
         row.spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 tested").arg(counts.passed)};
     } else {

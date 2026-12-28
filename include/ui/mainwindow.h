@@ -319,6 +319,7 @@ private:
         QList<int> profileIds;
         int total = 0;
         qint64 sinceSecs = 0;
+        QString groupName;
     };
     QMutex m_testPanelMu;
     TestPanelSeed m_testPanel;

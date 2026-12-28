@@ -40,6 +40,7 @@ public:
     // Shown for a while after an interactive run, in place of its progress.
     struct TestSummary {
         Engine::TestKind kind = Engine::TestKind::Latency;
+        QString groupName;
         bool stopped = false;
         int total = 0;
         TestCounts counts;
@@ -55,12 +56,12 @@ public:
 
     void setDownloadReport(const DownloadProgressReport &report, bool show);
 
-    void seedSpeedTest(int totalProfiles);
+    void seedSpeedTest(int totalProfiles, const QString &groupName);
 
     void setSpeedtestProgress(const QString &profileName, const libcore::SpeedTestResult &result);
 
     // kind: Latency, Ip or Service.
-    void seedLatencyTest(Engine::TestKind kind, int totalProfiles);
+    void seedLatencyTest(Engine::TestKind kind, int totalProfiles, const QString &groupName);
 
     void setAutoSelectorStatus(const QString &summary, const QString &detail);
 
@@ -99,6 +100,7 @@ private:
 
     struct SpeedtestPanelState {
         bool visible = false;
+        QString groupName;
         QString profileName;
         QString dlSpeed;
         QString ulSpeed;
@@ -112,6 +114,7 @@ private:
         bool visible = false;
         Engine::TestKind kind = Engine::TestKind::Latency;
         int totalProfiles = 0;
+        QString groupName;
     };
 
     struct AutoSelectorPanelState {

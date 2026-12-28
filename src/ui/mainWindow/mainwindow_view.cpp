@@ -54,6 +54,17 @@ namespace {
         const auto group = Configs::dataManager->groupsRepo->GetGroup(running->gid);
         return {group != nullptr ? group->name : QString(), vpnExitState.isEmpty() ? running->runningCountryInfo : vpnExitState};
     }
+
+    // Empty when the profiles are not all of one group.
+    QString testGroupName(const QList<int> &profileIds) {
+        if (profileIds.isEmpty()) return {};
+        const auto first = Configs::dataManager->profilesRepo->GetProfile(profileIds.first());
+        const auto group = first != nullptr ? Configs::dataManager->groupsRepo->GetGroup(first->gid) : nullptr;
+        if (group == nullptr) return {};
+        const auto members = group->Profiles();
+        const QSet<int> known(members.cbegin(), members.cend());
+        return std::ranges::all_of(profileIds, [&known](int id) { return known.contains(id); }) ? group->name : QString();
+    }
 }
 
 bool MainWindow::usesTightLabels() const {
@@ -115,26 +126,27 @@ void MainWindow::UpdateDataView(bool force)
 
 void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const QList<int> &profileIds)
 {
+    const QString groupName = testGroupName(profileIds);
     {
         QMutexLocker lock(&m_testPanelMu);
-        m_testPanel = {kind, profileIds, totalProfiles, QDateTime::currentSecsSinceEpoch()};
+        m_testPanel = {kind, profileIds, totalProfiles, QDateTime::currentSecsSinceEpoch(), groupName};
     }
     int column = -1;
     switch (kind) {
         case Engine::TestKind::Latency:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColLatency;
             break;
         case Engine::TestKind::Ip:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Service:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Speed:
-            dataViewGenerator_.seedSpeedTest(totalProfiles);
+            dataViewGenerator_.seedSpeedTest(totalProfiles, groupName);
             column = ProfilesTableModel::ColSpeed;
             break;
     }
@@ -191,6 +203,7 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
     }
     DataViewGenerator::TestSummary summary;
     summary.kind = seed.kind;
+    summary.groupName = seed.groupName;
     summary.stopped = dataViewGenerator_.testsStopping();
     summary.total = seed.total;
     summary.counts = dataViewGenerator_.testCounts();
