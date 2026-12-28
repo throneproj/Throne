@@ -43,6 +43,11 @@ pushd core
 pushd gen
 protoc -I . --go_out=. --go-grpc_out=. libcore.proto
 popd
+if [[ "$GOOS" == "windows" ]]; then
+  # sing-tun loads this only from beside the core, and only the very build it carries.
+  go mod download github.com/sagernet/sing-tun
+  install -m 644 "$(go list -m -f '{{.Dir}}' github.com/sagernet/sing-tun)/internal/wintun/${GOARCH/#386/x86}/wintun.dll" "$DEST/"
+fi
 if [[ "$GOOS" == "windows" && "$TAGS" == *with_naive_outbound* ]]; then
   # The lib module ships the DLL, so it is always the binding's generation.
   CRONET_LIB=github.com/sagernet/cronet-go/lib/windows_$GOARCH

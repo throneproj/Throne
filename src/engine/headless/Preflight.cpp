@@ -728,9 +728,11 @@ namespace Engine::Preflight {
                                 {QStringLiteral("sudo chown root:wheel %1 && sudo chmod u+s %1").arg(corePath)}));
             }
 #elif defined(Q_OS_WIN)
-            Q_UNUSED(core)
             Q_UNUSED(corePath)
-            if (Configs::KnownAdmin().value_or(false)) {
+            if (!core.path.isEmpty() && !QFileInfo::exists(QFileInfo(core.path).absolutePath() + QStringLiteral("/wintun.dll"))) {
+                report.warn(QStringLiteral("Tun: unavailable: wintun.dll is missing next to the core") + remembered,
+                            {QStringLiteral("reinstall Throne: wintun.dll must sit next to ThroneCore.exe")});
+            } else if (Configs::KnownAdmin().value_or(false)) {
                 report.ok(QStringLiteral("Tun: available (Throne runs elevated)"));
             } else if (preflightCoreGranted()) {
                 report.ok(QStringLiteral("Tun: available (the core runs elevated through its scheduled task)"));

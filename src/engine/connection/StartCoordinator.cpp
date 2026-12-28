@@ -312,6 +312,11 @@ namespace Engine {
                 if (error.contains("configure tun interface")) {
                     finish(StartOutcome::TunFailed, error);
                     if (!resolved.interactive) return false;
+                    // Missing beside the core, or not the build it wants: resetting the core cannot mend that.
+                    if (error.contains("wintun.dll")) {
+                        runOnUiThread([=, this] { policy()->startFailed(resolved, StartOutcome::TunFailed, "LoadConfig return error", error); });
+                        return false;
+                    }
                     if (error.contains("open existing adapter")) {
                         runOnUiThread([=, this] {
                             policy()->offerLeftoverTunAdapterRetry(error, [=, this, self = QPointer<StartCoordinator>(this)](bool retry) {
