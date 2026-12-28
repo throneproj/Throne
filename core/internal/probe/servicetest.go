@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
-
 	"ThroneCore/internal/servicecheck"
 )
 
@@ -34,34 +32,27 @@ func BatchServiceTest(ctx context.Context, i Box, outboundTags []string, maxConc
 		maxConcurrency = defaultServiceConcurrency
 	}
 	results := runBatch(ctx, i, outboundTags, maxConcurrency, batchProbe[ServiceTestResult]{
-		run: func(ctx context.Context, tag string, outbound adapter.Outbound) *ServiceTestResult {
-			if err := awaitTunnels(ctx, i, tag); err != nil {
-				return &ServiceTestResult{Tag: tag, Error: err}
-			}
-			dial, cancelDials := outboundDial(ctx, i, tag, outbound)
-			dialer := &probeDialer{dial: dial}
-			defer func() {
-				cancelDials()
-				dialer.Close()
-			}()
+		timeout: timeout,
+		cold:    cold,
+		run: func(ctx context.Context, tag string, via *route) *ServiceTestResult {
 			runCtx, cancel := context.WithTimeout(ctx, serviceTestBudget)
 			defer cancel()
-			first, regular := requestTimeouts(i, tag, cold, timeout)
 			client := &servicecheck.Client{
-				Dial:         dialer.DialContext,
-				Timeout:      regular,
-				FirstTimeout: first,
+				Dial:         via.dial,
+				Timeout:      via.regular,
+				FirstTimeout: via.first,
 				Context:      runCtx,
 			}
 			result, err := servicecheck.Run(runCtx, defs, client, options)
 			if err != nil {
-				return &ServiceTestResult{Tag: tag, Error: ErrTestAborted}
+				return &ServiceTestResult{Tag: tag, Error: err}
 			}
 			return &ServiceTestResult{Result: result, Tag: tag}
 		},
-		fail: func(tag string, err error) *ServiceTestResult {
+		fail: func(tag string, err error, _ time.Time) *ServiceTestResult {
 			return &ServiceTestResult{Tag: tag, Error: err}
 		},
+		failure: func(r *ServiceTestResult) *error { return &r.Error },
 		publish: ServiceReporter.AddResult,
 	})
 	ServiceReporter.Reclaim(results)

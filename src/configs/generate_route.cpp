@@ -7,8 +7,6 @@
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
-#include <QFileInfo>
-#include <QHostAddress>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -93,78 +91,6 @@ namespace Configs {
 
     namespace {
 
-        struct RawPrefix {
-            QByteArray addr;
-            int bits = -1;
-        };
-
-        RawPrefix parsePrefix(const QString &cidr) {
-            const auto parsed = QHostAddress::parseSubnet(cidr);
-            if (parsed.second < 0) return {};
-            RawPrefix prefix;
-            prefix.bits = parsed.second;
-            if (parsed.first.protocol() == QAbstractSocket::IPv4Protocol) {
-                const auto v4 = parsed.first.toIPv4Address();
-                prefix.addr.resize(4);
-                for (int i = 0; i < 4; ++i) prefix.addr[i] = char((v4 >> (24 - 8 * i)) & 0xFF);
-            } else if (parsed.first.protocol() == QAbstractSocket::IPv6Protocol) {
-                const auto v6 = parsed.first.toIPv6Address();
-                prefix.addr = QByteArray(reinterpret_cast<const char *>(v6.c), 16);
-            } else {
-                return {};
-            }
-            return prefix;
-        }
-
-        QString prefixToString(const RawPrefix &prefix) {
-            QHostAddress addr;
-            if (prefix.addr.size() == 4) {
-                quint32 v4 = 0;
-                for (int i = 0; i < 4; ++i) v4 = (v4 << 8) | quint8(prefix.addr[i]);
-                addr = QHostAddress(v4);
-            } else {
-                Q_IPV6ADDR v6;
-                for (int i = 0; i < 16; ++i) v6[i] = quint8(prefix.addr[i]);
-                addr = QHostAddress(v6);
-            }
-            return addr.toString() + "/" + QString::number(prefix.bits);
-        }
-
-        bool prefixContains(const RawPrefix &outer, const RawPrefix &inner) {
-            if (outer.bits < 0 || inner.bits < 0) return false;
-            if (outer.addr.size() != inner.addr.size() || outer.bits > inner.bits) return false;
-            const int wholeBytes = outer.bits / 8;
-            if (outer.addr.left(wholeBytes) != inner.addr.left(wholeBytes)) return false;
-            const int restBits = outer.bits % 8;
-            if (restBits == 0) return true;
-            const auto mask = quint8(0xFF << (8 - restBits));
-            return (quint8(outer.addr[wholeBytes]) & mask) == (quint8(inner.addr[wholeBytes]) & mask);
-        }
-
-        // sing-tun offers no way to re-add a subtracted route_exclude_address, so partly-routed ranges are pre-split.
-        QStringList subtractPrefix(const QStringList &ranges, const QString &hole) {
-            const auto cut = parsePrefix(hole);
-            if (cut.bits < 0) return ranges;
-            QStringList out;
-            for (const auto &entry : ranges) {
-                const auto range = parsePrefix(entry);
-                if (prefixContains(cut, range)) continue;
-                if (!prefixContains(range, cut)) {
-                    out << entry;
-                    continue;
-                }
-                for (int bits = range.bits + 1; bits <= cut.bits; ++bits) {
-                    RawPrefix sibling{cut.addr, bits};
-                    const int flipped = bits - 1;
-                    sibling.addr[flipped / 8] = char(quint8(sibling.addr[flipped / 8]) ^ quint8(0x80 >> (flipped % 8)));
-                    for (int i = bits; i < int(sibling.addr.size()) * 8; ++i)
-                        sibling.addr[i / 8] = char(quint8(sibling.addr[i / 8]) & ~quint8(0x80 >> (i % 8)));
-                    out << prefixToString(sibling);
-                }
-            }
-            return out;
-        }
-
         QString genTunName() {
             auto tun_name = "throne-tun";
 #ifdef Q_OS_MACOS
@@ -240,8 +166,9 @@ namespace Configs {
 
                 // On macOS a bypass covering the Tun subnet black-holes the system DNS (#1738).
                 if (ctx.os == Darwin) {
-                    excludedRanges = subtractPrefix(excludedRanges, tunIPv4CIDR);
-                    if (settings.vpn_ipv6) excludedRanges = subtractPrefix(excludedRanges, tunIPv6CIDR);
+                    auto tunSubnets = QStringList{tunIPv4CIDR};
+                    if (settings.vpn_ipv6) tunSubnets << tunIPv6CIDR;
+                    excludedRanges = rangesWithout(excludedRanges, tunSubnets);
                 }
                 for (const auto &range : excludedRanges) routeExcludeAddrs << range;
                 // An IPv4-only Tun's strict route rejects every IPv6 flow, [::1] included; the static exclusion is checked first.
@@ -279,13 +206,7 @@ namespace Configs {
 
         // Release packages ship the presets' built-in rule-sets (script/fetch_rulesets.sh); the core loads one only while it has no cached copy.
         QString bundledRuleSet(const QString &tag) {
-            if (rule_set_list_url(tag).isEmpty()) return {};
-#ifdef Q_OS_MACOS
-            const QFileInfo file(QCoreApplication::applicationDirPath() + "/../Resources/rule-sets/" + tag + ".srs");
-#else
-            const QFileInfo file(QCoreApplication::applicationDirPath() + "/rule-sets/" + tag + ".srs");
-#endif
-            return file.isFile() ? file.absoluteFilePath() : QString();
+            return rule_set_list_url(tag).isEmpty() ? QString() : bundled_preset_file(tag + ".srs");
         }
 
         QJsonArray buildRuleSetArray(const BuildContext &ctx) {
@@ -319,8 +240,23 @@ namespace Configs {
             return ruleSetArray;
         }
 
-        // Names the client the core used implicitly before 1.14: remote rule-sets download through the default outbound.
-        void addDefaultHttpClient(BuildContext &ctx, QJsonObject &route, const QString &finalTag) {
+        // False for a tunnel to its own networks only, and for a direct outbound, to which the core refuses a detour.
+        bool proxyReachesInternet(const BuildContext &ctx, const HopNeeds &needs) {
+            if (needs.vpnGateTags.contains(tags::proxy)) return false;
+            for (const auto section : {QLatin1String("outbounds"), QLatin1String("endpoints")}) {
+                const auto items = ctx.result->coreConfig.value(section).toArray();
+                for (const auto &item : items) {
+                    const auto obj = item.toObject();
+                    if (obj.value("tag").toString() != tags::proxy) continue;
+                    const auto type = obj.value("type").toString();
+                    return type != "direct" && (type != "tailscale" || !obj.value("exit_node").toString().isEmpty());
+                }
+            }
+            return false;
+        }
+
+        // Remote rule-sets download through the default outbound, or the proxy when that is direct: the lists' hosts are often blocked themselves.
+        void addDefaultHttpClient(BuildContext &ctx, const HopNeeds &needs, QJsonObject &route, const QString &finalTag) {
             const auto ruleSets = route.value("rule_set").toArray();
             const bool needed = std::any_of(ruleSets.cbegin(), ruleSets.cend(), [](const QJsonValue &rs) {
                 const auto obj = rs.toObject();
@@ -332,8 +268,9 @@ namespace Configs {
                                               [](const QJsonValue &c) { return c.toObject().value("tag").toString() == tags::httpDefault; });
             if (!tagTaken) {
                 QJsonObject client{{"tag", tags::httpDefault}};
-                // The core refuses a detour to an empty direct outbound; without one it dials direct anyway.
+                // Without a detour the core dials direct.
                 if (finalTag != tags::direct) client["detour"] = finalTag;
+                else if (proxyReachesInternet(ctx, needs)) client["detour"] = tags::proxy;
                 clients.append(client);
                 ctx.result->coreConfig["http_clients"] = clients;
             }
@@ -363,11 +300,19 @@ namespace Configs {
                 }
                 rawRouteObj = RouteProfile::TranslateRawOutbounds(rawRouteObj, routeDeps.outboundMap);
                 if (routeChain->preventModifications) {
-                    auto rawRules = rawRouteObj.value("rules").toArray();
+                    const auto ownRules = rawRouteObj.value("rules");
+                    auto rawRules = ownRules.toArray();
                     QList<RouteRuleOrigin> origins;
                     for (qsizetype i = 0; i < rawRules.size(); i++) origins.append({RouteRuleOriginKind::RawRule, static_cast<int>(i), {}});
-                    // The raw JSON is verbatim, but endpoint tags are internal so the user cannot name them.
-                    if (!vpnAuxTags.isEmpty()) {
+                    // The raw JSON is verbatim, but bridge and endpoint tags are internal so the user cannot name them.
+                    const auto bridgeRules = ctx.bridges.singRouteRules(BridgeTagScheme::ByIngress);
+                    // The core refuses rules that are no list; replaced by ours, they would be gone without a message.
+                    const bool extendable = ownRules.isUndefined() || ownRules.isNull() || ownRules.isArray();
+                    if (extendable && (!bridgeRules.isEmpty() || !vpnAuxTags.isEmpty())) {
+                        for (qsizetype i = 0; i < bridgeRules.size(); i++) {
+                            rawRules.insert(i, bridgeRules.at(i));
+                            origins.insert(i, {RouteRuleOriginKind::XrayBridge, -1, {}});
+                        }
                         for (const auto &auxTag : vpnAuxTags) {
                             rawRules.append(QJsonObject{
                                 {"preferred_by", QJsonArray{auxTag}},
@@ -455,7 +400,7 @@ namespace Configs {
 
             const int defOut = routeChain->defaultOutboundID;
             const QString finalTag = routeChain->isRaw
-                ? (rawRouteObj.contains("final") ? rawRouteObj.value("final").toString() : QString(tags::proxy))
+                ? (rawRouteObj.contains("final") ? OutboundReferenceTag(rawRouteObj.value("final")) : QString(tags::proxy))
                 : defOut == blockID       ? QString(tags::direct)
                 : defOut == warpBypassID  ? QString(exitWrapperOn() ? tags::warpBypass : tags::proxy)
                                           : outboundIDToString(defOut);
@@ -532,7 +477,7 @@ namespace Configs {
             QJsonObject route = routeChain->isRaw ? rawRouteObj : QJsonObject{};
             route["rules"] = routeRules;
             route["rule_set"] = ruleSetArray;
-            addDefaultHttpClient(ctx, route, finalTag);
+            addDefaultHttpClient(ctx, needs, route, finalTag);
             if (routeChain->isRaw) {
                 if (!route.contains("final")) route["final"] = tags::proxy;
             } else {

@@ -2,6 +2,7 @@
 
 #include "include/configs/generate.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ReorderListWidget.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -741,7 +742,7 @@ void DnsServerListEdit::fillAddMenu() {
     QStringList offered;
     const auto offer = [this, &offered](const QString &address) {
         offered << address;
-        auto *action = addMenu->addAction(QString(address).replace(QLatin1Char('&'), QStringLiteral("&&")));
+        auto *action = addMenu->addAction(EscapeMnemonic(address));
         connect(action, &QAction::triggered, this, [this, address] { addServers({address}); });
     };
     for (const auto &preset : std::as_const(presetServers)) {

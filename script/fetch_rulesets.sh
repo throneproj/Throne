@@ -11,10 +11,22 @@ NAMES=(
     geoip-ru geosite-ru geosite-category-ru geosite-ru-available-only-inside geoip-ru-blocked geosite-ru-blocked
 )
 
+# The presets themselves: what "Download routing profile" adds when it cannot download them.
+PROFILES=(
+    Profile_China Bypass_China Proxy_China_Blocked
+    Profile_Iran Bypass_Iran
+    Profile_Russia Bypass_Russia Proxy_Russia_Blocked
+)
+
 mkdir -p "$DIR"
 for name in "${NAMES[@]}"; do
     url=$(sed -n "s|.*{\"$name\", *\"\([^\"]*\)\"}.*|\1|p" "$LIST")
     [[ -n "$url" ]] || { echo "$name is not in $LIST" >&2; exit 1; }
     curl -fLsS --retry 3 -o "$DIR/$name.srs" "$url"
     [[ "$(head -c 3 "$DIR/$name.srs")" == SRS ]] || { echo "$name from $url is not a binary rule-set" >&2; exit 1; }
+done
+for name in "${PROFILES[@]}"; do
+    url="https://raw.githubusercontent.com/throneproj/routeprofiles/profile/$name"
+    curl -fLsS --retry 3 -o "$DIR/$name" "$url"
+    [[ "$(head -c 9 "$DIR/$name")" == throne:// ]] || { echo "$url is not a route profile link" >&2; exit 1; }
 done

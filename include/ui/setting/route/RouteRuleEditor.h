@@ -46,6 +46,9 @@ public:
     // Re-reads the rule after something else changed it, such as turning it off.
     void refresh();
 
+    // After undo or redo wrote the contents of these rules: reads the shown one again, dropping its open field.
+    void restore(const QList<std::shared_ptr<Configs::RouteRule>>& rules);
+
     // Opens what edits attr and returns the widget to focus: a value's chip, a condition's line, a setting or the Then picker.
     QWidget* reveal(const QString& attr, const QString& value);
 

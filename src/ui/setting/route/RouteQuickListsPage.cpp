@@ -53,7 +53,8 @@ void RouteQuickListsPage::flush() {
 }
 
 QList<Validation::FormIssue> RouteQuickListsPage::issues() {
-    // Save's focus-out can have just applied a text box here.
+    for (auto* editor : std::as_const(editors)) editor->finishEdit();
+    // That, or Save's focus-out from a text box, can have just changed entries here.
     flush();
     if (stale) rebind();
     QList<Validation::FormIssue> out;
@@ -80,12 +81,13 @@ void RouteQuickListsPage::showEvent(QShowEvent* event) {
 
 void RouteQuickListsPage::rebind() {
     stale = false;
-    const auto all = RouteEditor::BuildRows(*profile, true);
-    // The note naming a list's other rows numbers them as the Rules tab shows them.
-    const auto shown = RouteEditor::BuildRows(*profile);
     const auto& order = RouteEditor::QuickListOrder();
     for (int i = 0; i < editors.size() && i < order.size(); ++i) {
         const auto list = order.at(i);
+        // Each time anew: the editor before can have added a rule.
+        const auto all = RouteEditor::BuildRows(*profile, true);
+        // The note naming a list's other rows numbers them as the Rules tab shows them.
+        const auto shown = RouteEditor::BuildRows(*profile);
         const auto run = std::find_if(all.cbegin(), all.cend(), [list](const RouteEditor::Row& row) {
             return row.kind == RouteEditor::RowKind::QuickList && row.list == list;
         });

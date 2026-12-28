@@ -24,19 +24,22 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
 
-	// Ahead of the cleanup below, which would orphan the running box and the system DNS it owns.
+	// Ahead of the cleanup below, which would take down the running box.
 	if currentBox() != nil {
 		return &gen.ErrorResp{Error: To("instance already started")}, nil
 	}
 
 	var err error
+	started := false
 
 	defer func() {
 		out = &gen.ErrorResp{}
 		if err != nil {
 			out.Error = To(err.Error())
-			setBoxInstance(nil, nil, nil)
-			autoRedirectMark.Store(0)
+		}
+		// Not tied to err: a malformed config can panic below, which the dispatcher recovers.
+		if !started {
+			stopInstance()
 		}
 	}()
 
@@ -78,18 +81,9 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 
 	autoRedirectMark.Store(autoRedirectMarkFor([]byte(in.GetCoreConfig())))
 
-	stopSidecars := func() {
-		sysdns.Release()
-		if extraProcess != nil {
-			extraProcess.Stop()
-			extraProcess = nil
-		}
-		closeXray()
-	}
-
 	stack := new(xray.Stack)
 	setXrayStack(stack)
-	if e := stack.Start(xray.StackOptions{
+	if err = stack.Start(xray.StackOptions{
 		NeedXray:    *in.NeedXray,
 		Config:      in.GetXrayConfig(),
 		Lazy:        in.GetXrayLazyStart(),
@@ -98,9 +92,7 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 		FullIdle:    time.Duration(in.GetXrayFullIdleSeconds()) * time.Second,
 		DNSStrategy: in.GetXrayOutboundDnsStrategy(),
 		Egress:      currentEgress,
-	}); e != nil {
-		stopSidecars()
-		err = e
+	}); err != nil {
 		return
 	}
 
@@ -108,7 +100,6 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 	systemDNS := runtime.GOOS == "darwin" && in.GetTunIpv4Cidr() != ""
 	if systemDNS {
 		if e := sysdns.Prepare(); e != nil {
-			stopSidecars()
 			err = E.Cause(e, "set up the system DNS")
 			return
 		}
@@ -126,7 +117,6 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 		probeRoutes = probe.CollectXrayProbeRoutes(options, in.GetXrayConfig(), in.GetXrayFullConfigs())
 	})
 	if err != nil {
-		stopSidecars()
 		return
 	}
 	probeRoutes.Register(box.Context())
@@ -134,9 +124,6 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 
 	if systemDNS {
 		if e := sysdns.Apply(box.Network().InterfaceMonitor()); e != nil {
-			sysdns.Release()
-			box.CloseWithTimeout(cancel, time.Second*2, log.Println, true)
-			stopSidecars()
 			err = E.Cause(e, "set the system DNS")
 			return
 		}
@@ -146,39 +133,32 @@ func (s *server) Start(ctx context.Context, in *gen.LoadConfigReq) (out *gen.Err
 		stopEgressForwardingWatch = watchEgressForwarding(box.Network())
 	}
 
+	started = true
 	return
 }
 
-func (s *server) Stop(ctx context.Context, in *gen.EmptyReq) (out *gen.ErrorResp, _ error) {
+func (s *server) Stop(ctx context.Context, in *gen.EmptyReq) (*gen.ErrorResp, error) {
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
+	stopInstance()
+	return &gen.ErrorResp{}, nil
+}
 
-	var err error
-
-	defer func() {
-		out = &gen.ErrorResp{}
-		if err != nil {
-			out.Error = To(err.Error())
-		}
-	}()
-
-	// Before the box closes, so the system resolver never points at a listener that is already gone; also without a box,
-	// so no lost instance can keep the system DNS.
+// Takes down whatever is up, also without a box: a start can end half-way, and no lost instance may keep the system DNS.
+func stopInstance() {
+	// Before the box closes, so the system resolver never points at a listener that is already gone.
 	sysdns.Release()
-
-	box, cancel := currentInstance()
-	if box == nil {
-		return
-	}
 
 	if stopEgressForwardingWatch != nil {
 		stopEgressForwardingWatch()
 		stopEgressForwardingWatch = nil
 	}
 
-	// Unpublished first, so a poll mid-teardown sees no instance rather than a dying one.
-	setBoxInstance(nil, nil, nil)
-	box.CloseWithTimeout(cancel, time.Second*2, log.Println, true)
+	if box, cancel := currentInstance(); box != nil {
+		// Unpublished first, so a poll mid-teardown sees no instance rather than a dying one.
+		setBoxInstance(nil, nil, nil)
+		box.CloseWithTimeout(cancel, time.Second*2, log.Println, true)
+	}
 
 	if extraProcess != nil {
 		extraProcess.Stop()
@@ -188,8 +168,6 @@ func (s *server) Stop(ctx context.Context, in *gen.EmptyReq) (out *gen.ErrorResp
 	closeXray()
 	// The Tun and its nftables rules went down with the box, so later test instances must not carry the exemption mark.
 	autoRedirectMark.Store(0)
-
-	return
 }
 
 func (s *server) CheckConfig(ctx context.Context, in *gen.LoadConfigReq) (out *gen.ErrorResp, _ error) {

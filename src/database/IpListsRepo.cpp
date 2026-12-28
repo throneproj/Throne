@@ -78,15 +78,6 @@ namespace Configs {
             ) WITHOUT ROWID
         )";
 
-        bool ipListsRepoHasColumn(Database &db, const char *table, const char *column) {
-            auto pragma = db.query(std::string("PRAGMA table_info(") + table + ")");
-            if (!pragma) return false;
-            while (pragma->executeStep()) {
-                if (pragma->getColumn(1).getText() == std::string(column)) return true;
-            }
-            return false;
-        }
-
         std::string ipListsRepoInsertSql(int rows) {
             std::string sql = "INSERT OR IGNORE INTO ip_list_entries (ip_list_id, generation, entry_order, cidr, port, "
                               "latency_ms, loss_pct) VALUES ";
@@ -210,9 +201,7 @@ namespace Configs {
         bool ipListsRepoPurgeGeneration(Database &db, int id, qint64 generation) {
             for (bool more = true; more;) {
                 const IpListsRepoChunkLock lock(db);
-                const bool ok = db.transaction("IpListsRepo::purgeGeneration", [&] {
-                    // A restore on the main connection can make this generation the live one again.
-                    if (ipListsRepoGeneration(db, id) == generation) return false;
+                const bool ok = db.write("IpListsRepo::purgeGeneration", [&] {
                     qint64 bound = -1;
                     {
                         const auto query = db.queryThrow(
@@ -228,7 +217,6 @@ namespace Configs {
                     } else {
                         db.execThrow("DELETE FROM ip_list_entries WHERE ip_list_id = ? AND generation = ?", id, generation);
                     }
-                    return true;
                 });
                 if (!ok) return false;
             }
@@ -257,15 +245,10 @@ namespace Configs {
             }
         }
 
-        qint64 ipListsRepoBumpGeneration(Database &db, int id, bool requireDetached = false) {
+        qint64 ipListsRepoBumpGeneration(Database &db, int id) {
             std::lock_guard lock(db.WriteMutex());
             qint64 fresh = -1;
             const bool ok = db.transaction("IpListsRepo::bumpGeneration", [&] {
-                if (requireDetached) {
-                    const auto query = db.queryThrow("SELECT 1 FROM ip_lists WHERE id = ? AND role = ? AND related_test_id = -1", id,
-                                                     static_cast<int>(IpList::Role::ScanSnapshot));
-                    if (!query->executeStep()) return false;
-                }
                 fresh = ipListsRepoGeneration(db, id);
                 if (fresh < 0) return false;
                 {
@@ -303,15 +286,9 @@ namespace Configs {
             return true;
         }
 
-        // expectedGeneration >= 0: the header goes only if no restore replaced the row meanwhile.
-        void ipListsRepoDiscard(Database &db, int id, qint64 expectedGeneration = -1) {
-            const bool purged = ipListsRepoPurgeExcept(db, id, expectedGeneration);
-            std::lock_guard lock(db.WriteMutex());
-            if (expectedGeneration < 0) {
-                db.exec("DELETE FROM ip_lists WHERE id = ?", id);
-            } else if (purged) {
-                db.exec("DELETE FROM ip_lists WHERE id = ? AND entries_generation = ?", id, expectedGeneration);
-            }
+        void ipListsRepoDiscard(Database &db, int id) {
+            ipListsRepoPurgeExcept(db, id, -1);
+            db.exec("DELETE FROM ip_lists WHERE id = ?", id);
         }
 
         bool ipListsRepoReadGeneration(Database &db, int id, qint64 generation, int offset, int limit,
@@ -410,7 +387,7 @@ namespace Configs {
     }
 
     void IpListsRepo::createTables() const {
-        db.exec(R"(
+        db.execThrow(R"(
             CREATE TABLE IF NOT EXISTS ip_lists (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL DEFAULT '',
@@ -428,10 +405,9 @@ namespace Configs {
                 updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
             )
         )");
-        if (!ipListsColumnExists("entries_generation"))
-            db.exec("ALTER TABLE ip_lists ADD COLUMN entries_generation INTEGER NOT NULL DEFAULT 0");
-        db.exec(kIpListsRepoCreateEntries);
-        if (!ipListsRepoHasColumn(db, "ip_list_entries", "generation")) {
+        db.addMissingColumns("ip_lists", {{"entries_generation", "INTEGER NOT NULL DEFAULT 0"}});
+        db.execThrow(kIpListsRepoCreateEntries);
+        if (db.columnNames("ip_list_entries").count("generation") == 0) {
             db.transaction("IpListsRepo::createTables", [&] {
                 db.execThrow("ALTER TABLE ip_list_entries RENAME TO ip_list_entries_legacy");
                 db.execThrow(kIpListsRepoCreateEntries);
@@ -441,13 +417,9 @@ namespace Configs {
                 return true;
             });
         }
-        if (!ipListsRepoHasColumn(db, "ip_list_entries", "loss_pct")) db.exec("ALTER TABLE ip_list_entries ADD COLUMN loss_pct INTEGER");
+        db.addMissingColumns("ip_list_entries", {{"loss_pct", "INTEGER"}});
         db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_ip_list_entries_target ON ip_list_entries(ip_list_id, generation, cidr, port)");
         ipListsRepoPurgeLeftovers(db);
-    }
-
-    bool IpListsRepo::ipListsColumnExists(const char *columnName) const {
-        return ipListsRepoHasColumn(db, "ip_lists", columnName);
     }
 
     std::shared_ptr<IpList> IpListsRepo::ipListFromRow(SQLite::Statement &stmt) const {
@@ -469,17 +441,6 @@ namespace Configs {
         return list;
     }
 
-    int IpListsRepo::NewIpListID() const {
-        std::lock_guard lock(db.WriteMutex());
-        try {
-            const auto query = db.queryThrow("UPDATE entity_ids SET ip_list_last_id = ip_list_last_id + 1 RETURNING ip_list_last_id");
-            if (query->executeStep()) return query->getColumn(0).getInt();
-        } catch (const std::exception &e) {
-            NotifyError("IpListsRepo::NewIpListID", e);
-        }
-        return 0;
-    }
-
     std::shared_ptr<IpList> IpListsRepo::NewIpList() {
         return std::make_shared<IpList>();
     }
@@ -490,17 +451,12 @@ namespace Configs {
         const bool staged = entries.size() > kIpListsRepoChunkRows;
         int id = 0;
         int written = 0;
-        {
-            std::lock_guard lock(db.WriteMutex());
-            const bool ok = db.transaction("IpListsRepo::AddIpList", [&] {
-                id = NewIpListID();
-                if (id <= 0) return false;
-                ipListsRepoInsertHeader(db, id, *list);
-                if (!staged) written = ipListsRepoInsertEntries(db, id, 0, entries, 0, entries.size());
-                return true;
-            });
-            if (!ok) return false;
-        }
+        const bool ok = db.write("IpListsRepo::AddIpList", [&] {
+            id = db.nextId("ip_list_last_id");
+            ipListsRepoInsertHeader(db, id, *list);
+            if (!staged) written = ipListsRepoInsertEntries(db, id, 0, entries, 0, entries.size());
+        });
+        if (!ok) return false;
         if (staged) {
             const ListClaim claim(*this, id);
             if (!ipListsRepoStage(db, "IpListsRepo::AddIpList", id, 0, 1, entries, written)) {
@@ -764,13 +720,11 @@ namespace Configs {
                 static_cast<int>(IpList::Role::ScanSnapshot), id);
     }
 
-    void IpListsRepo::DeleteIpList(int id, bool onlyIfDetached) {
+    void IpListsRepo::DeleteIpList(int id) {
         if (id < 0) return;
         const ListClaim claim(*this, id);
         // Readers see an empty list while the rows go chunk by chunk; the header goes last.
-        const qint64 fresh = ipListsRepoBumpGeneration(db, id, onlyIfDetached);
-        if (fresh < 0) return;
-        ipListsRepoDiscard(db, id, fresh);
+        if (ipListsRepoBumpGeneration(db, id) >= 0) ipListsRepoDiscard(db, id);
     }
 
     QList<int> IpListsRepo::OrphanedIpLists() const {
@@ -829,8 +783,7 @@ namespace Configs {
                         if (!source->executeStep()) return false;
                         sourceGeneration = source->getColumn(0).getInt64();
                     }
-                    id = NewIpListID();
-                    if (id <= 0) return false;
+                    id = db.nextId("ip_list_last_id");
                     ipListsRepoInsertHeader(db, id, copy);
                     return true;
                 });

@@ -302,6 +302,9 @@
          <layout class="QGridLayout" name="gridLayout">
           <item row="0" column="0">
            <widget class="QLabel" name="dns_final_out_l">
+            <property name="toolTip">
+             <string>auto: direct for a profile that proxies only listed sites, otherwise remote.</string>
+            </property>
             <property name="text">
              <string>Default DNS server</string>
             </property>
@@ -314,6 +317,14 @@
            <layout class="QHBoxLayout" name="horizontalLayout_3">
             <item>
              <widget class="QComboBox" name="dns_final_out">
+              <property name="toolTip">
+               <string>auto: direct for a profile that proxies only listed sites, otherwise remote.</string>
+              </property>
+              <item>
+               <property name="text">
+                <string notr="true">auto</string>
+               </property>
+              </item>
               <item>
                <property name="text">
                 <string notr="true">remote</string>

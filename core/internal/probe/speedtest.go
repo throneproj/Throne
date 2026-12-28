@@ -5,18 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/sagernet/sing-box/adapter"
-	"github.com/sagernet/sing/service"
 )
 
 var SpTQuerier SpeedTestResultQuerier
-var CountryResults resultBuffer[SpeedTestResult]
 
 const (
 	speedtestSampleInterval = 50 * time.Millisecond
@@ -68,103 +63,83 @@ func (w *countingWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func countryTest(ctx context.Context, dialer func(ctx context.Context, network string, address string) (net.Conn, error), res *SpeedTestResult) error {
-	srv, closeClient, err := getSpeedtestServer(ctx, dialer)
-	if err != nil {
-		return err
-	}
-	defer closeClient()
-	res.ServerName = srv.Name
-	res.ServerCountry = srv.Country
-	res.Latency = int32(srv.Latency.Milliseconds())
-	return nil
+type SpeedTestOptions struct {
+	Download, Upload bool
+	// Times one plain download of SimpleAddress instead.
+	Simple        bool
+	SimpleAddress string
+	Timeout       time.Duration
 }
 
-func BatchSpeedTest(ctx context.Context, i Box, outboundTags []string, testDl, testUl bool, simpleDL bool, simpleAddress string, timeout time.Duration, countryOnly bool, countryConcurrency int32) []*SpeedTestResult {
-	outbounds := service.FromContext[adapter.OutboundManager](i.Context())
-	xrayFailures := service.FromContext[XrayFailures](i.Context())
-	results := make([]*SpeedTestResult, 0, len(outboundTags))
-	var queuer chan struct{}
-	wg := &sync.WaitGroup{}
-	if countryOnly {
-		if countryConcurrency <= 0 {
-			countryConcurrency = 5
-		}
-		queuer = make(chan struct{}, countryConcurrency)
-	}
-
-	for _, tag := range outboundTags {
-		// A plain `break` here would leave the select, not the loop.
-		if ctx.Err() != nil {
-			break
-		}
-
-		res := new(SpeedTestResult)
-		res.Tag = tag
-		results = append(results, res)
-
-		outbound, exists := outbounds.Outbound(tag)
-		res.Error = xrayFailures[tag]
-		if !exists {
-			// Report rather than panic: a tag can vanish between building the box and testing.
-			res.Error = fmt.Errorf("no outbound with tag %s found", tag)
-		}
-		if res.Error != nil {
-			if countryOnly {
-				CountryResults.AddResult(res)
+// One tag at a time, as parallel tests would share the bandwidth. Nothing is published before the batch returns.
+func BatchSpeedTest(ctx context.Context, i Box, outboundTags []string, cold bool, options SpeedTestOptions) []*SpeedTestResult {
+	return runBatch(ctx, i, outboundTags, 1, batchProbe[SpeedTestResult]{
+		timeout: FetchServersTimeout,
+		cold:    cold,
+		run: func(ctx context.Context, tag string, via *route) *SpeedTestResult {
+			res := &SpeedTestResult{Tag: tag}
+			test := serverSpeedTest
+			if options.Simple {
+				test = simpleDownloadTest
 			}
-			continue
-		}
-
-		var err error
-		if countryOnly {
-			queuer <- struct{}{}
-			wg.Add(1)
-			go func(res *SpeedTestResult, outbound adapter.Outbound) {
-				defer func() { <-queuer }()
-				defer wg.Done()
-				err := countryTest(ctx, getNetDialer(outbound.DialContext), res)
-				if err != nil && !errors.Is(err, context.Canceled) {
-					res.Error = err
-					fmt.Println("Failed to countryTest with err:", err)
-				}
-				CountryResults.AddResult(res)
-			}(res, outbound)
-			continue
-		}
-		if simpleDL {
-			err = simpleDownloadTest(ctx, getNetDialer(outbound.DialContext), res, simpleAddress, timeout)
-		} else {
-			err = speedTestWithDialer(ctx, getNetDialer(outbound.DialContext), res, testDl, testUl, timeout)
-		}
-		if err != nil && !errors.Is(err, context.Canceled) {
-			res.Error = err
-			fmt.Println("Failed to speedtest with err:", err)
-		}
-		if !testDl && !simpleDL {
-			res.DlSpeed = ""
-		}
-		if !testUl {
-			res.UlSpeed = ""
-		}
-	}
-	wg.Wait()
-	CountryResults.Reclaim(results)
-
-	return results
+			if err := test(ctx, via, res, options); err != nil && !errors.Is(err, context.Canceled) {
+				res.Error = err
+				fmt.Println("Failed to speedtest with err:", err)
+			}
+			if !options.Download && !options.Simple {
+				res.DlSpeed = ""
+			}
+			if !options.Upload {
+				res.UlSpeed = ""
+			}
+			return res
+		},
+		fail: func(tag string, err error, _ time.Time) *SpeedTestResult {
+			return &SpeedTestResult{Tag: tag, Error: err}
+		},
+		failure: func(r *SpeedTestResult) *error { return &r.Error },
+		publish: func(*SpeedTestResult) {},
+	})
 }
 
-func simpleDownloadTest(ctx context.Context, dialer func(ctx context.Context, network string, address string) (net.Conn, error), res *SpeedTestResult, testURL string, timeout time.Duration) error {
+// Shows the numbers of a running test until it is over or stopped.
+func sampleUntil(ctx context.Context, done <-chan struct{}, res *SpeedTestResult, sample func()) error {
+	SpTQuerier.setIsRunning(true)
+	defer SpTQuerier.setIsRunning(false)
+	ticker := time.NewTicker(speedtestSampleInterval)
+	defer ticker.Stop()
+	for over := false; !over; {
+		select {
+		case <-ticker.C:
+			sample()
+			SpTQuerier.storeResult(res)
+		case <-done:
+			over = true
+		case <-ctx.Done():
+			over = true
+		}
+	}
+	// A stop also ends the test itself, so done can win over ctx.
+	err := ctx.Err()
+	res.Cancelled = err != nil
+	return err
+}
+
+func simpleDownloadTest(ctx context.Context, via *route, res *SpeedTestResult, options SpeedTestOptions) error {
+	timeout := options.Timeout
 	if timeout <= 0 {
 		timeout = URLTestTimeout
 	}
-	client, closeClient := dialerHTTPClient(dialer, timeout)
+	client, closeClient := via.httpClient()
 	defer closeClient()
+	client.Timeout = timeout + via.first - via.regular
 
 	res.ServerName = "N/A"
 	res.ServerCountry = "N/A"
 
-	req, err := http.NewRequestWithContext(ctx, "GET", testURL, nil)
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, "GET", options.SimpleAddress, nil)
 	if err != nil {
 		return err
 	}
@@ -188,14 +163,11 @@ func simpleDownloadTest(ctx context.Context, dialer func(ctx context.Context, ne
 		defer resp.Body.Close()
 		latencyMs.Store(int32(time.Since(reqStart).Milliseconds()))
 		startNs.Store(time.Now().UnixNano())
+		// The time a tunnel may take to start does not make the download longer.
+		limit := time.AfterFunc(timeout, cancel)
+		defer limit.Stop()
 		_, _ = io.Copy(&counted, resp.Body)
 	}()
-
-	ticker := time.NewTicker(speedtestSampleInterval)
-	defer ticker.Stop()
-
-	SpTQuerier.setIsRunning(true)
-	defer SpTQuerier.setIsRunning(false)
 
 	sample := func() {
 		n := counted.n.Load()
@@ -204,31 +176,22 @@ func simpleDownloadTest(ctx context.Context, dialer func(ctx context.Context, ne
 		}
 		res.DlBytes = n
 		res.Latency = latencyMs.Load()
-		SpTQuerier.storeResult(res)
 	}
-
-	for {
-		select {
-		case <-done:
-			if downloadErr != nil {
-				res.Error = downloadErr
-			}
-			sample()
-			return downloadErr
-		case <-ctx.Done():
-			res.Cancelled = true
-			return ctx.Err()
-		case <-ticker.C:
-			sample()
-		}
+	if err := sampleUntil(ctx, done, res, sample); err != nil {
+		return err
 	}
+	res.Error = downloadErr
+	sample()
+	SpTQuerier.storeResult(res)
+	return downloadErr
 }
 
-func speedTestWithDialer(ctx context.Context, dialer func(ctx context.Context, network string, address string) (net.Conn, error), res *SpeedTestResult, testDl, testUl bool, timeout time.Duration) error {
+func serverSpeedTest(ctx context.Context, via *route, res *SpeedTestResult, options SpeedTestOptions) error {
+	timeout := options.Timeout
 	if timeout <= 0 {
 		timeout = speedtestTimeout
 	}
-	srv, closeClient, err := getSpeedtestServer(ctx, dialer)
+	srv, closeClient, err := getSpeedtestServer(ctx, via)
 	if err != nil {
 		return err
 	}
@@ -240,12 +203,9 @@ func speedTestWithDialer(ctx context.Context, dialer func(ctx context.Context, n
 	// Only read after <-done, which orders it against the goroutine's write.
 	var testErr error
 
-	SpTQuerier.setIsRunning(true)
-	defer SpTQuerier.setIsRunning(false)
-
 	go func() {
 		defer func() { close(done) }()
-		if testDl {
+		if options.Download {
 			timeoutCtx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			if e := srv.DownloadTestContext(timeoutCtx); e != nil && !errors.Is(e, context.Canceled) {
@@ -253,7 +213,7 @@ func speedTestWithDialer(ctx context.Context, dialer func(ctx context.Context, n
 				return
 			}
 		}
-		if testUl {
+		if options.Upload {
 			timeoutCtx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			if e := srv.UploadTestContext(timeoutCtx); e != nil && !errors.Is(e, context.Canceled) {
@@ -263,32 +223,21 @@ func speedTestWithDialer(ctx context.Context, dialer func(ctx context.Context, n
 		}
 	}()
 
-	ticker := time.NewTicker(speedtestSampleInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-done:
-			if testErr != nil {
-				res.Error = testErr
-			}
-			res.DlSpeed = BrateToStr(float64(srv.DLSpeed))
-			res.UlSpeed = BrateToStr(float64(srv.ULSpeed))
-			res.DlBytes = srv.Context.GetTotalDownload()
-			res.UlBytes = srv.Context.GetTotalUpload()
-			res.Latency = int32(srv.Latency.Milliseconds())
-			SpTQuerier.storeResult(res)
-			return nil
-		case <-ctx.Done():
-			res.Cancelled = true
-			return ctx.Err()
-		case <-ticker.C:
-			res.DlSpeed = BrateToStr(srv.Context.GetEWMADownloadRate())
-			res.UlSpeed = BrateToStr(srv.Context.GetEWMAUploadRate())
-			res.DlBytes = srv.Context.GetTotalDownload()
-			res.UlBytes = srv.Context.GetTotalUpload()
-			res.Latency = int32(srv.Latency.Milliseconds())
-			SpTQuerier.storeResult(res)
-		}
+	sample := func(dlSpeed, ulSpeed float64) {
+		res.DlSpeed = BrateToStr(dlSpeed)
+		res.UlSpeed = BrateToStr(ulSpeed)
+		res.DlBytes = srv.Context.GetTotalDownload()
+		res.UlBytes = srv.Context.GetTotalUpload()
+		res.Latency = int32(srv.Latency.Milliseconds())
 	}
+	err = sampleUntil(ctx, done, res, func() {
+		sample(srv.Context.GetEWMADownloadRate(), srv.Context.GetEWMAUploadRate())
+	})
+	if err != nil {
+		return err
+	}
+	res.Error = testErr
+	sample(float64(srv.DLSpeed), float64(srv.ULSpeed))
+	SpTQuerier.storeResult(res)
+	return testErr
 }

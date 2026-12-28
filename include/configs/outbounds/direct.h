@@ -15,7 +15,7 @@ namespace Configs {
         QString DisplayAddress() override {
             if (!dialFields->bind_interface.isEmpty()) return "Bind NIC: " + dialFields->bind_interface;
             if (!dialFields->inet4_bind_address.isEmpty()) return "Bind Addr4: " + dialFields->inet4_bind_address;
-            if (!dialFields->inet6_bind_address.isEmpty()) return "Bind Addr6" + dialFields->inet6_bind_address;
+            if (!dialFields->inet6_bind_address.isEmpty()) return "Bind Addr6: " + dialFields->inet6_bind_address;
             return "Empty";
         }
 
@@ -25,6 +25,8 @@ namespace Configs {
             dialFields->ParseFromJson(object);
             return true;
         }
+
+        QString ExportToLink() override { return {}; }
 
         QJsonObject ExportToJson() override {
             QJsonObject object;
@@ -38,6 +40,8 @@ namespace Configs {
             QJsonObject object;
             object["type"] = "direct";
             mergeJsonObjects(object, dialFields->Build().object);
+            // The core refuses to dial through a direct outbound whose settings are all empty; this one is its default.
+            if (!object.contains("udp_fragment")) object["udp_fragment"] = true;
             return {object, ""};
         }
     };

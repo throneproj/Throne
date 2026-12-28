@@ -215,8 +215,8 @@ namespace Engine::WebDavBackup {
                     out.error = QObject::tr("Could not write the downloaded backup: %1").arg(r.sink->errorString());
                 } else if (out.status == 0 || (out.status >= 200 && out.status < 300 && netError != QNetworkReply::NoError)) {
                     // A 2xx that still failed was cut off mid-transfer.
-                    out.error = netError == QNetworkReply::OperationCanceledError ? QObject::tr("The server did not answer in time.")
-                                                                                  : reply->errorString();
+                    const bool timedOut = netError == QNetworkReply::TimeoutError || netError == QNetworkReply::OperationCanceledError;
+                    out.error = timedOut ? QObject::tr("The server did not answer in time.") : reply->errorString();
                     if (out.error.isEmpty()) out.error = QObject::tr("The server could not be reached.");
                 }
                 reply->deleteLater();

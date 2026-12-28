@@ -43,6 +43,9 @@ namespace Configs_network {
     // The proxy to set when RequestUsesMixedInbound says yes.
     QNetworkProxy MixedInboundProxy();
 
+    // The same proxy as "http://[user:pass@]host:port", for requests the core makes.
+    QString MixedInboundProxyUrl();
+
     class NetworkRequestHelper : QObject {
         Q_OBJECT
 
@@ -52,6 +55,7 @@ namespace Configs_network {
         ;
 
     public:
+        // Both downloads go through Qt, and through the core when Qt's TLS cannot reach the server. Worker threads only.
         static HTTPResponse HttpGet(const QString &url, bool useProxy = false);
 
         static HTTPResponse HttpGet(const QString &url, const HttpGetOptions &options);

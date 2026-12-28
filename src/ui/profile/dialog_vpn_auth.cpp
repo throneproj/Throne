@@ -21,6 +21,7 @@
 #include <QUrl>
 
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
 
 namespace {
@@ -177,7 +178,12 @@ DialogVpnAuth::~DialogVpnAuth()
 }
 
 void DialogVpnAuth::addRow(const QString &label, QWidget *field) {
-    ui->form_layout->addRow(label, field);
+    // The server names most fields, so nothing in the text may act as markup or as a shortcut mark.
+    auto *name = new QLabel(ui->form_container);
+    name->setTextFormat(Qt::PlainText);
+    name->setText(EscapeMnemonic(label));
+    name->setBuddy(field);
+    ui->form_layout->addRow(name, field);
 }
 
 void DialogVpnAuth::buildCredentialFields() {
@@ -189,12 +195,12 @@ void DialogVpnAuth::buildCredentialFields() {
     passwordEdit->setEchoMode(QLineEdit::Password);
     addRow(tr("Password"), passwordEdit);
 
-    if (!localOnly) {
-        // The core packs this answer into SCRV1 alongside the password; omitting it fails the attempt.
+    // Only a static challenge has a message: the label of the answer the core packs into SCRV1 next to the password.
+    if (!localOnly && !challenge.message.isEmpty()) {
         secretEdit = new QLineEdit(ui->form_container);
         if (!challenge.echo) secretEdit->setEchoMode(QLineEdit::Password);
-        addRow(challenge.message.isEmpty() ? tr("Answer") : challenge.message, secretEdit);
-        if (!challenge.message.isEmpty()) vpnAuthSetLabel(ui->label_message, {});
+        addRow(challenge.message, secretEdit);
+        vpnAuthSetLabel(ui->label_message, {});
     }
 
     if (challenge.username.isEmpty()) usernameEdit->setFocus();

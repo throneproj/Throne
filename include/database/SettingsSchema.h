@@ -26,6 +26,7 @@ namespace Configs::SettingsSchema {
         Periodic = 1u << 5,
         RemoteApi = 1u << 6,
         AutoRun = 1u << 7,
+        LogFiles = 1u << 8,
         UiTray = 1u << 16,
         UiTrayIcon = 1u << 17,
         UiLogLines = 1u << 18,

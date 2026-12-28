@@ -165,7 +165,7 @@ func RootDumpState() string {
 	if ip := rootFindBinary("ip"); ip != "" {
 		rootDumpCommand(&b, ip, "rule", "show")
 		rootDumpCommand(&b, ip, "-6", "rule", "show")
-		for _, table := range []int{rootTableTun, rootTableDNS} {
+		for _, table := range []int{rootTableTun, rootTableDNS, rootTableTun + rootHoldShift, rootTableDNS + rootHoldShift} {
 			rootDumpCommand(&b, ip, "route", "show", "table", strconv.Itoa(table))
 			rootDumpCommand(&b, ip, "-6", "route", "show", "table", strconv.Itoa(table))
 		}

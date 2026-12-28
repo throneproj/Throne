@@ -122,9 +122,9 @@ namespace Configs {
                     line.serverName = toAceHost(value);
                     if (line.serverName.startsWith(u'[')) line.serverName = line.serverName.mid(1, line.serverName.size() - 2);
                 } else if (key == QLatin1String("insecure")) {
-                    const auto flag = value.toLower();
-                    if (flag == QLatin1String("1") || flag == QLatin1String("true")) line.insecure = true;
-                    else if (!flag.isEmpty() && flag != QLatin1String("0") && flag != QLatin1String("false")) return QCoreApplication::translate("Validation", "Use true or false.");
+                    const auto flag = LinkSwitch(value);
+                    if (!flag && !value.isEmpty()) return QCoreApplication::translate("Validation", "Use true or false.");
+                    line.insecure = flag.value_or(false);
                 } else if (key == QLatin1String("fp")) {
                     if (!resolverSourceFingerprint(value.toLower())) {
                         return QCoreApplication::translate("Validation", "Unknown fingerprint \"%1\". Use chrome, firefox, safari, ios, android, edge, 360, qq, random, randomized or unsafe.").arg(value);

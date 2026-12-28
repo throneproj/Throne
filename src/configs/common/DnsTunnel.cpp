@@ -6,10 +6,10 @@
 #include <QSet>
 #include <QUrl>
 
-#include <algorithm>
 #include <cmath>
 
 #include "include/configs/ParseDiagnostics.h"
+#include "include/configs/common/Pem.h"
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
@@ -54,48 +54,6 @@ namespace Configs {
                 for (const int id : chain->list) allowance += dnsTunnelHopsAllowanceMs(dataManager->profilesRepo->GetProfile(id), visited, depth + 1);
             }
             return allowance;
-        }
-
-        bool dnstDerElement(const QByteArray &der, qsizetype pos, quint8 &tag, qsizetype &start, qsizetype &end) {
-            if (pos < 0 || pos + 2 > der.size()) return false;
-            tag = quint8(der[pos]);
-            quint64 length = quint8(der[pos + 1]);
-            start = pos + 2;
-            if (length & 0x80) {
-                const int bytes = int(length & 0x7f);
-                if (bytes == 0 || bytes > 4 || start + bytes > der.size()) return false;
-                length = 0;
-                for (int i = 0; i < bytes; ++i) length = (length << 8) | quint8(der[start + i]);
-                start += bytes;
-            }
-            if (length > quint64(der.size() - start)) return false;
-            end = start + qsizetype(length);
-            return true;
-        }
-
-        // The PEM type of a private key: OpenSSH's own format, or PKCS#8 (plain or encrypted), SEC1, DSA or PKCS#1 told apart by their ASN.1 shape.
-        QString dnstPemType(const QByteArray &der) {
-            if (der.startsWith(QByteArray("openssh-key-v1\0", 15))) return QStringLiteral("OPENSSH PRIVATE KEY");
-            quint8 tag = 0;
-            qsizetype start = 0, end = 0;
-            if (!dnstDerElement(der, 0, tag, start, end) || tag != 0x30 || end != der.size()) return {};
-            QList<quint8> tags;
-            QByteArray firstInteger;
-            for (qsizetype pos = start; pos < end && tags.size() <= 16;) {
-                quint8 childTag = 0;
-                qsizetype childStart = 0, childEnd = 0;
-                if (!dnstDerElement(der, pos, childTag, childStart, childEnd) || childEnd > end) return {};
-                if (tags.isEmpty() && childTag == 0x02) firstInteger = der.mid(childStart, childEnd - childStart);
-                tags << childTag;
-                pos = childEnd;
-            }
-            const auto leadingIntegers = std::find_if(tags.cbegin(), tags.cend(), [](quint8 t) { return t != 0x02; }) - tags.cbegin();
-            if (tags.size() >= 3 && tags[0] == 0x02 && tags[1] == 0x30 && tags[2] == 0x04) return QStringLiteral("PRIVATE KEY");
-            if (tags.size() == 2 && tags[0] == 0x30 && tags[1] == 0x04) return QStringLiteral("ENCRYPTED PRIVATE KEY");
-            if (tags.size() >= 2 && tags[0] == 0x02 && tags[1] == 0x04 && firstInteger == QByteArray(1, '\x01')) return QStringLiteral("EC PRIVATE KEY");
-            if (tags.size() == 6 && leadingIntegers == 6) return QStringLiteral("DSA PRIVATE KEY");
-            if (leadingIntegers >= 9) return QStringLiteral("RSA PRIVATE KEY");
-            return {};
         }
 
         QString dnstJsonText(const QJsonValue &value) {
@@ -272,13 +230,8 @@ namespace Configs {
 
     QString DnstPrivateKeyPem(const QString &param) {
         const auto der = DnsTunnelBase64(param.trimmed());
-        const auto type = der.isEmpty() ? QString() : dnstPemType(der);
-        if (type.isEmpty()) return {};
-        QStringList lines{QStringLiteral("-----BEGIN %1-----").arg(type)};
-        const auto encoded = der.toBase64();
-        for (qsizetype i = 0; i < encoded.size(); i += 64) lines << QString::fromLatin1(encoded.mid(i, 64));
-        lines << QStringLiteral("-----END %1-----").arg(type);
-        return lines.join(u'\n');
+        const auto type = Pem::PrivateKeyType(der);
+        return type.isEmpty() ? QString() : Pem::Wrap(type, der).join(u'\n');
     }
 
     QString DnstPrivateKeyParam(const QString &pem) {

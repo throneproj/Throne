@@ -12,7 +12,6 @@
 #include "include/stats/autoselector/AutoSelectorMonitor.hpp"
 
 #include <QDateTime>
-#include <QHash>
 #include <QMutex>
 #include <QSemaphore>
 #include <QSet>
@@ -84,7 +83,7 @@ namespace Engine {
         const auto resumeRanked = [=, this] { startRanked(ent->id, resume); };
         autoSelectorQueue([=, this] {
             // Results stored since the last sweep (manual tests, persisted health) reorder the pool this build takes.
-            const auto plan = Configs::PlanAndRerankAutoSelector(selectorEnt);
+            const auto plan = Configs::PlanAndRerankAutoSelector(selectorEnt, ent->gid);
             const bool sweep = plan.error.isEmpty() && plan.needsRanking;
             QMetaObject::invokeMethod(this, [=, this] {
                 if (!sweep || rankingInFlight_ > 0 || !wanted()) {
@@ -114,25 +113,24 @@ namespace Engine {
 
     void AutoSelectorController::noteBuilt(const std::shared_ptr<Configs::Profile> &ent, const QList<Configs::AutoSelectorBuildInfo> &builds) {
         Stats::autoSelectorMonitor->SetBuild(builds);
-        if (const auto selectorEnt = Configs::RunningSelectorOf(ent); !builds.isEmpty() && selectorEnt != nullptr) {
-            const auto& info = builds.first();
-            if (auto selector = selectorEnt->AutoSelector(); selector != nullptr) {
+        if (!builds.isEmpty()) {
+            // Waits: the start reports the run next, and onSubscriptionGroupChanged must not judge that by the old lastBuilt.
+            runOnUiThreadAndWait([&] {
+                const auto selectorEnt = Configs::RunningSelectorOf(ent);
+                auto *selector = selectorEnt != nullptr ? selectorEnt->AutoSelector() : nullptr;
+                if (selector == nullptr) return;
                 QList<int> builtIDs;
-                QHash<int, QString> names;
-                for (const auto& [tag, member] : info.members) {
-                    if (member == nullptr) continue;
-                    builtIDs << member->id;
-                    names.insert(member->id, member->outbound ? member->outbound->DisplayName() : member->name);
+                for (const auto& [tag, member] : builds.first().members) {
+                    if (member != nullptr) builtIDs << member->id;
                 }
-                const auto now = QDateTime::currentSecsSinceEpoch();
-                selector->lastBuilt = builtIDs;
-                selector->lastBuiltAt = now;
-                selector->RecordHistory(builtIDs, names, now);
+                // An update of a carrier has to rebuild too.
+                selector->lastBuilt = builtIDs + builds.first().carriers;
+                selector->lastBuiltAt = QDateTime::currentSecsSinceEpoch();
                 Configs::dataManager->profilesRepo->Save(selectorEnt);
                 MW_show_log(MainWindowTr::tr("[Auto selector] Running the best %1 of %2 ranked profiles.")
                                 .arg(builtIDs.size())
                                 .arg(selector->pool.size()));
-            }
+            });
         }
         // Unconditional: an ordinary profile must hide the selector status too.
         emit statusChanged();
@@ -229,7 +227,7 @@ namespace Engine {
         runOnNewThread([=, this] {
             const auto selectorEnt = Configs::RunningSelectorOf(ent);
             QList<int> ranked;
-            const bool changed = Configs::RerankAutoSelectorPoolBuildChanged(selectorEnt, &ranked);
+            const bool changed = Configs::RerankAutoSelectorPoolBuildChanged(selectorEnt, ent->gid, &ranked);
             MW_show_log(MainWindowTr::tr("[Auto selector] Ranked %1 profiles.").arg(ranked.size()));
             runOnUiThread([=, this] {
                 if (!changed || control_->connectionState() != ConnectionState::Running) return;
@@ -286,12 +284,12 @@ namespace Engine {
         const auto runningSelector = Configs::RunningSelectorOf(running);
         if (ent == nullptr || runningSelector == nullptr || runningSelector->id != profileID) return;
         const int runningID = running->id;
+        QList<int> exhausted;
+        if (const auto *selector = ent->AutoSelector(); selector != nullptr) exhausted = selector->lastBuilt;
 
         if (Configs::SelectorBehindHops(running)) {
-            QList<int> exhausted;
-            if (const auto *selector = ent->AutoSelector(); selector != nullptr) exhausted = selector->lastBuilt;
             autoSelectorQueue([=, this] {
-                const auto plan = Configs::PlanAutoSelector(ent);
+                const auto plan = Configs::PlanAutoSelector(ent, running->gid);
                 if (!plan.error.isEmpty() || plan.pool.size() <= plan.build.size()) return;
                 Configs::DemoteAutoSelectorMembers(ent, plan, exhausted);
                 QMetaObject::invokeMethod(this, [=, this] {
@@ -312,9 +310,7 @@ namespace Engine {
             startRanked(runningID, [=, this] { control_->start(StartRequest{runningID, false}); });
         };
         runOnNewThread([=, this] {
-            QList<int> stale;
-            if (auto selector = ent->AutoSelector(); selector != nullptr) stale = selector->lastBuilt;
-            const bool startedEarly = rank(ent, false, stale, restart);
+            const bool startedEarly = rank(ent, false, exhausted, restart);
             runOnUiThread([=, this] {
                 --rankingInFlight_;
                 if (startedEarly) finishEarlySweep(running);

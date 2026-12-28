@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <limits>
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -12,6 +13,7 @@
 #include <QFileInfo>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QRegularExpression>
 #include <QSysInfo>
 #include <QThread>
 
@@ -26,18 +28,21 @@
 
 namespace Logging {
     namespace {
-        constexpr qint64 MAX_FILE_BYTES = 4 * 1024 * 1024;
-        constexpr int MAX_ROTATED_FILES = 3;
+        constexpr int MAX_LOG_FILES = 1000;
         constexpr int MAX_CRASH_LOGS = 5;
         constexpr int MAX_CRASH_DUMPS = 5;
         constexpr int RING_CAPACITY = MAX_RECENT_LINES;
         constexpr int MAX_PREINIT_LINES = 2000;
         constexpr int FLUSH_INTERVAL_MS = 250;
+        constexpr qint64 PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 
         QMutex g_mutex;
         QFile g_file;
         qint64 g_fileBytes = 0;
+        qint64 g_fileStarted = 0;
         QElapsedTimer g_sinceFlush;
+        QElapsedTimer g_sincePrune;
+        FileLimits g_limits{.totalBytes = std::numeric_limits<qint64>::max(), .files = MAX_LOG_FILES};
         bool g_initialized = false;
 
         std::atomic<int> g_level{static_cast<int>(Level::Debug)};
@@ -62,8 +67,8 @@ namespace Logging {
         QString g_markerPath;
         QString g_previousSessionLog;
         bool g_previousCrashed = false;
-        // Rotated files beyond this count belong to earlier sessions.
-        int g_sessionRotations = 0;
+        // The files this session filled, oldest first; some may be deleted by now.
+        QStringList g_sessionFiles;
 
 #ifdef Q_OS_WIN
         std::wstring g_crashDirNative;
@@ -208,20 +213,72 @@ namespace Logging {
             if (g_ringCount < RING_CAPACITY) g_ringCount++;
         }
 
-        // Caller holds g_mutex. throne.log -> throne.log.1 -> ..., oldest dropped.
+        bool moveFile(const QString &from, const QString &to) {
+#ifdef Q_OS_UNIX
+            // QFile::rename falls back to copying, which would follow a link planted at the target.
+            return ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0;
+#else
+            return QFile::rename(from, to);
+#endif
+        }
+
+        bool expired(const QFileInfo &file) {
+            return g_limits.keepDays > 0 && file.lastModified().secsTo(QDateTime::currentDateTime()) > g_limits.keepDays * qint64{86400};
+        }
+
+        // Caller holds g_mutex. Leaves room for throne.log to fill up, so the total is never exceeded.
+        void pruneLocked() {
+            g_sincePrune.start();
+            // Without a file of ours open, the dir may be one we were not to touch.
+            if (!g_file.isOpen()) return;
+            // Older versions numbered these files instead.
+            static const QRegularExpression ours(QStringLiteral("^throne\\.log\\.[0-9][0-9-]*$"));
+            const QDir dir(g_logDir);
+            qint64 room = g_limits.totalBytes - g_limits.fileBytes;
+            int files = 1;
+            for (const auto &file : dir.entryInfoList({"throne.log.*"}, QDir::Files, QDir::Time)) {
+                if (!ours.match(file.fileName()).hasMatch()) continue;
+                room -= file.size();
+                if (++files > g_limits.files || room < 0 || expired(file)) QFile::remove(file.absoluteFilePath());
+            }
+            for (const auto &file : dir.entryInfoList({"crashed-*.log"}, QDir::Files)) {
+                if (expired(file) && file.absoluteFilePath() != g_previousSessionLog) QFile::remove(file.absoluteFilePath());
+            }
+        }
+
+        // Caller holds g_mutex. Names the file after its last line; empty when it could not be moved.
+        QString setAsideLocked() {
+            const QString base = g_logPath + "." + QFileInfo(g_logPath).lastModified().toString("yyyyMMdd-HHmmss");
+            QString path = base;
+            // A name whose file is gone again would list the new one twice in LogFiles().
+            for (int i = 2; QFile::exists(path) || g_sessionFiles.contains(path); ++i) path = base + "-" + QString::number(i);
+            return moveFile(g_logPath, path) ? path : QString();
+        }
+
+        // Caller holds g_mutex.
+        bool openLogLocked() {
+            if (!openTruncated(g_file, g_logPath)) return false;
+            g_fileBytes = 0;
+            g_fileStarted = QDateTime::currentSecsSinceEpoch();
+            return true;
+        }
+
+        // Caller holds g_mutex.
         void rotateLocked() {
             g_file.close();
-            const QString oldest = g_logPath + "." + QString::number(MAX_ROTATED_FILES);
-            QFile::remove(oldest);
-            for (int i = MAX_ROTATED_FILES - 1; i >= 1; --i) {
-                const QString from = g_logPath + "." + QString::number(i);
-                const QString to = g_logPath + "." + QString::number(i + 1);
-                if (QFile::exists(from)) QFile::rename(from, to);
-            }
-            QFile::rename(g_logPath, g_logPath + ".1");
-            g_sessionRotations = qMin(g_sessionRotations + 1, MAX_ROTATED_FILES);
-            if (!openTruncated(g_file, g_logPath)) return;
-            g_fileBytes = 0;
+            if (const QString path = setAsideLocked(); !path.isEmpty()) g_sessionFiles.append(path);
+            if (openLogLocked()) pruneLocked();
+        }
+
+        // Caller holds g_mutex.
+        bool rotationDueLocked(qint64 nextBytes) {
+            if (g_fileBytes == 0) return false;
+            if (g_fileBytes + nextBytes > g_limits.fileBytes) return true;
+            // Files are deleted whole, so one may not span more than the days kept.
+            const qint64 perFile = g_limits.fileHours * qint64{3600};
+            const qint64 kept = g_limits.keepDays * qint64{86400};
+            const qint64 longest = perFile > 0 && kept > 0 ? qMin(perFile, kept) : qMax(perFile, kept);
+            return longest > 0 && QDateTime::currentSecsSinceEpoch() - g_fileStarted >= longest;
         }
 
         // Caller holds g_mutex.
@@ -239,6 +296,12 @@ namespace Logging {
                 return;
             }
 
+            if (rotationDueLocked(utf8.size() + 1)) {
+                rotateLocked();
+                if (!g_file.isOpen()) return;
+            } else if (g_limits.keepDays > 0 && g_sincePrune.hasExpired(PRUNE_INTERVAL_MS)) {
+                pruneLocked();
+            }
             g_file.write(utf8);
             g_file.write("\n", 1);
             g_fileBytes += utf8.size() + 1;
@@ -247,7 +310,6 @@ namespace Logging {
                 g_file.flush();
                 g_sinceFlush.restart();
             }
-            if (g_fileBytes >= MAX_FILE_BYTES) rotateLocked();
         }
 
         void pruneOldest(const QString &dir, const QStringList &filters, int keep) {
@@ -297,6 +359,14 @@ namespace Logging {
             case Level::Fatal: return "fatal";
             default: return "off";
         }
+    }
+
+    void SetFileLimits(const FileLimits &limits) {
+        QMutexLocker lock(&g_mutex);
+        g_limits = limits;
+        g_limits.totalBytes = qMax(g_limits.totalBytes, qint64{1024 * 1024});
+        g_limits.fileBytes = qBound(qint64{1024 * 1024}, g_limits.fileBytes, g_limits.totalBytes);
+        pruneLocked();
     }
 
     void SetLevel(Level level) { g_level.store(static_cast<int>(level), std::memory_order_relaxed); }
@@ -376,22 +446,24 @@ namespace Logging {
         const bool pruneCrashDir = true;
 #endif
 
-        // Set the crashed session's log aside before this one truncates it or rotation pushes it out.
+        // A crashed session's log is kept apart, so the limits on ordinary files cannot push it out.
         g_previousCrashed = QFile::exists(g_markerPath);
         if (g_previousCrashed && QFile::exists(g_logPath)) {
             const QString stamp = QFileInfo(g_logPath).lastModified().toString("yyyyMMdd-HHmmss");
             const QString preserved = QDir(g_logDir).absoluteFilePath("crashed-" + stamp + ".log");
             QFile::remove(preserved);
-            if (QFile::rename(g_logPath, preserved)) g_previousSessionLog = preserved;
+            if (moveFile(g_logPath, preserved)) g_previousSessionLog = preserved;
             pruneOldest(g_logDir, {"crashed-*.log"}, MAX_CRASH_LOGS);
         }
 
-        if (!openTruncated(g_file, g_logPath)) {
+        if (QFile::exists(g_logPath)) setAsideLocked();
+
+        if (!openLogLocked()) {
             g_preInit.clear();
             return;
         }
-        g_fileBytes = 0;
         g_sinceFlush.start();
+        pruneLocked();
 
         QFile marker;
         if (openTruncated(marker, g_markerPath)) {
@@ -491,9 +563,8 @@ namespace Logging {
         QStringList files;
         if (!g_file.isOpen()) return files;
         g_file.flush();
-        for (int i = g_sessionRotations; i >= 1; --i) {
-            const QString rotated = g_logPath + "." + QString::number(i);
-            if (QFile::exists(rotated)) files.append(rotated);
+        for (const auto &file : g_sessionFiles) {
+            if (QFile::exists(file)) files.append(file);
         }
         files.append(g_logPath);
         return files;

@@ -3,12 +3,16 @@ package probe
 import (
 	"cmp"
 	"context"
+	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/sagernet/sing-box/adapter"
+	"ThroneCore/internal/vpnauth"
+
+	"github.com/sagernet/sing/common"
 )
 
 var URLReporter resultBuffer[URLTestResult]
@@ -28,10 +32,36 @@ type URLTestResult struct {
 	Finished time.Time
 	// The Cloudflare data center that served the request, e.g. "FRA"; "" when unknown.
 	Colo string
+	// Passed, but freezes under load. Set after publish, and only with checkStall.
+	Stalled bool
+	cold    time.Duration
 }
 
-func BatchURLTest(ctx context.Context, i Box, outboundTags []string, url string, maxConcurrency int, twice bool, timeout time.Duration) []*URLTestResult {
+// Inconclusive: the default interface was gone or replaced while the test ran, so its error says nothing of the server.
+func (r *URLTestResult) Inconclusive(outage *Outage) bool {
+	return r.Error != nil && !errors.Is(r.Error, ErrTestAborted) && !errors.Is(r.Error, context.Canceled) &&
+		outage.Overlaps(r.Started, r.Finished)
+}
+
+// Froze: Stalled, and not because the default interface was gone or replaced.
+func (r *URLTestResult) Froze(outage *Outage) bool {
+	return r.Stalled && !outage.Overlaps(r.Started, r.Finished)
+}
+
+// FailedVPNs reads the VPN endpoints among tags whose test failed. It never waits: the probe already sat out the
+// handshake, so a tunnel that settles only now never carried it.
+func FailedVPNs(i Box, tags []string, results []*URLTestResult) []*vpnauth.Status {
+	failed := common.Filter(tags, func(tag string) bool {
+		return slices.ContainsFunc(results, func(r *URLTestResult) bool { return r.Tag == tag && r.Error != nil })
+	})
+	return vpnauth.Collect(i.Context(), i.Context(), failed, 0)
+}
+
+func BatchURLTest(ctx context.Context, i Box, outboundTags []string, url string, maxConcurrency int, twice bool, timeout time.Duration, checkStall bool) []*URLTestResult {
 	results := BatchURLTestTo(ctx, i, outboundTags, url, maxConcurrency, twice, timeout, false, URLReporter.AddResult)
+	if checkStall {
+		checkStalls(ctx, i, results)
+	}
 	URLReporter.Reclaim(results)
 	return results
 }
@@ -44,30 +74,28 @@ func BatchURLTestTo(ctx context.Context, i Box, outboundTags []string, url strin
 	}
 
 	return runBatch(ctx, i, outboundTags, maxConcurrency, batchProbe[URLTestResult]{
-		run: func(ctx context.Context, tag string, outbound adapter.Outbound) *URLTestResult {
-			started := time.Now()
-			if err := awaitTunnels(ctx, i, tag); err != nil {
-				return &URLTestResult{Tag: tag, Error: err, Started: started, Finished: time.Now()}
-			}
-			client, closeClient := outboundHTTPClient(ctx, i, tag, outbound)
+		timeout: timeout,
+		cold:    twice,
+		run: func(ctx context.Context, tag string, via *route) *URLTestResult {
+			client, closeClient := via.httpClient()
 			defer closeClient()
 			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-			first, regular := requestTimeouts(i, tag, twice, timeout)
-			duration, colo, err := urlTest(ctx, client, url, first)
+			duration, colo, err := urlTest(ctx, client, url, via.first)
+			cold := duration
 			if err == nil && twice {
-				if again, againColo, againErr := urlTest(ctx, client, url, regular); againErr == nil {
+				if again, againColo, againErr := urlTest(ctx, client, url, via.regular); againErr == nil {
 					duration, colo = min(duration, again), cmp.Or(colo, againColo)
 				}
 			}
 			if err == nil && colo == "" && traceColo {
-				colo = traceCloudflareColo(ctx, client, regular)
+				colo = traceCloudflareColo(ctx, client, via.regular)
 			}
-			return &URLTestResult{Duration: duration, Tag: tag, Error: err, Started: started, Finished: time.Now(), Colo: colo}
+			return &URLTestResult{Duration: duration, Tag: tag, Error: err, Started: via.started, Finished: time.Now(), Colo: colo, cold: cold}
 		},
-		fail: func(tag string, err error) *URLTestResult {
-			now := time.Now()
-			return &URLTestResult{Tag: tag, Error: err, Started: now, Finished: now}
+		fail: func(tag string, err error, started time.Time) *URLTestResult {
+			return &URLTestResult{Tag: tag, Error: err, Started: started, Finished: time.Now()}
 		},
+		failure: func(r *URLTestResult) *error { return &r.Error },
 		publish: publish,
 	})
 }

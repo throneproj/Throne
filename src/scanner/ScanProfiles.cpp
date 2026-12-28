@@ -21,13 +21,10 @@ namespace Scanner {
         }
 
         std::shared_ptr<Configs::Profile> scanProfilesClone(const std::shared_ptr<Configs::Profile> &source) {
-            auto clone = Configs::ProfilesRepo::NewProfile(source->type);
-            if (clone->outbound == nullptr || clone->outbound->invalid) return nullptr;
-            if (!clone->outbound->ParseFromJson(source->outbound->ExportToJson())) return nullptr;
+            auto clone = Configs::ProfilesRepo::CloneProfile(*source);
+            if (clone == nullptr) return nullptr;
             clone->id = -1;
-            clone->gid = source->gid;
-            clone->name = source->name;
-            clone->outbound->profile_id = source->id;
+            clone->endpoint = {};
             return clone;
         }
 
@@ -60,34 +57,21 @@ namespace Scanner {
     }
 
     void ApplyWarpJunk(Configs::wireguard &outbound) {
+        // Leftover AmneziaWG fields would change the wire format Cloudflare expects.
+        for (const auto &option : Configs::AmneziaOptions()) {
+            std::visit([&outbound](auto member) { outbound.*member = std::decay_t<decltype(outbound.*member)>(); }, option.member);
+        }
         outbound.enable_amnezia = true;
         outbound.jc = WarpPresets::kJunkCount;
         outbound.jmin = WarpPresets::kJunkMin;
         outbound.jmax = WarpPresets::kJunkMax;
-        // Leftover AmneziaWG fields would change the wire format Cloudflare expects.
-        outbound.s1 = outbound.s2 = outbound.s3 = outbound.s4 = 0;
-        for (auto *field : {&outbound.h1, &outbound.h2, &outbound.h3, &outbound.h4, &outbound.i1, &outbound.i2, &outbound.i3,
-                            &outbound.i4, &outbound.i5, &outbound.header_protection_key, &outbound.content_padding_addition,
-                            &outbound.rekey_after_time, &outbound.rekey_timeout, &outbound.reject_after_time,
-                            &outbound.keepalive_timeout, &outbound.max_handshake_attempts})
-            field->clear();
-        outbound.random_trailers = false;
-        outbound.disable_cookies = false;
     }
 
     bool ApplyWarpEndpoint(Configs::Profile &profile, const Configs::IpListEntry &entry, bool junk, bool http2) {
         if (!IsWarpScanProfile(profile)) return false;
         const auto canonical = NormalizeCidr(entry.cidr.trimmed());
         if (canonical.isEmpty() || !IsHostCidr(canonical)) return false;
-        auto &out = *profile.outbound;
-        auto previous = out.GetAddress().trimmed();
-        UnwrapIPV6Host(previous);
-        // The run probed with the old host name as SNI, as CloneProfileWithServer keeps it.
-        if (!previous.isEmpty() && !IsIpAddress(previous) && out.HasTLS()) {
-            if (const auto tls = out.GetTLS(); tls != nullptr && tls->server_name.isEmpty()) tls->server_name = previous;
-        }
-        out.SetAddress(canonical.section(QLatin1Char('/'), 0, 0));
-        if (entry.port > 0 && entry.port <= 65535) out.SetPort(entry.port);
+        Configs::ReplaceServer(profile, canonical.section(QLatin1Char('/'), 0, 0), entry.port <= 65535 ? entry.port : 0);
         if (auto *wireguard = profile.Wireguard(); wireguard != nullptr && junk && !wireguard->enable_amnezia) ApplyWarpJunk(*wireguard);
         if (auto *masque = profile.Masque(); masque != nullptr && http2 && masque->http_version != 2) {
             masque->http_version = 0;

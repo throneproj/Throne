@@ -58,8 +58,12 @@ namespace {
         cursor.movePosition(QTextCursor::End);
         cursor.beginEditBlock();
         bool reuseBlock = doc->isEmpty();
+        QTextBlockFormat format;
+        QStringView measured;
         for (const auto &line : lines) {
-            const QTextBlockFormat format = hangingFormat(line.text, line.gutter, metrics);
+            const auto gutter = QStringView(line.text).left(line.gutter);
+            if (gutter != measured) format = hangingFormat(line.text, line.gutter, metrics);
+            measured = gutter;
             if (reuseBlock) cursor.setBlockFormat(format);
             else cursor.insertBlock(format);
             reuseBlock = false;
@@ -75,8 +79,8 @@ namespace {
             return;
         }
         QTextCursor cursor(doc);
-        cursor.movePosition(QTextCursor::Start);
-        cursor.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor, count);
+        // NextBlock moves would lay out every line they pass.
+        cursor.setPosition(doc->findBlockByNumber(count).position(), QTextCursor::KeepAnchor);
         cursor.removeSelectedText();
     }
 

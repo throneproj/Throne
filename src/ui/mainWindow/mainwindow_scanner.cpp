@@ -11,6 +11,7 @@
 #include "include/scanner/ScanProfiles.h"
 #include "include/ui/scanner/dialog_ip_lists.h"
 #include "include/ui/scanner/dialog_warp_finder.h"
+#include "include/ui/utils/GuiUtils.hpp"
 
 namespace {
     void mainWindowScannerNotice(QWidget *parent, const QString &title, const QString &text) {
@@ -102,5 +103,5 @@ void MainWindow::applyFoundWarpEndpoint(int profileId, const Configs::IpListEntr
         return;
     }
     profile->ClearTestResults();
-    if (Engine::ProfileService::Save({profile})) mainWindowScannerNotice(this, title, tr("The profile was deleted meanwhile."));
+    if (const auto error = Engine::ProfileService::Save({profile})) mainWindowScannerNotice(this, title, SaveRefusalText(*error, tr("The profile was deleted meanwhile.")));
 }

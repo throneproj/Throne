@@ -81,15 +81,12 @@ bool EditMieru::onEnd() {
 }
 
 void EditMieru::bindValidation(Validation::Form &form) {
-    const Validation::Rule mtu = [](const QString &text) { return Configs::Checks::MieruMtu(text); };
-    const Validation::Rule pattern = [](const QString &text) { return Configs::Checks::MieruTrafficPattern(text); };
     form.bind(ui->username, Validation::Rules::Required(), this);
     form.bind(ui->password, Validation::Rules::Required(), this).raw();
     form.bind(ui->server_ports, [](const QString &text) { return Configs::Checks::MieruPortBindings(text); }, this);
-    form.bind(ui->mtu, mtu, this);
-    form.bind(ui->traffic_pattern, pattern, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->mtu, mtu), Disclosure::FieldCheck(ui->traffic_pattern, pattern)}, this);
+    form.bind(ui->mtu, [](const QString &text) { return Configs::Checks::MieruMtu(text); }, this);
+    form.bind(ui->traffic_pattern, [](const QString &text) { return Configs::Checks::MieruTrafficPattern(text); }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }
 
 bool EditMieru::serverPortOptional() {

@@ -16,6 +16,7 @@
 #include <QTimer>
 #include <QMessageBox>
 #include <QPointer>
+#include <QSemaphore>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -281,23 +282,6 @@ int MkPort(const QString &address) {
     return port;
 }
 
-QList<int> MkManyPorts(int num, const QString &address) {
-    QList<int> res;
-    QList<QTcpServer*> servers;
-    for (int i=0;i<num;i++) {
-        auto server = new QTcpServer();
-        listenWithRetry(server, address);
-        servers.append(server);
-        res.append(server->serverPort());
-    }
-    for (const auto s: servers) {
-        s->close();
-        delete s;
-    }
-    servers.clear();
-    return res;
-}
-
 QString ReadableSize(const qint64 &size) {
     double sizeAsDouble = size;
     static QStringList measures;
@@ -408,6 +392,8 @@ QWidget *GetMessageBoxParent() {
     while (qobject_cast<QMessageBox *>(parent) != nullptr) {
         parent = parent->parentWidget() != nullptr ? parent->parentWidget()->window() : nullptr;
     }
+    // The lists of the tray are tool windows: the server list closes when a box takes the focus, and a child box would die with it.
+    if (parent != nullptr && parent->windowType() == Qt::Tool) parent = nullptr;
     if (parent == nullptr && mainwindow != nullptr && mainwindow->isVisible()) return mainwindow;
     return parent;
 }
@@ -564,37 +550,38 @@ QString ResolveLogFontFamily(const QString &preferred) {
     return QFontInfo(generic).family();
 }
 
-void runOnUiThread(const std::function<void()> &callback, bool wait) {
+void runOnUiThread(const std::function<void()> &callback) {
     auto *app = QCoreApplication::instance();
     if (app == nullptr) return;
-    auto thread = app->thread();
-    if (thread == QThread::currentThread()) {
+    if (app->thread() == QThread::currentThread()) {
         callback();
         return;
     }
-    if (!wait) {
-        QMetaObject::invokeMethod(app, callback, Qt::QueuedConnection);
-        return;
-    }
-    auto *timer = new QTimer();
-    timer->moveToThread(thread);
-    timer->setSingleShot(true);
+    QMetaObject::invokeMethod(app, callback, Qt::QueuedConnection);
+}
 
-    QEventLoop loop;
-    QObject::connect(timer, &QTimer::timeout, [=, &loop]() {
+bool runOnUiThreadAndWait(const std::function<void()> &callback, int timeoutMs) {
+    auto *app = QCoreApplication::instance();
+    if (app == nullptr) return false;
+    if (app->thread() == QThread::currentThread()) {
         callback();
-        timer->deleteLater();
-
-        if (wait)
-        {
-            QMetaObject::invokeMethod(&loop, "quit", Qt::QueuedConnection);
-        }
-    });
-    QMetaObject::invokeMethod(timer, "start", Qt::QueuedConnection, Q_ARG(int, 0));
-
-    if (wait && QThread::currentThread() != thread) {
-        loop.exec();
+        return true;
     }
+    struct Hop {
+        std::atomic<bool> claimed{false};
+        QSemaphore returned;
+    };
+    const auto hop = std::make_shared<Hop>();
+    QMetaObject::invokeMethod(app, [hop, callback] {
+        if (hop->claimed.exchange(true)) return;
+        callback();
+        hop->returned.release();
+    }, Qt::QueuedConnection);
+    if (hop->returned.tryAcquire(1, timeoutMs)) return true;
+    // Whoever claims the call first decides: it is dropped, or it already runs and is waited for.
+    if (!hop->claimed.exchange(true)) return false;
+    hop->returned.acquire();
+    return true;
 }
 
 // The next argument after one of these (one or two dashes) is its value, never a link or a config to import; "--flag=value"

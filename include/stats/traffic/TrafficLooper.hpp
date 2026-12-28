@@ -30,6 +30,10 @@ namespace Stats {
         std::string watchTagKey;
         QList<std::shared_ptr<Configs::Profile>> profiles;
         int line = 0;
+        // Tags of groups whose traffic passes watchTag as well, and what they counted that has not shown up here yet.
+        std::vector<std::string> passedBy;
+        qint64 owedUp = 0;
+        qint64 owedDown = 0;
         // Set when the group credited a non-zero delta since the last persist.
         bool dirty = false;
     };

@@ -122,9 +122,9 @@ func init() {
 	}
 	// Xray's console log is stdout, which goes nowhere on Android. Each instance still filters by its config's
 	// loglevel before a line gets here, and with no sink the line is dropped.
-	_ = xapplog.RegisterHandlerCreator(xapplog.LogType_Console, func(xapplog.LogType, xapplog.HandlerCreatorOptions) (xlog.Handler, error) {
+	xapplog.HandlerCreators[xapplog.LogType_Console] = func(xapplog.LogType, xapplog.HandlerCreatorOptions) (xlog.Handler, error) {
 		return xrayLogHandler{}, nil
-	})
+	}
 }
 
 type xrayLogHandler struct{}

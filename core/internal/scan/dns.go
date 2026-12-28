@@ -62,9 +62,9 @@ const (
 )
 
 type DNSOptions struct {
-	Enabled    bool
-	Protocol   string
-	ConfigJSON string
+	Enabled    bool   `json:"enabled"`
+	Protocol   string `json:"protocol"`
+	ConfigJSON string `json:"config_json"`
 }
 
 type dnsProbe func(ctx context.Context, egress Egress, server netip.AddrPort, result *Result) error

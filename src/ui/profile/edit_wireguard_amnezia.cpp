@@ -41,31 +41,11 @@ EditWireguardAmnezia::EditWireguardAmnezia(QWidget *parent, const std::shared_pt
     ent = _ent;
     auto outbound = ent->Wireguard();
 
-    ui->jc->setText(Int2String(outbound->jc));
-    ui->jmin->setText(Int2String(outbound->jmin));
-    ui->jmax->setText(Int2String(outbound->jmax));
-    ui->s1->setText(Int2String(outbound->s1));
-    ui->s2->setText(Int2String(outbound->s2));
-    ui->s3->setText(Int2String(outbound->s3));
-    ui->s4->setText(Int2String(outbound->s4));
-    ui->h1->setText(outbound->h1);
-    ui->h2->setText(outbound->h2);
-    ui->h3->setText(outbound->h3);
-    ui->h4->setText(outbound->h4);
-    ui->i1->setText(outbound->i1);
-    ui->i2->setText(outbound->i2);
-    ui->i3->setText(outbound->i3);
-    ui->i4->setText(outbound->i4);
-    ui->i5->setText(outbound->i5);
-    ui->header_protection_key->setText(outbound->header_protection_key);
-    ui->content_padding_addition->setText(outbound->content_padding_addition);
-    ui->rekey_after_time->setText(outbound->rekey_after_time);
-    ui->rekey_timeout->setText(outbound->rekey_timeout);
-    ui->reject_after_time->setText(outbound->reject_after_time);
-    ui->keepalive_timeout->setText(outbound->keepalive_timeout);
-    ui->max_handshake_attempts->setText(outbound->max_handshake_attempts);
-    ui->random_trailers->setChecked(outbound->random_trailers);
-    ui->disable_cookies->setChecked(outbound->disable_cookies);
+    for (const auto &option: Configs::AmneziaOptions()) {
+        if (const auto *flag = option.field<bool>(*outbound)) findChild<QCheckBox *>(option.key)->setChecked(*flag);
+        else if (const auto *number = option.field<int>(*outbound)) findChild<QLineEdit *>(option.key)->setText(Int2String(*number));
+        else findChild<QLineEdit *>(option.key)->setText(*option.field<QString>(*outbound));
+    }
 
     connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -131,15 +111,11 @@ void EditWireguardAmnezia::bindValidation() {
     using namespace Validation;
     constexpr qint64 kIntMax = std::numeric_limits<int>::max();
 
-    for (auto *edit: {ui->jc, ui->jmin, ui->jmax}) form->bind(edit, Rules::Int(0, kIntMax));
-    const QList<QLineEdit *> paddingEdits = {ui->s1, ui->s2, ui->s3, ui->s4};
-    for (qsizetype i = 0; i < paddingEdits.size(); ++i) form->bind(paddingEdits[i], Rules::Int(0, Configs::Checks::kAmneziaPaddingMax[i]));
-    for (auto *edit: {ui->h1, ui->h2, ui->h3, ui->h4, ui->content_padding_addition, ui->rekey_after_time, ui->rekey_timeout,
-                      ui->reject_after_time, ui->keepalive_timeout, ui->max_handshake_attempts}) {
-        form->bind(edit, Configs::Checks::AmneziaRange);
+    // The widgets carry the options' keys.
+    for (const auto &option: Configs::AmneziaOptions()) {
+        if (option.kind != Configs::AmneziaOption::Flag) form->bind(findChild<QLineEdit *>(option.key), [&option](const QString &text) { return option.check(text); });
     }
-    for (auto *edit: {ui->i1, ui->i2, ui->i3, ui->i4, ui->i5}) form->bind(edit, Configs::Checks::AmneziaSignature);
-    form->bind(ui->header_protection_key, Rules::Base64Key(32, false, true, Empty::Allowed));
+    const QList<QLineEdit *> paddingEdits = {ui->s1, ui->s2, ui->s3, ui->s4};
 
     form->addRule({ui->h1, ui->h2, ui->h3, ui->h4}, [this] {
         return Configs::Checks::AmneziaHeaders({ui->h1->text(), ui->h2->text(), ui->h3->text(), ui->h4->text()});
@@ -164,31 +140,11 @@ void EditWireguardAmnezia::accept() {
     if (!form->validateAll()) return;
     auto outbound = ent->Wireguard();
 
-    outbound->jc = ui->jc->text().trimmed().toInt();
-    outbound->jmin = ui->jmin->text().trimmed().toInt();
-    outbound->jmax = ui->jmax->text().trimmed().toInt();
-    outbound->s1 = ui->s1->text().trimmed().toInt();
-    outbound->s2 = ui->s2->text().trimmed().toInt();
-    outbound->s3 = ui->s3->text().trimmed().toInt();
-    outbound->s4 = ui->s4->text().trimmed().toInt();
-    outbound->h1 = ui->h1->text().trimmed();
-    outbound->h2 = ui->h2->text().trimmed();
-    outbound->h3 = ui->h3->text().trimmed();
-    outbound->h4 = ui->h4->text().trimmed();
-    outbound->i1 = ui->i1->text().trimmed();
-    outbound->i2 = ui->i2->text().trimmed();
-    outbound->i3 = ui->i3->text().trimmed();
-    outbound->i4 = ui->i4->text().trimmed();
-    outbound->i5 = ui->i5->text().trimmed();
-    outbound->header_protection_key = ui->header_protection_key->text().trimmed();
-    outbound->content_padding_addition = ui->content_padding_addition->text().trimmed();
-    outbound->rekey_after_time = ui->rekey_after_time->text().trimmed();
-    outbound->rekey_timeout = ui->rekey_timeout->text().trimmed();
-    outbound->reject_after_time = ui->reject_after_time->text().trimmed();
-    outbound->keepalive_timeout = ui->keepalive_timeout->text().trimmed();
-    outbound->max_handshake_attempts = ui->max_handshake_attempts->text().trimmed();
-    outbound->random_trailers = ui->random_trailers->isChecked();
-    outbound->disable_cookies = ui->disable_cookies->isChecked();
+    for (const auto &option: Configs::AmneziaOptions()) {
+        if (auto *flag = option.field<bool>(*outbound)) *flag = findChild<QCheckBox *>(option.key)->isChecked();
+        else if (auto *number = option.field<int>(*outbound)) *number = findChild<QLineEdit *>(option.key)->text().trimmed().toInt();
+        else *option.field<QString>(*outbound) = findChild<QLineEdit *>(option.key)->text().trimmed();
+    }
 
     QDialog::accept();
 }

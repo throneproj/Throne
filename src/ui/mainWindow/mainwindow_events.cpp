@@ -145,6 +145,7 @@ void MainWindow::dragEnterEvent(QDragEnterEvent *event)
 void MainWindow::dropEvent(QDropEvent* event)
 {
     const auto mimeData = event->mimeData();
+    const int gid = Configs::dataManager->settingsRepo->current_group;
 
     if (mimeData->hasUrls()) {
         QStringList paths;
@@ -152,14 +153,14 @@ void MainWindow::dropEvent(QDropEvent* event)
             if (url.isLocalFile()) paths << url.toLocalFile();
         }
         if (!paths.isEmpty()) {
-            importFromFiles(paths);
+            importFromFiles(paths, gid);
             event->acceptProposedAction();
             return;
         }
     }
 
     if (mimeData->hasText()) {
-        import_or_handle_deeplink(mimeData->text());
+        import_or_handle_deeplink(mimeData->text(), gid);
         event->acceptProposedAction();
         return;
     }

@@ -49,6 +49,8 @@ namespace Configs
 
         std::shared_ptr<TLS> GetTLS() override { return tls; }
 
+        bool DropsReality() override { return true; }
+
         std::shared_ptr<QUICFields> GetQUIC() override { return quic; }
 
         // HTTP/3 dials through qtls, which takes neither uTLS nor REALITY.

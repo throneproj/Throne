@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"ThroneCore/gen"
-	"ThroneCore/internal/probe"
+	"ThroneCore/internal/boxmain"
+	"ThroneCore/internal/netmon"
 	"ThroneCore/internal/scan"
+	"ThroneCore/internal/testenv"
 	"ThroneCore/internal/warpprobe"
 )
 
@@ -30,7 +32,7 @@ func scanProbeRequest(in *gen.ScanProbeRequest) scan.ProbeRequest {
 			PortMode:         spec.GetPortMode(),
 			MaxHostsPerEntry: spec.GetMaxHostsPerEntry(),
 			Shuffle:          spec.GetShuffle(),
-			Seed:             spec.GetSeed(),
+			Seed:             scan.Seed(spec.GetSeed()),
 		},
 		Cursor:     in.GetCursor(),
 		MaxTargets: int(in.GetMaxTargets()),
@@ -43,10 +45,10 @@ func scanProbeRequest(in *gen.ScanProbeRequest) scan.ProbeRequest {
 			Enabled:    warp.GetEnabled(),
 			ConfigJSON: warp.GetConfigJson(),
 			Attempts:   int(warp.GetAttempts()),
-			Timeout:    milliseconds(warp.GetTimeoutMs()),
+			TimeoutMs:  warp.GetTimeoutMs(),
 		},
-		Concurrency:   int(in.GetConcurrency()),
-		SpawnInterval: milliseconds(in.GetSpawnIntervalMs()),
+		Concurrency:     int(in.GetConcurrency()),
+		SpawnIntervalMs: in.GetSpawnIntervalMs(),
 	}
 }
 
@@ -68,15 +70,13 @@ func (s *server) ScanProbe(ctx context.Context, in *gen.ScanProbeRequest) (*gen.
 	}
 	result, err := scan.Probe(ctx, session, scanEgress{}, request)
 	out := &gen.ScanProbeResponse{
+		Error:          To(errorText(err)),
 		Total:          To(result.Total),
 		NextCursor:     To(result.NextCursor),
 		Aborted:        To(result.Aborted),
 		SampledEntries: To(int32(result.SampledEntries)),
 		InvalidEntries: To(int32(result.InvalidEntries)),
 		Results:        make([]*gen.ScanProbeResult, 0, len(result.Results)),
-	}
-	if err != nil {
-		out.Error = To(err.Error())
 	}
 	for _, r := range result.Results {
 		out.Results = append(out.Results, &gen.ScanProbeResult{
@@ -131,81 +131,36 @@ func (s *server) StopScan(ctx context.Context, in *gen.StopScanRequest) (*gen.Em
 	return &gen.EmptyResp{}, nil
 }
 
-// StopScan aborts it, StopTest never does, and results reach only the session.
 func (s *server) ScanURLTest(ctx context.Context, in *gen.ScanURLTestRequest) (*gen.TestResp, error) {
 	test := in.GetTest()
 	if test == nil {
 		return nil, errors.New("missing test request")
 	}
-	session, release, err := scan.Acquire(in.GetSessionId())
+	results, vpnStatus, err := scan.URLTest(scan.URLTestRequest{
+		SessionID:   in.GetSessionId(),
+		Labels:      in.GetTargetLabels(),
+		URL:         test.GetUrl(),
+		Concurrency: int(test.GetMaxConcurrency()),
+		WarmLatency: in.GetWarmLatency(),
+		Timeout:     milliseconds(test.GetTestTimeoutMs()),
+		TraceColo:   in.GetTraceColo(),
+		VPNTags:     test.VpnEndpointTags,
+	}, netmon.Monitor(), func() (*testenv.Env[*boxmain.Box], error) {
+		return prepareTestEnv(false, test.GetNeedXray(), test.GetXrayConfig(),
+			test.XrayFullConfigs, test.GetConfig(), test.OutboundTags, test.GetUseDefaultOutbound(),
+			test.GetXrayOutboundDnsStrategy())
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer release()
-	egressLost, stopWatch := watchScanEgress()
-	defer stopWatch()
-	if egressLost() {
-		return nil, scan.ErrEgressLost
+	out := &gen.TestResp{
+		Results:   make([]*gen.URLTestResp, 0, len(results)),
+		VpnStatus: vpnStatusesToProto(vpnStatus),
 	}
-	env, err := prepareTestEnv(false, test.GetNeedXray(), test.GetXrayConfig(),
-		test.XrayFullConfigs, test.GetConfig(), test.OutboundTags, test.GetUseDefaultOutbound(),
-		test.GetXrayOutboundDnsStrategy())
-	if err != nil {
-		return nil, err
-	}
-	defer env.Close()
-
-	scanCtx := session.Context()
-	labels := in.GetTargetLabels()
-	labelOf := make(map[string]string, len(env.Tags))
-	for idx, tag := range env.Tags {
-		labelOf[tag] = tag
-		if idx < len(labels) && labels[idx] != "" {
-			labelOf[tag] = labels[idx]
-		}
-	}
-	publish := func(result *probe.URLTestResult) {
-		// A probe cut short by StopScan or an egress outage is not a measurement.
-		if result.Error != nil && (scanCtx.Err() != nil || egressLost()) {
-			return
-		}
-		session.RecordURL(labelOf[result.Tag], result.Duration, result.Error)
-	}
-	results := probe.BatchURLTestTo(scanCtx, env.Box, env.Tags, test.GetUrl(), int(test.GetMaxConcurrency()),
-		in.GetWarmLatency(), milliseconds(test.GetTestTimeoutMs()), in.GetTraceColo(), publish)
-	if scanCtx.Err() == nil && egressLost() {
-		return nil, scan.ErrEgressLost
-	}
-
-	res := make([]*gen.URLTestResp, 0, len(results))
-	failed := make(map[string]bool, len(results))
-	aborted := scanCtx.Err() != nil
-	for idx, data := range results {
-		errStr := ""
-		if data.Error != nil {
-			errStr = data.Error.Error()
-			// Teardown errors after StopScan say nothing about the target; the GUI must not drop it as dead.
-			if aborted {
-				errStr = probe.ErrTestAborted.Error()
-			}
-		}
-		failed[env.Tags[idx]] = errStr != ""
-		res = append(res, &gen.URLTestResp{
-			OutboundTag: To(env.Tags[idx]),
-			LatencyMs:   To(int32(data.Duration.Milliseconds())),
-			Error:       To(errStr),
-			Colo:        To(data.Colo),
-		})
-	}
-	out := &gen.TestResp{Results: res}
-	var pending []string
-	for _, tag := range test.VpnEndpointTags {
-		if failed[tag] {
-			pending = append(pending, tag)
-		}
-	}
-	if len(pending) > 0 {
-		out.VpnStatus = collectVPNStatus(scanCtx, env.Box, pending, 0)
+	for _, result := range results {
+		mapped := urlTestResultToProto(result)
+		mapped.Colo = To(result.Colo)
+		out.Results = append(out.Results, mapped)
 	}
 	return out, nil
 }

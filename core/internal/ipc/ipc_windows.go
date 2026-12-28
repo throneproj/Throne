@@ -15,7 +15,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func ConnectIPC(socketName string, expectedPid int) (net.Conn, error) {
+// Dial connects to a pipe Throne listens on; ErrPeer when another process answers.
+func Dial(socketName string, expectedPid int) (net.Conn, error) {
 	timeout := 5 * time.Second
 	conn, err := winio.DialPipe(socketName, &timeout)
 	if err != nil {
@@ -26,12 +27,12 @@ func ConnectIPC(socketName string, expectedPid int) (net.Conn, error) {
 	fc, ok := conn.(fdConn)
 	if !ok {
 		conn.Close()
-		log.Fatalf("ipc: pipe connection does not expose Fd() (type %T)", conn)
+		return nil, fmt.Errorf("%w: pipe connection does not expose Fd() (type %T)", ErrPeer, conn)
 	}
 
 	if err := CheckPipeServer(windows.Handle(fc.Fd()), expectedPid); err != nil {
 		conn.Close()
-		log.Fatalf("ipc: %v", err)
+		return nil, fmt.Errorf("%w: %v", ErrPeer, err)
 	}
 	return conn, nil
 }

@@ -1,7 +1,6 @@
 #include "include/ui/mainwindow.h"
 #include "include/api/RPC.h"
-#include "include/configs/outbounds/chain.h"
-#include "include/configs/outbounds/custom.h"
+#include "include/configs/HopPath.h"
 #include "include/database/entities/RouteProfile.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -14,9 +13,11 @@
 #include "include/global/LocalNetwork.hpp"
 #include "include/global/RunningProfiles.hpp"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/ConnectionCloseDelegate.h"
 #include "include/ui/utils/ConnectionsFilterHeader.h"
 #include "include/ui/utils/ConnectionsTreeFilterProxyModel.h"
 #include "include/ui/utils/ConnectionsTreeModel.h"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ThemedIcon.hpp"
 
 #include <algorithm>
@@ -62,45 +63,15 @@ namespace
 
     struct RoutableServer { int id; QString label; QString fullLabel; };
 
-    // What generate.cpp refuses as a rule's outbound or as a hop of one: extra cores and full configs.
-    bool UnroutableProfile(const std::shared_ptr<Configs::Profile>& profile)
-    {
-        if (!profile || !profile->outbound || profile->outbound->IsExtraCore() || profile->outbound->IsXrayFullConfig()) return true;
-        const auto* custom = profile->Custom();
-        return custom && custom->type == Configs::Custom::CustomFullConfig;
-    }
-
     // Every profile a routing rule can point at, as "[group] name" with groups in tab order, like the routing editor lists them.
-    // Ones the core would refuse are left out, chains included when a hop of theirs is.
     // A long group name is cut short so the server name still fits; fullLabel keeps it whole.
     QList<RoutableServer> RoutableServers()
     {
-        const auto& repo = Configs::dataManager->profilesRepo;
-        auto mapped = repo->GetAllProfileIDNameMapped();
+        auto mapped = Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped();
         QHash<int, QString> names;
         // An unnamed profile shows as its type and address, as in the tray.
         for (const auto& [id, name] : FixProfileDisplayName(mapped)) names.insert(id, name);
-        for (const int id : repo->GetProfileIdsByType("extracore")) names.remove(id);
-        for (const int id : repo->GetProfileIdsByType("autoselector")) names.remove(id);
-        for (const auto& profile : repo->GetProfileBatch(repo->GetProfileIdsByType("custom")))
-            if (UnroutableProfile(profile)) names.remove(profile->id);
-
-        const auto chains = repo->GetProfileBatch(repo->GetProfileIdsByType("chain"));
-        QList<int> hopIDs;
-        for (const auto& profile : chains)
-            if (const auto* chain = profile->Chain()) hopIDs << chain->list;
-        QHash<int, std::shared_ptr<Configs::Profile>> hops;
-        for (const auto& hop : repo->GetProfileBatch(hopIDs)) hops.insert(hop->id, hop);
-        for (const auto& profile : chains)
-        {
-            const auto* chain = profile->Chain();
-            const bool usable = chain && !chain->list.isEmpty()
-                && std::all_of(chain->list.cbegin(), chain->list.cend(), [&hops](int hopID) {
-                       const auto hop = hops.value(hopID);
-                       return !UnroutableProfile(hop) && hop->type != "chain" && hop->type != "autoselector";
-                   });
-            if (!usable) names.remove(profile->id);
-        }
+        for (const int id : Configs::UnroutableProfiles()) names.remove(id);
 
         QList<RoutableServer> servers;
         for (const int groupID : Configs::dataManager->groupsRepo->GetGroupsTabOrder())
@@ -179,7 +150,7 @@ namespace
     // Saved by name, so a reordered column enum doesn't hand one column's width to another.
     const std::array<QLatin1String, ConnectionsTreeModel::ColumnCount> kConnectionColumnKeys = {
         QLatin1String("target"), QLatin1String("source"), QLatin1String("protocol"),
-        QLatin1String("outbound"), QLatin1String("traffic"), QLatin1String("speed")};
+        QLatin1String("outbound"), QLatin1String("traffic"), QLatin1String("speed"), QLatin1String("close")};
 
     QHash<int, int> ParseConnectionColumnWidths(const QStringList& saved)
     {
@@ -231,6 +202,14 @@ void MainWindow::setupConnectionList()
         settings->Save();
     });
 
+    connectionCloseDelegate = new ConnectionCloseDelegate(this);
+    ui->connections->setItemDelegateForColumn(ConnectionsTreeModel::ColClose, connectionCloseDelegate);
+    connect(connectionCloseDelegate, &ConnectionCloseDelegate::closeRequested, this, &MainWindow::closeConnections);
+    // The default minimum follows the widest glyph of the font, more than the close column needs.
+    header->setMinimumSectionSize(ConnectionCloseDelegate::kColumnWidth);
+    header->resizeSection(ConnectionsTreeModel::ColClose, ConnectionCloseDelegate::kColumnWidth);
+    ui->connections->viewport()->setMouseTracking(true);
+
     header->setResizeContentsPrecision(20);
     ui->connections->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->connections->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -253,7 +232,7 @@ void MainWindow::setupConnectionList()
 
     connect(ui->connections, &QAbstractItemView::clicked, this, [this](const QModelIndex& index)
     {
-        if (!index.data(ConnectionsTreeModel::IsProcessRole).toBool()) return;
+        if (!index.data(ConnectionsTreeModel::IsProcessRole).toBool() || ConnectionCloseDelegate::hasButton(index)) return;
         // Expansion is keyed on column 0, so any other cell's index always reads as collapsed.
         const QModelIndex group = index.siblingAtColumn(0);
         ui->connections->setExpanded(group, !ui->connections->isExpanded(group));
@@ -335,6 +314,12 @@ void MainWindow::setupConnectionFilter()
     connectionCloseAllButton->setAccessibleName(connectionCloseAllButton->toolTip());
     connect(connectionCloseAllButton, &QToolButton::clicked, this, [this] { closeConnections(listedConnectionIds()); });
 
+    auto* connectionOptionsButton = new QToolButton(this);
+    connectionOptionsButton->setIcon(ThemedIcon(QStringLiteral("settings")));
+    connectionOptionsButton->setToolTip(tr("Connection list options"));
+    connectionOptionsButton->setAccessibleName(connectionOptionsButton->toolTip());
+    connect(connectionOptionsButton, &QToolButton::clicked, this, [this, connectionOptionsButton] { showConnectionOptions(connectionOptionsButton); });
+
     auto buttonGroup = [this](std::initializer_list<QWidget*> buttons) {
         auto* group = new QWidget(this);
         auto* layout = new QHBoxLayout(group);
@@ -349,7 +334,7 @@ void MainWindow::setupConnectionFilter()
     graphOptionsButton->setAccessibleName(graphOptionsButton->toolTip());
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
-    auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
+    auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton, connectionOptionsButton});
     // A tab widget has one top-right corner, so the Logs and Graph tabs' buttons share it.
     auto* logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
     auto* corner = buttonGroup({logButtons, connectionButtons, graphOptionsButton});
@@ -372,6 +357,23 @@ void MainWindow::setupConnectionFilter()
     connect(connectionFilterHeader, &ConnectionsFilterHeader::filtersChanged, this, [this] { connectionFilterDebounce->start(); });
 
     syncConnectionExpandButton();
+}
+
+void MainWindow::showConnectionOptions(const QToolButton* button)
+{
+    QMenu menu(this);
+    auto* showClosed = menu.addAction(tr("Show recently closed connections"));
+    showClosed->setCheckable(true);
+    showClosed->setChecked(Configs::dataManager->settingsRepo->connection_show_closed);
+    connect(showClosed, &QAction::toggled, this, [](bool on)
+    {
+        auto* settings = Configs::dataManager->settingsRepo.get();
+        settings->connection_show_closed = on;
+        settings->Save();
+        Stats::connection_lister->ForceUpdate();
+    });
+    // Right-aligned to the button, which sits at the window's edge.
+    menu.exec(button->mapToGlobal(QPoint(button->width() - menu.sizeHint().width(), button->height())));
 }
 
 void MainWindow::applyConnectionFilters()
@@ -487,6 +489,7 @@ void MainWindow::closeConnections(const QStringList& ids)
 void MainWindow::UpdateConnectionList(const QList<Stats::ConnectionMetadata>& connections)
 {
     if (connectionsModel == nullptr) return;
+    if (!connections.isEmpty() && connectionCloseDelegate->holdsList()) return;
     connectionsModel->setConnections(connections, Stats::connection_lister->getSort(), Stats::connection_lister->isSortAscending());
     syncConnectionExpansion();
     ui->connections->doItemsLayout();
@@ -591,6 +594,7 @@ MainWindow::RuleToggle MainWindow::toggleRuleInCurrentRoute(const QString& rawRu
     }
     else
     {
+        if (currentRoute->IsSimpleListOff(target)) return RuleToggle::ListOff;
         if (!currentRoute->AppendSimpleRule(rawRule, target))
             return fail(tr("Failed to add routing rule: %1").arg(rawRule));
 
@@ -683,7 +687,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         const auto& dm = Configs::dataManager;
         const auto currentRoute = blocker.isEmpty() ? dm->routesRepo->GetRouteProfile(Configs::ActiveRouteId()) : nullptr;
 
-        auto* header = menu.addAction(currentRoute ? tr("Modify rules in \"%1\"").arg(currentRoute->name) : tr("Modify rules"));
+        auto* header = menu.addAction(currentRoute ? tr("Modify rules in \"%1\"").arg(EscapeMnemonic(currentRoute->name)) : tr("Modify rules"));
         header->setEnabled(false);
         header->setToolTip(blocker);
 
@@ -829,7 +833,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
                 }
 
                 auto* box = boxes[i].first;
-                box->setText(notes.isEmpty() ? target.label : tr("%1  (%2)").arg(target.label, notes.join("; ")));
+                box->setText(EscapeMnemonic(notes.isEmpty() ? target.label : tr("%1  (%2)").arg(target.label, notes.join("; "))));
                 box->setChecked(here);
                 box->setToolTip(tips.join('\n'));
                 boxes[i].second = here;
@@ -860,6 +864,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         const auto t = chosen();
         if (!ra && !t.isServer()) return;
         QStringList changes;
+        bool listOff = false;
         for (qsizetype i = 0; i < boxes.size(); ++i)
         {
             if (boxes[i].first->isChecked() == boxes[i].second) continue;
@@ -869,10 +874,13 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
                 case RuleToggle::Added: changes << tr("Added %1").arg(rule); break;
                 case RuleToggle::Moved: changes << tr("Moved %1").arg(rule); break;
                 case RuleToggle::Removed: changes << tr("Removed %1").arg(rule); break;
+                case RuleToggle::ListOff: listOff = true; break;
                 case RuleToggle::Failed: break;
             }
         }
         if (!changes.isEmpty()) showTip(tr("%1 rules:\n%2").arg(targetLabel(t), changes.join('\n')));
+        if (listOff)
+            MessageBoxWarning(dialog.windowTitle(), tr("The %1 list is turned off in this routing profile; turn it on and try again.").arg(targetLabel(t)));
     };
 
     auto addCopyAction = [&](const QString& label, const QString& text) {
@@ -892,8 +900,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
     const QStringList ids = connectionsModel->connectionIdsAt(sourceIndex);
     if (const auto* meta = connectionsModel->metaAt(sourceIndex))
     {
-        // "&" doubled, or a logical rule's "&&" would read as a mnemonic.
-        auto* matched = menu.addAction(ConnectionsTreeModel::matchedRuleText(*meta, 48).replace('&', QStringLiteral("&&")));
+        auto* matched = menu.addAction(EscapeMnemonic(ConnectionsTreeModel::matchedRuleText(*meta, 48)));
         matched->setEnabled(false);
         matched->setToolTip(ConnectionsTreeModel::matchedRuleToolTip(*meta));
         menu.addSeparator();
@@ -926,7 +933,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         addRouteSection();
 
         if (!host.isEmpty()) addCopyAction(tr("Copy destination (%1)").arg(host), host);
-        if (!process.isEmpty()) addCopyAction(tr("Copy process name (%1)").arg(process), process);
+        if (!process.isEmpty()) addCopyAction(tr("Copy process name (%1)").arg(EscapeMnemonic(process)), process);
 
         menu.addSeparator();
         if (!ids.isEmpty())
@@ -945,7 +952,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
         if (!ids.isEmpty())
         {
             addCloseAction(tr("Close all connections for \"%1\" (%2)")
-                               .arg(ConnectionsTreeModel::displayProcessName(process), QString::number(ids.size())), ids);
+                               .arg(EscapeMnemonic(ConnectionsTreeModel::displayProcessName(process)), QString::number(ids.size())), ids);
         }
     }
 

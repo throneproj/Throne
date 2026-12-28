@@ -31,10 +31,7 @@ func (i *Instance) vpnContext() (context.Context, error) {
 }
 
 func vpnStatusJSON(statuses []*vpnauth.Status) (string, error) {
-	if statuses == nil {
-		statuses = []*vpnauth.Status{}
-	}
-	data, err := json.Marshal(statuses)
+	data, err := json.Marshal(notNull(statuses))
 	if err != nil {
 		return "", err
 	}

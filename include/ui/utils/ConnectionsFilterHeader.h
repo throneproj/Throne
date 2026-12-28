@@ -49,6 +49,7 @@ public:
         case ConnectionsTreeModel::ColTarget:   return Stretch;
         // Sized by fitOutboundSection, since it has to give way to a long Target.
         case ConnectionsTreeModel::ColOutbound: return Fixed;
+        case ConnectionsTreeModel::ColClose:    return Fixed;
         default:                                return ResizeToContents;
         }
     }
@@ -357,7 +358,7 @@ private:
 
     // Target stretches into whatever the other columns leave, so it has no width of its own to keep.
     bool isUserResizable(int section) const {
-        return section > ConnectionsTreeModel::ColTarget && section < count();
+        return section > ConnectionsTreeModel::ColTarget && section < ConnectionsTreeModel::ColClose && section < count();
     }
 
     int adjacentVisibleVisual(int visual, int step) const {
@@ -367,7 +368,7 @@ private:
         return -1;
     }
 
-    // Located as QHeaderViewPrivate::sectionHandleAt does; the last section's far edge is held at the viewport edge by the stretch, so it has no grip.
+    // Located as QHeaderViewPrivate::sectionHandleAt does; the edge before the fixed close column has no grip.
     std::pair<int, int> gripAt(int position) const {
         int visual = visualIndexAt(position);
         if (visual < 0) return {-1, -1};
@@ -381,7 +382,7 @@ private:
         else if (!atEnd) return {-1, -1};
         if (visual < 0) return {-1, -1};
         const int next = adjacentVisibleVisual(visual, 1);
-        if (next < 0) return {-1, -1};
+        if (next < 0 || !isUserResizable(logicalIndex(next))) return {-1, -1};
         return {logicalIndex(visual), logicalIndex(next)};
     }
 

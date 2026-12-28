@@ -1,7 +1,6 @@
 #include "include/configs/generate.h"
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
-#include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
 #include "include/global/Configs.hpp"
@@ -13,7 +12,6 @@
 #include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
-#include <QSet>
 #include <QThreadPool>
 
 
@@ -289,35 +287,14 @@ namespace Configs {
             return ctx.policy.fullDns && !ctx.routeOwnsDns && dataManager->settingsRepo->use_dns_object;
         }
 
-        QJsonObject echResolverServer(BuildContext &ctx, const QString &tag, const QString &resolver) {
-            auto server = buildDnsObj(ctx, resolver);
-            server["tag"] = tag;
-            server["domain_resolver"] = tags::dnsLocal;
-            return server;
-        }
-
-        void addEchResolverServers(BuildContext &ctx, const HopNeeds &needs) {
-            if (needs.echResolvers.isEmpty()) return;
-            auto dns = ctx.result->coreConfig.value("dns").toObject();
-            auto servers = dns.value("servers").toArray();
-            QSet<QString> present;
-            for (const auto &server : std::as_const(servers)) present << server.toObject().value("tag").toString();
-            for (auto it = needs.echResolvers.cbegin(); it != needs.echResolvers.cend(); ++it) {
-                if (!present.contains(it.key())) servers.append(echResolverServer(ctx, it.key(), it.value()));
-            }
-            dns["servers"] = servers;
-            ctx.result->coreConfig["dns"] = dns;
-        }
-
-        void buildDNSSection(BuildContext &ctx, const HopNeeds &needs, const QList<QString> &vpnAuxTags, bool useDnsObj) {
+        void buildDNSSection(BuildContext &ctx, const HopNeeds &needs, const QList<QString> &vpnAuxTags) {
             const auto &settings = *dataManager->settingsRepo;
-            if (useDnsObj && customDnsObject(ctx)) {
+            if (customDnsObject(ctx)) {
                 ctx.result->coreConfig["dns"] = QString2QJsonObject(settings.dns_object);
                 return;
             }
 
             const auto &dns = ctx.prerequisites.dns;
-            bool isTailscale = ctx.ent->type == "tailscale";
             QJsonArray servers;
             QJsonArray rules;
             // Merged in front of `rules` at the end.
@@ -346,7 +323,7 @@ namespace Configs {
                     servers += remoteDnsObj;
                 }
 
-                if (isTailscale)
+                if (!ctx.tailscaleDns.isEmpty())
                 {
                     appendDnsRoute(rules, QJsonObject{
                         {"domain", QJsonArray{
@@ -361,22 +338,12 @@ namespace Configs {
                         }},
                     }, tags::dnsDirect, false, race);
 
-                    auto tailscale = ctx.ent->Tailscale();
-                    if (tailscale != nullptr)
-                    {
-                        servers += QJsonObject{
-                            {"type", "tailscale"},
-                            {"tag", tags::dnsTailscale},
-                            {"endpoint", tags::proxy},
-                            {"accept_default_resolvers", tailscale->globalDNS},
-                        };
-
-                        rules += QJsonObject{
-                            {"domain_suffix", QJsonArray{"ts.net", "tailscale.net"}},
-                            {"action", "route"},
-                            {"server", tags::dnsTailscale},
-                        };
-                    }
+                    servers += ctx.tailscaleDns;
+                    rules += QJsonObject{
+                        {"domain_suffix", QJsonArray{"ts.net", "tailscale.net"}},
+                        {"action", "route"},
+                        {"server", tags::dnsTailscale},
+                    };
                 }
             }
 
@@ -510,23 +477,19 @@ namespace Configs {
                 };
             }
 
-            // Ahead of the site lists, so on its network a rule's DNS server wins the way its route does.
-            for (const auto &entry : dns.conditional) {
-                if (!ctx.policy.fullDns && entry.server == tags::dnsRemote) continue;
-                const bool direct = entry.server == tags::dnsDirect;
-                appendDnsRoutingRules(rules, entry.selectors, direct ? QString(tags::dnsDirect) : remoteDnsTag,
-                                      direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
-            }
-
-            if (dns.needDirectDnsRules) {
-                appendDnsRoutingRules(rules, dns.direct, tags::dnsDirect, ctx.dns.direct_dns_disable_ipv6, race);
-            }
-
             // A test box builds no dns-remote server at all, so its fall-through goes out direct.
-            const bool useDirectFinalDNS = !ctx.policy.fullDns || ctx.dns.dns_final_out == tags::direct;
+            // Strict tunnel DNS is meant to take every query, so "auto" never moves the rest away from it.
+            const bool useDirectFinalDNS = !ctx.policy.fullDns || ctx.dns.dns_final_out == tags::direct ||
+                                           (ctx.dns.dns_final_out == "auto" && dns.autoDirect && needs.vpnStrictTag.isEmpty());
 
-            if (ctx.policy.fullDns && dns.needProxyDnsRules && useDirectFinalDNS) {
-                appendDnsRoutingRules(rules, dns.proxy, remoteDnsTag, ctx.dns.remote_dns_disable_ipv6, race);
+            // Rule order, so the first route rule to name a site picks its DNS too. The final server answers the last ones anyway.
+            qsizetype siteRules = dns.sites.size();
+            while (siteRules > 0 && dns.sites[siteRules - 1].direct == useDirectFinalDNS) --siteRules;
+            for (qsizetype i = 0; i < siteRules; ++i) {
+                const auto &entry = dns.sites[i];
+                if (!ctx.policy.fullDns && !entry.direct) continue;
+                appendDnsRoutingRules(rules, entry.selectors, entry.direct ? QString(tags::dnsDirect) : remoteDnsTag,
+                                      entry.direct ? ctx.dns.direct_dns_disable_ipv6 : ctx.dns.remote_dns_disable_ipv6, race, entry.conditions);
             }
 
             appendDnsRoute(rules, QJsonObject{}, useDirectFinalDNS ? QString(tags::dnsDirect) : remoteDnsTag,
@@ -538,8 +501,12 @@ namespace Configs {
             servers += dnsLocalObj;
 
             // Named by the hops' domain_resolver only: the core's ECH query skips DNS rules.
-            for (auto it = needs.echResolvers.cbegin(); it != needs.echResolvers.cend(); ++it)
-                servers.append(echResolverServer(ctx, it.key(), it.value()));
+            for (auto it = needs.echResolvers.cbegin(); it != needs.echResolvers.cend(); ++it) {
+                auto echDnsObj = buildDnsObj(ctx, it.value());
+                echDnsObj["tag"] = it.key();
+                echDnsObj["domain_resolver"] = tags::dnsLocal;
+                servers.append(echDnsObj);
+            }
 
             if (!headRules.isEmpty()) {
                 for (const auto &rule : rules) headRules.append(rule);

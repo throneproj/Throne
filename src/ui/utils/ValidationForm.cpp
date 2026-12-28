@@ -289,6 +289,8 @@ namespace Validation {
         QHash<const QObject *, State> states;
         QSet<const QObject *> watched;
         QSet<const QObject *> pending;
+        // Folding body to its toggle.
+        QHash<const QObject *, QPointer<QAbstractButton>> sections;
         bool flushQueued = false;
         bool refreshQueued = false;
         int pauses = 0;
@@ -299,10 +301,10 @@ namespace Validation {
         bool liveWindow() const { return scope->window()->isVisible(); }
 
         // isVisibleTo() treats every non-current tab page as hidden; a page still in its stack can be switched to,
-        // unless its tab itself is hidden.
+        // unless its tab itself is hidden, and a folded section can be opened.
         bool revealable(QWidget *widget) const {
             for (QWidget *p = widget; p != nullptr && p != scope; p = p->parentWidget()) {
-                if (!p->isHidden()) continue;
+                if (!p->isHidden() || sections.contains(p)) continue;
                 auto *stack = qobject_cast<QStackedWidget *>(p->parentWidget());
                 if (stack == nullptr || stack->indexOf(p) < 0) return false;
                 auto *tabs = qobject_cast<QTabWidget *>(stack->parentWidget());
@@ -769,11 +771,20 @@ namespace Validation {
             return out;
         }
 
+        // Opens the sections around a widget. A toggle runs user slots that may delete it.
+        void unfold(QPointer<QWidget> widget) const {
+            while (widget && widget != scope) {
+                if (const auto toggle = sections.value(widget)) toggle->setChecked(true);
+                if (widget) widget = widget->parentWidget();
+            }
+        }
+
         // Page switches run user slots that may delete pages or the target, so every widget is re-checked after one.
         void reveal(const FormIssue &issue) {
             QPointer<QWidget> target;
             if (issue.reveal) target = issue.reveal();
             if (!target) target = issue.widget;
+            unfold(target);
             if (!target) return;
             QList<QPointer<QWidget>> chain;
             for (QWidget *p = target; p != nullptr && p != scope; p = p->parentWidget()) chain.prepend(p);
@@ -842,6 +853,7 @@ namespace Validation {
 
         void forget(QObject *object) {
             watched.remove(object);
+            sections.remove(object);
             const auto drop = [this, object](const QObject *key, const void *source) {
                 const auto it = states.find(key);
                 if (it == states.end() || !it->messages.remove(source)) return;
@@ -942,6 +954,11 @@ namespace Validation {
         d->watch(owner);
     }
 
+    void Form::addSection(QAbstractButton *toggle, QWidget *body) {
+        d->sections.insert(body, toggle);
+        d->watch(body);
+    }
+
     void Form::attachStatus(QDialogButtonBox *buttons) {
         if (buttons == nullptr || d->status) return;
         QWidget *host = buttons->parentWidget();
@@ -966,6 +983,9 @@ namespace Validation {
     void Form::markAll() {
         auto all = d->collect(true);
         d->sortByFocus(all);
+        for (const auto &issue: std::as_const(all)) {
+            if (issue.severity == Severity::Error) d->unfold(issue.widget);
+        }
         const auto error = std::find_if(all.cbegin(), all.cend(), [](const FormIssue &i) { return i.severity == Severity::Error; });
         const auto first = error != all.cend() ? error : all.cbegin();
         if (first != all.cend() && first->widget) d->showStatus(first->widget);

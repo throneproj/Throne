@@ -86,7 +86,7 @@ cat >/usr/share/applications/Throne.desktop<<-END
 [Desktop Entry]
 Name=Throne
 Comment=Qt based cross-platform GUI proxy configuration manager (backend: sing-box)
-Exec=sh -c "PATH=/opt/Throne:$PATH exec /opt/Throne/Throne -appdata"
+Exec=sh -c "PATH=/opt/Throne:\$PATH exec /opt/Throne/Throne -appdata"
 Icon=/opt/Throne/Throne.png
 Terminal=false
 Type=Application

@@ -140,14 +140,7 @@ namespace Engine::HeadlessCli {
                 return false;
             }
             const uid_t euid = ::geteuid();
-            QStringList writable;
-            if (S_ISLNK(entry.st_mode) && entry.st_uid != euid && entry.st_uid != 0) {
-                writable << QString("it is a symbolic link owned by uid %1").arg(entry.st_uid);
-            }
-            if ((st.st_mode & S_IWOTH) != 0) writable << QStringLiteral("every user can write to it");
-            if ((st.st_mode & S_IWGRP) != 0 && !headlessCliPrivateGroup(st.st_uid, st.st_gid)) {
-                writable << headlessCliGroupName(st.st_gid) + QStringLiteral(" can write to it");
-            }
+            const QStringList writable = OpenToOthers(entry, st);
             if (euid == 0 && !writable.isEmpty()) {
                 *error = QString("refusing to run as root with %1: %2. It holds the settings that name the programs Throne starts, "
                                  "so only its owner may write to it (chmod go-w it, or pass another --data-dir)")
@@ -213,6 +206,20 @@ namespace Engine::HeadlessCli {
         }
 #endif
     } // namespace
+
+#ifdef Q_OS_UNIX
+    QStringList OpenToOthers(const struct stat &entry, const struct stat &target) {
+        QStringList reasons;
+        if (S_ISLNK(entry.st_mode) && entry.st_uid != ::geteuid() && entry.st_uid != 0) {
+            reasons << QString("it is a symbolic link owned by uid %1").arg(entry.st_uid);
+        }
+        if ((target.st_mode & S_IWOTH) != 0) reasons << QStringLiteral("every user can write to it");
+        if ((target.st_mode & S_IWGRP) != 0 && !headlessCliPrivateGroup(target.st_uid, target.st_gid)) {
+            reasons << headlessCliGroupName(target.st_gid) + QStringLiteral(" can write to it");
+        }
+        return reasons;
+    }
+#endif
 
     void AddOptions(QCommandLineParser &parser) {
         // Before any option: the default compacted mode would split -appdata or -headless into single letters.

@@ -83,10 +83,6 @@ namespace Engine {
         answered(false);
     }
 
-    void HeadlessPolicy::stopFailed(const QString &error) {
-        MW_show_log(QStringLiteral("Stop return error: %1").arg(error));
-    }
-
     SlowOperation HeadlessPolicy::slowOperation(SlowOperationKind kind, int delayMs) {
         const auto what = kind == SlowOperationKind::Start ? QStringLiteral("start") : QStringLiteral("stop");
         auto *timer = new QTimer(QCoreApplication::instance());

@@ -183,8 +183,6 @@ inline QString DisplayDest(const QString& dest, QString domain)
 // Returns 0 when no port could be reserved; pass the interface you will bind (Windows rejects the dual-stack any-address with IPv6 off).
 int MkPort(const QString &address = {});
 
-QList<int> MkManyPorts(int num, const QString &address = "127.0.0.1");
-
 QString DisplayTime(long long time, int formatType = 0);
 
 QString ReadableSize(const qint64 &size);
@@ -245,7 +243,11 @@ QStringList LogFontFamilies(const QString &preferred);
 // The family the log view actually renders with.
 QString ResolveLogFontFamily(const QString &preferred);
 
-void runOnUiThread(const std::function<void()> &callback, bool wait = false);
+void runOnUiThread(const std::function<void()> &callback);
+
+// False when there is no application or callback did not start within timeoutMs (-1 = no limit); it never runs then.
+// Hold no lock while calling this, and never call it on a thread that the exit joins.
+bool runOnUiThreadAndWait(const std::function<void()> &callback, int timeoutMs = 60000);
 
 void runOnNewThread(const std::function<void()> &callback, bool wait = false);
 

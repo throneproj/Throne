@@ -5,7 +5,6 @@
 #include <QUrl>
 #include <include/global/Utils.hpp>
 
-#include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/utils.h"
 #include "include/configs/outbounds/openvpn.h"
 #include "include/configs/sub/vpnFileImport.hpp"
@@ -14,38 +13,10 @@
 
 namespace Configs {
     namespace {
-        // sing-box listables accept a bare string as well as an array of lines.
-        QStringList ocListable(const QJsonValue& value)
-        {
-            if (value.isString()) return value.toString().split("\n", Qt::SkipEmptyParts);
-            return QJsonArray2QListString(value.toArray());
-        }
-
         constexpr int kOpenConnectDefaultPort = 443;
 
         // sing-openconnect anyconnect_auth.go, gp_auth.go and pulse_auth.go share this list; the other flavors take anything.
         const QStringList kOpenConnectReportedOs = {"linux", "linux-64", "win", "mac-intel", "android", "apple-ios"};
-
-        // Import only: an optional value the core would refuse is dropped with a warning; DB loads and clones keep it.
-        void ocReadChecked(const QJsonObject& object, const QString& key, QString& target, const Validation::Rule& rule)
-        {
-            if (!object.contains(key)) return;
-            const auto value = object[key].toString().trimmed();
-            if (!ParseDiag::Active() || AcceptOptional(key, rule(value), value)) target = value;
-        }
-
-        void ocReadCheckedInt(const QJsonObject& object, const QString& key, int& target, const Validation::Rule& rule)
-        {
-            if (!object.contains(key)) return;
-            const auto value = object[key].toInt();
-            const auto text = QString::number(value);
-            if (!ParseDiag::Active() || AcceptOptional(key, rule(text), text)) target = value;
-        }
-
-        QString ocDuration(const QString& text)
-        {
-            return Validation::Duration(text);
-        }
     }
 
     namespace Checks {
@@ -270,7 +241,7 @@ namespace Configs {
     bool OpenConnectTNCCCertificate::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
-        if (object.contains("certificate")) certificate = ocListable(object["certificate"]);
+        if (object.contains("certificate")) certificate = JsonLines(object["certificate"], "tncc.certificates.certificate");
         if (object.contains("certificate_path")) certificate_path = object["certificate_path"].toString();
         return true;
     }
@@ -383,18 +354,18 @@ namespace Configs {
         if (object.isEmpty()) return false;
         if (object.contains("insecure")) insecure = object["insecure"].toBool();
         if (object.contains("server_name")) server_name = object["server_name"].toString();
-        if (object.contains("peer_fingerprint")) peer_fingerprint = ocListable(object["peer_fingerprint"]);
+        if (object.contains("peer_fingerprint")) peer_fingerprint = JsonLines(object["peer_fingerprint"], "tls.peer_fingerprint");
         if (object.contains("system_trust_disabled")) system_trust_disabled = object["system_trust_disabled"].toBool();
-        if (object.contains("certificate_authority")) certificate_authority = ocListable(object["certificate_authority"]);
+        if (object.contains("certificate_authority")) certificate_authority = JsonLines(object["certificate_authority"], "tls.certificate_authority");
         if (object.contains("certificate_authority_path")) certificate_authority_path = object["certificate_authority_path"].toString();
-        if (object.contains("client_certificate")) client_certificate = ocListable(object["client_certificate"]);
+        if (object.contains("client_certificate")) client_certificate = JsonLines(object["client_certificate"], "tls.client_certificate");
         if (object.contains("client_certificate_path")) client_certificate_path = object["client_certificate_path"].toString();
-        if (object.contains("client_key")) client_key = ocListable(object["client_key"]);
+        if (object.contains("client_key")) client_key = JsonLines(object["client_key"], "tls.client_key");
         if (object.contains("client_key_path")) client_key_path = object["client_key_path"].toString();
         if (object.contains("client_key_password")) client_key_password = object["client_key_password"].toString();
-        if (object.contains("mca_certificate")) mca_certificate = ocListable(object["mca_certificate"]);
+        if (object.contains("mca_certificate")) mca_certificate = JsonLines(object["mca_certificate"], "tls.mca_certificate");
         if (object.contains("mca_certificate_path")) mca_certificate_path = object["mca_certificate_path"].toString();
-        if (object.contains("mca_key")) mca_key = ocListable(object["mca_key"]);
+        if (object.contains("mca_key")) mca_key = JsonLines(object["mca_key"], "tls.mca_key");
         if (object.contains("mca_key_path")) mca_key_path = object["mca_key_path"].toString();
         if (object.contains("mca_key_password")) mca_key_password = object["mca_key_password"].toString();
         return true;
@@ -455,7 +426,7 @@ namespace Configs {
         if (object.contains("auth_group")) auth_group = object["auth_group"].toString();
         if (object.contains("cookie")) cookie = object["cookie"].toString();
         if (object.contains("token")) token->ParseFromJson(object["token"].toObject());
-        ocReadChecked(object, "reported_os", reported_os, [this](const QString& os) { return Checks::OpenConnectReportedOs(flavor, os); });
+        ReadChecked(object, "reported_os", reported_os, [this](const QString& os) { return Checks::OpenConnectReportedOs(flavor, os); });
         if (object.contains("user_agent")) user_agent = object["user_agent"].toString();
         if (object.contains("version")) version = object["version"].toString();
         if (object.contains("local_hostname")) local_hostname = object["local_hostname"].toString();
@@ -465,13 +436,11 @@ namespace Configs {
         if (object.contains("tncc")) tncc->ParseFromJson(object["tncc"].toObject());
         if (object.contains("fortinet_host_check")) fortinet_host_check->ParseFromJson(object["fortinet_host_check"].toObject());
         if (object.contains("no_udp")) no_udp = object["no_udp"].toBool();
-        ocReadCheckedInt(object, "dtls_local_port", dtls_local_port, [](const QString& port) {
+        ReadChecked(object, "dtls_local_port", dtls_local_port, [](const QString& port) {
             return port == "0" ? QString() : Validation::Port(port);
         });
         if (object.contains("compression_disabled")) compression_disabled = object["compression_disabled"].toBool();
-        ocReadChecked(object, "compression_mode", compression_mode, [](const QString& mode) {
-            return Validation::OneOf(mode, {"stateless", "all"});
-        });
+        ReadChecked(object, "compression_mode", compression_mode, Validation::Rules::OneOf({"stateless", "all"}));
         if (object.contains("ipv6_disabled")) ipv6_disabled = object["ipv6_disabled"].toBool();
         if (object.contains("http_keepalive_disabled")) http_keepalive_disabled = object["http_keepalive_disabled"].toBool();
         if (object.contains("xml_post_disabled")) xml_post_disabled = object["xml_post_disabled"].toBool();
@@ -479,12 +448,11 @@ namespace Configs {
         if (object.contains("password_authentication_disabled")) password_authentication_disabled = object["password_authentication_disabled"].toBool();
         if (object.contains("tcp_keep_alive_enabled")) tcp_keep_alive_enabled = object["tcp_keep_alive_enabled"].toBool();
         if (object.contains("pfs")) pfs = object["pfs"].toBool();
-        const auto mtuRule = [](const QString& value) { return Validation::Int(value, 0, 65535); };
-        ocReadCheckedInt(object, "mtu", mtu, mtuRule);
-        ocReadCheckedInt(object, "base_mtu", base_mtu, mtuRule);
-        ocReadChecked(object, "dpd_interval", dpd_interval, ocDuration);
-        ocReadChecked(object, "reconnect_timeout", reconnect_timeout, ocDuration);
-        ocReadChecked(object, "trojan_interval", trojan_interval, ocDuration);
+        ReadChecked(object, "mtu", mtu, Validation::Rules::Int(0, 65535));
+        ReadChecked(object, "base_mtu", base_mtu, Validation::Rules::Int(0, 65535));
+        ReadChecked(object, "dpd_interval", dpd_interval, Validation::Rules::Duration());
+        ReadChecked(object, "reconnect_timeout", reconnect_timeout, Validation::Rules::Duration());
+        ReadChecked(object, "trojan_interval", trojan_interval, Validation::Rules::Duration());
         if (object.contains("queue_length")) queue_length = object["queue_length"].toInt();
         if (object.contains("allow_insecure_crypto")) allow_insecure_crypto = object["allow_insecure_crypto"].toBool();
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
@@ -497,7 +465,7 @@ namespace Configs {
         }
         if (object.contains("system")) system = object["system"].toBool();
         if (object.contains("name")) interface_name = object["name"].toString();
-        ocReadChecked(object, "udp_timeout", udp_timeout, ocDuration);
+        ReadChecked(object, "udp_timeout", udp_timeout, Validation::Rules::Duration());
         if (object.contains("udp_mapping")) udp_mapping = object["udp_mapping"].toString();
         if (object.contains("udp_filtering")) udp_filtering = object["udp_filtering"].toString();
         if (object.contains("udp_nat_max")) udp_nat_max = object["udp_nat_max"].toInt();
@@ -542,6 +510,11 @@ namespace Configs {
             }
         }
 
+        report("tls.certificate_authority", Checks::PemCertificates(tls->certificate_authority));
+        report("tls.client_certificate", Checks::PemCertificates(tls->client_certificate));
+        report("tls.client_key", Checks::PemPrivateKey(tls->client_key));
+        report("tls.mca_certificate", Checks::PemCertificates(tls->mca_certificate));
+        report("tls.mca_key", Checks::PemPrivateKey(tls->mca_key));
         report("tls.certificate_authority", Checks::VpnMaterialConflict(tls->certificate_authority, tls->certificate_authority_path));
         report("tls.client_certificate", Checks::VpnMaterialConflict(tls->client_certificate, tls->client_certificate_path));
         report("tls.client_key", Checks::VpnMaterialConflict(tls->client_key, tls->client_key_path));
@@ -553,6 +526,7 @@ namespace Configs {
                                                                          tls->mca_key, tls->mca_key_path));
         for (qsizetype i = 0; i < tncc->certificates.size(); ++i) {
             const auto& certificate = *tncc->certificates[i];
+            report(QStringLiteral("tncc.certificates[%1]").arg(i), Checks::PemCertificates(certificate.certificate));
             report(QStringLiteral("tncc.certificates[%1]").arg(i), Checks::VpnMaterialConflict(certificate.certificate, certificate.certificate_path));
         }
         report("token", Checks::OpenConnectToken(*this), token->mode);
@@ -590,19 +564,12 @@ namespace Configs {
         return copy;
     }
 
-    QJsonObject openconnect::ExportToJson()
+    QJsonObject openconnect::Fields() const
     {
         QJsonObject object;
-        object["type"] = "openconnect";
-        mergeJsonObjects(object, outbound::ExportToJson());
-        if (!server_path.isEmpty()) object["server_path"] = server_path;
-
         if (!flavor.isEmpty()) object["flavor"] = flavor;
-        if (!username.isEmpty()) object["username"] = username;
-        if (!password.isEmpty()) object["password"] = password;
         if (!auth_group.isEmpty()) object["auth_group"] = auth_group;
         if (!cookie.isEmpty()) object["cookie"] = cookie;
-        if (auto tokenObj = token->ExportToJson(); !tokenObj.isEmpty()) object["token"] = tokenObj;
         if (!reported_os.isEmpty()) object["reported_os"] = reported_os;
         if (!user_agent.isEmpty()) object["user_agent"] = user_agent;
         if (!version.isEmpty()) object["version"] = version;
@@ -630,6 +597,24 @@ namespace Configs {
         if (!trojan_interval.isEmpty()) object["trojan_interval"] = trojan_interval;
         if (queue_length > 0) object["queue_length"] = queue_length;
         if (allow_insecure_crypto) object["allow_insecure_crypto"] = true;
+        if (system) object["system"] = true;
+        if (!interface_name.isEmpty()) object["name"] = interface_name;
+        if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
+        if (!udp_mapping.isEmpty()) object["udp_mapping"] = udp_mapping;
+        if (!udp_filtering.isEmpty()) object["udp_filtering"] = udp_filtering;
+        if (udp_nat_max > 0) object["udp_nat_max"] = udp_nat_max;
+        return object;
+    }
+
+    QJsonObject openconnect::ExportToJson()
+    {
+        auto object = Fields();
+        object["type"] = "openconnect";
+        mergeJsonObjects(object, outbound::ExportToJson());
+        if (!server_path.isEmpty()) object["server_path"] = server_path;
+        if (!username.isEmpty()) object["username"] = username;
+        if (!password.isEmpty()) object["password"] = password;
+        if (auto tokenObj = token->ExportToJson(); !tokenObj.isEmpty()) object["token"] = tokenObj;
         if (auto tlsObj = tls->ExportToJson(); !tlsObj.isEmpty()) object["tls"] = tlsObj;
         if (!form_entries.isEmpty()) {
             QJsonArray entries;
@@ -638,12 +623,6 @@ namespace Configs {
             }
             if (!entries.isEmpty()) object["form_entries"] = entries;
         }
-        if (system) object["system"] = true;
-        if (!interface_name.isEmpty()) object["name"] = interface_name;
-        if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
-        if (!udp_mapping.isEmpty()) object["udp_mapping"] = udp_mapping;
-        if (!udp_filtering.isEmpty()) object["udp_filtering"] = udp_filtering;
-        if (udp_nat_max > 0) object["udp_nat_max"] = udp_nat_max;
 
         if (otp_profile_id >= 0) object["otp_profile_id"] = otp_profile_id;
         object["only_advertised_routes"] = only_advertised_routes;
@@ -653,7 +632,7 @@ namespace Configs {
 
     BuildResult openconnect::Build()
     {
-        QJsonObject object;
+        auto object = Fields();
         object["type"] = "openconnect";
         if (!name.isEmpty()) object["tag"] = name;
         const auto dial = dialFields->Build();
@@ -665,42 +644,11 @@ namespace Configs {
         auto otpCode = ResolveOtpCode(otp_profile_id);
         if (auto user = SubstituteOtp(creds.username, otpCode); !user.isEmpty()) object["username"] = user;
         if (auto pass = SubstituteOtp(creds.password, otpCode); !pass.isEmpty()) object["password"] = pass;
-
-        if (!flavor.isEmpty()) object["flavor"] = flavor;
-        if (!auth_group.isEmpty()) object["auth_group"] = auth_group;
-        if (!cookie.isEmpty()) object["cookie"] = cookie;
         if (auto tokenObj = token->Build().object; !tokenObj.isEmpty()) {
             if (tokenObj.contains("pin")) tokenObj["pin"] = SubstituteOtp(tokenObj["pin"].toString(), otpCode);
             if (tokenObj.contains("password")) tokenObj["password"] = SubstituteOtp(tokenObj["password"].toString(), otpCode);
             object["token"] = tokenObj;
         }
-        if (!reported_os.isEmpty()) object["reported_os"] = reported_os;
-        if (!user_agent.isEmpty()) object["user_agent"] = user_agent;
-        if (!version.isEmpty()) object["version"] = version;
-        if (!local_hostname.isEmpty()) object["local_hostname"] = local_hostname;
-        if (auto mobileObj = mobile->Build().object; !mobileObj.isEmpty()) object["mobile"] = mobileObj;
-        if (auto csdObj = csd->Build().object; !csdObj.isEmpty()) object["csd"] = csdObj;
-        if (auto hipObj = hip->Build().object; !hipObj.isEmpty()) object["hip"] = hipObj;
-        if (auto tnccObj = tncc->Build().object; !tnccObj.isEmpty()) object["tncc"] = tnccObj;
-        if (auto fortinetObj = fortinet_host_check->Build().object; !fortinetObj.isEmpty()) object["fortinet_host_check"] = fortinetObj;
-        if (no_udp) object["no_udp"] = true;
-        if (dtls_local_port > 0) object["dtls_local_port"] = dtls_local_port;
-        if (compression_disabled) object["compression_disabled"] = true;
-        if (!compression_mode.isEmpty()) object["compression_mode"] = compression_mode;
-        if (ipv6_disabled) object["ipv6_disabled"] = true;
-        if (http_keepalive_disabled) object["http_keepalive_disabled"] = true;
-        if (xml_post_disabled) object["xml_post_disabled"] = true;
-        if (external_auth_disabled) object["external_auth_disabled"] = true;
-        if (password_authentication_disabled) object["password_authentication_disabled"] = true;
-        if (tcp_keep_alive_enabled) object["tcp_keep_alive_enabled"] = true;
-        if (pfs) object["pfs"] = true;
-        if (mtu > 0) object["mtu"] = mtu;
-        if (base_mtu > 0) object["base_mtu"] = base_mtu;
-        if (!dpd_interval.isEmpty()) object["dpd_interval"] = dpd_interval;
-        if (!reconnect_timeout.isEmpty()) object["reconnect_timeout"] = reconnect_timeout;
-        if (!trojan_interval.isEmpty()) object["trojan_interval"] = trojan_interval;
-        if (queue_length > 0) object["queue_length"] = queue_length;
-        if (allow_insecure_crypto) object["allow_insecure_crypto"] = true;
         const auto tlsResult = tls->Build();
         if (!tlsResult.error.isEmpty()) return {{}, tlsResult.error};
         if (!tlsResult.object.isEmpty()) object["tls"] = tlsResult.object;
@@ -718,12 +666,6 @@ namespace Configs {
             }
             if (!entries.isEmpty()) object["form_entries"] = entries;
         }
-        if (system) object["system"] = true;
-        if (!interface_name.isEmpty()) object["name"] = interface_name;
-        if (!udp_timeout.isEmpty()) object["udp_timeout"] = udp_timeout;
-        if (!udp_mapping.isEmpty()) object["udp_mapping"] = udp_mapping;
-        if (!udp_filtering.isEmpty()) object["udp_filtering"] = udp_filtering;
-        if (udp_nat_max > 0) object["udp_nat_max"] = udp_nat_max;
         return {object, ""};
     }
 

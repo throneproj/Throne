@@ -54,6 +54,17 @@ namespace {
         const auto group = Configs::dataManager->groupsRepo->GetGroup(running->gid);
         return {group != nullptr ? group->name : QString(), vpnExitState.isEmpty() ? running->runningCountryInfo : vpnExitState};
     }
+
+    // Empty when the profiles are not all of one group.
+    QString testGroupName(const QList<int> &profileIds) {
+        if (profileIds.isEmpty()) return {};
+        const auto first = Configs::dataManager->profilesRepo->GetProfile(profileIds.first());
+        const auto group = first != nullptr ? Configs::dataManager->groupsRepo->GetGroup(first->gid) : nullptr;
+        if (group == nullptr) return {};
+        const auto members = group->Profiles();
+        const QSet<int> known(members.cbegin(), members.cend());
+        return std::ranges::all_of(profileIds, [&known](int id) { return known.contains(id); }) ? group->name : QString();
+    }
 }
 
 bool MainWindow::usesTightLabels() const {
@@ -108,35 +119,34 @@ void MainWindow::UpdateDataView(bool force)
         }
         return;
     }
-    auto content = dataViewGenerator_.build();
-    runOnUiThread([content = std::move(content), this] {
-        ui->data_view->setContent(content);
-    }, true);
+    const auto content = dataViewGenerator_.build();
+    runOnUiThreadAndWait([&] { ui->data_view->setContent(content); });
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
 
 void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const QList<int> &profileIds)
 {
+    const QString groupName = testGroupName(profileIds);
     {
         QMutexLocker lock(&m_testPanelMu);
-        m_testPanel = {kind, profileIds, totalProfiles, QDateTime::currentSecsSinceEpoch()};
+        m_testPanel = {kind, profileIds, totalProfiles, QDateTime::currentSecsSinceEpoch(), groupName};
     }
     int column = -1;
     switch (kind) {
         case Engine::TestKind::Latency:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColLatency;
             break;
         case Engine::TestKind::Ip:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Service:
-            dataViewGenerator_.seedLatencyTest(kind, totalProfiles);
+            dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Speed:
-            dataViewGenerator_.seedSpeedTest(totalProfiles);
+            dataViewGenerator_.seedSpeedTest(totalProfiles, groupName);
             column = ProfilesTableModel::ColSpeed;
             break;
     }
@@ -157,11 +167,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
             // Service icons show in the Exit IP column only while the group includes them.
             if (kind == Engine::TestKind::Service && !group->show_services) continue;
             if (tested.isEmpty()) tested = QSet<int>(profileIds.cbegin(), profileIds.cend());
-            QList<int> members;
-            {
-                QMutexLocker lock(&group->mutex);
-                members = group->profiles;
-            }
+            const auto members = group->Profiles();
             if (std::ranges::none_of(members, [&tested](int id) { return tested.contains(id); })) continue;
             group->visible_columns |= 1 << column;
             Configs::dataManager->groupsRepo->SaveView(group);
@@ -197,6 +203,7 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
     }
     DataViewGenerator::TestSummary summary;
     summary.kind = seed.kind;
+    summary.groupName = seed.groupName;
     summary.stopped = dataViewGenerator_.testsStopping();
     summary.total = seed.total;
     summary.counts = dataViewGenerator_.testCounts();
@@ -215,6 +222,7 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
             case LatencyGrade::Fair:        ++counts.fair; ++counts.passed; break;
             case LatencyGrade::Slow:        ++counts.slow; ++counts.passed; break;
             case LatencyGrade::ConnectOnly: ++counts.passed; break;
+            case LatencyGrade::Stalled:     ++counts.stalled; break;
             case LatencyGrade::Failed:      ++counts.failed; break;
             case LatencyGrade::None:        ++counts.skipped; break;
         }
@@ -786,9 +794,11 @@ void MainWindow::url_test_current() {
         libcore::TestReq req;
         req.test_current = true;
         req.url = Configs::dataManager->settingsRepo->test_latency_url.toStdString();
+        req.check_stall = Configs::dataManager->settingsRepo->url_test_check_stall;
 
         bool rpcOK;
-        auto result = API::defaultClient->Test(&rpcOK, req);
+        // The channel's default 30 s, and up to 15 s more for the stall check.
+        auto result = API::defaultClient->Test(&rpcOK, req, nullptr, req.check_stall.value() ? 45000 : 0);
         if (!rpcOK || result.results.empty()) {
             runOnUiThread([this] { stopStatusSpinner(); });
             return;
@@ -796,6 +806,7 @@ void MainWindow::url_test_current() {
 
         auto latency = result.results[0].latency_ms.value();
         const bool inconclusive = result.results[0].inconclusive.value();
+        const bool stalled = result.results[0].stalled.value();
         last_test_time = QDateTime::currentSecsSinceEpoch();
         // Blocking RPC, so it has to resolve here rather than on the UI thread.
         const auto vpnText = latency <= 0 ? Stats::LiveVpnStateText() : QString();
@@ -808,6 +819,8 @@ void MainWindow::url_test_current() {
             if (latency <= 0) {
                 const auto failed = inconclusive ? tr("Unknown") : tr("Unavailable");
                 ui->label_running->setText(tr("Test Result") + ": " + (vpnText.isEmpty() ? failed : vpnText));
+            } else if (stalled) {
+                ui->label_running->setText(tr("Test Result") + ": " + tr("Stalls"));
             } else if (latency > 0) {
                 ui->label_running->setText(tr("Test Result") + ": " + QString("%1 ms").arg(latency));
             }

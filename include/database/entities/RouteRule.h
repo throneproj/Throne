@@ -1,8 +1,6 @@
 #pragma once
 #include <QUrl>
 #include <QJsonObject>
-#include <QObject>
-#include <QSet>
 
 #include <variant>
 
@@ -43,62 +41,65 @@ namespace Configs {
     // New rule types MUST be appended: RouteRule::type is persisted as the raw int.
     enum ruleType {custom, simpleAddressProxy, simpleAddressBypass, simpleAddressBlock, simpleProcessNameProxy, simpleProcessNameBypass, simpleProcessNameBlock, simpleProcessPathProxy, simpleProcessPathBypass, simpleProcessPathBlock, simpleAddressWarpBypass, simpleProcessNameWarpBypass, simpleProcessPathWarpBypass, endpointPreferredBy};
 
-    inline QString ruleTypeToString(ruleType type)
+    // Fixed underlying type so headers that only pass it around (mainwindow.h) can forward-declare it.
+    enum simpleAction : int {bypass, block, proxy, warpBypass};
+
+    enum class SimpleKind { Address, ProcessName, ProcessPath };
+
+    // A quick list keeps one rule type per kind. The token is the share schema's and the name is stored with the rule: change neither.
+    struct SimpleType {
+        ruleType type;
+        simpleAction action;
+        SimpleKind kind;
+        const char* token;
+        const char* name;
+    };
+
+    inline constexpr SimpleType simpleTypes[] = {
+        {simpleAddressProxy, proxy, SimpleKind::Address, "simple_address_proxy", "Simple Address Proxy"},
+        {simpleAddressBypass, bypass, SimpleKind::Address, "simple_address_bypass", "Simple Address Bypass"},
+        {simpleAddressBlock, block, SimpleKind::Address, "simple_address_block", "Simple Address Block"},
+        {simpleProcessNameProxy, proxy, SimpleKind::ProcessName, "simple_process_name_proxy", "Simple Process Name Proxy"},
+        {simpleProcessNameBypass, bypass, SimpleKind::ProcessName, "simple_process_name_bypass", "Simple Process Name Bypass"},
+        {simpleProcessNameBlock, block, SimpleKind::ProcessName, "simple_process_name_block", "Simple Process Name Block"},
+        {simpleProcessPathProxy, proxy, SimpleKind::ProcessPath, "simple_process_path_proxy", "Simple Process Path Proxy"},
+        {simpleProcessPathBypass, bypass, SimpleKind::ProcessPath, "simple_process_path_bypass", "Simple Process Path Bypass"},
+        {simpleProcessPathBlock, block, SimpleKind::ProcessPath, "simple_process_path_block", "Simple Process Path Block"},
+        {simpleAddressWarpBypass, warpBypass, SimpleKind::Address, "simple_address_warp_bypass", "Simple Address Warp-bypass"},
+        {simpleProcessNameWarpBypass, warpBypass, SimpleKind::ProcessName, "simple_process_name_warp_bypass", "Simple Process Name Warp-bypass"},
+        {simpleProcessPathWarpBypass, warpBypass, SimpleKind::ProcessPath, "simple_process_path_warp_bypass", "Simple Process Path Warp-bypass"},
+    };
+
+    // Null for a custom or endpoint rule.
+    constexpr const SimpleType* simpleTypeOf(int type)
     {
-        if (type == custom) return {"custom"};
-        if (type == simpleAddressProxy) return {"Simple Address Proxy"};
-        if (type == simpleAddressBypass) return {"Simple Address Bypass"};
-        if (type == simpleAddressBlock) return {"Simple Address Block"};
-        if (type == simpleProcessNameProxy) return {"Simple Process Name Proxy"};
-        if (type == simpleProcessNameBypass) return {"Simple Process Name Bypass"};
-        if (type == simpleProcessNameBlock) return {"Simple Process Name Block"};
-        if (type == simpleProcessPathProxy) return {"Simple Process Path Proxy"};
-        if (type == simpleProcessPathBypass) return {"Simple Process Path Bypass"};
-        if (type == simpleProcessPathBlock) return {"Simple Process Path Block"};
-        if (type == simpleAddressWarpBypass) return {"Simple Address Warp-bypass"};
-        if (type == simpleProcessNameWarpBypass) return {"Simple Process Name Warp-bypass"};
-        if (type == simpleProcessPathWarpBypass) return {"Simple Process Path Warp-bypass"};
-        if (type == endpointPreferredBy) return QObject::tr("Endpoint");
-        return {"invalid"};
+        for (const auto& row : simpleTypes) {
+            if (row.type == type) return &row;
+        }
+        return nullptr;
     }
 
-    // Share-schema tokens: must stay stable across enum reordering and UI relabelling.
+    constexpr ruleType simpleTypeFor(simpleAction action, SimpleKind kind)
+    {
+        for (const auto& row : simpleTypes) {
+            if (row.action == action && row.kind == kind) return row.type;
+        }
+        return custom;
+    }
+
     inline QString ruleTypeToToken(int type)
     {
-        switch (type) {
-            case simpleAddressProxy: return {"simple_address_proxy"};
-            case simpleAddressBypass: return {"simple_address_bypass"};
-            case simpleAddressBlock: return {"simple_address_block"};
-            case simpleProcessNameProxy: return {"simple_process_name_proxy"};
-            case simpleProcessNameBypass: return {"simple_process_name_bypass"};
-            case simpleProcessNameBlock: return {"simple_process_name_block"};
-            case simpleProcessPathProxy: return {"simple_process_path_proxy"};
-            case simpleProcessPathBypass: return {"simple_process_path_bypass"};
-            case simpleProcessPathBlock: return {"simple_process_path_block"};
-            case simpleAddressWarpBypass: return {"simple_address_warp_bypass"};
-            case simpleProcessNameWarpBypass: return {"simple_process_name_warp_bypass"};
-            case simpleProcessPathWarpBypass: return {"simple_process_path_warp_bypass"};
-            case endpointPreferredBy: return {"endpoint_preferred_by"};
-            default: return {"custom"};
-        }
+        if (type == endpointPreferredBy) return {"endpoint_preferred_by"};
+        const auto* simple = simpleTypeOf(type);
+        return simple != nullptr ? simple->token : "custom";
     }
 
     inline ruleType tokenToRuleType(const QString& token)
     {
-        if (token == "simple_address_proxy") return simpleAddressProxy;
-        if (token == "simple_address_bypass") return simpleAddressBypass;
-        if (token == "simple_address_block") return simpleAddressBlock;
-        if (token == "simple_process_name_proxy") return simpleProcessNameProxy;
-        if (token == "simple_process_name_bypass") return simpleProcessNameBypass;
-        if (token == "simple_process_name_block") return simpleProcessNameBlock;
-        if (token == "simple_process_path_proxy") return simpleProcessPathProxy;
-        if (token == "simple_process_path_bypass") return simpleProcessPathBypass;
-        if (token == "simple_process_path_block") return simpleProcessPathBlock;
-        if (token == "simple_address_warp_bypass") return simpleAddressWarpBypass;
-        if (token == "simple_process_name_warp_bypass") return simpleProcessNameWarpBypass;
-        if (token == "simple_process_path_warp_bypass") return simpleProcessPathWarpBypass;
-        if (token == "endpoint_preferred_by") return endpointPreferredBy;
-        return custom;
+        for (const auto& row : simpleTypes) {
+            if (token == QLatin1String(row.token)) return row.type;
+        }
+        return token == "endpoint_preferred_by" ? endpointPreferredBy : custom;
     }
 
     // Defined by the build while adblock is on; a rule may name it too.
@@ -122,10 +123,7 @@ namespace Configs {
 
     class RouteRule {
     public:
-        RouteRule() = default;
-
-        RouteRule(const RouteRule& other);
-        RouteRule& operator=(const RouteRule& other) = default;
+        bool operator==(const RouteRule& other) const = default;
 
         QString name = "";
         int type = custom;
@@ -183,28 +181,22 @@ namespace Configs {
         // since sing-box 1.15.0
         bool resolveRouteOnly = false;
 
-        QSet<QString> uiVisibleAttributes;
-        bool uiAttributeTabsSeeded = false;
-        QString uiActiveAttributeTabLabel;
-
-        [[nodiscard]] QJsonObject get_rule_json(bool forView = false, const QString& outboundTag = "");
-        [[nodiscard]] QJsonObject to_share_json();
+        [[nodiscard]] QJsonObject get_rule_json(bool forView = false, const QString& outboundTag = "") const;
+        [[nodiscard]] QJsonObject to_share_json() const;
         // Every attribute, in get_attributes() order, whatever the OS.
         static const QList<RouteRuleAttribute>& attribute_table();
         static QStringList get_attributes();
-        static QStringList tab_attributes();
         [[nodiscard]] static bool is_attribute_at_default(const RouteRule& rule, const QString& attr);
         void clear_attribute_value(const QString& attr);
-        void ensure_ui_visible_attribute_tabs_seeded();
         static inputType get_input_type(const QString& fieldName);
         static QStringList get_values_for_field(const QString& fieldName);
         [[nodiscard]] QStringList get_current_value_string(const QString& fieldName) const;
         [[nodiscard]] QString get_current_value_bool(const QString& fieldName) const;
         void set_field_value(const QString& fieldName, const QStringList& value);
-        [[nodiscard]] bool isEmpty();
+        [[nodiscard]] bool isEmpty() const;
         // A custom rule the build leaves out: one without match conditions would catch all traffic.
         [[nodiscard]] bool build_skips() const;
-        bool canEditAttr(const QString &attr);
+        [[nodiscard]] bool canEditAttr(const QString &attr) const;
 
         [[nodiscard]] static bool is_list_attribute(const QString& attr);
         [[nodiscard]] static bool is_match_attribute(const QString& attr);
@@ -213,6 +205,15 @@ namespace Configs {
         // The action get_rule_json emits: a route rule to block or dns_out is a reject or hijack-dns rule.
         [[nodiscard]] QString effective_action() const;
         [[nodiscard]] bool has_match_conditions() const;
+        // The conditions sing-box ORs together; every other one has to match as well.
+        static const QStringList& destination_attributes();
+        [[nodiscard]] bool names_destination() const;
+        // Names a rule-set from a link, so nothing here can tell what it holds.
+        [[nodiscard]] bool has_downloaded_list() const;
+        // Changes the traffic it lets through: another target, TLS fragment or TLS spoof. The core refuses a route-options rule without one.
+        [[nodiscard]] bool sets_route_option() const;
+        // Takes all traffic to the destinations it names and leaves it as it is: no other condition, no route option, no downloaded list, and not inverted.
+        [[nodiscard]] bool matches_by_destination_only() const;
         // One list item or scalar value of attr, on its own; the outbound and cross-field rules are validate()'s.
         [[nodiscard]] static RuleIssue check_value(const QString& attr, const QString& value);
         // Every problem the core would refuse at start, or that leaves the rule not doing what it says.
@@ -223,7 +224,7 @@ namespace Configs {
 
     // action and outbound have no member: their values are read and written by hand.
     struct RouteRuleAttribute {
-        enum Flag { Match = 1, NoTab = 2, NotOnDarwin = 4 };
+        enum Flag { Match = 1, NotOnDarwin = 4 };
         // How get_rule_json writes a set value; Plain writes a flag as true, text trimmed and a list's non-blank items.
         enum class Json { Plain, Number, PositiveNumber, Numbers, RuleSets, ByHand };
 
@@ -240,6 +241,7 @@ namespace Configs {
         // When a text value is at its default; isEmpty() when null.
         bool (*unset)(const QString& value) = nullptr;
         QStringList (*values)() = nullptr;
+        // Null accepts just the values, or anything without those.
         QString (*check)(const QString& value, Validation::Severity* severity) = nullptr;
 
         template<typename T>
@@ -253,4 +255,34 @@ namespace Configs {
             return ptr != nullptr ? &(rule.*(*ptr)) : nullptr;
         }
     };
+
+    // One "prefix:value" line type of the quick lists.
+    struct SimplePrefix {
+        const char* prefix;
+        const char* attr;
+        QList<QString> RouteRule::* values;
+        SimpleKind kind = SimpleKind::Address;
+        // sing-box lowercases the host before matching but takes these values as written, so a capital letter would never match.
+        bool lowercase = false;
+    };
+
+    inline constexpr SimplePrefix simplePrefixes[] = {
+        {"domain", "domain", &RouteRule::domain, SimpleKind::Address, true},
+        {"suffix", "domain_suffix", &RouteRule::domain_suffix, SimpleKind::Address, true},
+        {"keyword", "domain_keyword", &RouteRule::domain_keyword, SimpleKind::Address, true},
+        // Left as written: lowercasing a pattern can change it (\D is not \d).
+        {"regex", "domain_regex", &RouteRule::domain_regex},
+        {"ruleset", "rule_set", &RouteRule::rule_set},
+        {"ip", "ip_cidr", &RouteRule::ip_cidr},
+        {"processName", "process_name", &RouteRule::process_name, SimpleKind::ProcessName},
+        {"processPath", "process_path", &RouteRule::process_path, SimpleKind::ProcessPath},
+    };
+
+    // A "prefix:value" line with the value as its rule stores it; prefix is null when the line starts with none.
+    struct SimpleLine {
+        const SimplePrefix* prefix = nullptr;
+        QString value;
+        [[nodiscard]] QString text() const { return prefix != nullptr ? QString::fromLatin1(prefix->prefix) + QLatin1Char(':') + value : QString(); }
+    };
+    SimpleLine parseSimpleLine(const QString& line);
 } // namespace Configs

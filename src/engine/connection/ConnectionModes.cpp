@@ -3,6 +3,7 @@
 #include "include/api/RPC.h"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
+#include "include/database/ProfilesRepo.h"
 #include "include/database/entities/Profile.h"
 #include "include/engine/EditLocks.h"
 #include "include/engine/EnginePolicy.h"
@@ -10,6 +11,7 @@
 #include "include/engine/ThreadCheck.h"
 #include "include/engine/connection/EngineState.h"
 #include "include/engine/connection/StartCoordinator.h"
+#include "include/engine/services/SettingsService.h"
 #include "include/global/Configs.hpp"
 #include "include/global/LocalNetwork.hpp"
 #include "include/global/Notice.hpp"
@@ -115,8 +117,8 @@ namespace Engine {
             QString error;
             if (!enable) {
                 error = SystemProxy_Clear();
-            } else if (Configs::dataManager->settingsRepo->spmode_system_proxy) {
-                // Rechecked: a profile start can queue this after the box was unchecked.
+            } else if (Configs::dataManager->settingsRepo->spmode_system_proxy && !Configs::dataManager->settingsRepo->prepare_exit) {
+                // Rechecked: a profile start can queue this after the box was unchecked, or after the exit cleared the proxy.
                 error = SystemProxy_Apply(host, port, format);
             }
             if (!error.isEmpty()) MW_show_log(MainWindowTr::tr("System proxy: %1").arg(error));
@@ -203,6 +205,11 @@ namespace Engine {
         emit statusChanged();
 
         if (!change.restart) return false;
+        if (m_state->startingId() >= 0) {
+            // That start may have built its config before the change.
+            noteRestartNeeded(RestartReason::Settings);
+            return false;
+        }
         return m_coordinator->restartResumeTarget(change.interactive, change.restartSerial);
     }
 
@@ -217,6 +224,11 @@ namespace Engine {
         }
         settings->current_route_id = routeId;
         settings->Save();
+        if (const auto starting = Configs::dataManager->profilesRepo->GetProfile(m_state->startingId()); starting != nullptr) {
+            // Not when its group has a routing profile of its own.
+            if (Configs::RouteIdFor(starting->gid) == routeId) noteRestartNeeded(RestartReason::Routing);
+            return false;
+        }
         if (m_state->resumeTarget() < 0) return false;
         if (const auto running = runningSnapshot(); running != nullptr && Configs::RunningRouteId() >= 0 &&
                                                     Configs::RouteIdFor(running->gid) == Configs::RunningRouteId()) {
@@ -249,9 +261,8 @@ namespace Engine {
     }
 
     void ConnectionManager::disableKillSwitch() {
-        Configs::dataManager->settingsRepo->kill_switch = false;
-        Configs::dataManager->settingsRepo->Save();
-        Sys::KillSwitch::instance()->apply();
+        // Not interactive: called while the box that asked is still closing, so no other may open from here.
+        SettingsService::Update([](Configs::SettingsValues &values) { values.kill_switch = false; });
     }
 
     void ConnectionManager::noteRestartNeeded(RestartReason reason) {

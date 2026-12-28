@@ -101,7 +101,9 @@ RouteDnsEditor::RouteDnsEditor(const Configs::RouteProfile& profile, QWidget* pa
 
     auto* finalLabel = new QLabel(tr("Default DNS server"), fields);
     finalOut = new QComboBox(fields);
-    finalOut->addItems({QStringLiteral("remote"), QStringLiteral("direct")});
+    finalOut->addItems({QStringLiteral("auto"), QStringLiteral("remote"), QStringLiteral("direct")});
+    finalOut->setToolTip(tr("auto: direct for a profile that proxies only listed sites, otherwise remote."));
+    finalLabel->setToolTip(finalOut->toolTip());
     finalLabel->setBuddy(finalOut);
     dnsRouting = new QCheckBox(tr("Enable DNS routing"), fields);
     dnsRouting->setToolTip(tr("Domains this profile sends direct are resolved with the direct DNS too."));

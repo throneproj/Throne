@@ -174,6 +174,9 @@ namespace Configs
 
         bool ParseFromLink(const QString& link) override;
         bool ParseFromJson(const QJsonObject& object) override;
+        QString ExportToLink() override { return {}; }
+        // The keys the stored form and the core's config spell alike.
+        QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
         BuildResult Build() override;
 

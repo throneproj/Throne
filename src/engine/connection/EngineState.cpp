@@ -41,17 +41,29 @@ namespace Engine {
     void EngineState::persistResumeTarget(int profileId) {
         const quint64 sequence = ++*m_persistSequence;
         runOnUiThread([latest = m_persistSequence, sequence, profileId] {
-            // A later persisting call has run already or is queued behind this one.
-            if (latest->load() != sequence) return;
             auto *settings = Configs::dataManager->settingsRepo.get();
             if (settings->noSave) return;
-            settings->remember_id = profileId;
+            // Otherwise a later persisting call has run already or is queued behind this one. A stop that overtook its start
+            // clears remember_id only: the profile still was the last one connected.
+            const bool current = latest->load() == sequence;
+            const bool connected = profileId >= 0;
+            if (!current && !connected) return;
+            if (connected) settings->last_connected_id = profileId;
+            if (current) settings->remember_id = profileId;
             settings->Save();
         });
     }
 
+    int EngineState::startingId() const {
+        return m_startingId.load();
+    }
+
+    void EngineState::setStartingId(int profileId) {
+        m_startingId.store(profileId);
+    }
+
     ConnectionState EngineState::connectionState() const {
-        if (connecting) return ConnectionState::Connecting;
+        if (startingId() >= 0) return ConnectionState::Connecting;
         if (disconnecting) return ConnectionState::Stopping;
         return running() != nullptr ? ConnectionState::Running : ConnectionState::Idle;
     }

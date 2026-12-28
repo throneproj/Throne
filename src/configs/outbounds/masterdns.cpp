@@ -49,8 +49,8 @@ namespace Configs {
         void masterDnsWriteCommon(const masterdns& bean, QJsonObject& object)
         {
             object["domain"] = QListStr2QJsonArray(bean.domains);
-            object["mode"] = bean.mode.isEmpty() ? QStringLiteral("socks5") : bean.mode;
-            object["encryption_method"] = bean.encryption_method.isEmpty() ? QStringLiteral("xor") : bean.encryption_method;
+            object["mode"] = bean.mode;
+            object["encryption_method"] = bean.encryption_method;
             if (!bean.encryption_key.isEmpty()) object["encryption_key"] = bean.encryption_key;
             if (bean.base64_response) object["base64_response"] = true;
             if (!bean.upload_compression.isEmpty()) object["upload_compression"] = bean.upload_compression;
@@ -522,8 +522,9 @@ namespace Configs {
                 resolvers.ipListId = object["resolver_list"].toInt(-1);
             }
         }
-        if (object.contains("mode")) mode = object["mode"].toString().trimmed().toLower();
-        if (object.contains("encryption_method")) encryption_method = object["encryption_method"].toString().trimmed().toLower();
+        // A blank one is the default, as in the core.
+        if (const auto text = object["mode"].toString().trimmed().toLower(); !text.isEmpty()) mode = text;
+        if (const auto text = object["encryption_method"].toString().trimmed().toLower(); !text.isEmpty()) encryption_method = text;
         encryption_key = object["encryption_key"].toString();
         base64_response = object["base64_response"].toBool();
         upload_compression = object["upload_compression"].toString().trimmed().toLower();

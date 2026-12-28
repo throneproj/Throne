@@ -113,6 +113,9 @@ namespace Engine {
 
         void runTerminate();
 
+        // Stops the timers, writes last_exit and logs the EXIT line.
+        void noteTermination();
+
         void stopSignal(const QString &name);
 
         void noteSurvived(int profileId);

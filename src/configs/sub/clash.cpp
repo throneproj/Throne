@@ -606,6 +606,7 @@ void from_node(const fkyaml::node& node, Proxies& p) {
     load_opt(node, "skip-cert-verify", p.skip_cert_verify);
     load_opt(node, "servername", p.servername);
     load_opt(node, "network", p.network);
+    p.network = QString::fromStdString(p.network).trimmed().toLower().toStdString();
     load_opt(node, "ws-opts", p.ws_opts);
     load_opt(node, "ws-headers", p.ws_headers);
     load_opt(node, "xhttp-opts", p.xhttp_opts);

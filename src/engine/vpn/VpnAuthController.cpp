@@ -124,8 +124,9 @@ namespace Engine {
         ENGINE_CHECK_MAIN_THREAD();
         runOnNewThread([endpointTag, challengeId, reply, done] {
             bool rpcOK = false;
-            const auto error = API::defaultClient->SubmitVPNChallenge(&rpcOK, endpointTag, challengeId, reply.username,
-                                                                      reply.password, reply.secret, reply.formValues);
+            auto error = API::defaultClient->SubmitVPNChallenge(&rpcOK, endpointTag, challengeId, reply.username, reply.password,
+                                                                reply.secret, reply.formValues);
+            if (!rpcOK) error = MainWindowTr::tr("The core did not answer.");
             if (done) runOnUiThread([done, error] { done(error); });
         });
     }
@@ -296,12 +297,16 @@ namespace Engine {
         QStringList detailParts;
         QHash<QString, QString> seenStates;
         bool problem = false;
+        bool cameUp = false;
         m_authFailed = std::any_of(states.cbegin(), states.cend(), [](const VpnEndpointState &state) { return state.authFailed; });
 
+        const auto exitTag = Stats::VpnExitTag();
+        // Behind WARP or a landing proxy, a connected VPN gives way to the country of the real exit.
+        const bool holdsExit = Stats::VpnEndpointProfileID(QStringLiteral("proxy")) >= 0;
         for (const auto &state : states) {
             const auto name = Stats::VpnEndpointDisplayName(state.tag);
             const auto text = Stats::VpnExitStateText(state.state, state.error);
-            if (state.tag == QStringLiteral("proxy")) exitState = text;
+            if (state.tag == exitTag && (holdsExit || !state.connected)) exitState = text;
             // A renegotiation keeps the old keys up while its answer is judged, so a rejected one still polls as
             // connected; only a link that outlived its last attempt refills the budgets.
             if (state.connected) {
@@ -314,6 +319,7 @@ namespace Engine {
             seenStates.insert(state.tag, state.state);
             if (previous != state.state && !previous.isEmpty()) MW_show_log(MainWindowTr::tr("[VPN] %1: %2").arg(name, text));
 
+            if (state.connected && previous != state.state) cameUp = true;
             if (state.connected) continue;
             if (state.authFailed || state.state == QStringLiteral("error")) problem = true;
             summaryParts << QStringLiteral("%1: %2").arg(name, Stats::VpnStateText(state.state));
@@ -321,6 +327,7 @@ namespace Engine {
                                                   : QStringLiteral("%1: %2").arg(name, state.error));
         }
         m_vpnEndpointLastState = seenStates;
+        if (cameUp) emit endpointConnected();
 
         QString summary;
         if (!summaryParts.isEmpty()) {
@@ -501,7 +508,7 @@ namespace Engine {
         }
 
         // Only the exit's failure has already cut the proxy off; a restart for any other endpoint drops working connections.
-        const bool isExit = endpointTag == QStringLiteral("proxy");
+        const bool isExit = endpointTag == Stats::VpnExitTag();
         // OpenConnect reads credentials once, at build time, so only a rebuild hands it a new code. OpenVPN asks the poller
         // on every session, so its terminal failure goes to the credentials prompt.
         if (ocon != nullptr && ocon->otp_profile_id >= 0 && m_vpnAutoRestarts.value(profileID) < kMaxAutoRestarts) {

@@ -39,17 +39,12 @@ void EditMasque::onStart(std::shared_ptr<Configs::Profile> _ent) {
     else ui->http_version->setCurrentIndex(kHttp3Fallback);
 }
 
-bool EditMasque::retarget(const std::shared_ptr<Configs::Profile> &profile) {
-    ent = profile;
-    return true;
-}
-
 bool EditMasque::onEnd() {
     auto outbound = this->ent->Masque();
 
     outbound->private_key = ui->private_key->text().trimmed();
     outbound->peer_public_key = ui->peer_public_key->text().trimmed();
-    outbound->address = Configs::masque::HostPrefixed(ui->address->text().remove(' ').split(",", Qt::SkipEmptyParts));
+    outbound->address = Configs::HostPrefixed(ui->address->text().remove(' ').split(",", Qt::SkipEmptyParts));
     outbound->mtu = ui->mtu->text().trimmed().toInt();
     switch (ui->http_version->currentIndex()) {
         case kHttp3Only:

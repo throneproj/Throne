@@ -14,7 +14,10 @@
 #include <QStandardPaths>
 #include <QThread>
 
+#include <3rdparty/SQLiteCpp/include/sqlite3.h>
+
 #include "include/configs/outbounds/tailscale.h"
+#include "include/database/Database.h"
 #include "include/database/MarkersRepo.h"
 #include "include/engine/app/DataDirLock.h"
 #include "include/engine/app/InstanceServer.h"
@@ -385,6 +388,7 @@ namespace Engine::Bootstrap {
         Configs::TidyTailscaleState();
 
         Logging::SetLevel(Logging::LevelFromString(Configs::dataManager->settingsRepo->log_file_level));
+        ApplyLogFileLimits();
 
         Stats::trafficStatsManager->Init();
 
@@ -398,6 +402,32 @@ namespace Engine::Bootstrap {
 #ifdef NKR_CPP_DEBUG
         Configs::dataManager->settingsRepo->flag_debug = true;
 #endif
+    }
+
+    DatabaseFailure DescribeDatabaseFailure(const DataDir &dataDir, const std::exception &e) {
+        const auto error = Configs::DescribeDbError(e);
+        const int primary = (error.extended > 0 ? error.extended : error.code) & 0xff;
+        const QString reason = QString::fromUtf8(e.what());
+        QString file = QDir(dataDir.configDir).absoluteFilePath(QStringLiteral("throne.db"));
+        if (const auto *failedOpen = dynamic_cast<const Configs::DbOpenError *>(&e)) file = QString::fromStdString(failedOpen->path);
+        const QString shown = QDir::toNativeSeparators(file);
+
+        if (primary == SQLITE_CORRUPT || primary == SQLITE_NOTADB) {
+            return {DatabaseFailure::Cause::Damaged,
+                    QStringLiteral("The database %1 is unusable (%2). Move it and its -wal and -shm files aside to start with an empty "
+                                   "database, or restore them from a file backup.")
+                        .arg(shown, reason)};
+        }
+        if (primary == SQLITE_READONLY || Configs::DbFilesDenied(file)) {
+            return {DatabaseFailure::Cause::Denied,
+                    QStringLiteral("Throne cannot read and write the database %1 (%2). Make it and its -wal and -shm files writable by "
+                                   "the user Throne runs as.")
+                        .arg(shown, reason)};
+        }
+        return {DatabaseFailure::Cause::Other,
+                QStringLiteral("Could not open the database %1 (%2). Check the free disk space and that no other program uses the file, "
+                               "then start Throne again.")
+                    .arg(shown, reason)};
     }
 
     void PrepareRuntime() {
@@ -420,6 +450,18 @@ namespace Engine::Bootstrap {
         Windows_SetCrashDumpPath();
         Windows_ConfigureWER();
 #endif
+    }
+
+    void ApplyLogFileLimits() {
+        constexpr qint64 mib = 1024 * 1024;
+        const auto &settings = *Configs::dataManager->settingsRepo;
+        Logging::SetFileLimits({
+            .fileBytes = settings.log_file_max_mb * mib,
+            .totalBytes = settings.log_file_total_mb * mib,
+            .files = settings.log_file_count,
+            .fileHours = settings.log_file_hours,
+            .keepDays = settings.log_file_keep_days,
+        });
     }
 
     bool ExitInProgress() {

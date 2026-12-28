@@ -42,6 +42,11 @@ namespace Configs {
     constexpr int kLatencyConnectOnly = -2;
     // `latency` sentinel: the test failed while the local network was down, so it says nothing about the profile.
     constexpr int kLatencyInconclusive = -3;
+    // `latency` sentinel: passed the test, but freezes under load.
+    constexpr int kLatencyStalled = -4;
+
+    // What a stored service check says about a set of services; Unchecked when it is silent on one and none is known to fail.
+    enum class ServiceReach { Reached, Missed, Unchecked };
 
     class Profile {
     public:
@@ -73,16 +78,18 @@ namespace Configs {
         Profile() = default;
         Profile(Configs::outbound *outbound, const QString &type_);
 
+        [[nodiscard]] QByteArray IdentityKey() const;
+
         void ClearTestResults();
 
-        // Always set latency through here: it also stamps latency_at.
-        void SetLatency(int ms);
+        // Always set latency through here: it also stamps latency_at, with now when no time (unix seconds) is given.
+        void SetLatency(int ms, qint64 measuredAt = 0);
 
         // Untested profiles are neither; a kLatencyConnectOnly tunnel counts as working.
         [[nodiscard]] bool IsWorking() const { return latency > 0 || latency == kLatencyConnectOnly; }
 
         [[nodiscard]] static bool IsUnavailable(int ms) {
-            return ms < 0 && ms != kLatencyConnectOnly && ms != kLatencyInconclusive;
+            return ms < 0 && ms != kLatencyConnectOnly && ms != kLatencyInconclusive && ms != kLatencyStalled;
         }
 
         [[nodiscard]] bool IsUnavailable() const { return IsUnavailable(latency); }
@@ -100,6 +107,9 @@ namespace Configs {
 
         // Epoch seconds of the stored service check; 0 without one.
         [[nodiscard]] qint64 ServiceCheckedAt() const;
+
+        // Available and partly available both count as reached.
+        [[nodiscard]] ServiceReach ReachOf(const QStringList &serviceIds) const;
 
         [[nodiscard]] QString DisplayTraffic() const;
         void ResetTraffic();
@@ -256,11 +266,5 @@ namespace Configs {
             const QList<std::shared_ptr<Profile>> &src,
             const QList<std::shared_ptr<Profile>> &dst,
             QList<std::shared_ptr<Profile>> &out);
-
-        static void ChangedByIdentity(
-            QList<std::shared_ptr<Profile>> &src,
-            QList<std::shared_ptr<Profile>> &dst,
-            QList<std::shared_ptr<Profile>> &changedSrc,
-            QList<std::shared_ptr<Profile>> &changedDst);
     };
 } // namespace Configs

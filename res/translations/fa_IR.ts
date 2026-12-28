@@ -66,6 +66,22 @@
         <source>Closed %1 s ago</source>
         <translation>%1 ثانیه پیش بسته شد</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>مدت اتصال: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>طولانی‌ترین مدت اتصال: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>بستن اتصال</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>بستن همهٔ اتصال‌ها (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditIpList</name>
@@ -909,6 +925,10 @@ How to update?</source>
         <translation>نامشخص</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>Failed</source>
         <translation>ناموفق</translation>
     </message>
@@ -977,6 +997,10 @@ How to update?</source>
         <translation>%1 مشکوک</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>%1 گیرکرده</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>انتخابگر خودکار روی %1، سطح %2 (%3 از %4 کارا)</translation>
     </message>
@@ -989,12 +1013,16 @@ How to update?</source>
 
 Windows then ignores the adapter binding that keeps Throne&apos;s own connections out of the Tun, so they loop back into it and fail.
 
-To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.</source>
+To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.
+
+If throne-tun is missing from Windows Settings, see https://throneproj.github.io/guides/recipes/#hotspot for the workaround.</source>
         <translation>فورواردینگ IPv4 برای آداپتور شبکهٔ «%1» روشن است، معمولاً چون هات‌اسپات موبایل یا اشتراک‌گذاری اتصال اینترنت (ICS) آن را به اشتراک گذاشته است.
 
 در این حالت ویندوز بایند شدن به آداپتور را که اتصال‌های خود Throne را بیرون از Tun نگه می‌دارد نادیده می‌گیرد، پس این اتصال‌ها دوباره وارد Tun می‌شوند و شکست می‌خورند.
 
-برای رفع این مشکل، هات‌اسپات را به‌جای «%1» از آداپتور throne-tun به اشتراک بگذارید (Settings &gt; Mobile hotspot &gt; Share my internet connection from)، یا هنگام استفاده از حالت Tun هات‌اسپات را خاموش کنید.</translation>
+برای رفع این مشکل، هات‌اسپات را به‌جای «%1» از آداپتور throne-tun به اشتراک بگذارید (Settings &gt; Mobile hotspot &gt; Share my internet connection from)، یا هنگام استفاده از حالت Tun هات‌اسپات را خاموش کنید.
+
+اگر throne-tun در تنظیمات Windows دیده نمی‌شود، برای راه‌حل جایگزین به https://throneproj.github.io/guides/recipes/#hotspot سر بزنید.</translation>
     </message>
     <message>
         <source>System DNS not restored</source>
@@ -1053,6 +1081,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
         <translation>اتصال‌های واقعی ناموفق‌اند — به‌زودی دوباره تلاش می‌شود</translation>
     </message>
     <message>
+        <source>connections freeze once data flows</source>
+        <translation>اتصال‌ها با شروع انتقال داده گیر می‌کنند</translation>
+    </message>
+    <message>
         <source>recovering</source>
         <translation>در حال بازیابی</translation>
     </message>
@@ -1091,6 +1123,10 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
     <message>
         <source>Download failed: the file arrived incomplete.</source>
         <translation>دانلود ناموفق بود: فایل به‌طور کامل دریافت نشد.</translation>
+    </message>
+    <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>دانلود ناموفق بود: فایل با چک‌سام منتشرشده همراه این نسخه مطابقت ندارد.</translation>
     </message>
     <message>
         <source>Subscription traffic of %1 resets on %2</source>
@@ -1135,6 +1171,74 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
     <message>
         <source>Record</source>
         <translation>رکورد</translation>
+    </message>
+    <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>دانلود ناموفق بود (%1). تا به‌روزرسانی بعدی از نسخهٔ همراه Throne استفاده می‌شود.</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>کنار گذاشته‌شده بر اساس سرویس</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>بررسی‌نشده برای سرویس‌های انتخاب‌شده</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>انتخابگر خودکار هیچ عضو قابل استفاده‌ای ندارد</translation>
+    </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>تغییرات ذخیره نشد.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>گروه «%1» نمی‌تواند از «%2» به‌عنوان پروکسی front استفاده کند؛ در تنظیمات گروه مورد دیگری را انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>گروه «%1» نمی‌تواند از «%2» به‌عنوان پروکسی مقصد استفاده کند؛ در تنظیمات گروه مورد دیگری را انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>«%1» با پروکسی front یا پروکسی مقصد گروه خود «%2» کار نمی‌کند. %3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>به «%1» فقط می‌توان مستقیم وصل شد، پس نمی‌تواند پشت پروکسی front گروه خود «%2» کار کند.</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>پشت پروکسی گروهی که قابل استفاده نیست</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[انتخابگر خودکار] %1 کنار گذاشته شد، چون نمایه‌های دیگر از قبل از طریق آن کار می‌کنند.</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>در حین دانلود ویرایش یا حذف شد</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>%1 کنار گذاشته شد، چون هسته آن را بدون بخش env نمی‌پذیرد و این بخش فقط هنگام اجرای خود نمایه به کار می‌رود: %2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>نمایهٔ مستقیم پشت پروکسی front گروه</translation>
+    </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>محتویات پرونده‌ها وارد نشد: %1. آن‌ها را در ویرایشگر نمایه جای‌گذاری کنید یا مسیر کامل را در بخش «پیشرفته» تنظیم کنید.</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` نادیده گرفته شد؛ سرور همچنان با گواهی CA بررسی می‌شود.</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>%1 کنار گذاشته شد، چون فایل جغرافیایی یا دسته‌ای که به آن ارجاع می‌دهد موجود نیست: %2</translation>
     </message>
 </context>
 <context>
@@ -1598,6 +1702,70 @@ Included: %2</source>
         <translation>خطوطی که با این عبارت باقاعده مطابقت دارند، پیش از رسیدن به لاگ حذف می‌شوند.</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>فایل‌های لاگ</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>حداکثر حجم کل</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>قدیمی‌ترین فایل‌های لاگ حذف می‌شوند تا حجم کل از این مقدار بیشتر نشود.</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>حداکثر حجم هر فایل</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>با رسیدن به این حجم، فایل لاگ جدیدی شروع می‌شود.</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>حداکثر تعداد فایل‌ها</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>قدیمی‌ترین فایل‌های لاگ حذف می‌شوند تا تعداد از این مقدار بیشتر نشود.</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>فایل جدید هر</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>با هر بار اجرای Throne نیز فایل لاگ جدیدی شروع می‌شود.</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>فقط وقتی پر شود</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> ساعت</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>حذف پس از</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>فایل‌های لاگ، از جمله لاگ‌های کرش، این مدت پس از آخرین خط خود حذف می‌شوند.</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> روز</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>هرگز</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>حجم یک فایل لاگ نمی‌تواند از حجم کل بیشتر باشد.</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>سیستم</translation>
     </message>
@@ -1624,6 +1792,22 @@ Included: %2</source>
     <message>
         <source>Animations</source>
         <translation>پویانمایی‌ها</translation>
+    </message>
+    <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>پس از تست موفق، 32 کیلوبایت بار می‌شود: برخی شبکه‌ها اتصال را پس از حدود 16 کیلوبایت متوقف می‌کنند.</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>شناسایی سرورهایی که گیر می‌کنند</translation>
+    </message>
+    <message>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>برخی از نمایه‌های مسیریابی از نمایه‌ای استفاده می‌کردند که در این دستگاه پیدا نشد. به جای آن از پروکسی استفاده می‌شود و این نقاط پایانی حذف شدند.</translation>
+    </message>
+    <message>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>برخی از نمایه‌ها از یک فهرست IP یا ورودی OTP استفاده می‌کردند که در این دستگاه پیدا نشد. آن‌ها را دوباره در تنظیمات نمایه‌ها انتخاب کنید.</translation>
     </message>
 </context>
 <context>
@@ -1900,6 +2084,10 @@ Included: %2</source>
     <message>
         <source>Remove insecure profiles</source>
         <translation>حذف نمایه‌های ناامن</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -2500,6 +2688,10 @@ Included: %2</source>
     <message>
         <source>Default DNS server</source>
         <translation>سرور دی‌ان‌اس پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: برای نمایه‌ای که فقط سایت‌های فهرست‌شده را از پروکسی می‌فرستد direct، وگرنه remote.</translation>
     </message>
     <message>
         <source>Routing Profiles</source>
@@ -3168,6 +3360,10 @@ Close without saving?</source>
         <translation>اتصال موفق</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -3194,6 +3390,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>از طریق همهٔ هاپ‌های بالای خود کار می‌کند.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>تست را می‌گذراند، اما با شروع انتقال داده گیر می‌کند.</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -3244,6 +3444,10 @@ Close without saving?</source>
         <translation>همهٔ هاپ‌ها کار می‌کنند، اما پروکسی خروجی گروه در دسترس نیست.</translation>
     </message>
     <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>همهٔ هاپ‌ها کار می‌کنند، اما پروکسی خروجی گروه گیر می‌کند.</translation>
+    </message>
+    <message>
         <source>Every hop works through the ones above it.</source>
         <translation>هر هاپ از طریق هاپ‌های بالای خود کار می‌کند.</translation>
     </message>
@@ -3262,6 +3466,18 @@ Close without saving?</source>
     <message>
         <source>Another test is running; try again when it finishes.</source>
         <translation>آزمایش دیگری در حال اجراست؛ پس از پایان آن دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>یک زنجیره نمی‌تواند هاپ زنجیرهٔ دیگری باشد.</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>انتخابگر خودکار را نمی‌توان به‌عنوان هاپ به کار برد؛ سرور ثابتی نیست.</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>نمایهٔ مستقیم فقط می‌تواند آخرین هاپ باشد؛ آن را به بالای فهرست ببرید.</translation>
     </message>
 </context>
 <context>
@@ -3785,6 +4001,34 @@ Close without saving?</source>
         <source>Global DNS</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>شناسهٔ منطقهٔ رله. خالی: نزدیک‌ترین منطقه.</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>منطقهٔ DERP</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>سرورهای رلهٔ خودتان به شکل host یا host:port، جداشده با ویرگول.</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>سرورهای DERP</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>هرگز از سرورهای فهرست سرور کنترل برای رله استفاده نشود.</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>نادیده گرفتن سرورهای DERP سرور کنترل</translation>
+    </message>
 </context>
 <context>
     <name>EditTrojan</name>
@@ -4012,14 +4256,6 @@ Close without saving?</source>
     <message>
         <source>Last update: %1</source>
         <translation>آخرین به‌روزرسانی : %1</translation>
-    </message>
-    <message>
-        <source>Confirmation</source>
-        <translation>تایید</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>حذف %1?</translation>
     </message>
     <message>
         <source>This group was deleted while you were editing it.</source>
@@ -4300,6 +4536,10 @@ Close without saving?</source>
         <translation>غیرقایل دسترسی</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>گیر می‌کند</translation>
+    </message>
+    <message>
         <source>Starting profile %1</source>
         <translation>اغاز نمایه %1</translation>
     </message>
@@ -4492,10 +4732,6 @@ Error: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Failed to build batch test config: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>BuildConfig return error</source>
         <translation>خطای بازگشت BuildConfig</translation>
     </message>
@@ -4514,10 +4750,6 @@ Error: %1</source>
     <message>
         <source>Try to start the config, but the core has not listened to the RPC port, so restart it...</source>
         <translation>تلاش برای شروع پیکربندی، اما هسته به پورت RPC گوش نداده است، بنابراین آن را دوباره راه‌اندازی کنید...</translation>
-    </message>
-    <message>
-        <source>Stop return error</source>
-        <translation>خطای بازگشت توقف</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -4788,10 +5020,6 @@ URL: %2</translation>
         <translation>غیرفعال</translation>
     </message>
     <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>در حال دانلود %1: %2 %3</translation>
-    </message>
-    <message>
         <source>Geo assets were downloaded successfully.
 
 Please try again.</source>
@@ -4828,6 +5056,10 @@ Please try again.</source>
         <translation>در حال اجرای تست نشانی</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>در حال بررسی گیر کردن سرورها</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>در حال بررسی سرویس‌ها</translation>
     </message>
@@ -4852,12 +5084,20 @@ Please try again.</source>
         <translation>%1 موفق</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 گیرکرده</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 ناموفق</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 زیر 100 میلی‌ثانیه · %2 زیر 300 میلی‌ثانیه · %3 کندتر · %4 ناموفق</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 زیر 100 میلی‌ثانیه · %2 زیر 300 میلی‌ثانیه · %3 کندتر · %4 گیرکرده · %5 ناموفق</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -5128,6 +5368,14 @@ Error: %2</source>
         <translation>بازنشانی عرض ستون‌ها</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>گزینه‌های فهرست اتصال‌ها</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>نمایش اتصال‌های اخیراً بسته‌شده</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>گزینه‌های نمودار</translation>
     </message>
@@ -5209,6 +5457,18 @@ Error: %2</source>
         <source>Profiles: %1</source>
         <translation>نمایه‌ها: %1</translation>
     </message>
+    <message>
+        <source>The core did not answer.</source>
+        <translation>هسته پاسخ نداد.</translation>
+    </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>حل دامنه‌ها در حال انجام است؛ پس از پایان آن دوباره تلاش کنید.</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>فهرست «%1» در این نمایهٔ مسیریابی خاموش است؛ آن را فعال کنید و دوباره تلاش کنید.</translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
@@ -5254,6 +5514,10 @@ Error: %2</source>
     <message>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>هنگام تست شبکه قطع بود، پس نتیجه چیزی درباره این نمایه نمی‌گوید.</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>تست را می‌گذراند، اما با شروع انتقال داده گیر می‌کند.</translation>
     </message>
 </context>
 <context>
@@ -5346,14 +5610,10 @@ Error: %2</source>
         <source>Weak Cipher</source>
         <translation>رمز ضعیف</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>نمایهٔ مسیریابی ترافیک را به %1 می‌فرستد که یک انتخابگر خودکار دارد؛ چنین زنجیره‌ای فقط قابل اجراست و نمی‌توان آن را در قوانین مسیریابی به کار برد</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[انتخابگر خودکار] %n نمایه که از طریق هاپ‌های جلوی انتخابگر قابل دسترسی نیستند کنار گذاشته شد (پیکربندی‌های سفارشی Xray، یا جابه‌جایی بیش از حد بین %1 و Xray).</numerusform>
+            <numerusform>[انتخابگر خودکار] %n نمایه که از طریق هاپ‌های جلوی انتخابگر قابل دسترسی نیستند کنار گذاشته شد (نمایه‌های مستقیم، پیکربندی‌های سفارشی Xray، یا جابه‌جایی بیش از حد بین %1 و Xray).</numerusform>
         </translation>
     </message>
     <message>
@@ -5367,10 +5627,6 @@ Error: %2</source>
     <message>
         <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
         <translation>گروه انتخابگر خودکار نمی‌تواند از نمایهٔ هستهٔ اضافی یا پیکربندی سفارشی به‌عنوان پروکسی front یا پروکسی مقصد استفاده کند</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>پروکسی جلویی یا خروجی گروه دیگر وجود ندارد</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -7233,10 +7489,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box نمی‌تواند این ماسک Xray را اجرا کند و سرور به آن نیاز دارد. به‌جای آن، پیکربندی Xray سرور را وارد کنید.</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>sing-box نمی‌تواند کلید REALITY ML-DSA-65 را تأیید کند و نادیده گرفتن آن بررسی سرور را ضعیف می‌کند. Throne پروتکل %1 را فقط روی sing-box اجرا می‌کند.</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>sing-box تنظیمات QUIC مربوط به Xray را نمی‌خواند، بنابراین کنار گذاشته شدند.</translation>
     </message>
@@ -7311,6 +7563,38 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>چرخش اتصال به HTTP/2 یا HTTP/3 نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>این گزینه‌های سرور DERP پشتیبانی نمی‌شوند و نادیده گرفته شدند: %1.</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>منطقهٔ DERP متعلق به سرور کنترل است؛ برای استفاده از سرورهای خودتان آن را پاک کنید.</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>قوانین مسیریابی نمی‌توانند از زنجیرهٔ «%1» استفاده کنند. %2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>Xray نمی‌تواند گواهی کلاینت بفرستد، بنابراین سروری که به آن نیاز دارد اتصال را رد می‌کند.</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>این شبیه نشانی اشتراک است، پس به‌عنوان نمایه اضافه نشد.</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>Xray به پیکربندی ECH یا یک سرور DNS برای پیدا کردن آن نیاز دارد، بنابراین ECH خاموش ماند.</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>این زنجیره بدون «%1» وصل می‌شود، چون در متن واردشده نیست. برای حفظ آن، کل پیکربندی را وارد کنید.</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>XTLS Vision را نمی‌توان با سرآیند خام HTTP روی TCP به کار برد؛ مقدار flow را پاک کنید.</translation>
     </message>
 </context>
 <context>
@@ -8209,6 +8493,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Advanced ▴</source>
         <translation>پیشرفته ▴</translation>
     </message>
+    <message>
+        <source>Only reaching</source>
+        <translation>فقط با دسترسی به</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>بر اساس آخرین بررسی سرویس‌ها؛ نمایه‌های بررسی‌نشده کنار گذاشته می‌شوند.</translation>
+    </message>
 </context>
 <context>
     <name>ProcessPicker</name>
@@ -8427,6 +8719,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Cannot create routing profile with empty name</source>
         <translation>نمی‌توان نمایهٔ مسیریابی با نام خالی ایجاد کرد</translation>
     </message>
+    <message>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>شیء route همان‌طور که نوشته شده به کار می‌رود؛ Throne فقط قوانینی را اضافه می‌کند که نمایه‌های Xray و نقاط پایانی لازم دارند.</translation>
+    </message>
 </context>
 <context>
     <name>RouteDnsEditor</name>
@@ -8477,6 +8773,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Default DNS server</source>
         <translation>سرور دی‌ان‌اس پیش‌فرض</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto: برای نمایه‌ای که فقط سایت‌های فهرست‌شده را از پروکسی می‌فرستد direct، وگرنه remote.</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -9200,6 +9500,12 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>برای ویرایش، یک قانون انتخاب کنید.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>%n قانون انتخاب شده</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>قانون %1 «%2»</translation>
@@ -9231,20 +9537,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 copy</source>
         <translation>%1 (رونوشت)</translation>
-    </message>
-    <message>
-        <source>Delete rule</source>
-        <translation>حذف قانون</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>قانون «%1» حذف شود؟</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>همهٔ %n مورد از فهرست «%1» حذف شود؟</numerusform>
-        </translation>
     </message>
     <message>
         <source>Move to top</source>
@@ -9408,6 +9700,51 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>UDP streams per XUDP connection. 0: share the TCP mux; -1: a connection per flow.</source>
         <translation>تعداد جریان‌های UDP در هر اتصال XUDP. 0: استفادهٔ مشترک از mux با TCP؛ -1: یک اتصال برای هر جریان.</translation>
+    </message>
+</context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>انتخاب پرونده</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>گواهی‌ها و کلیدها (*.pem *.crt *.cer *.der *.key);;همهٔ فایل‌ها (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>این پرونده گواهی ندارد.</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>این پرونده کلید خصوصی ندارد.</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>این پرونده کلید OpenVPN ندارد.</translation>
+    </message>
+</context>
+<context>
+    <name>EditSSTP</name>
+    <message>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>سرآیند Host درخواست SSTP. خالی: نام سرور TLS یا نشانی.</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalHotkeys</name>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>ارتباط با کامپوزیتور Wayland قطع شد.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>محیط میزکار اجازهٔ استفاده از این کلید را نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>محیط میزکار اجازهٔ استفاده از این کلید را نمی‌دهد: %1</translation>
     </message>
 </context>
 </TS>

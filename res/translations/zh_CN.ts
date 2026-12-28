@@ -177,6 +177,22 @@ Outbound: %4</source>
         <source>Closed %1 s ago</source>
         <translation>%1 秒前关闭</translation>
     </message>
+    <message>
+        <source>Lifetime: %1</source>
+        <translation>持续时间: %1</translation>
+    </message>
+    <message>
+        <source>Longest lifetime: %1</source>
+        <translation>最长持续时间: %1</translation>
+    </message>
+    <message>
+        <source>Close connection</source>
+        <translation>关闭连接</translation>
+    </message>
+    <message>
+        <source>Close all connections (%1)</source>
+        <translation>关闭所有连接 (%1)</translation>
+    </message>
 </context>
 <context>
     <name>DiagnosticsTab</name>
@@ -566,6 +582,14 @@ Outbound: %4</source>
     <message>
         <source>URL test timeout in ms; multiplexed profiles need more time.</source>
         <translation>URL 测试超时（毫秒）；多路复用配置档需要更多时间。</translation>
+    </message>
+    <message>
+        <source>After a passed test, load 32 KB: some networks freeze a connection after about 16 KB.</source>
+        <translation>测试通过后再加载 32 KB：某些网络会在传输约 16 KB 后冻结连接。</translation>
+    </message>
+    <message>
+        <source>Detect stalling servers</source>
+        <translation>检测断流的服务器</translation>
     </message>
     <message>
         <source>Register throne:// links at startup</source>
@@ -1550,6 +1574,70 @@ Included: %2</source>
         <translation>匹配这个正则表达式的日志行将会在到达日志前被丢弃。</translation>
     </message>
     <message>
+        <source>Log Files</source>
+        <translation>日志文件</translation>
+    </message>
+    <message>
+        <source>Max total size</source>
+        <translation>总大小上限</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this size.</source>
+        <translation>删除最旧的日志文件，使总大小不超过此值。</translation>
+    </message>
+    <message>
+        <source>Max file size</source>
+        <translation>单个文件上限</translation>
+    </message>
+    <message>
+        <source>A new log file is started when this size is reached.</source>
+        <translation>达到此大小后开始写入新的日志文件。</translation>
+    </message>
+    <message>
+        <source>Max files</source>
+        <translation>文件数量上限</translation>
+    </message>
+    <message>
+        <source>The oldest log files are deleted to stay within this number.</source>
+        <translation>删除最旧的日志文件，使数量不超过此值。</translation>
+    </message>
+    <message>
+        <source>New file every</source>
+        <translation>新建文件间隔</translation>
+    </message>
+    <message>
+        <source>A new log file is also started each time Throne starts.</source>
+        <translation>Throne 每次启动时也会新建日志文件。</translation>
+    </message>
+    <message>
+        <source>Only when full</source>
+        <translation>仅在写满时</translation>
+    </message>
+    <message>
+        <source> h</source>
+        <translation> 小时</translation>
+    </message>
+    <message>
+        <source>Delete after</source>
+        <translation>删除早于</translation>
+    </message>
+    <message>
+        <source>Log files, crash logs included, are deleted this long after their last line.</source>
+        <translation>日志文件（包括崩溃日志）在最后一行写入后经过此时间即被删除。</translation>
+    </message>
+    <message>
+        <source> d</source>
+        <translation> 天</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>从不</translation>
+    </message>
+    <message>
+        <source>A log file cannot be larger than the total size.</source>
+        <translation>单个日志文件不能大于总大小。</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>系统</translation>
     </message>
@@ -1560,6 +1648,14 @@ Included: %2</source>
     <message>
         <source>TLS engine</source>
         <translation>TLS 引擎</translation>
+    </message>
+    <message>
+        <source>Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.</source>
+        <translation>部分路由配置档使用的配置档在此设备上找不到。现在改用代理，此类端点已被移除。</translation>
+    </message>
+    <message>
+        <source>Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles&apos; settings.</source>
+        <translation>部分配置档使用的 IP 列表或 OTP 条目在此设备上找不到。请在配置档的设置中重新选择。</translation>
     </message>
 </context>
 <context>
@@ -2032,6 +2128,10 @@ Included: %2</source>
     <message>
         <source>SSTP</source>
         <translation>SSTP</translation>
+    </message>
+    <message>
+        <source>Tailscale</source>
+        <translation>Tailscale</translation>
     </message>
 </context>
 <context>
@@ -3564,6 +3664,10 @@ Included: %2</source>
     <message>
         <source>Default DNS server</source>
         <translation>默认 DNS 服务器</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto：仅代理列表内网站的配置档使用 direct，否则使用 remote。</translation>
     </message>
     <message>
         <source>Enable FakeIP</source>
@@ -5401,6 +5505,14 @@ Close without saving?</source>
         <translation>仅指定国家</translation>
     </message>
     <message>
+        <source>Only reaching</source>
+        <translation>仅限可访问</translation>
+    </message>
+    <message>
+        <source>Judged by the last service check; unchecked profiles are skipped.</source>
+        <translation>依据上次服务检查的结果；未检查的配置档将被跳过。</translation>
+    </message>
+    <message>
         <source>Profiles from every checked group are pooled.</source>
         <translation>来自每个勾选分组的配置档被汇总。</translation>
     </message>
@@ -5784,6 +5896,10 @@ Close without saving?</source>
         <translation>连接通过</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>%1 ms</source>
         <translation>%1 毫秒</translation>
     </message>
@@ -5810,6 +5926,10 @@ Close without saving?</source>
     <message>
         <source>Works through every hop above it.</source>
         <translation>通过它上方的每一跳有效。</translation>
+    </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>能通过测试，但一旦传输数据就会断流。</translation>
     </message>
     <message>
         <source>Not reached</source>
@@ -5860,6 +5980,10 @@ Close without saving?</source>
         <translation>每一跳都有效，但分组的落地代理不可用。</translation>
     </message>
     <message>
+        <source>Every hop works, but the group&apos;s landing proxy stalls.</source>
+        <translation>每一跳都有效，但分组的落地代理会断流。</translation>
+    </message>
+    <message>
         <source>Every hop works through the ones above it.</source>
         <translation>每一跳通过它上方的跳点都有效。</translation>
     </message>
@@ -5882,6 +6006,18 @@ Close without saving?</source>
     <message>
         <source>Hop %1 uses TLS fragment Disorder, which works only on the top hop.</source>
         <translation>第 %1 跳使用 TLS 分片 Disorder (乱序)，它只在最上面的一跳有效。</translation>
+    </message>
+    <message>
+        <source>A chain cannot be a hop of another chain.</source>
+        <translation>链不能作为另一条链的跳点。</translation>
+    </message>
+    <message>
+        <source>An auto selector cannot be used as a hop; it is not a fixed server.</source>
+        <translation>自动选择器不能用作跳点；它不是固定的服务器。</translation>
+    </message>
+    <message>
+        <source>A Direct profile can only be the final hop; move it to the top of the list.</source>
+        <translation>「直连」配置档只可以是最后一跳；把它移到列表的顶部。</translation>
     </message>
 </context>
 <context>
@@ -6470,10 +6606,6 @@ Close without saving?</source>
     <message>
         <source>Strict</source>
         <translation>严格</translation>
-    </message>
-    <message>
-        <source>Already set</source>
-        <translation>已设置</translation>
     </message>
     <message>
         <source>Advanced: %1</source>
@@ -7153,10 +7285,6 @@ Close without saving?</source>
         <translation>%1 在连接时被替换</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>已设置</translation>
-    </message>
-    <message>
         <source>This protocol does not accept the reported OS &quot;%1&quot; set under Advanced.</source>
         <translation>这个协议不接受在「高级」下设置的报告操作系统 &quot;%1&quot;。</translation>
     </message>
@@ -7823,10 +7951,6 @@ Close without saving?</source>
         <translation>控制通道封装钥匙</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>已设置</translation>
-    </message>
-    <message>
         <source>Control Channel Wrap Type</source>
         <translation>控制通道封装类型</translation>
     </message>
@@ -7909,10 +8033,6 @@ Close without saving?</source>
         <translation>高级：%1</translation>
     </message>
     <message>
-        <source>Already set</source>
-        <translation>已设置</translation>
-    </message>
-    <message>
         <source>Authentication</source>
         <translation>身份验证</translation>
     </message>
@@ -7985,8 +8105,8 @@ Close without saving?</source>
         <translation>EAP 身份。空：使用用户名，否则取自客户端证书。</translation>
     </message>
     <message>
-        <source>Host header of the SSTP request. Empty: the server address.</source>
-        <translation>SSTP 请求的 Host 标头。空：服务器地址。</translation>
+        <source>Host header of the SSTP request. Empty: the TLS server name or address.</source>
+        <translation>SSTP 请求的 Host 标头。空：使用 TLS 服务器名称或地址。</translation>
     </message>
 </context>
 <context>
@@ -8233,6 +8353,34 @@ Close without saving?</source>
     <message>
         <source>Global DNS</source>
         <translation>全局 DNS</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>高级</translation>
+    </message>
+    <message>
+        <source>ID of the relay region to use. Empty: the nearest one.</source>
+        <translation>要使用的中继区域 ID。空：最近的区域。</translation>
+    </message>
+    <message>
+        <source>DERP region</source>
+        <translation>DERP 区域</translation>
+    </message>
+    <message>
+        <source>Your own relay servers as host or host:port, comma-separated.</source>
+        <translation>你自己的中继服务器，格式为 host 或 host:port，以逗号分隔。</translation>
+    </message>
+    <message>
+        <source>DERP servers</source>
+        <translation>DERP 服务器</translation>
+    </message>
+    <message>
+        <source>Never relay through the servers the control server lists.</source>
+        <translation>从不通过控制服务器列出的服务器中继。</translation>
+    </message>
+    <message>
+        <source>Ignore the control server&apos;s DERP servers</source>
+        <translation>忽略控制服务器的 DERP 服务器</translation>
     </message>
 </context>
 <context>
@@ -8725,6 +8873,18 @@ Close without saving?</source>
         <source>Registration failed: %1</source>
         <translation>注册失败: %1</translation>
     </message>
+    <message>
+        <source>The connection to the Wayland compositor was lost.</source>
+        <translation>与 Wayland 合成器的连接已断开。</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key.</source>
+        <translation>桌面环境不允许使用这个键。</translation>
+    </message>
+    <message>
+        <source>The desktop doesn&apos;t allow this key: %1</source>
+        <translation>桌面环境不允许使用这个键: %1</translation>
+    </message>
 </context>
 <context>
     <name>GroupItem</name>
@@ -8759,14 +8919,6 @@ Close without saving?</source>
     <message>
         <source>This group was deleted while you were editing it.</source>
         <translation>这个分组在你编辑时被删除。</translation>
-    </message>
-    <message>
-        <source>Confirmation</source>
-        <translation>确认</translation>
-    </message>
-    <message>
-        <source>Remove %1?</source>
-        <translation>删除 %1 吗?</translation>
     </message>
 </context>
 <context>
@@ -9342,10 +9494,6 @@ Close without saving?</source>
         <translation>关闭连接失败: %1</translation>
     </message>
     <message>
-        <source>IPC error</source>
-        <translation>IPC 错误</translation>
-    </message>
-    <message>
         <source>Collapse all</source>
         <translation>折叠全部</translation>
     </message>
@@ -9830,10 +9978,6 @@ Close without saving?</source>
         <translation>启动配置档 %1 失败</translation>
     </message>
     <message>
-        <source>Stop return error</source>
-        <translation>停止返回错误</translation>
-    </message>
-    <message>
         <source>Stopping profile %1</source>
         <translation>正在停止配置档 %1</translation>
     </message>
@@ -10176,6 +10320,10 @@ Close without saving?</source>
         <translation>不可用</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>Failed to stop tests</source>
         <translation>停止测试失败</translation>
     </message>
@@ -10214,10 +10362,6 @@ Close without saving?</source>
     <message>
         <source>Exit IP test finished!</source>
         <translation>出口 IP 测试完成！</translation>
-    </message>
-    <message>
-        <source>Failed to build batch test config: </source>
-        <translation>构建批处理测试配置失败: </translation>
     </message>
     <message>
         <source>Speed test finished!</source>
@@ -10396,10 +10540,6 @@ URL: %2</translation>
         <translation>禁用</translation>
     </message>
     <message>
-        <source>Downloading %1: %2 %3</source>
-        <translation>正在下载 %1: %2 %3</translation>
-    </message>
-    <message>
         <source>Geo assets were downloaded successfully.
 
 Please try again.</source>
@@ -10436,6 +10576,10 @@ Please try again.</source>
         <translation>正在运行 URL 测试</translation>
     </message>
     <message>
+        <source>Checking for stalls</source>
+        <translation>正在检测断流</translation>
+    </message>
+    <message>
         <source>Running service check</source>
         <translation>正在运行服务检查</translation>
     </message>
@@ -10460,12 +10604,20 @@ Please try again.</source>
         <translation>%1 成功</translation>
     </message>
     <message>
+        <source>%1 stall</source>
+        <translation>%1 断流</translation>
+    </message>
+    <message>
         <source>%1 failed</source>
         <translation>%1 失败</translation>
     </message>
     <message>
         <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 failed</source>
         <translation>%1 个低于 100 毫秒 · %2 个低于 300 毫秒 · %3 个更慢 · %4 个失败</translation>
+    </message>
+    <message>
+        <source>%1 under 100 ms · %2 under 300 ms · %3 slower · %4 stall · %5 failed</source>
+        <translation>%1 个低于 100 毫秒 · %2 个低于 300 毫秒 · %3 个更慢 · %4 个断流 · %5 个失败</translation>
     </message>
     <message>
         <source>URL test done</source>
@@ -10680,6 +10832,14 @@ Error: %2</source>
         <translation>导出配置</translation>
     </message>
     <message>
+        <source>Connection list options</source>
+        <translation>连接列表选项</translation>
+    </message>
+    <message>
+        <source>Show recently closed connections</source>
+        <translation>显示最近关闭的连接</translation>
+    </message>
+    <message>
         <source>Graph options</source>
         <translation>图表选项</translation>
     </message>
@@ -10784,6 +10944,14 @@ Error: %2</source>
     <message>
         <source>Search logs</source>
         <translation>搜索日志</translation>
+    </message>
+    <message>
+        <source>Domains are already being resolved; try again when that finishes.</source>
+        <translation>正在解析域名；待其完成时再试。</translation>
+    </message>
+    <message>
+        <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
+        <translation>此路由配置档中的 %1 列表已关闭；请启用它后再试一次。</translation>
     </message>
 </context>
 <context>
@@ -10949,6 +11117,10 @@ Error: %2</source>
         <source>The network was down during the test, so it says nothing about this profile.</source>
         <translation>测试期间网络不可用，因此无法判断此配置档的状态。</translation>
     </message>
+    <message>
+        <source>Passes the test, but freezes once data flows.</source>
+        <translation>能通过测试，但一旦传输数据就会断流。</translation>
+    </message>
 </context>
 <context>
     <name>ProxyItem</name>
@@ -11021,6 +11193,18 @@ Error: %2</source>
     <message>
         <source>filtered out by country</source>
         <translation>按国别过滤掉</translation>
+    </message>
+    <message>
+        <source>filtered out by service</source>
+        <translation>按服务过滤掉</translation>
+    </message>
+    <message>
+        <source>not checked for the chosen services</source>
+        <translation>未检查所选服务</translation>
+    </message>
+    <message>
+        <source>Auto selector has no usable members</source>
+        <translation>自动选择器没有可用成员</translation>
     </message>
     <message>
         <source>Xray full config cannot be combined with the group&apos;s proxies</source>
@@ -11235,10 +11419,6 @@ Error: %2</source>
         <translation>移除了 %1 个无效配置档:</translation>
     </message>
     <message>
-        <source>The running profile was kept.</source>
-        <translation>正在运行的配置档被保留。</translation>
-    </message>
-    <message>
         <source>Removed %1 unavailable profiles:</source>
         <translation>移除了 %1 个不可用配置档:</translation>
     </message>
@@ -11363,6 +11543,10 @@ Deleted %5 Profiles:
     <message>
         <source>could not parse a routing profile from the response</source>
         <translation>无法解析响应中的路由配置档</translation>
+    </message>
+    <message>
+        <source>The download failed (%1). The copy that came with Throne is used until the next update.</source>
+        <translation>下载失败（%1）。在下次更新前使用 Throne 自带的副本。</translation>
     </message>
     <message>
         <source>the routing profile is not in the Happ format</source>
@@ -11679,6 +11863,10 @@ Deleted %5 Profiles:
     <message>
         <source>Download failed: the file arrived incomplete.</source>
         <translation>下载失败： 文件接收不完整。</translation>
+    </message>
+    <message>
+        <source>Download failed: the file does not match the checksum published with the release.</source>
+        <translation>下载失败： 文件与随版本发布的校验和不符。</translation>
     </message>
     <message>
         <source>Could not open file.</source>
@@ -12041,6 +12229,10 @@ How to update?</source>
         <translation>未知</translation>
     </message>
     <message>
+        <source>Stalls</source>
+        <translation>断流</translation>
+    </message>
+    <message>
         <source>The schema is empty</source>
         <translation>模式(Schema)为空</translation>
     </message>
@@ -12273,14 +12465,6 @@ How to update?</source>
         <translation>%1 扫描进行中 %2/%3 (%4%)</translation>
     </message>
     <message>
-        <source> · %1 found</source>
-        <translation> · 找到 %1 项</translation>
-    </message>
-    <message>
-        <source>+%1 more</source>
-        <translation>还有 %1 项以上</translation>
-    </message>
-    <message>
         <source>Scanning %1</source>
         <translation>正在扫描 %1</translation>
     </message>
@@ -12454,14 +12638,10 @@ How to update?</source>
         <source>The WARP profile could not be built</source>
         <translation>WARP 配置档无法构建</translation>
     </message>
-    <message>
-        <source>The routing profile sends traffic to %1, which holds an auto selector; such a chain can only be started, not used in routing rules</source>
-        <translation>该路由配置档会发送流量到 %1，而它包含一个自动选择器；这类代理链只能单独启动，不能在路由规则中使用</translation>
-    </message>
     <message numerus="yes">
-        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (custom Xray configs, or too many switches between %1 and Xray).</source>
+        <source>[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector (Direct profiles, custom Xray configs, or too many switches between %1 and Xray).</source>
         <translation>
-            <numerusform>[自动选择器] 已排除 %n 个配置档，因为无法经由选择器的前置跳点访问到它们（自定义 Xray 配置，或 %1 与 Xray 之间的过多切换节点）。</numerusform>
+            <numerusform>[自动选择器] 已排除 %n 个配置档，因为无法经由选择器的前置跳点访问到它们（直连配置档、自定义 Xray 配置，或 %1 与 Xray 之间的过多切换节点）。</numerusform>
         </translation>
     </message>
     <message>
@@ -12475,10 +12655,6 @@ How to update?</source>
     <message>
         <source>An auto selector&apos;s group cannot use an Extra Core profile or a custom config as its front or landing proxy</source>
         <translation>自动选择器所在分组不能将额外核心配置档或自定义配置用作前置代理或落地代理</translation>
-    </message>
-    <message>
-        <source>The group&apos;s front or landing proxy no longer exists</source>
-        <translation>该分组的前置或落地代理不再存在</translation>
     </message>
     <message>
         <source>Chains with an auto selector cannot be tested hop by hop; test its members instead</source>
@@ -12613,6 +12789,10 @@ How to update?</source>
         <translation>%1 个疑似异常项</translation>
     </message>
     <message>
+        <source>%1 stalling</source>
+        <translation>%1 个断流</translation>
+    </message>
+    <message>
         <source>Auto selector on %1, tier %2 (%3 of %4 working)</source>
         <translation>自动选择器在 %1 上，第 %2 层级(%3 / %4 正常使用)</translation>
     </message>
@@ -12625,12 +12805,16 @@ How to update?</source>
 
 Windows then ignores the adapter binding that keeps Throne&apos;s own connections out of the Tun, so they loop back into it and fail.
 
-To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.</source>
+To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&quot; (Settings &gt; Mobile hotspot &gt; Share my internet connection from), or turn the hotspot off while using Tun mode.
+
+If throne-tun is missing from Windows Settings, see https://throneproj.github.io/guides/recipes/#hotspot for the workaround.</source>
         <translation>IPv4 转发在网络适配器 "%1" 上开启，这通常是因为“移动热点”或“Internet 连接共享”功能共享它。
 
 然后，导致 Windows 忽略旨在阻止 Throne 自身的连接进入 Tun 模式的适配器绑定，从而使流量回环到其本身而导致连接失败。
 
-要修复这个问题，从 throne-tun 适配器而不是 "%1" 中共享热点 (设置&gt; 移动热点 &gt; 共享我的互联网连接来自)，或者在运行 Tun 模式时关闭热点。</translation>
+要修复这个问题，从 throne-tun 适配器而不是 "%1" 中共享热点 (设置&gt; 移动热点 &gt; 共享我的互联网连接来自)，或者在运行 Tun 模式时关闭热点。
+
+如果 Windows 设置中没有显示 throne-tun，请参见 https://throneproj.github.io/guides/recipes/#hotspot 了解变通方法。</translation>
     </message>
     <message>
         <source>System DNS not restored</source>
@@ -12687,6 +12871,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>real connections failing — retried soon</source>
         <translation>实际连接失败 - 即将重试</translation>
+    </message>
+    <message>
+        <source>connections freeze once data flows</source>
+        <translation>一旦传输数据，连接就会断流</translation>
     </message>
     <message>
         <source>recovering</source>
@@ -12759,6 +12947,58 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>Record</source>
         <translation>记录</translation>
+    </message>
+    <message>
+        <source>The changes could not be saved.</source>
+        <translation>更改无法保存。</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its front proxy; pick another one in the group&apos;s settings.</source>
+        <translation>分组“%1”不能将“%2”用作前置代理；请在分组设置中选择其他配置档。</translation>
+    </message>
+    <message>
+        <source>Group &quot;%1&quot; cannot use &quot;%2&quot; as its landing proxy; pick another one in the group&apos;s settings.</source>
+        <translation>分组“%1”不能将“%2”用作落地代理；请在分组设置中选择其他配置档。</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not work with the front or landing proxy of its group &quot;%2&quot;. %3</source>
+        <translation>“%1”无法与其分组“%2”的前置或落地代理配合使用。%3</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; can only be dialed directly, so it cannot run behind the front proxy of its group &quot;%2&quot;.</source>
+        <translation>“%1”只能直接连接，因此不能在其分组“%2”的前置代理之后运行。</translation>
+    </message>
+    <message>
+        <source>behind a group proxy that cannot be used</source>
+        <translation>位于无法使用的分组代理之后</translation>
+    </message>
+    <message>
+        <source>[Auto selector] Left out %1, because the other profiles already run through it.</source>
+        <translation>[自动选择器] 已排除 %1，因为其他配置档已经经由它连接。</translation>
+    </message>
+    <message>
+        <source>it was edited or deleted during the download</source>
+        <translation>它在下载期间被编辑或删除</translation>
+    </message>
+    <message>
+        <source>%1 is left out because the core refuses it without its env section, which is used only when the profile itself is started: %2</source>
+        <translation>已排除 %1：没有 env 部分时核心会拒绝它，而 env 部分只在直接启动该配置档时才会使用：%2</translation>
+    </message>
+    <message>
+        <source>Direct profile behind the group&apos;s front proxy</source>
+        <translation>位于分组前置代理之后的直连配置档</translation>
+    </message>
+    <message>
+        <source>File contents not imported: %1. Paste them in the profile editor, or set the full path under Advanced.</source>
+        <translation>未导入文件内容: %1。请在配置档编辑器中粘贴这些内容，或在「高级」下设置完整路径。</translation>
+    </message>
+    <message>
+        <source>`verify-hash` was ignored; the server is still checked against the CA certificate.</source>
+        <translation>`verify-hash` 已被忽略；仍会用 CA 证书验证服务器。</translation>
+    </message>
+    <message>
+        <source>%1 is left out because a geo file or category it names is missing: %2</source>
+        <translation>已排除 %1：它引用的 geo 文件或类别缺失：%2</translation>
     </message>
 </context>
 <context>
@@ -12866,8 +13106,8 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
         <translation>防止修改</translation>
     </message>
     <message>
-        <source>Use the route object as written, without Throne&apos;s DNS and Xray additions.</source>
-        <translation>按原样使用路由对象，不带 Throne 的 DNS 和 Xray 附加项。</translation>
+        <source>Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need.</source>
+        <translation>按原样使用路由对象；Throne 仅添加 Xray 配置档和端点所需的规则。</translation>
     </message>
     <message>
         <source>Format JSON</source>
@@ -13027,6 +13267,10 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>Default DNS server</source>
         <translation>默认 DNS 服务器</translation>
+    </message>
+    <message>
+        <source>auto: direct for a profile that proxies only listed sites, otherwise remote.</source>
+        <translation>auto：仅代理列表内网站的配置档使用 direct，否则使用 remote。</translation>
     </message>
     <message>
         <source>Enable DNS routing</source>
@@ -15879,8 +16123,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>直连 DNS &quot;%1&quot;: %2</translation>
     </message>
     <message>
-        <source>The default DNS server must be remote or direct, not &quot;%1&quot;.</source>
-        <translation>默认 DNS 服务器必须为 remote (远程)或 direct (直连)，而不是 &quot;%1&quot;。</translation>
+        <source>The default DNS server must be auto, remote or direct, not &quot;%1&quot;.</source>
+        <translation>默认 DNS 服务器必须为 auto (自动)、remote (远程)或 direct (直连)，而不是 &quot;%1&quot;。</translation>
     </message>
     <message>
         <source>The profile&apos;s own DNS settings were dropped, so it uses the global ones: %1</source>
@@ -15961,14 +16205,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Add a value after &quot;%1:&quot;.</source>
         <translation>在 &quot;%1&quot; 后添加一个值。</translation>
-    </message>
-    <message>
-        <source>Start the line with domain:, suffix:, keyword:, regex:, ruleset: or ip:.</source>
-        <translation>以 domain:, suffix:, keyword:, regex:, ruleset: 或 ip: 开始该行。</translation>
-    </message>
-    <message>
-        <source>Start the line with processName: or processPath:.</source>
-        <translation>以 processName: 或 processPath: 开始该行。</translation>
     </message>
     <message>
         <source>Write only the domain, without a scheme such as https://; as written, this never matches.</source>
@@ -16973,10 +17209,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box 无法运行这个 Xray 掩码，而服务器需要它。请改为导入服务器的 Xray 配置。</translation>
     </message>
     <message>
-        <source>sing-box cannot verify the REALITY ML-DSA-65 key, and ignoring it would weaken the server check. Throne runs %1 only on sing-box.</source>
-        <translation>sing-box 无法验证 REALITY ML-DSA-65 钥匙，而且忽略它会削弱服务器检查。Throne 只在 sing-box 上运行 %1。</translation>
-    </message>
-    <message>
         <source>sing-box does not read Xray&apos;s QUIC settings, so they were dropped.</source>
         <translation>sing-box 不读取 Xray 的 QUIC 设置，因此它们已被丢弃。</translation>
     </message>
@@ -17235,6 +17467,38 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Connection rotation needs HTTP/2 or HTTP/3.</source>
         <translation>连接轮换需要 HTTP/2 或 HTTP/3。</translation>
+    </message>
+    <message>
+        <source>These DERP server options are not supported and were ignored: %1.</source>
+        <translation>这些 DERP 服务器选项不被支持，已被忽略：%1。</translation>
+    </message>
+    <message>
+        <source>A DERP region is one of the control server&apos;s; clear it to use your own servers.</source>
+        <translation>DERP 区域属于控制服务器；要使用自己的服务器，请清除该区域。</translation>
+    </message>
+    <message>
+        <source>Routing rules cannot use the chain &quot;%1&quot;. %2</source>
+        <translation>路由规则不能使用链“%1”。%2</translation>
+    </message>
+    <message>
+        <source>Xray cannot send a client certificate, so a server that needs one refuses the connection.</source>
+        <translation>Xray 无法发送客户端证书，因此需要客户端证书的服务器会拒绝连接。</translation>
+    </message>
+    <message>
+        <source>This looks like a subscription address, so it was not added as a profile.</source>
+        <translation>这看起来是订阅地址，因此没有作为配置档添加。</translation>
+    </message>
+    <message>
+        <source>Xray needs the ECH configuration or a DNS server to look it up, so ECH was left off.</source>
+        <translation>Xray 需要 ECH 配置或用于查询该配置的 DNS 服务器，因此 ECH 未启用。</translation>
+    </message>
+    <message>
+        <source>This chain connects without &quot;%1&quot;, which is not in the imported text. To keep it, import the whole config.</source>
+        <translation>这条链在没有“%1”的情况下连接，因为它不在导入的文本中。要保留它，请导入完整的配置。</translation>
+    </message>
+    <message>
+        <source>XTLS Vision cannot be used with the raw TCP HTTP header; clear the flow.</source>
+        <translation>XTLS Vision 不能与原始 TCP HTTP 头部一起使用；清除 flow。</translation>
     </message>
 </context>
 <context>
@@ -18793,6 +19057,12 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Select a rule to edit it.</source>
         <translation>选择一条规则进行编辑。</translation>
     </message>
+    <message numerus="yes">
+        <source>%n rules selected</source>
+        <translation>
+            <numerusform>已选择 %n 条规则</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Rule %1 &quot;%2&quot;</source>
         <translation>规则 %1 &quot;%2&quot;</translation>
@@ -18824,20 +19094,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>%1 copy</source>
         <translation>%1 副本</translation>
-    </message>
-    <message>
-        <source>Delete rule</source>
-        <translation>删除规则</translation>
-    </message>
-    <message>
-        <source>Delete the rule &quot;%1&quot;?</source>
-        <translation>删除规则&quot;%1&quot; 吗?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Remove all %n entries from the %1 list?</source>
-        <translation>
-            <numerusform>移除所有 %n 条自 %1 列表吗?</numerusform>
-        </translation>
     </message>
     <message>
         <source>Move to top</source>
@@ -18972,6 +19228,29 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>unsupported protocol version</source>
         <translation>不支持的协议版本</translation>
+    </message>
+</context>
+<context>
+    <name>PemDialog</name>
+    <message>
+        <source>Choose file</source>
+        <translation>选择文件</translation>
+    </message>
+    <message>
+        <source>Certificates and keys (*.pem *.crt *.cer *.der *.key);;All files (*)</source>
+        <translation>证书和密钥 (*.pem *.crt *.cer *.der *.key);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <source>This file holds no certificate.</source>
+        <translation>此文件不包含证书。</translation>
+    </message>
+    <message>
+        <source>This file holds no private key.</source>
+        <translation>此文件不包含私钥。</translation>
+    </message>
+    <message>
+        <source>This file holds no OpenVPN key.</source>
+        <translation>此文件不包含 OpenVPN 密钥。</translation>
     </message>
 </context>
 </TS>

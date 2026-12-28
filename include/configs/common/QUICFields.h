@@ -6,7 +6,8 @@ namespace Configs
 {
     // A receive window as the core reads it: digits alone become a JSON integer, a size with a unit stays a string.
     QJsonValue MemoryBytesJson(const QString& text);
-    QString MemoryBytesText(const QJsonObject& object, const QString& key);
+    // A window size through KeepOnImport; without the key, target stays as it is.
+    void ReadMemoryBytes(const QJsonObject& object, const QString& key, QString& target);
 
     namespace Checks {
         // quic-go silently clamps any other size into 1200..1452.

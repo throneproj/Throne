@@ -100,24 +100,6 @@ func coreAutoDetectInterfaceFunc() control.Func {
 	})
 }
 
-// Latches any default-interface loss until stop: the probe box's auto-detect then fails every dial.
-func watchScanEgress() (lost func() bool, stop func()) {
-	monitor := netmon.Monitor()
-	if monitor == nil {
-		return func() bool { return false }, func() {}
-	}
-	var dropped atomic.Bool
-	element := monitor.RegisterCallback(func(ifc *control.Interface, _ int) {
-		if ifc == nil {
-			dropped.Store(true)
-		}
-	})
-	lost = func() bool {
-		return dropped.Load() || monitor.DefaultInterface() == nil
-	}
-	return lost, func() { monitor.UnregisterCallback(element) }
-}
-
 func autoRedirectMarkFor(coreConfig []byte) uint32 {
 	// auto_redirect, and SO_MARK itself, are Linux-only.
 	if runtime.GOOS != "linux" {

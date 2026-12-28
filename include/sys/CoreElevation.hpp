@@ -22,7 +22,7 @@ namespace Sys::CoreElevation {
     // The task path ThroneCore's unelevated stub runs; set only when the core should start elevated.
     inline constexpr const char *kTaskEnv = "THRONE_ELEVATION_TASK";
 
-    // Exit codes of the elevated helper mode; -1 from Grant()/Revoke()/RunUpdater() means UAC was declined.
+    // Exit codes of the elevated helper mode; -1 from Grant()/RunUpdater() means UAC was declined.
     enum HelperExit : int {
         HelperOk = 0,
         HelperNotElevated = 2,
@@ -50,7 +50,6 @@ namespace Sys::CoreElevation {
     bool GrantIneffective();
     // UAC, then the elevated helper; blocks until the helper exits. A HelperExit, or -1 when UAC was declined.
     int Grant();
-    int Revoke();
     // Grant() on a worker thread; done runs on context's thread unless context is gone.
     void GrantAsync(QObject *context, std::function<void(int code)> done);
     // UAC, then the helper copies zipPath into the install dir and starts its updater elevated once guiPid exits; returns

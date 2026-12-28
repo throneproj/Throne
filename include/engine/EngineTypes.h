@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QFlags>
+#include <QList>
+#include <QStringList>
 #include <QtGlobal>
 
 namespace Engine {
@@ -46,6 +48,8 @@ namespace Engine {
         bool skipTests = false;
         // A start's own stop of the previous profile: pending starts stay valid.
         bool keepIntent = false;
+        // Meant for these profiles only, so another one that runs by then stays up; empty = whatever runs.
+        QList<int> onlyIds;
     };
 
     struct ModeChange {
@@ -85,6 +89,15 @@ namespace Engine {
         Ip,
         Speed,
         Service,
+    };
+
+    struct CompoundPlan {
+        bool url = true;
+        bool removeUnavailable = false;
+        bool services = false;
+        bool speed = true;
+        // A profile passes the service step only if it reaches every one of these.
+        QStringList serviceIds;
     };
 
     // The topics of the Throne API's GET /v1/events, in the order it lists them.

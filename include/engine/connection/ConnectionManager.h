@@ -46,7 +46,7 @@ namespace Engine {
         // stops during exit never wait for another.
         void stop(const StopOptions &options);
 
-        // A stop waits for the start in flight to end.
+        // A stop that is meant for the profile being started waits for that start to end.
         bool stopPending() const;
 
         void applyPendingRestart();

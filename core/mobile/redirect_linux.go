@@ -173,6 +173,10 @@ func NewAutoRedirectService(options []byte, handler AutoRedirectHandler) (AutoRe
 			fd, fdErr := handler.RedirectListenerFileDescriptor()
 			return int(fd), fdErr
 		},
+		// sing-tun calls it unchecked, and without the socket leaves IPv6 DNS to local addresses alone.
+		CustomRedirectPacketFD: func() (int, error) {
+			return -1, E.New("no redirect packet socket")
+		},
 		RouteAddressSet: func() ([]netip.Prefix, []netip.Prefix, error) {
 			fd, fdErr := handler.RouteAddressSetFileDescriptor()
 			if fdErr != nil {

@@ -53,9 +53,9 @@ namespace Engine::ImportService {
             importServiceDeliver(done, outcome);
         };
         if (request.source == Source::Url) {
-            Subscription::updater()->ImportUrlTo(gid, payload, finish);
+            Subscription::updater()->ImportUrl(gid, payload, finish);
         } else {
-            Subscription::updater()->ImportTextTo(gid, payload, finish);
+            Subscription::updater()->ImportText(gid, payload, finish);
         }
         return std::nullopt;
     }

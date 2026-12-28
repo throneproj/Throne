@@ -3,9 +3,21 @@
 #include <QList>
 #include <QObject>
 
+#include <memory>
+
 #include "include/engine/services/ServiceTypes.h"
 
 class QComboBox;
+class QWidget;
+
+namespace Configs {
+    class Group;
+}
+
+// For a name in a menu, on a tab or on a button, where Qt takes a single "&" for a shortcut mark.
+inline QString EscapeMnemonic(QString text) {
+    return text.replace('&', QStringLiteral("&&"));
+}
 
 inline QString GroupDeleteRefusalText(const Engine::ServiceError &error) {
     if (error.code == QLatin1String("last_group")) return QObject::tr("Throne needs at least one group.");
@@ -14,6 +26,14 @@ inline QString GroupDeleteRefusalText(const Engine::ServiceError &error) {
     if (error.code == QLatin1String("routes_editing")) return QObject::tr("Close Network Settings or the editor of this group's routing profile first.");
     if (error.code == QLatin1String("not_found")) return QObject::tr("This group no longer exists.");
     return error.message;
+}
+
+// Asks first, and stops a running profile of the group. The caller may be gone when this returns.
+void DeleteGroupInteractive(QWidget *parent, std::shared_ptr<Configs::Group> group);
+
+// For a refused save of what the user entered; deletedText when it was deleted meanwhile.
+inline QString SaveRefusalText(const Engine::ServiceError &error, const QString &deletedText = {}) {
+    return error.code == QLatin1String("not_found") ? deletedText : QObject::tr("The changes could not be saved.");
 }
 
 QString ImportTargetRefusalText(const Engine::ServiceError &error);

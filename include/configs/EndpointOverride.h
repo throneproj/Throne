@@ -8,7 +8,10 @@
 
 namespace Configs
 {
-    // Keeps the original domain as SNI/Host; nullptr when the type has no single dialable server.
+    // Whatever defaulted to the old host name (SNI, Host header, remote ID) keeps it. Port 0 keeps the port, and port hopping with it.
+    void ReplaceServer(Profile &profile, const QString &address, int port);
+
+    // ReplaceServer on a private copy; nullptr when the type has no single dialable server.
     std::shared_ptr<Profile> CloneProfileWithServer(const std::shared_ptr<Profile> &base, const QString &address, int port);
 
     struct EndpointResolution {

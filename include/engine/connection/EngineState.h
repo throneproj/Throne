@@ -32,15 +32,19 @@ namespace Engine {
         int resumeTarget() const;
 
         // persist: remember_id is set and saved as well, on the main thread (posted from others); the latest such call wins.
+        // A real profileId also becomes last_connected_id, which no clear touches.
         void setResumeTarget(int profileId, bool persist);
 
         // Clears only while the target is profileId; true when it did.
         bool clearResumeTargetIf(int profileId, bool persist);
 
+        // Any thread. The profile of a start in flight, from its claim to its end; NoProfileId without one.
+        int startingId() const;
+        void setStartingId(int profileId);
+
         // Main thread, as are the fields below.
         ConnectionState connectionState() const;
 
-        bool connecting = false;
         bool disconnecting = false;
         ConnectionState published = ConnectionState::Idle;
         int lastTarget = -1;
@@ -56,6 +60,7 @@ namespace Engine {
         std::shared_ptr<Configs::Profile> m_running;
         bool m_runningTun = false;
         std::atomic<int> m_resumeTarget{Configs::NoProfileId};
+        std::atomic<int> m_startingId{Configs::NoProfileId};
         // Shared with the posted saves, which may outlive this object.
         std::shared_ptr<std::atomic<quint64>> m_persistSequence = std::make_shared<std::atomic<quint64>>(0);
     };

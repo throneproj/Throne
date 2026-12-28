@@ -1,8 +1,8 @@
 #include <include/database/entities/Profile.h>
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSet>
 
 #include "include/global/Configs.hpp"
 
@@ -18,6 +18,10 @@ namespace Configs
         }
     }
 
+    QByteArray Profile::IdentityKey() const {
+        return type.toUtf8() + '|' + QJsonDocument(outbound->ExportIdentity()).toJson(QJsonDocument::Compact);
+    }
+
     void Profile::ClearTestResults() {
         test_country.clear();
         ip_out.clear();
@@ -28,15 +32,16 @@ namespace Configs
         ul_speed.clear();
     }
 
-    void Profile::SetLatency(int ms) {
+    void Profile::SetLatency(int ms, qint64 measuredAt) {
         latency = ms;
         // 0 means "never measured", so a reset must clear the stamp rather than record now.
-        latency_at = ms == 0 ? 0 : QDateTime::currentSecsSinceEpoch();
+        latency_at = ms == 0 ? 0 : measuredAt > 0 ? measuredAt : QDateTime::currentSecsSinceEpoch();
     }
 
     QString Profile::DisplayLatency() const {
         if (latency == kLatencyConnectOnly) return QObject::tr("Connect OK");
         if (latency == kLatencyInconclusive) return QObject::tr("Unknown");
+        if (latency == kLatencyStalled) return QObject::tr("Stalls");
         if (latency < 0) return QObject::tr("Unavailable");
         return latency > 0 ? QStringLiteral("%1 ms").arg(latency) : QString();
     }
@@ -78,6 +83,24 @@ namespace Configs
         return QJsonDocument::fromJson(service_checks.toUtf8()).object()["at"].toInteger();
     }
 
+    ServiceReach Profile::ReachOf(const QStringList &serviceIds) const {
+        const auto result = QJsonDocument::fromJson(service_checks.toUtf8()).object();
+        if (!result["error"].toString().isEmpty()) return ServiceReach::Unchecked;
+        QHash<QString, bool> reached;
+        for (const auto &value : result["checks"].toArray()) {
+            const auto check = value.toObject();
+            const auto status = check["status"].toString();
+            reached.insert(check["id"].toString(), status == QLatin1String("available") || status == QLatin1String("partial"));
+        }
+        auto reach = ServiceReach::Reached;
+        for (const auto &id : serviceIds) {
+            const auto it = reached.constFind(id);
+            if (it == reached.cend()) reach = ServiceReach::Unchecked;
+            else if (!*it) return ServiceReach::Missed;
+        }
+        return reach;
+    }
+
     QString Profile::DisplayTraffic() const {
         if (traffic_downlink + traffic_uplink == 0) return "";
         return UNICODE_LRO + QString("%1↑ %2↓").arg(ReadableSize(traffic_uplink), ReadableSize(traffic_downlink));
@@ -91,11 +114,6 @@ namespace Configs
         QString ProfileFilter_ent_key(const std::shared_ptr<Configs::Profile> &ent, bool ignoreMetadata) {
         auto key = ent->outbound->ExportJsonLink(ignoreMetadata);
         return key;
-    }
-
-    QString ProfileFilter_ent_identity_key(const std::shared_ptr<Configs::Profile> &ent) {
-        auto obj = ent->outbound->ExportIdentity();
-        return ent->type + "|" + QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
     }
 
     void ProfileFilter::Uniq(const QList<std::shared_ptr<Profile>> &in,
@@ -159,36 +177,5 @@ namespace Configs
         for (const auto &ent: src) {
             if (!dst.contains(ent)) out += ent;
         }
-    }
-
-    void ProfileFilter::ChangedByIdentity(QList<std::shared_ptr<Profile>> &src,
-                                          QList<std::shared_ptr<Profile>> &dst,
-                                          QList<std::shared_ptr<Profile>> &changedSrc,
-                                          QList<std::shared_ptr<Profile>> &changedDst) {
-        QMap<QString, QList<std::shared_ptr<Profile>>> srcByKey;
-        for (const auto &ent: src) {
-            srcByKey[ProfileFilter_ent_identity_key(ent)].append(ent);
-        }
-
-        QSet<Profile *> matchedSrc;
-        QList<std::shared_ptr<Profile>> remainingDst;
-        for (const auto &ent: dst) {
-            auto &bucket = srcByKey[ProfileFilter_ent_identity_key(ent)];
-            if (bucket.isEmpty()) {
-                remainingDst += ent;
-                continue;
-            }
-            auto srcEnt = bucket.takeFirst();
-            changedSrc += srcEnt;
-            changedDst += ent;
-            matchedSrc.insert(srcEnt.get());
-        }
-
-        QList<std::shared_ptr<Profile>> remainingSrc;
-        for (const auto &ent: src) {
-            if (!matchedSrc.contains(ent.get())) remainingSrc += ent;
-        }
-        src = remainingSrc;
-        dst = remainingDst;
     }
 }

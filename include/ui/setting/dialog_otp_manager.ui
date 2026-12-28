@@ -15,12 +15,18 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <widget class="OtpListWidget" name="otp_list">
+    <widget class="ReorderListWidget" name="otp_list">
+     <property name="focusPolicy">
+      <enum>Qt::FocusPolicy::TabFocus</enum>
+     </property>
      <property name="alternatingRowColors">
       <bool>true</bool>
      </property>
      <property name="editTriggers">
       <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
      </property>
     </widget>
    </item>
@@ -68,9 +74,9 @@
  </widget>
  <customwidgets>
   <customwidget>
-   <class>OtpListWidget</class>
+   <class>ReorderListWidget</class>
    <extends>QListWidget</extends>
-   <header>include/ui/setting/OtpListWidget.h</header>
+   <header>include/ui/utils/ReorderListWidget.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

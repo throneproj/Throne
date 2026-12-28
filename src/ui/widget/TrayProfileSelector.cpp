@@ -16,6 +16,7 @@
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
+#include "include/ui/utils/GuiUtils.hpp"
 
 namespace {
     constexpr int kPerPage = 12;
@@ -215,7 +216,7 @@ void TrayProfileSelector::rebuild() {
     m_title->setText(title);
     m_backBtn->setVisible(showBack);
     m_stopBtn->setVisible(showStop);
-    if (showStop) m_stopBtn->setText(stopText);
+    if (showStop) m_stopBtn->setText(EscapeMnemonic(stopText));
 
     const bool paginate = pages > 1;
     m_prevBtn->setVisible(paginate);

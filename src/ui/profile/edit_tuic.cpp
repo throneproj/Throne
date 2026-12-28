@@ -69,8 +69,7 @@ bool EditTuic::onEnd() {
 }
 
 void EditTuic::bindValidation(Validation::Form &form) {
-    const auto duration = Validation::Rules::Duration();
     form.bind(ui->uuid, Validation::Rules::Uuid(), this);
-    form.bind(ui->heartbeat, duration, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box, {Disclosure::FieldCheck(ui->heartbeat, duration)}, this);
+    form.bind(ui->heartbeat, Validation::Rules::Duration(), this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

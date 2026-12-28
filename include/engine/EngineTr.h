@@ -10,3 +10,7 @@ struct MainWindowTr {
 struct BasicSettingsTr {
     Q_DECLARE_TR_FUNCTIONS(DialogBasicSettings)
 };
+
+struct EditChainTr {
+    Q_DECLARE_TR_FUNCTIONS(EditChain)
+};

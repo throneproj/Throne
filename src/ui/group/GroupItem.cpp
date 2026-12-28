@@ -1,16 +1,10 @@
 #include "include/ui/group/GroupItem.h"
 
 #include "include/ui/group/dialog_edit_group.h"
-#include "include/ui/group/dialog_manage_groups.h"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/configs/sub/GroupUpdater.hpp"
 
-#include <QMessageBox>
-#include <QPointer>
-
 #include "include/database/GroupsRepo.h"
-#include "include/engine/EngineHost.h"
-#include "include/engine/connection/ConnectionManager.h"
 #include "include/engine/services/GroupService.h"
 #include "include/ui/stats/dialog_endpoint_details.h"
 #include "include/ui/widget/SubscriptionInfoCard.hpp"
@@ -97,7 +91,7 @@ void GroupItem::refresh_data() {
 }
 
 void GroupItem::on_update_sub_clicked() {
-    Subscription::updater()->RefreshGroup(ent->id, nullptr, true);
+    Subscription::updater()->RefreshGroup(ent->id, Subscription::GroupUpdater::Surface::Diff);
 }
 
 void GroupItem::on_edit_clicked() {
@@ -105,35 +99,16 @@ void GroupItem::on_edit_clicked() {
     connect(dialog, &QDialog::finished, this, [=,this] {
         dialog->deleteLater();
         if (dialog->result() != QDialog::Accepted) return;
-        if (Engine::GroupService::Save(ent, dialog->RestartNeeded())) {
-            MessageBoxWarning(software_name, tr("This group was deleted while you were editing it."));
+        if (const auto error = Engine::GroupService::Save(ent, dialog->RestartNeeded())) {
+            MessageBoxWarning(software_name, SaveRefusalText(*error, tr("This group was deleted while you were editing it.")));
             return;
         }
-        if (dialog->RefreshNeeded()) Subscription::updater()->RefreshGroup(ent->id, nullptr, true);
+        if (dialog->RefreshNeeded()) Subscription::updater()->RefreshGroup(ent->id, Subscription::GroupUpdater::Surface::Diff);
     });
     dialog->show();
 }
 
 void GroupItem::on_remove_clicked() {
-    auto *manage = qobject_cast<DialogManageGroups *>(parentWindow);
-    if (manage == nullptr) return;
-    const int id = ent->id;
-    if (const auto error = manage->deleteGroup(id, true)) {
-        if (error->code != QLatin1String("last_group")) MessageBoxWarning(software_name, GroupDeleteRefusalText(*error));
-        return;
-    }
-    // The question box and a blocking stop run nested loops, where a refresh may remove this row; the box hangs off the dialog.
-    const QPointer<GroupItem> self(this);
-    if (QMessageBox::question(manage, tr("Confirmation"), tr("Remove %1?").arg(ent->name) + HopReferenceWarning(ent->Profiles(), id)) != QMessageBox::StandardButton::Yes || self == nullptr) {
-        return;
-    }
-    if (const auto running = Engine::host()->connection()->runningSnapshot(); running != nullptr && running->gid == id) {
-        Engine::host()->connection()->stop({.block = true});
-        if (self == nullptr) return;
-    }
-    if (const auto error = manage->deleteGroup(id)) {
-        MessageBoxWarning(software_name, GroupDeleteRefusalText(*error));
-        return;
-    }
-    manage->refreshGroups();
+    // A refresh may remove this row while the question is open; after the delete, groupsChanged does.
+    DeleteGroupInteractive(parentWindow, ent);
 }

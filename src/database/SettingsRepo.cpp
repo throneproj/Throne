@@ -25,7 +25,7 @@ namespace Configs {
     }
 
     void SettingsRepo::createTables() const {
-        db.exec(R"(
+        db.execThrow(R"(
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -34,9 +34,8 @@ namespace Configs {
     }
 
     void SettingsRepo::loadAllSettings() {
-        auto query = db.query("SELECT key, value FROM settings");
-        if (!query) return;
-
+        // Throws: after a silent return the constructor would write defaults over the stored settings.
+        const auto query = db.queryThrow("SELECT key, value FROM settings");
         bool legacyWarp = false;
         bool legacyWarpApiFragment = false;
         bool legacyWarpApiRecordFragment = false;
@@ -109,6 +108,7 @@ namespace Configs {
                                          : legacyWarpApiRecordFragment ? QStringLiteral("record") : QString();
         }
         if (!stored.contains(QStringLiteral("fragment_default_method")) && legacyFragmentDefaultOn) fragment_default_method = QStringLiteral("segment");
+        if (!stored.contains(QStringLiteral("dns_final_out_auto_known")) && dns_final_out == QLatin1String("remote")) dns_final_out = QStringLiteral("auto");
         // An exit this version lacks reads as the selected profile, and the row is rewritten.
         exit_through = ExitValue(ExitOf(exit_through));
         // Builds before 1.2.1 saved the translated interval label ("5 мин.", "۱۰ دقیقه"), which the core rejects.

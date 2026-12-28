@@ -16,8 +16,8 @@ REPO = "throneproj/Throne"
 APPDIR = Path("/opt/Throne")
 DESKTOPDIR = Path("/usr/share/applications")
 
-CONFIGDIR = Path.home() / ".config/Throne"
-AUTOSTARTDIR = Path.home() / ".config/autostart"
+# "Start with system" writes into the home of the user behind sudo
+AUTOSTARTDIR = Path(os.path.expanduser("~" + os.environ.get("SUDO_USER", ""))) / ".config/autostart"
 
 
 # [Tools and utils]
@@ -284,14 +284,18 @@ Keywords=proxy;vpn;network;privacy;
             install(tmpdir / "Version", APPDIR / "Version", 0o644)
 
             y = message(scr, y, f"Installing binaries to {APPDIR}")
-            for name in ("ThroneCore", "Throne"):
-                install(tmpdir / "Throne" / name, APPDIR / name, 0o755)
-            usr_src = tmpdir / "Throne/usr"
-            for f in usr_src.rglob("*"):
-                if f.is_file():
-                    rel = f.relative_to(usr_src)
-                    install(f, APPDIR / "usr" / rel, 0o644)
-            install(tmpdir / "Throne/Throne.png", APPDIR / "Throne.png", 0o644)
+            src = tmpdir / "Throne"
+            for item in src.iterdir():
+                # This installation is updated by running the script again
+                if item.name == "updater":
+                    continue
+                # Drops what only the previous version shipped
+                remove_path(APPDIR / item.name)
+                for f in (item, *item.rglob("*")):
+                    if f.is_file():
+                        # zipfile does not restore permissions
+                        mode = 0o755 if f.name in ("Throne", "ThroneCore", "thronectl") else 0o644
+                        install(f, APPDIR / f.relative_to(src), mode)
 
             y = message(scr, y, f"Installing .desktop to {DESKTOPDIR}")
             install(tmpdir / "Throne.desktop", DESKTOPDIR / "Throne.desktop", 0o644)
@@ -322,6 +326,12 @@ Keywords=proxy;vpn;network;privacy;
 
         y = message(scr, y, f"Removing .desktop file from {DESKTOPDIR}")
         remove_path(DESKTOPDIR / "Throne.desktop")
+
+        # Another copy of Throne may have written it
+        autostart = AUTOSTARTDIR / "Throne.desktop"
+        if autostart.is_file() and f"Exec={APPDIR}/Throne " in autostart.read_text(errors="replace").replace('"', ""):
+            y = message(scr, y, f"Removing .desktop file from {AUTOSTARTDIR}")
+            remove_path(autostart)
 
         y = message(scr, y, "Uninstallation successfully completed!")
     scr.addstr(y, 0, "└  Press any key to exit")

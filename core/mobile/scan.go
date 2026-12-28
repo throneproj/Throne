@@ -7,11 +7,10 @@ import (
 	"net/netip"
 	"runtime/debug"
 	"slices"
-	"sync/atomic"
 	"time"
 
-	"ThroneCore/internal/probe"
 	"ThroneCore/internal/scan"
+	"ThroneCore/internal/testenv"
 	"ThroneCore/internal/warpprobe"
 
 	tun "github.com/sagernet/sing-tun"
@@ -19,89 +18,22 @@ import (
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
-// The libcore.proto scan messages as JSON keyed by their field names; an omitted field keeps the proto default.
-type scanEntry struct {
-	CIDR string `json:"cidr"`
-	Port int32  `json:"port"`
-}
-
-type scanTargetSpec struct {
-	Entries          []scanEntry `json:"entries"`
-	DefaultPorts     []int32     `json:"default_ports"`
-	MaxHostsPerEntry int64       `json:"max_hosts_per_entry"`
-	// Omitted = true, the proto default.
-	Shuffle  *bool      `json:"shuffle"`
-	Seed     jsonUint64 `json:"seed"`
-	PortMode string     `json:"port_mode"`
-}
-
-type scanDNSOptions struct {
-	Enabled    bool   `json:"enabled"`
-	Protocol   string `json:"protocol"`
-	ConfigJSON string `json:"config_json"`
-}
-
-type scanWARPOptions struct {
-	Enabled    bool   `json:"enabled"`
-	ConfigJSON string `json:"config_json"`
-	Attempts   int32  `json:"attempts"`
-	TimeoutMs  int32  `json:"timeout_ms"`
-}
-
+// The libcore.proto scan messages as JSON keyed by their field names; an omitted field keeps the proto default, and a
+// list is never null.
 type scanProbeRequest struct {
-	SessionID       string          `json:"session_id"`
-	Spec            scanTargetSpec  `json:"spec"`
-	Cursor          uint64          `json:"cursor"`
-	MaxTargets      int32           `json:"max_targets"`
-	Concurrency     int32           `json:"concurrency"`
-	SpawnIntervalMs int32           `json:"spawn_interval_ms"`
-	DNS             scanDNSOptions  `json:"dns"`
-	WARP            scanWARPOptions `json:"warp"`
-}
-
-type scanProbeResult struct {
-	Address        string `json:"address"`
-	Port           int32  `json:"port"`
-	Passed         bool   `json:"passed"`
-	FailedPhase    string `json:"failed_phase"`
-	Error          string `json:"error"`
-	ProbePort      int32  `json:"probe_port"`
-	LocalFailure   bool   `json:"local_failure"`
-	DNSMs          int32  `json:"dns_ms"`
-	DNSStage       string `json:"dns_stage"`
-	Sent           int32  `json:"sent"`
-	Answered       int32  `json:"answered"`
-	HandshakeMs    int32  `json:"handshake_ms"`
-	ShortNamesOnly bool   `json:"short_names_only"`
-	DNSReason      string `json:"dns_reason"`
+	SessionID string `json:"session_id"`
+	scan.ProbeRequest
 }
 
 type scanProbeResponse struct {
-	Error          string            `json:"error"`
-	Total          uint64            `json:"total"`
-	NextCursor     uint64            `json:"next_cursor"`
-	Aborted        bool              `json:"aborted"`
-	Results        []scanProbeResult `json:"results"`
-	SampledEntries int32             `json:"sampled_entries"`
-	InvalidEntries int32             `json:"invalid_entries"`
-}
-
-type scanEvent struct {
-	Seq       int64  `json:"seq"`
-	Kind      string `json:"kind"`
-	Phase     string `json:"phase"`
-	Target    string `json:"target"`
-	LatencyMs int32  `json:"latency_ms"`
-	Error     string `json:"error"`
+	Error string `json:"error"`
+	scan.ProbeResponse
 }
 
 type queryScanResponse struct {
-	Events      []scanEvent `json:"events"`
-	LastSeq     int64       `json:"last_seq"`
-	Probed      int64       `json:"probed"`
-	ProbePassed int64       `json:"probe_passed"`
-	URLTested   int64       `json:"url_tested"`
-	URLPassed   int64       `json:"url_passed"`
+	Events  []scan.Event `json:"events"`
+	LastSeq int64        `json:"last_seq"`
+	scan.Counters
 }
 
 type scanCheckNetworkRequest struct {
@@ -138,20 +70,15 @@ type scanURLTestResponse struct {
 	VPNStatus []scanVPNStatus     `json:"vpn_status"`
 }
 
-// A Kotlin Long has no unsigned form, so a seed past 2^63 arrives negative; its bits are the seed.
-type jsonUint64 uint64
-
-func (v *jsonUint64) UnmarshalJSON(data []byte) error {
-	var signed int64
-	if json.Unmarshal(data, &signed) == nil {
-		*v = jsonUint64(signed)
-		return nil
-	}
-	return json.Unmarshal(data, (*uint64)(v))
-}
-
 func milliseconds(ms int32) time.Duration {
 	return time.Duration(ms) * time.Millisecond
+}
+
+func notNull[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
 
 func scanJSON(value any) string {
@@ -198,23 +125,6 @@ func (scanEgress) Control() (control.Func, error) {
 	return protectDial, nil
 }
 
-// The desktop's watchScanEgress over one box's monitor: latches any default-interface loss until stop.
-func watchDefaultInterface(monitor tun.DefaultInterfaceMonitor) (lost func() bool, stop func()) {
-	if monitor == nil {
-		return func() bool { return false }, func() {}
-	}
-	var dropped atomic.Bool
-	element := monitor.RegisterCallback(func(ifc *control.Interface, _ int) {
-		if ifc == nil {
-			dropped.Store(true)
-		}
-	})
-	lost = func() bool {
-		return dropped.Load() || monitor.DefaultInterface() == nil
-	}
-	return lost, func() { monitor.UnregisterCallback(element) }
-}
-
 // The caller's DNS servers as port-53 targets, filtered like the desktop's systemResolvers.
 func systemResolverTargets(addresses []string) []netip.AddrPort {
 	targets := make([]netip.AddrPort, 0, len(addresses))
@@ -224,7 +134,7 @@ func systemResolverTargets(addresses []string) []netip.AddrPort {
 			continue
 		}
 		target := netip.AddrPortFrom(addr.Unmap(), 53)
-		if !usableResolver(target.Addr()) || slices.Contains(targets, target) {
+		if !scan.UsableResolver(target.Addr()) || slices.Contains(targets, target) {
 			continue
 		}
 		targets = append(targets, target)
@@ -232,62 +142,25 @@ func systemResolverTargets(addresses []string) []netip.AddrPort {
 	return targets
 }
 
-func usableResolver(addr netip.Addr) bool {
-	if !addr.IsValid() || addr.IsUnspecified() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsMulticast() || addr.Zone() != "" {
-		return false
-	}
-	// fec0::/10, the deprecated site-local range.
-	return !addr.Is6() || addr.As16()[0] != 0xfe || addr.As16()[1]&0xc0 != 0xc0
-}
-
-func (in *scanProbeRequest) probeRequest() scan.ProbeRequest {
-	entries := make([]scan.Entry, 0, len(in.Spec.Entries))
-	for _, entry := range in.Spec.Entries {
-		entries = append(entries, scan.Entry{CIDR: entry.CIDR, Port: entry.Port})
-	}
-	return scan.ProbeRequest{
-		Spec: scan.Spec{
-			Entries:          entries,
-			DefaultPorts:     in.Spec.DefaultPorts,
-			PortMode:         in.Spec.PortMode,
-			MaxHostsPerEntry: in.Spec.MaxHostsPerEntry,
-			Shuffle:          in.Spec.Shuffle == nil || *in.Spec.Shuffle,
-			Seed:             uint64(in.Spec.Seed),
-		},
-		Cursor:     in.Cursor,
-		MaxTargets: int(in.MaxTargets),
-		DNS: scan.DNSOptions{
-			Enabled:    in.DNS.Enabled,
-			Protocol:   in.DNS.Protocol,
-			ConfigJSON: in.DNS.ConfigJSON,
-		},
-		WARP: scan.WARPOptions{
-			Enabled:    in.WARP.Enabled,
-			ConfigJSON: in.WARP.ConfigJSON,
-			Attempts:   int(in.WARP.Attempts),
-			Timeout:    milliseconds(in.WARP.TimeoutMs),
-		},
-		Concurrency:   int(in.Concurrency),
-		SpawnInterval: milliseconds(in.SpawnIntervalMs),
-	}
+func scanProbeJSON(result scan.ProbeResponse, err error) string {
+	result.Results = notNull(result.Results)
+	return scanJSON(scanProbeResponse{errorString(err), result})
 }
 
 // ScanProbe takes a ScanProbeRequest as JSON and answers a ScanProbeResponse as JSON; every failure, a malformed
 // request included, comes back in its error. Blocks until the chunk is probed or StopScan aborts it.
 func ScanProbe(requestJSON string) (out string) {
-	failed := func(err error) string {
-		return scanJSON(scanProbeResponse{Error: err.Error(), Results: []scanProbeResult{}})
-	}
+	failed := func(err error) string { return scanProbeJSON(scan.ProbeResponse{}, err) }
 	defer recoverScan("ScanProbe", func(err error) { out = failed(err) })
 	var in scanProbeRequest
+	in.Spec.Shuffle = true
 	if err := json.Unmarshal([]byte(requestJSON), &in); err != nil {
 		return failed(E.Cause(err, "decode scan probe request"))
 	}
-	request := in.probeRequest()
 	ctx := context.Background()
 	var session *scan.Session
 	// Count-only touches no network: no session, so it still answers after StopScan.
-	if request.MaxTargets > 0 {
+	if in.MaxTargets > 0 {
 		acquired, release, err := scan.Acquire(in.SessionID)
 		if err != nil {
 			return failed(err)
@@ -295,68 +168,22 @@ func ScanProbe(requestJSON string) (out string) {
 		defer release()
 		session = acquired
 		ctx = session.Context()
-		if instance := activeRunningInstance(); instance != nil && request.WARP.Enabled {
+		if instance := activeRunningInstance(); instance != nil && in.WARP.Enabled {
 			ctx = warpprobe.WithServices(ctx, instance.handle.Context())
 		}
 	}
-	result, err := scan.Probe(ctx, session, scanEgress{}, request)
-	response := scanProbeResponse{
-		Total:          result.Total,
-		NextCursor:     result.NextCursor,
-		Aborted:        result.Aborted,
-		Results:        make([]scanProbeResult, 0, len(result.Results)),
-		SampledEntries: int32(result.SampledEntries),
-		InvalidEntries: int32(result.InvalidEntries),
-	}
-	if err != nil {
-		response.Error = err.Error()
-	}
-	for _, r := range result.Results {
-		response.Results = append(response.Results, scanProbeResult{
-			Address:        r.Addr.String(),
-			Port:           int32(r.Port),
-			Passed:         r.Passed,
-			FailedPhase:    r.FailedPhase,
-			Error:          r.Error,
-			ProbePort:      int32(r.ProbePort),
-			LocalFailure:   r.LocalFailure,
-			DNSMs:          r.DNSMs,
-			DNSStage:       r.DNSStage,
-			Sent:           r.Sent,
-			Answered:       r.Answered,
-			HandshakeMs:    r.HandshakeMs,
-			ShortNamesOnly: r.ShortNamesOnly,
-			DNSReason:      r.DNSReason,
-		})
-	}
-	return scanJSON(response)
+	return scanProbeJSON(scan.Probe(ctx, session, scanEgress{}, in.ProbeRequest))
 }
 
 // QueryScan answers a QueryScanResponse as JSON: the session's events after afterSeq and its cumulative counters, all
 // empty for a session never seen. A stopped session still reports its final events.
 func QueryScan(sessionID string, afterSeq int64) string {
-	response := queryScanResponse{Events: []scanEvent{}}
-	session := scan.Lookup(sessionID)
-	if session == nil {
-		return scanJSON(response)
+	var response queryScanResponse
+	if session := scan.Lookup(sessionID); session != nil {
+		response.Events, response.LastSeq = session.Events(afterSeq)
+		response.Counters = session.Counters()
 	}
-	events, lastSeq := session.Events(afterSeq)
-	counters := session.Counters()
-	response.LastSeq = lastSeq
-	response.Probed = counters.Probed
-	response.ProbePassed = counters.ProbePassed
-	response.URLTested = counters.URLTested
-	response.URLPassed = counters.URLPassed
-	for _, event := range events {
-		response.Events = append(response.Events, scanEvent{
-			Seq:       event.Seq,
-			Kind:      event.Kind,
-			Phase:     event.Phase,
-			Target:    event.Target,
-			LatencyMs: event.LatencyMs,
-			Error:     event.Error,
-		})
-	}
+	response.Events = notNull(response.Events)
 	return scanJSON(response)
 }
 
@@ -380,72 +207,40 @@ func ScanURLTest(platform PlatformInterface, sessionID string, request *TestRequ
 			return "", E.Cause(err, "decode target labels")
 		}
 	}
-	session, release, err := scan.Acquire(sessionID)
+	results, vpnStatus, err := scan.URLTest(scan.URLTestRequest{
+		SessionID:   sessionID,
+		Labels:      labels,
+		URL:         request.URL,
+		Concurrency: int(request.MaxConcurrency),
+		WarmLatency: warmLatency,
+		Timeout:     milliseconds(request.TimeoutMs),
+		TraceColo:   request.TraceColo,
+		VPNTags:     request.vpnEndpointTags,
+	}, runningInstanceMonitor(), func() (*testenv.Env[*boxHandle], error) {
+		return prepareTestEnv(nil, false, platform, request)
+	})
 	if err != nil {
 		return "", err
 	}
-	defer release()
-	egressLost, stopWatch := watchDefaultInterface(runningInstanceMonitor())
-	defer stopWatch()
-	if egressLost() {
-		return "", scan.ErrEgressLost
-	}
-	env, err := prepareTestEnv(nil, false, platform, request)
-	if err != nil {
-		return "", err
-	}
-	defer env.Close()
-
-	scanCtx := session.Context()
-	labelOf := make(map[string]string, len(env.Tags))
-	for idx, tag := range env.Tags {
-		labelOf[tag] = tag
-		if idx < len(labels) && labels[idx] != "" {
-			labelOf[tag] = labels[idx]
-		}
-	}
-	publish := func(result *probe.URLTestResult) {
-		// A probe cut short by StopScan or an egress outage is not a measurement.
-		if result.Error != nil && (scanCtx.Err() != nil || egressLost()) {
-			return
-		}
-		session.RecordURL(labelOf[result.Tag], result.Duration, result.Error)
-	}
-	results := probe.BatchURLTestTo(scanCtx, env.Box, env.Tags, request.URL, int(request.MaxConcurrency),
-		warmLatency, milliseconds(request.TimeoutMs), request.TraceColo, publish)
-	if scanCtx.Err() == nil && egressLost() {
-		return "", scan.ErrEgressLost
-	}
-
 	response := scanURLTestResponse{
 		Results:   make([]scanURLTestResult, 0, len(results)),
-		VPNStatus: []scanVPNStatus{},
+		VPNStatus: make([]scanVPNStatus, 0, len(vpnStatus)),
 	}
-	failed := make(map[string]bool, len(results))
-	aborted := scanCtx.Err() != nil
-	for idx, data := range results {
-		errText := ""
-		if data.Error != nil {
-			errText = data.Error.Error()
-			// Teardown errors after StopScan say nothing about the target; the caller must not drop it as dead.
-			if aborted {
-				errText = probe.ErrTestAborted.Error()
-			}
-		}
-		failed[env.Tags[idx]] = errText != ""
+	for _, result := range results {
 		response.Results = append(response.Results, scanURLTestResult{
-			OutboundTag: env.Tags[idx],
-			LatencyMs:   int32(data.Duration.Milliseconds()),
-			Error:       errText,
-			Colo:        data.Colo,
+			OutboundTag: result.Tag,
+			LatencyMs:   int32(result.Duration.Milliseconds()),
+			Error:       errorString(result.Error),
+			Colo:        result.Colo,
 		})
 	}
-	// A snapshot before the box closes, as StartURLTest takes it.
-	for _, tag := range request.vpnEndpointTags {
-		if failed[tag] {
-			connected, state, errText := vpnEndpointVerdict(env.Box, tag)
-			response.VPNStatus = append(response.VPNStatus, scanVPNStatus{Tag: tag, Connected: connected, State: state, Error: errText})
-		}
+	for _, status := range vpnStatus {
+		response.VPNStatus = append(response.VPNStatus, scanVPNStatus{
+			Tag:       status.Tag,
+			Connected: status.Connected,
+			State:     status.State,
+			Error:     status.Error,
+		})
 	}
 	return scanJSON(response), nil
 }
@@ -476,9 +271,6 @@ func ScanCheckNetwork(requestJSON string) (out string) {
 	} else {
 		up, err = scan.CheckNetwork(context.Background(), scanEgress{}, in.Targets, milliseconds(in.TimeoutMs))
 	}
-	response.Up = up
-	if err != nil {
-		response.Error = err.Error()
-	}
+	response.Up, response.Error = up, errorString(err)
 	return scanJSON(response)
 }

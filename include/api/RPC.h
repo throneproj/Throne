@@ -45,7 +45,7 @@ namespace API {
         QString Start(bool *rpcOK, const libcore::LoadConfigReq &request);
 
         // timeoutMs 0 = the channel default.
-        QString Stop(bool *rpcOK, int timeoutMs = 0);
+        void Stop(bool *rpcOK, int timeoutMs = 0);
 
         libcore::QueryStatsResp QueryStats();
 
@@ -98,6 +98,9 @@ namespace API {
                                                    const QString &tlsFragmentFallbackDelay);
 
         libcore::GenQuicSignatureResponse GenQuicSignature(bool *rpcOK, const QString &domain);
+
+        // Answers once the headers are in; the body follows on the DataStream the request names.
+        libcore::HttpFetchResponse HttpFetch(bool *rpcOK, const libcore::HttpFetchRequest &request, int timeoutMs) const;
 
         QString InstallDashboard(bool *rpcOK, const QString &archivePath, const QString &targetDir) const;
 

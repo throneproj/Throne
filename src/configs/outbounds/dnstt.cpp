@@ -93,18 +93,12 @@ namespace Configs {
             if (!bean.backend.isEmpty() && dnsttBackends.contains(bean.backend)) object[bean.backend] = dnsttBackendObject(bean);
         }
 
-        bool dnsttReadBool(const QString& field, const QString& text, bool& target)
-        {
-            const auto value = text.trimmed().toLower();
-            if (value == QLatin1String("true") || value == QLatin1String("1") || value == QLatin1String("yes")) target = true;
-            else if (value.isEmpty() || value == QLatin1String("false") || value == QLatin1String("0") || value == QLatin1String("no")) target = false;
-            else return AcceptOptional(field, QCoreApplication::translate("Validation", "Use true or false."), value);
-            return true;
-        }
-
         void dnsttReadVayKnobs(dnstt& bean, const QHash<QString, QString>& params)
         {
-            if (params.contains("dnstt-compat")) dnsttReadBool("dnstt_compat", params.value("dnstt-compat"), bean.dnstt_compat);
+            if (const auto text = params.value("dnstt-compat").trimmed(); !text.isEmpty()) {
+                if (const auto compat = LinkSwitch(text)) bean.dnstt_compat = *compat;
+                else AcceptOptional("dnstt_compat", QCoreApplication::translate("Validation", "Use true or false."), text);
+            }
             if (const auto text = params.value("record-type").trimmed().toLower(); !text.isEmpty()) {
                 if (AcceptOptional("record_type", Checks::DnsttRecordType(bean.mode, bean.dnstt_compat, text), text)) bean.record_type = text;
             }
@@ -445,7 +439,7 @@ namespace Configs {
             QStringList lines;
             for (const auto& item : value.isArray() ? value.toArray() : QJsonArray{value}) {
                 if (item.isString()) {
-                    lines << item.toString();
+                    if (!item.toString().trimmed().isEmpty()) lines << item.toString();
                 } else if (item.isObject()) {
                     QString why;
                     const auto line = DnsttResolverObjectLine(item.toObject(), &tcp_fallback, &why);

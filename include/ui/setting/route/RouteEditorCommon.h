@@ -38,18 +38,15 @@ namespace RouteEditor {
     // 1-based, as the # column shows it; 0 when the rule is not in the profile.
     int RowNumber(const QList<Row>& rows, const Configs::RouteProfile& profile, const std::shared_ptr<Configs::RouteRule>& rule);
 
-    // Moves rows[from] whole so that it becomes row to of the new order.
-    void MoveRow(Configs::RouteProfile& profile, const QList<Row>& rows, int from, int to);
+    // Gathers the moved rows (ascending) above rows[gap], rows.size() being the end; false when nothing moves.
+    bool MoveRows(Configs::RouteProfile& profile, const QList<Row>& rows, const QList<int>& moved, int gap);
 
     // Direct, Proxy, Block, Bypass WARP.
     const QList<Configs::simpleAction>& QuickListOrder();
     QString ListName(Configs::simpleAction list);
 
-    enum class EntryKind { Address, ProcessName, ProcessPath };
     bool IsQuickListType(int type);
     Configs::simpleAction ListOfType(int type);
-    EntryKind KindOfType(int type);
-    Configs::ruleType QuickListType(Configs::simpleAction list, EntryKind kind);
 
     // What a rule does with what it matches, as the Then picker offers it.
     enum class Then { Proxy, Direct, NoWarp, Block, HijackDns, Sniff, Resolve, RouteOptions, Bypass, Profile, Other };

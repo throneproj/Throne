@@ -76,7 +76,10 @@ namespace Engine {
         auto* settings = Configs::dataManager->settingsRepo.get();
 
         // Backstop only: this runs on a graceful exit, so it must never be the sole write.
-        if (const int target = Lifecycle::ResumeTargetId(); settings->remember_enable && target >= 0) settings->remember_id = target;
+        if (const int target = Lifecycle::ResumeTargetId(); target >= 0) {
+            settings->last_connected_id = target;
+            if (settings->remember_enable) settings->remember_id = target;
+        }
         if (m_shutdownOptions.persistModes) {
             settings->remember_system_proxy = settings->spmode_system_proxy;
             settings->remember_tun = settings->spmode_vpn;

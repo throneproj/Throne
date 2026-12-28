@@ -22,9 +22,9 @@ int MainWindow::get_profile_to_start() {
         if (connection()->lastProfileId() >= 0 && Configs::dataManager->profilesRepo->GetProfile(connection()->lastProfileId()) != nullptr) {
             return connection()->lastProfileId();
         }
-        const int rememberId = Configs::dataManager->settingsRepo->remember_id;
-        if (rememberId >= 0 && Configs::dataManager->profilesRepo->GetProfile(rememberId) != nullptr) {
-            return rememberId;
+        const int lastConnectedId = Configs::dataManager->settingsRepo->last_connected_id;
+        if (lastConnectedId >= 0 && Configs::dataManager->profilesRepo->GetProfile(lastConnectedId) != nullptr) {
+            return lastConnectedId;
         }
         const auto currentGroup = Configs::dataManager->groupsRepo->CurrentGroup();
         if (currentGroup) {

@@ -249,7 +249,7 @@ func (p *platformTransport) exchangePlatform(ctx context.Context, message *mDNS.
 		context: ctx,
 	}
 	if p.iif.Raw() {
-		messageBytes, err := message.Pack()
+		messageBytes, err := message.Copy().Pack()
 		if err != nil {
 			return nil, err
 		}

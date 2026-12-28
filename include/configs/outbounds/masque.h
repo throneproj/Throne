@@ -46,6 +46,10 @@ namespace Configs
             return tls;
         }
 
+        bool DropsReality() override {
+            return true;
+        }
+
         std::shared_ptr<QUICFields> GetQUIC() override {
             return quic;
         }
@@ -55,10 +59,11 @@ namespace Configs
             return true;
         }
 
-        void Validate(Validation::Issues &issues) override;
+        void SetPort(int newPort) override {
+            server_port = newPort > 0 ? newPort : 443;
+        }
 
-        // Bare addresses get /32 or /128; the core needs a prefix.
-        static QStringList HostPrefixed(const QStringList &addresses);
+        void Validate(Validation::Issues &issues) override;
 
         // The WARP dialects of v2rayNG, MahsaNG and Hiddify; links with an HTTP Basic sign-in are masqueClient's.
         bool ParseFromLink(const QString& link) override;

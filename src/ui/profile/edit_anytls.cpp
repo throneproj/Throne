@@ -52,13 +52,10 @@ bool EditAnyTLS::onEnd() {
 void EditAnyTLS::bindValidation(Validation::Form &form) {
     const auto duration = Validation::Rules::Duration();
     const auto count = Validation::Rules::Int(0, std::numeric_limits<int>::max());
-    const Validation::Rule metadata = [](const QString &text) { return Configs::Checks::AnyTlsClientMetadata(text); };
     form.bind(ui->password, Validation::Rules::Required(), this).raw();
     form.bind(ui->interval, duration, this);
     form.bind(ui->timeout, duration, this);
     form.bind(ui->min, count, this);
-    form.bind(ui->client_metadata, metadata, this);
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box,
-                               {Disclosure::FieldCheck(ui->interval, duration), Disclosure::FieldCheck(ui->timeout, duration),
-                                Disclosure::FieldCheck(ui->min, count), Disclosure::FieldCheck(ui->client_metadata, metadata)}, this);
+    form.bind(ui->client_metadata, [](const QString &text) { return Configs::Checks::AnyTlsClientMetadata(text); }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 }

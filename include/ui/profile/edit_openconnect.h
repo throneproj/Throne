@@ -30,9 +30,7 @@ public:
     bool serverPortOptional() override;
 
 private:
-    void editPem(QPushButton *button, const QString &title, QStringList &target);
-
-    // Writes this page's input: into the live profile on save, into a copy when checking.
+    // Writes this page's input: into the profile on save, into a copy when checking.
     void saveInto(Configs::openconnect &outbound) const;
 
     std::shared_ptr<Configs::openconnect> withInput() const;

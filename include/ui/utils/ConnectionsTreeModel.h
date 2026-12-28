@@ -34,6 +34,8 @@ struct ConnectionLeafItem : public TreeItem {
     // Every socket closed, kept a while so short-lived ones can still be seen; a live socket hides the closed ones of its row.
     bool closed = false;
     long long closedAtMs = 0; // the latest close
+    long long openedAtMs = 0; // the oldest live socket's
+    long long lifetimeMs = 0; // the longest a closed socket stayed open
     long long upload = 0;
     long long download = 0;
     long long uploadSpeed = 0;
@@ -83,6 +85,7 @@ public:
         ColOutbound,
         ColTraffic,
         ColSpeed,
+        ColClose, // painted and clicked through ConnectionCloseDelegate
         ColumnCount
     };
 

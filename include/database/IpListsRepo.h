@@ -27,11 +27,7 @@ namespace Configs {
 
         void createTables() const;
 
-        [[nodiscard]] bool ipListsColumnExists(const char *columnName) const;
-
         [[nodiscard]] std::shared_ptr<IpList> ipListFromRow(SQLite::Statement &stmt) const;
-
-        [[nodiscard]] int NewIpListID() const;
 
     public:
         explicit IpListsRepo(Database &database);
@@ -72,8 +68,7 @@ namespace Configs {
         // Hide and unlink in one write, so nothing adopts the list during a slow delete.
         void DetachIpList(int id);
 
-        // onlyIfDetached: skip a list that is no longer detached (a backup restore brought it back).
-        void DeleteIpList(int id, bool onlyIfDetached = false);
+        void DeleteIpList(int id);
 
         [[nodiscard]] QList<int> OrphanedIpLists() const;
 

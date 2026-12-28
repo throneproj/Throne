@@ -30,6 +30,10 @@ private:
     // An empty `tag` releases the pin.
     void applySelection(const QString &tag);
 
+    void selectionApplied(const QString &tag, const QString &error);
+
+    void updateSelectionButtons();
+
     [[nodiscard]] QString highlightedTag() const;
 
     QLabel *m_headline = nullptr;
@@ -42,6 +46,8 @@ private:
     QCheckBox *m_onlyProblems = nullptr;
 
     QString m_pinnedTag;
+    // From sending a pin or its release until the core's answer; one at a time.
+    bool m_selecting = false;
 
     int m_sortColumn = 0;
     Qt::SortOrder m_sortOrder = Qt::AscendingOrder;

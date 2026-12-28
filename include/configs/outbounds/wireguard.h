@@ -1,6 +1,8 @@
 #pragma once
 #include "include/configs/common/Outbound.h"
 
+#include <variant>
+
 namespace Configs
 {
     // Shared by the WireGuard editors (widget text) and wireguard::Validate (bean fields).
@@ -9,15 +11,15 @@ namespace Configs
         QString WireguardReserved(const QString &text, QList<int> *bytes = nullptr);
         // Seconds, or an AmneziaWG range such as 22-30.
         QString WireguardKeepalive(const QString &text);
-        // wireguard-go UintRange: n or lo-hi, both uint32.
+        // n or lo-hi, both uint32.
         QString AmneziaRange(const QString &text);
-        // S1-S4 caps of wireguard-go (device/uapi.go): each padded handshake message stays within 1700 bytes.
+        // S1-S4 caps of sing-wireguard (amnezia/amnezia.go): each padded message stays within 1692 bytes.
         inline constexpr qint64 kAmneziaPaddingMax[] = {1544, 1600, 1628, 1660};
-        // H1-H4 in order; unset ones are 1, 2, 3 and 4 in wireguard-go.
+        // H1-H4 in order; unset ones are 1, 2, 3 and 4.
         QString AmneziaHeaders(const QStringList &headers);
         QString AmneziaHeaderProtection(const QString &key, const QList<qint64> &paddings);
         QString AmneziaJunkSizes(qint64 jmin, qint64 jmax);
-        // wireguard-go newObfChain: <b 0xHEX>, <r N>, <rc N>, <rd N>, <dz N>, <t>, <d>, <ds>; text outside tags is ignored.
+        // sing-wireguard parseSignature: <b 0xHEX>, <r N>, <rc N>, <rd N>, <dz N>, <t>, <d>, <ds>; text outside tags is ignored.
         QString AmneziaSignature(const QString &spec);
     }
 
@@ -89,6 +91,8 @@ namespace Configs
         bool ParseFromJson(const QJsonObject& object) override;
         bool ParseFromClash(const clash::Proxies& object) override;
         QString ExportToLink() override;
+        // The keys the stored form and the core's config spell alike.
+        QJsonObject Fields() const;
         QJsonObject ExportToJson() override;
         QJsonObject ExportIdentity() override;
         BuildResult Build() override;
@@ -107,13 +111,35 @@ namespace Configs
         // The AmneziaWG part of Validate, keyed by amnezia_wg field; it applies only with enable_amnezia.
         Validation::Issues AmneziaIssues() const;
 
-        // Bare IPs get /32 or /128; the core needs a prefix.
-        void FixAddress();
-
         private:
-        QJsonObject AmneziaToJson();
+        QJsonObject AmneziaToJson() const;
         void AmneziaFromJson(const QJsonObject& object);
     };
+
+    // An amnezia_wg option. Links and .conf files may leave the underscores out of its key.
+    struct AmneziaOption {
+        // Range is "n" or "lo-hi"; Key is a base64 32-byte key.
+        enum Kind { Integer, Flag, Range, Signature, Key };
+        QString key;
+        Kind kind;
+        std::variant<int wireguard::*, bool wireguard::*, QString wireguard::*> member;
+        // The editor's label, in its EditWireguardAmnezia context.
+        const char* label = nullptr;
+        // Of an Integer. One that must match the server's refuses the profile when it is bad.
+        qint64 max = 0;
+        bool matchesServer = false;
+
+        template<typename T, typename Bean>
+        [[nodiscard]] auto* field(Bean& bean) const {
+            const auto* pointer = std::get_if<T wireguard::*>(&member);
+            return pointer != nullptr ? &(bean.*(*pointer)) : nullptr;
+        }
+        [[nodiscard]] QString check(const QString& value) const;
+    };
+
+    const QList<AmneziaOption>& AmneziaOptions();
+    // Ignores case, underscores and hyphens; null for any other name.
+    const AmneziaOption* FindAmneziaOption(const QString& name);
 }
 
 

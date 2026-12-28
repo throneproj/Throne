@@ -10,21 +10,15 @@
 
 namespace Configs {
     namespace {
-        void anyTlsImportDuration(const QString& key, const QString& raw, QString& field)
-        {
-            const QString value = raw.trimmed();
-            if (AcceptOptional(key, Validation::Duration(value), value)) field = value;
-        }
-
         void anyTlsDropFastOpen(DialFields& dial)
         {
             dial.tcp_fast_open = false;
         }
 
-        void anyTlsImportMetadata(const QString& key, const QString& raw, QString& field)
+        // The core also uses 30 seconds when a duration is left out.
+        QString anyTlsDuration(const QString& text)
         {
-            const QString value = raw.trimmed();
-            if (AcceptOptional(key, Checks::AnyTlsClientMetadata(value), value)) field = value;
+            return text.isEmpty() ? QStringLiteral("30s") : text;
         }
 
         // Sub-Store writes Clash keys with some or all of their '-' turned into '_'.
@@ -63,13 +57,15 @@ namespace Configs {
             *value = value->trimmed();
             // Sub-Store copies Clash's whole seconds without a unit.
             if (const auto seconds = Validation::ToInt(*value); seconds && *seconds >= 0) value->append(u's');
-            anyTlsImportDuration(key, *value, *field);
+            if (KeepOnImport(key, *value, Validation::Rules::Duration())) *field = *value;
         }
         if (const auto value = anyTlsQueryValue(query, "min_idle_session")) {
             const auto text = value->trimmed();
             if (AcceptOptional("min_idle_session", Validation::Int(text, 0, std::numeric_limits<int>::max()), text)) min_idle_session = text.toInt();
         }
-        if (const auto value = anyTlsQueryValue(query, "client_metadata")) anyTlsImportMetadata("client_metadata", *value, client_metadata);
+        if (const auto value = anyTlsQueryValue(query, "client_metadata").value_or(QString()).trimmed(); KeepOnImport("client_metadata", value, Checks::AnyTlsClientMetadata)) {
+            client_metadata = value;
+        }
 
         tls->ParseFromLink(link);
         tls->enabled = true; // anyTLS always uses tls
@@ -82,19 +78,10 @@ namespace Configs {
         if (object.isEmpty() || object["type"].toString() != "anytls") return false;
         outbound::ParseFromJson(object);
         if (object.contains("password")) password = object["password"].toString();
-        // Stored values load as they are; only an import drops a malformed one.
-        const auto readDuration = [&object](const QString& key, QString& field) {
-            if (!object.contains(key)) return;
-            if (ParseDiag::Active()) anyTlsImportDuration(key, object[key].toString(), field);
-            else field = object[key].toString();
-        };
-        readDuration("idle_session_check_interval", idle_session_check_interval);
-        readDuration("idle_session_timeout", idle_session_timeout);
-        if (object.contains("min_idle_session")) min_idle_session = object["min_idle_session"].toInt();
-        if (object.contains("client_metadata")) {
-            if (ParseDiag::Active()) anyTlsImportMetadata("client_metadata", object["client_metadata"].toString(), client_metadata);
-            else client_metadata = object["client_metadata"].toString();
-        }
+        ReadChecked(object, "idle_session_check_interval", idle_session_check_interval, Validation::Rules::Duration());
+        ReadChecked(object, "idle_session_timeout", idle_session_timeout, Validation::Rules::Duration());
+        if (object.contains("min_idle_session")) min_idle_session = qMax(0, object["min_idle_session"].toInt());
+        ReadChecked(object, "client_metadata", client_metadata, Checks::AnyTlsClientMetadata);
         if (object.contains("tls")) tls->ParseFromJson(object["tls"].toObject());
         if (ParseDiag::Active()) anyTlsDropFastOpen(*dialFields);
         return true;
@@ -114,7 +101,9 @@ namespace Configs {
         if (object.idle_session_check_interval > 0) idle_session_check_interval = QString::number(object.idle_session_check_interval) + "s";
         if (object.idle_session_timeout > 0) idle_session_timeout = QString::number(object.idle_session_timeout) + "s";
         if (object.min_idle_session > 0) min_idle_session = object.min_idle_session;
-        anyTlsImportMetadata("client-metadata", QString::fromStdString(object.client_metadata), client_metadata);
+        if (const auto value = QString::fromStdString(object.client_metadata).trimmed(); KeepOnImport("client-metadata", value, Checks::AnyTlsClientMetadata)) {
+            client_metadata = value;
+        }
 
         tls->ParseFromClash(object);
         tls->enabled = true;
@@ -131,10 +120,11 @@ namespace Configs {
         url.setPort(server_port);
         if (!name.isEmpty()) url.setFragment(name, QUrl::DecodedMode);
 
-        if (!idle_session_check_interval.isEmpty()) query.addQueryItem("idle_session_check_interval", queryText(idle_session_check_interval));
-        if (!idle_session_timeout.isEmpty()) query.addQueryItem("idle_session_timeout", queryText(idle_session_timeout));
+        query.addQueryItem("idle_session_check_interval", queryText(anyTlsDuration(idle_session_check_interval)));
+        query.addQueryItem("idle_session_timeout", queryText(anyTlsDuration(idle_session_timeout)));
         // 0 is written too: a missing key reads back as the app default of 5, not the core's 0.
-        if (min_idle_session >= 0) query.addQueryItem("min_idle_session", QString::number(min_idle_session));
+        query.addQueryItem("min_idle_session", QString::number(min_idle_session));
+        if (!client_metadata.isEmpty()) query.addQueryItem("client_metadata", queryText(client_metadata));
         
         mergeUrlQuery(query, tls->ExportToLink());
         mergeUrlQuery(query, outbound::ExportToLink());
@@ -149,9 +139,9 @@ namespace Configs {
         object["type"] = "anytls";
         mergeJsonObjects(object, outbound::ExportToJson());
         if (!password.isEmpty()) object["password"] = password;
-        if (!idle_session_check_interval.isEmpty()) object["idle_session_check_interval"] = idle_session_check_interval;
-        if (!idle_session_timeout.isEmpty()) object["idle_session_timeout"] = idle_session_timeout;
-        if (min_idle_session >= 0) object["min_idle_session"] = min_idle_session;
+        object["idle_session_check_interval"] = anyTlsDuration(idle_session_check_interval);
+        object["idle_session_timeout"] = anyTlsDuration(idle_session_timeout);
+        object["min_idle_session"] = min_idle_session;
         if (!client_metadata.isEmpty()) object["client_metadata"] = client_metadata;
         object["tls"] = tls->ExportToJson();
         return object;
@@ -167,8 +157,8 @@ namespace Configs {
         // The core refuses to start an AnyTLS outbound with tcp_fast_open.
         object.remove("tcp_fast_open");
         if (!password.isEmpty()) object["password"] = password;
-        if (!idle_session_check_interval.isEmpty()) object["idle_session_check_interval"] = idle_session_check_interval;
-        if (!idle_session_timeout.isEmpty()) object["idle_session_timeout"] = idle_session_timeout;
+        object["idle_session_check_interval"] = anyTlsDuration(idle_session_check_interval);
+        object["idle_session_timeout"] = anyTlsDuration(idle_session_timeout);
         if (min_idle_session > 0) object["min_idle_session"] = min_idle_session;
         if (!client_metadata.isEmpty()) object["client_metadata"] = client_metadata;
         const auto tlsResult = tls->Build();

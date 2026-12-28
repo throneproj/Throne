@@ -44,6 +44,9 @@ namespace Configs {
     void SetBasePath(const QString &path);
 
     QString GetBasePath();
+
+    // The arguments with which another start uses this data dir. They go last: the word after -appdata is always taken as its folder.
+    QStringList DataDirArguments();
 } // namespace Configs
 
 #define ROUTES_PREFIX_NAME QString("route_profiles")

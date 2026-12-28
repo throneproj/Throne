@@ -9,6 +9,7 @@
 #include <psapi.h>
 #elif defined(Q_OS_MACOS)
 #include <libproc.h>
+#include <mach/mach_time.h>
 #include <sys/resource.h>
 #else // Linux / other POSIX
 #include <unistd.h>
@@ -94,14 +95,23 @@ namespace {
         return r;
     }
 #elif defined(Q_OS_MACOS)
+    // The time fields of rusage_info count mach time units, which are nanoseconds only on Intel; the header does not say so.
+    quint64 machToNs(quint64 units) {
+        static const mach_timebase_info_data_t timebase = [] {
+            mach_timebase_info_data_t info{};
+            mach_timebase_info(&info);
+            return info;
+        }();
+        return timebase.denom == 0 ? units : units * timebase.numer / timebase.denom;
+    }
+
     Raw readRaw(qint64 pid) {
         Raw r;
         if (pid <= 0) return r;
         struct rusage_info_v2 ri;
         if (proc_pid_rusage(static_cast<int>(pid), RUSAGE_INFO_V2,
                             reinterpret_cast<rusage_info_t*>(&ri)) == 0) {
-            // ri_user_time / ri_system_time are already in nanoseconds.
-            r.cpuNs = ri.ri_user_time + ri.ri_system_time;
+            r.cpuNs = machToNs(ri.ri_user_time + ri.ri_system_time);
             r.rss = static_cast<qint64>(ri.ri_phys_footprint);
             r.ok = true;
         }

@@ -65,9 +65,6 @@ namespace Engine {
         // Windows still held the Tun adapter of a session that did not close cleanly; whether to start the profile again.
         virtual void offerLeftoverTunAdapterRetry(const QString &error, std::function<void(bool retry)> answered) = 0;
 
-        // Interactive stops only.
-        virtual void stopFailed(const QString &error) = 0;
-
         // Surfaces once the operation has run for delayMs; the caller dismisses it when the operation ends.
         virtual SlowOperation slowOperation(SlowOperationKind kind, int delayMs) = 0;
 

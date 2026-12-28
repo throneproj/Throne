@@ -3,16 +3,10 @@ package mobile
 import (
 	"bufio"
 	"encoding/binary"
-	"encoding/hex"
-	"fmt"
 	"net"
-	"net/netip"
 	"os"
-	"strconv"
 	"strings"
 	"unsafe"
-
-	N "github.com/sagernet/sing/common/network"
 )
 
 // Copied from the fork's experimental/libbox/internal/procfs, which the module boundary keeps private.
@@ -28,64 +22,6 @@ func init() {
 		nativeEndian = binary.BigEndian
 	} else {
 		nativeEndian = binary.LittleEndian
-	}
-}
-
-func resolveSocketByProcSearch(network string, source, _ netip.AddrPort) int32 {
-	if procNetIndexOfLocal < 0 || procNetIndexOfUid < 0 {
-		return -1
-	}
-
-	path := "/proc/net/"
-
-	if network == N.NetworkTCP {
-		path += "tcp"
-	} else {
-		path += "udp"
-	}
-
-	if source.Addr().Is6() {
-		path += "6"
-	}
-
-	sIP := source.Addr().AsSlice()
-	if len(sIP) == 0 {
-		return -1
-	}
-
-	var bytes [2]byte
-	binary.BigEndian.PutUint16(bytes[:], source.Port())
-	local := fmt.Sprintf("%s:%s", hex.EncodeToString(nativeEndianIP(sIP)), hex.EncodeToString(bytes[:]))
-
-	file, err := os.Open(path)
-	if err != nil {
-		return -1
-	}
-
-	defer file.Close()
-
-	reader := bufio.NewReader(file)
-
-	for {
-		row, _, err := reader.ReadLine()
-		if err != nil {
-			return -1
-		}
-
-		fields := strings.Fields(string(row))
-
-		if len(fields) <= procNetIndexOfLocal || len(fields) <= procNetIndexOfUid {
-			continue
-		}
-
-		if strings.EqualFold(local, fields[procNetIndexOfLocal]) {
-			uid, err := strconv.Atoi(fields[procNetIndexOfUid])
-			if err != nil {
-				return -1
-			}
-
-			return int32(uid)
-		}
 	}
 }
 

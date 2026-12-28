@@ -42,7 +42,4 @@ namespace Engine::ServiceChecks {
 
     // The profiles.service_checks document for one profile's result.
     QString ResultJson(const libcore::ServiceTestResult &result, const QList<Category> &categories, qint64 checkedAt);
-
-    // Whether a result document checked at or after `since` found every one of `ids` available or partly available.
-    bool Reaches(const QString &resultJson, const QStringList &ids, qint64 since);
 } // namespace Engine::ServiceChecks

@@ -611,6 +611,8 @@ namespace RemoteApi {
                 answer(waiter, Response::Ok(QJsonObject{
                     {"restored", QJsonArray::fromStringList(Engine::BackupArchive::PartNames(result.restored))},
                     {"skipped_rules", result.skippedRules},
+                    {"outbounds_reset", result.outboundsReset},
+                    {"links_reset", result.linksReset},
                     {"restarting", true},
                 }));
             }

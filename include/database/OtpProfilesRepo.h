@@ -15,15 +15,8 @@ namespace Configs {
         mutable QMutex mutex;
         mutable std::map<int, std::weak_ptr<OtpProfile>> identityMap;
 
-        void createTables() const;
-
-        [[nodiscard]] bool otpProfilesColumnExists(const char *columnName) const;
-
-        void saveToDatabase(const OtpProfile *profile, int id) const;
-
+        // The object others already hold for the row, else a new one. Under mutex.
         [[nodiscard]] std::shared_ptr<OtpProfile> otpProfileFromRow(SQLite::Statement &stmt) const;
-
-        [[nodiscard]] int NewOtpProfileID() const;
 
     public:
         explicit OtpProfilesRepo(Database &database);
@@ -34,18 +27,12 @@ namespace Configs {
 
         [[nodiscard]] std::shared_ptr<OtpProfile> GetOtpProfile(int id) const;
 
-        [[nodiscard]] std::shared_ptr<OtpProfile> GetOtpProfileByName(const QString &name) const;
-
-        void DeleteOtpProfile(int id);
-
-        void DeleteOtpProfiles(const QList<int> &ids);
+        bool DeleteOtpProfile(int id);
 
         [[nodiscard]] QList<std::shared_ptr<OtpProfile>> GetAllOtpProfiles() const;
 
-        [[nodiscard]] QList<int> GetAllOtpProfileIds() const;
-
         bool Save(const std::shared_ptr<OtpProfile> &profile);
 
-        void UpdateOtpProfilesOrder(const QList<int> &idsInOrder);
+        bool UpdateOtpProfilesOrder(const QList<int> &idsInOrder);
     };
 } // namespace Configs

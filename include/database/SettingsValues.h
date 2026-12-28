@@ -33,6 +33,8 @@ namespace Configs {
         // Service Check ids turned off; checks that a newer definitions revision adds stay on.
         QStringList service_check_disabled = {};
         int url_test_timeout_ms = 5000;
+        // The key is shared with the Android app's settings table.
+        bool url_test_check_stall = true;
         bool disable_tray = false;
         int test_concurrent = 10;
         int current_group = 0;
@@ -83,6 +85,13 @@ namespace Configs {
         int log_font_size = 0;
         // On-disk diagnostic log only; log_level is the core's browser verbosity.
         QString log_file_level = "debug";
+        int log_file_total_mb = 16;
+        int log_file_max_mb = 4;
+        int log_file_count = 100;
+        // 0 = only when the file is full.
+        int log_file_hours = 0;
+        // 0 = never.
+        int log_file_keep_days = 0;
         QString splitter_state = "";
         bool enable_stats = true;
         int stats_tab = 0; // either connection or log
@@ -103,6 +112,7 @@ namespace Configs {
         bool connection_sort_asc = false;
         // The Expand all / Collapse all choice of the connections tree; single processes toggled by hand are not kept.
         bool connection_groups_expanded = false;
+        bool connection_show_closed = true;
         // "column=width" for the connection columns the user resized; the rest size themselves.
         QStringList connection_column_widths = {};
         // Days of hour-resolution history to retain (the 48h minute-resolution window is fixed); clamped to >= 1 in use.
@@ -187,6 +197,8 @@ namespace Configs {
         // Generated on first use; an empty name means the host name.
         QString device_id = "";
         QString device_name = "";
+        // Folder of the backup file last created or restored; empty means the home folder.
+        QString backup_dir = "";
         // "gid=md5" of each subscription announcement already opened in the details dialog; device-local UI state.
         QStringList sub_announce_seen = {};
 
@@ -194,6 +206,8 @@ namespace Configs {
         bool remember_system_proxy = false;
         bool remember_tun = false;
         int remember_id = NoProfileId;
+        // The latest profile that connected; unlike remember_id, a manual stop keeps it.
+        int last_connected_id = NoProfileId;
         bool remember_enable = false;
         bool windows_set_admin = false;
         QMap<QString, QKeySequence> shortcuts;
@@ -218,7 +232,8 @@ namespace Configs {
         bool enable_dns_routing = true;
         bool use_dns_object = false;
         QString dns_object = "";
-        QString dns_final_out = "remote";
+        QString dns_final_out = "auto";
+        bool dns_final_out_auto_known = true; // its row marks a "remote" as chosen, not left over from when that was the default
         bool dns_optimistic = false;
         QString dns_optimistic_timeout = "";
         QString dns_query_timeout = "";

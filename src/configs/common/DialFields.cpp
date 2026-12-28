@@ -8,13 +8,6 @@
 
 namespace Configs {
     namespace {
-        QString dialFieldsRule(const QString& key, const QString& value)
-        {
-            if (key.endsWith(QLatin1String("connect_timeout"))) return Validation::Duration(value);
-            if (key.endsWith(QLatin1String("inet4_bind_address"))) return Checks::BindAddress4(value);
-            return Checks::BindAddress6(value);
-        }
-
         // The DialerOptions keys Throne has no field for that change how the server is reached; it sets the local knobs itself.
         void dialFieldsReportUnmodelled(const QJsonObject& object)
         {
@@ -55,40 +48,31 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("reuse_addr")) reuse_addr = query.queryItemValue("reuse_addr", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("tcp_fast_open")) tcp_fast_open = query.queryItemValue("tcp_fast_open", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("tcp_multi_path")) tcp_multi_path = query.queryItemValue("tcp_multi_path", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("udp_fragment")) udp_fragment = query.queryItemValue("udp_fragment", QUrl::FullyDecoded) == "true";
-        if (query.hasQueryItem("quic_opener")) quic_opener = query.queryItemValue("quic_opener", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "reuse_addr", reuse_addr);
+        ReadQueryFlag(query, "tcp_fast_open", tcp_fast_open);
+        ReadQueryFlag(query, "tcp_multi_path", tcp_multi_path);
+        ReadQueryFlag(query, "udp_fragment", udp_fragment);
+        ReadQueryFlag(query, "quic_opener", quic_opener);
         if (query.hasQueryItem("bind_interface")) bind_interface = query.queryItemValue("bind_interface", QUrl::FullyDecoded);
-        for (const auto& [key, target] : {std::pair{QStringLiteral("connect_timeout"), &connect_timeout},
-                                          std::pair{QStringLiteral("inet4_bind_address"), &inet4_bind_address},
-                                          std::pair{QStringLiteral("inet6_bind_address"), &inet6_bind_address}}) {
-            if (!query.hasQueryItem(key)) continue;
-            if (const auto value = query.queryItemValue(key, QUrl::FullyDecoded).trimmed(); AcceptOptional(key, dialFieldsRule(key, value), value)) *target = value;
-        }
+        ReadChecked(query, "connect_timeout", connect_timeout, Validation::Rules::Duration());
+        ReadChecked(query, "inet4_bind_address", inet4_bind_address, Checks::BindAddress4);
+        ReadChecked(query, "inet6_bind_address", inet6_bind_address, Checks::BindAddress6);
         return true;
     }
     bool DialFields::ParseFromJson(const QJsonObject& object)
     {
         if (object.isEmpty()) return false;
 
-        // ParseFromJson is also the DB loader: only an import drops values.
-        const bool importing = ParseDiag::Active();
         if (object.contains("reuse_addr")) reuse_addr = object["reuse_addr"].toBool();
         if (object.contains("tcp_fast_open")) tcp_fast_open = object["tcp_fast_open"].toBool();
         if (object.contains("tcp_multi_path")) tcp_multi_path = object["tcp_multi_path"].toBool();
         if (object.contains("udp_fragment")) udp_fragment = object["udp_fragment"].toBool();
         if (object.contains("quic_opener")) quic_opener = object["quic_opener"].toBool();
         if (object.contains("bind_interface")) bind_interface = object["bind_interface"].toString();
-        for (const auto& [key, target] : {std::pair{QStringLiteral("connect_timeout"), &connect_timeout},
-                                          std::pair{QStringLiteral("inet4_bind_address"), &inet4_bind_address},
-                                          std::pair{QStringLiteral("inet6_bind_address"), &inet6_bind_address}}) {
-            if (!object.contains(key)) continue;
-            const auto value = object[key].toString().trimmed();
-            if (!importing || AcceptOptional(key, dialFieldsRule(key, value), value)) *target = value;
-        }
-        if (importing) dialFieldsReportUnmodelled(object);
+        ReadChecked(object, "connect_timeout", connect_timeout, Validation::Rules::Duration());
+        ReadChecked(object, "inet4_bind_address", inet4_bind_address, Checks::BindAddress4);
+        ReadChecked(object, "inet6_bind_address", inet6_bind_address, Checks::BindAddress6);
+        if (ParseDiag::Active()) dialFieldsReportUnmodelled(object);
         return true;
     }
     QString DialFields::ExportToLink()
@@ -126,11 +110,12 @@ namespace Configs {
 
     void DialFields::Validate(Validation::Issues& issues)
     {
-        for (const auto& [key, value] : {std::pair{QStringLiteral("connect_timeout"), connect_timeout},
-                                         std::pair{QStringLiteral("inet4_bind_address"), inet4_bind_address},
-                                         std::pair{QStringLiteral("inet6_bind_address"), inet6_bind_address}}) {
-            if (const auto message = dialFieldsRule(key, value); !message.isEmpty()) issues.append({Validation::Severity::Error, key, message, value});
-        }
+        const auto report = [&issues](const QString& field, const QString& message, const QString& value) {
+            if (!message.isEmpty()) issues.append({Validation::Severity::Error, field, message, value});
+        };
+        report("connect_timeout", Validation::Duration(connect_timeout), connect_timeout);
+        report("inet4_bind_address", Checks::BindAddress4(inet4_bind_address), inet4_bind_address);
+        report("inet6_bind_address", Checks::BindAddress6(inet6_bind_address), inet6_bind_address);
     }
 }
 

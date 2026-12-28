@@ -12,10 +12,26 @@ namespace Configs
     // front/landing proxies, route-profile outbounds and endpoint hops, auto-selector members.
     void SetRunningProfiles(const QSet<int> &profileIDs);
 
-    // Clears the running route and its rule info too.
+    // Clears the running route and its rule info too, but not the profiles of a start in flight.
     void ClearRunningProfiles();
 
+    // Also true for a profile that the start in flight has read for its config.
     bool RunningUsesProfile(int profileID);
+
+    // Every lookup of a build calls this before it reads the profile; only the build of a start keeps it.
+    void NoteBuildReads(int profileID);
+
+    // When the start ends, whatever became of it.
+    void ClearStartingProfiles();
+
+    // While alive, the build on this thread is that of a start.
+    class ScopedStartBuild {
+    public:
+        ScopedStartBuild();
+        ~ScopedStartBuild();
+        ScopedStartBuild(const ScopedStartBuild &) = delete;
+        ScopedStartBuild &operator=(const ScopedStartBuild &) = delete;
+    };
 
     // The routing profile the running config was built with; -1 when none (stopped, or a custom full config).
     void SetRunningRoute(int routeId);

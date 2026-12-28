@@ -1,9 +1,7 @@
 #include "include/configs/outbounds/snell.h"
 
 #include <QCoreApplication>
-#include <QJsonArray>
 #include <QUrlQuery>
-#include <algorithm>
 #include <include/global/Utils.hpp>
 
 #include "include/configs/ParseDiagnostics.h"
@@ -23,15 +21,6 @@ namespace Configs {
             if (snellObfsModes.contains(mode)) return true;
             ParseDiag::Error("obfs", QCoreApplication::translate("Validation", "Unsupported obfuscation; Snell can use only none, http or tls."), mode);
             return false;
-        }
-
-        // The core takes tcp, udp or a list of them; both means the empty default.
-        QString snellImportNetwork(const QString& raw) {
-            const QStringList items = Validation::Items(raw.toLower(), Validation::Split::Comma);
-            if (std::all_of(items.begin(), items.end(), [](const QString& item) { return item == "tcp" || item == "udp"; }))
-                return items.contains("tcp") && items.contains("udp") ? QString() : items.value(0);
-            ParseDiag::Warn("network", QCoreApplication::translate("Validation", "Unknown network, so both TCP and UDP are used. Use tcp or udp."), raw.trimmed());
-            return {};
         }
 
         // The core reads obfuscation modes case-insensitively; the editor lists them in lower case.
@@ -67,11 +56,8 @@ namespace Configs {
         if (!supportedVersion(version)) return false;
 
         if (query.hasQueryItem("userkey")) userkey = query.queryItemValue("userkey", QUrl::FullyDecoded);
-        if (query.hasQueryItem("reuse")) {
-            const auto raw = query.queryItemValue("reuse", QUrl::FullyDecoded);
-            reuse = raw.isEmpty() || (raw != "0" && raw.compare("false", Qt::CaseInsensitive) != 0);
-        }
-        if (query.hasQueryItem("network")) network = snellImportNetwork(query.queryItemValue("network", QUrl::FullyDecoded));
+        if (query.hasQueryItem("reuse")) reuse = LinkSwitch(query.queryItemValue("reuse", QUrl::FullyDecoded)).value_or(true);
+        if (query.hasQueryItem("network")) network = ImportOutboundNetwork(query.queryItemValue("network", QUrl::FullyDecoded));
         if (query.hasQueryItem("obfs")) obfs_mode = snellImportObfsMode(query.queryItemValue("obfs", QUrl::FullyDecoded));
         if (query.hasQueryItem("obfs-host")) obfs_host = query.queryItemValue("obfs-host", QUrl::FullyDecoded).trimmed();
         if (query.hasQueryItem("mode")) mode = query.queryItemValue("mode", QUrl::FullyDecoded).trimmed();
@@ -88,20 +74,11 @@ namespace Configs {
         if (object.contains("psk")) psk = object["psk"].toString();
         if (object.contains("userkey")) userkey = object["userkey"].toString();
         if (object.contains("reuse")) reuse = object["reuse"].toBool();
-        if (object.contains("network")) {
-            if (const auto value = object["network"]; value.isArray()) {
-                QStringList networks;
-                for (const auto& item : value.toArray()) networks << item.toString();
-                network = snellImportNetwork(networks.join(','));
-            } else {
-                network = value.toString();
-            }
-        }
+        if (object.contains("network")) network = ImportOutboundNetwork(object["network"]);
         if (object.contains("obfs_mode")) obfs_mode = object["obfs_mode"].toString();
         if (object.contains("obfs_host")) obfs_host = object["obfs_host"].toString();
         if (object.contains("mode")) mode = object["mode"].toString();
         if (ParseDiag::Active()) {
-            network = snellImportNetwork(network);
             obfs_mode = snellImportObfsMode(obfs_mode);
             mode = mode.trimmed();
         }
@@ -127,7 +104,7 @@ namespace Configs {
             return false;
         }
         reuse = object.reuse;
-        if (!object.udp) network = "tcp";
+        if (object.TcpOnly()) network = "tcp";
         return true;
     }
 

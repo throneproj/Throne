@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QTimer>
 
+#include "include/database/DatabaseManager.h"
 #include "include/global/Utils.hpp"
 
 namespace Throne {
@@ -34,6 +35,8 @@ void PeriodicRunner::CheckNow() {
 }
 
 void PeriodicRunner::tick() {
+    // After a restore, or while the program ends, a job could not store its result any more.
+    if (Configs::dataManager->settingsRepo->noSave) return;
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     for (const auto& task : m_tasks) {
         const int minutes = task.intervalMinutes ? task.intervalMinutes() : 0;

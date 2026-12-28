@@ -58,6 +58,15 @@ namespace {
         boxes.insert(QString::fromLatin1(method), box);
         box->open();
     }
+
+    // For a window that can close by itself: a message over it is its child, but may live on its caller's stack.
+    void policyDeleteAfterMessages(QDialog *dialog) {
+        if (auto *message = dialog->findChild<QDialog *>(Qt::FindDirectChildrenOnly)) {
+            QObject::connect(message, &QObject::destroyed, dialog, [dialog] { policyDeleteAfterMessages(dialog); }, Qt::QueuedConnection);
+        } else {
+            dialog->deleteLater();
+        }
+    }
 } // namespace
 
 #ifdef Q_OS_WIN
@@ -242,10 +251,6 @@ void MainWindow::offerLeftoverTunAdapterRetry(const QString &error, std::functio
     policyAsk(m_policyBoxes, __func__, msg, startAgain, std::move(answered));
 }
 
-void MainWindow::stopFailed(const QString &error) {
-    policyNotice(m_policyBoxes, __func__, this, QMessageBox::Warning, tr("Stop return error"), error);
-}
-
 Engine::SlowOperation MainWindow::slowOperation(Engine::SlowOperationKind, int delayMs) {
     const QPointer<RestartPrompt> restartPrompt =
         new RestartPrompt(this, tr("If there is no response for a long time, it is recommended to restart the software."), delayMs);
@@ -266,17 +271,17 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
                                           QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
         runOnNewThread([=,this]
         {
-            auto chownArgs = QString("root:root " + Configs::FindCoreRealPath());
+            const QStringList chownArgs{"root:root", Configs::FindCoreRealPath()};
             auto ret = Linux_Run_Command("chown", chownArgs);
             if (ret != 0) {
-                MW_show_log(QString("Failed to run chown %1 code is %2").arg(chownArgs).arg(ret));
+                MW_show_log(QString("Failed to run chown %1 code is %2").arg(chownArgs.join(' ')).arg(ret));
             }
-            auto chmodArgs = QString("u+s " + Configs::FindCoreRealPath());
+            const QStringList chmodArgs{"u+s", Configs::FindCoreRealPath()};
             ret = Linux_Run_Command("chmod", chmodArgs);
             if (ret == 0) {
                 StopVPNProcess();
             } else {
-                MW_show_log(QString("Failed to run chmod %1").arg(chmodArgs));
+                MW_show_log(QString("Failed to run chmod %1").arg(chmodArgs.join(' ')));
             }
         });
         return false;
@@ -284,23 +289,23 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
 #endif
 #ifdef Q_OS_WIN
     if (Sys::CoreElevation::GrantIneffective()) {
-        QMessageBox box(QMessageBox::Warning, software_name,
-                        tr("The core did not get administrator rights, although they were granted. The log shows why.\n\n"
-                           "Start the core again, or restart Throne as administrator to use Tun mode and the kill switch."),
-                        QMessageBox::NoButton, GetMessageBoxParent());
-        auto *again = box.addButton(tr("Start core again"), QMessageBox::AcceptRole);
-        auto *restart = box.addButton(tr("Restart as administrator"), QMessageBox::AcceptRole);
-        auto *cancel = box.addButton(QMessageBox::Cancel);
-        box.setDefaultButton(again);
-        box.setEscapeButton(cancel);
-        box.exec();
-        if (box.clickedButton() == again) {
-            // A start that lost a race at logon usually works the next time; a privileged report clears GrantIneffective().
-            StopVPNProcess();
-        } else if (box.clickedButton() == restart) {
-            this->exit_reason = ExitReason::RestartWithTun;
-            on_menu_exit_triggered();
-        }
+        // The box has to end before StopVPNProcess(): closing its parent in the event loop there would delete a box still on the stack.
+        const auto startAgain = [this] {
+            QMessageBox box(QMessageBox::Warning, software_name,
+                            tr("The core did not get administrator rights, although they were granted. The log shows why.\n\n"
+                               "Start the core again, or restart Throne as administrator to use Tun mode and the kill switch."),
+                            QMessageBox::NoButton, GetMessageBoxParent());
+            auto *again = box.addButton(tr("Start core again"), QMessageBox::AcceptRole);
+            auto *restart = box.addButton(tr("Restart as administrator"), QMessageBox::AcceptRole);
+            auto *cancel = box.addButton(QMessageBox::Cancel);
+            box.setDefaultButton(again);
+            box.setEscapeButton(cancel);
+            box.exec();
+            if (box.clickedButton() == restart) exitController()->requestExit(ExitReason::RestartWithTun, false);
+            return box.clickedButton() == again;
+        };
+        // A start that lost a race at logon usually works the next time; a privileged report clears GrantIneffective().
+        if (startAgain()) StopVPNProcess();
         return false;
     }
     if (Sys::CoreElevation::CanGrant()) {
@@ -327,18 +332,14 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
             } else {
                 LOG_WARN("core elevation grant: " + result);
                 if (policyOfferElevatedRestart(GetMessageBoxParent(), result + "\n\n" + tr("Throne can restart as administrator instead."))) {
-                    this->exit_reason = ExitReason::RestartWithTun;
-                    on_menu_exit_triggered();
+                    exitController()->requestExit(ExitReason::RestartWithTun, false);
                 }
             }
         });
         return false;
     }
     auto n = QMessageBox::warning(GetMessageBoxParent(), software_name, tr("Please run Throne as admin"), QMessageBox::Yes | QMessageBox::No);
-    if (n == QMessageBox::Yes) {
-        this->exit_reason = ExitReason::RestartWithTun;
-        on_menu_exit_triggered();
-    }
+    if (n == QMessageBox::Yes) exitController()->requestExit(ExitReason::RestartWithTun, false);
 #endif
 
 #ifdef Q_OS_MACOS
@@ -350,7 +351,7 @@ bool MainWindow::requestCorePrivileges(bool confirmed) {
     if (confirmed || QMessageBox::warning(GetMessageBoxParent(), software_name, tr("Please give the core root privileges"),
                                           QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
     {
-        auto Command = QString("sudo chown root:wheel '%1' && sudo chmod u+s '%1'").arg(Configs::FindCoreRealPath());
+        auto Command = QString("sudo chown root:wheel '%1' && sudo chmod u+s '%1'").arg(Configs::FindCoreRealPath().replace("'", "'\\''"));
         auto ret = Mac_Run_Command(Command);
         if (ret == 0) {
             MessageBoxInfo(tr("Requesting permission"), tr("Please Enter your password in the opened terminal, then try again"));
@@ -370,12 +371,12 @@ void MainWindow::systemProxyNeedsMixedInbound() {
 }
 
 bool MainWindow::vpnPromptOpen() const {
-    return m_vpnAuthDialog != nullptr;
+    return m_vpnAuthDialog != nullptr && m_vpnAuthDialog->isVisible();
 }
 
 void MainWindow::vpnChallenge(const VpnAuthChallenge &challenge) {
     auto *dialog = new DialogVpnAuth(this, vpnAuth(), challenge);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QDialog::finished, dialog, [dialog] { policyDeleteAfterMessages(dialog); });
     m_vpnAuthDialog = dialog;
     dialog->show();
     ActivateWindow(dialog);
@@ -384,7 +385,7 @@ void MainWindow::vpnChallenge(const VpnAuthChallenge &challenge) {
 void MainWindow::vpnCredentialsRejected(int, const VpnAuthChallenge &challenge,
                                         const std::function<void(const QString &username, const QString &password)> &retryWith) {
     auto *dialog = new DialogVpnAuth(this, vpnAuth(), challenge, true);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QDialog::finished, dialog, [dialog] { policyDeleteAfterMessages(dialog); });
     m_vpnAuthDialog = dialog;
     connect(dialog, &QDialog::accepted, this, [dialog, retryWith] {
         retryWith(dialog->enteredUsername(), dialog->enteredPassword());

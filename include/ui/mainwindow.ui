@@ -875,6 +875,9 @@ QToolButton::menu-indicator {
    <property name="text">
     <string>Quit</string>
    </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::QuitRole</enum>
+   </property>
   </action>
   <action name="actionShow_window">
    <property name="text">
@@ -1229,6 +1232,9 @@ QToolButton::menu-indicator {
    <property name="text">
     <string>Exit IP</string>
    </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
   </action>
   <action name="actionAdd_New_Group">
    <property name="text">
@@ -1266,6 +1272,9 @@ QToolButton::menu-indicator {
   <action name="actionResolve_Selected_Out_IP">
    <property name="text">
     <string>Exit IP</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
   <action name="actionService_Check_Selected">

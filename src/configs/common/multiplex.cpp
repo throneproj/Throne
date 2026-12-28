@@ -36,7 +36,7 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("brutal_enabled")) enabled = query.queryItemValue("brutal_enabled", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "brutal_enabled", enabled);
         ReadQueryInt(query, "brutal_up_mbps", up_mbps);
         ReadQueryInt(query, "brutal_down_mbps", down_mbps);
         return true;
@@ -79,16 +79,14 @@ namespace Configs {
         if (!url.isValid()) return false;
         auto query = QUrlQuery(url.query());
 
-        if (query.hasQueryItem("mux")) { enabled = query.queryItemValue("mux", QUrl::FullyDecoded) == "true"; unspecified = false; }
-        else unspecified = true;
-        if (query.hasQueryItem("mux_protocol")) {
-            const auto value = query.queryItemValue("mux_protocol", QUrl::FullyDecoded).trimmed();
-            if (AcceptOptional("mux_protocol", Checks::MuxProtocol(value), value)) protocol = value;
-        }
+        // Only the spelling Throne writes: 1 comes from other clients and means a multiplex that sing-box servers do not speak.
+        unspecified = !query.hasQueryItem("mux");
+        if (!unspecified) enabled = query.queryItemValue("mux", QUrl::FullyDecoded) == "true";
+        ReadChecked(query, "mux_protocol", protocol, Checks::MuxProtocol);
         ReadQueryInt(query, "mux_max_connections", max_connections);
         ReadQueryInt(query, "mux_min_streams", min_streams);
         ReadQueryInt(query, "mux_max_streams", max_streams);
-        if (query.hasQueryItem("mux_padding")) padding = query.queryItemValue("mux_padding", QUrl::FullyDecoded) == "true";
+        ReadQueryFlag(query, "mux_padding", padding);
         brutal->ParseFromLink(link);
         return true;
     }
@@ -101,11 +99,7 @@ namespace Configs {
         }
         if (object.contains("enabled")) { enabled = object["enabled"].toBool(); unspecified = false; }
         else unspecified = true;
-        if (object.contains("protocol")) {
-            const auto value = object["protocol"].toString();
-            // ParseFromJson is also the DB loader: only an import drops values.
-            if (!ParseDiag::Active() || AcceptOptional("multiplex.protocol", Checks::MuxProtocol(value), value)) protocol = value;
-        }
+        ReadChecked(object, "protocol", protocol, Checks::MuxProtocol, "multiplex.");
         if (object.contains("max_connections")) max_connections = object["max_connections"].toInt();
         if (object.contains("min_streams")) min_streams = object["min_streams"].toInt();
         if (object.contains("max_streams")) max_streams = object["max_streams"].toInt();
@@ -134,8 +128,7 @@ namespace Configs {
             brutal->up_mbps = clashBrutalMbps("smux.brutal-opts.up", opts->up);
             brutal->down_mbps = clashBrutalMbps("smux.brutal-opts.down", opts->down);
         }
-        // Only an explicit udp: false turns UDP off, and the shadowsocks import never does.
-        if (object.smux.only_tcp && (object.udp || !object.has_udp || object.type == "ss")) {
+        if (object.smux.only_tcp && !object.TcpOnly()) {
             ParseDiag::Warn("smux.only-tcp", QCoreApplication::translate("Validation", "sing-box has no TCP-only multiplex, so UDP goes through the multiplex too instead of the protocol's own UDP."));
         }
         return true;

@@ -134,7 +134,6 @@ var handlers = map[string]handlerFn{
 	"GetDefaultInterface":  handle(globalServer.GetDefaultInterface),
 	"SpeedTest":            handle(globalServer.SpeedTest),
 	"QuerySpeedTest":       handle(globalServer.QuerySpeedTest),
-	"QueryCountryTest":     handle(globalServer.QueryCountryTest),
 	"GenWgKeyPair":         handle(globalServer.GenWgKeyPair),
 	"WarpRegister":         handle(globalServer.WarpRegister),
 	"GenQuicSignature":     handle(globalServer.GenQuicSignature),
@@ -155,6 +154,7 @@ var handlers = map[string]handlerFn{
 	"ServiceTest":          handle(globalServer.ServiceTest),
 	"QueryServiceTest":     handle(globalServer.QueryServiceTest),
 	"ParseServiceChecks":   handle(globalServer.ParseServiceChecks),
+	"HttpFetch":            handle(globalServer.HttpFetch),
 }
 
 func dispatch(methodName string, payload []byte) ([]byte, error) {

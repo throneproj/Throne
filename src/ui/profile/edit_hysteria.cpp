@@ -122,16 +122,14 @@ void EditHysteria::bindValidation(Validation::Form &form) {
 
     form.bind(ui->server_ports, Rules::List(Split::Comma, Configs::Checks::HysteriaPortItem), this);
     form.bind(ui->server_ports, Rules::List(Split::Comma, Configs::Checks::HysteriaPortItemOrder), this).warning();
-    const auto hopInterval = Rules::AllOf({Configs::Checks::HysteriaHopInterval, [this](const QString &text) {
+    form.bind(ui->hop_interval, Rules::AllOf({Configs::Checks::HysteriaHopInterval, [this](const QString &text) {
         return Configs::Checks::HysteriaHopMinimum(hopping(), text);
-    }});
-    const auto hopMaximum = [this] {
+    }}), this);
+    form.bind(ui->hop_interval_max, Configs::Checks::HysteriaHopInterval, this);
+    form.addRule({ui->hop_interval_max, ui->hop_interval}, [this] {
         if (!isV2()) return QString();
         return Configs::Checks::HysteriaHopMaximum(hopping(), ui->hop_interval->text(), ui->hop_interval_max->text());
-    };
-    form.bind(ui->hop_interval, hopInterval, this);
-    form.bind(ui->hop_interval_max, Configs::Checks::HysteriaHopInterval, this);
-    form.addRule({ui->hop_interval_max, ui->hop_interval}, hopMaximum, this);
+    }, this);
     form.addRule({ui->hop_interval_max, ui->hop_interval}, [this] {
         if (!isV2()) return QString();
         return Configs::Checks::HysteriaHopMaximumIgnored(hopping(), ui->hop_interval->text(), ui->hop_interval_max->text());
@@ -156,26 +154,16 @@ void EditHysteria::bindValidation(Validation::Form &form) {
         if (!isV2() || obfsType().isEmpty() || !text.isEmpty()) return QString();
         return tr("Obfuscation needs a password; without one, it is off.");
     }, this).raw().warning();
-    const auto packetSize = Rules::Int(0, 2048);
-    const auto geckoSizes = [this] {
+    form.bind(ui->min_packet_size, Rules::Int(0, 2048), this);
+    form.bind(ui->max_packet_size, Rules::Int(0, 2048), this);
+    form.addRule({ui->min_packet_size, ui->max_packet_size}, [this] {
         // Without a password Build() emits no obfs, so the sizes go unused.
         if (!isV2() || obfsType() != "gecko" || ui->obfs->text().isEmpty()) return QString();
         const auto minSize = editHysteriaNumber(ui->min_packet_size, 2048), maxSize = editHysteriaNumber(ui->max_packet_size, 2048);
         if (!minSize || !maxSize) return QString();
         return Configs::Checks::HysteriaGeckoSizes(*minSize, *maxSize);
-    };
-    form.bind(ui->min_packet_size, packetSize, this);
-    form.bind(ui->max_packet_size, packetSize, this);
-    form.addRule({ui->min_packet_size, ui->max_packet_size}, geckoSizes, this);
-
-    Disclosure::CheckCollapsed(form, ui->advanced_toggle, ui->advanced_box, {
-        Disclosure::FieldCheck(ui->hop_interval, hopInterval),
-        Disclosure::FieldCheck(ui->hop_interval_max, Configs::Checks::HysteriaHopInterval),
-        {ui->hop_interval_max, hopMaximum},
-        Disclosure::FieldCheck(ui->min_packet_size, packetSize),
-        Disclosure::FieldCheck(ui->max_packet_size, packetSize),
-        {ui->min_packet_size, geckoSizes},
     }, this);
+    form.addSection(ui->advanced_toggle, ui->advanced_box);
 
     // EditHysteriaRealm writes its fields into the profile directly, so this reads them from there.
     form.addRule({ui->realm_enabled}, [this] {

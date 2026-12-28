@@ -29,8 +29,6 @@ public:
 
     void bindValidation(Validation::Form &form) override;
 
-    bool retarget(const std::shared_ptr<Configs::Profile> &profile) override;
-
 private:
     Ui::EditWireguard *ui;
     std::shared_ptr<Configs::Profile> ent;

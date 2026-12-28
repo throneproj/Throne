@@ -38,7 +38,7 @@ namespace Scanner {
                 auto &lists = *Configs::dataManager->ipListsRepo;
                 for (const int id : ids) {
                     if (detachFirst) lists.DetachIpList(id);
-                    lists.DeleteIpList(id, true);
+                    lists.DeleteIpList(id);
                 }
                 IpListUpdater::instance()->NotifyListsChanged();
             });

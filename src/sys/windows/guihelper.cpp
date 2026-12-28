@@ -2,7 +2,6 @@
 #include "include/sys/windows/guihelper.h"
 
 #include <QDir>
-#include <QIcon>
 #include <QImage>
 #include <QPixmap>
 #include <QWidget>
@@ -46,16 +45,36 @@ QString Windows_FinalPath(const QString& path) {
     return result;
 }
 
-QIcon Windows_DefaultProgramIcon() {
-    QIcon icon;
-    for (const UINT size : {SHGSI_SMALLICON, SHGSI_LARGEICON}) {
-        SHSTOCKICONINFO info{};
-        info.cbSize = sizeof(info);
-        if (FAILED(SHGetStockIconInfo(SIID_APPLICATION, SHGSI_ICON | size, &info))) continue;
-        icon.addPixmap(QPixmap::fromImage(QImage::fromHICON(info.hIcon)));
-        DestroyIcon(info.hIcon);
+QString Windows_JoinArguments(const QStringList& arguments) {
+    QStringList words;
+    for (const QString& argument : arguments) {
+        if (argument.startsWith('-')) {
+            words << argument;
+            continue;
+        }
+        QString path = QDir::toNativeSeparators(argument);
+        // The one backslash of "D:\" would escape the closing quote.
+        if (path.endsWith('\\')) path += '\\';
+        words << '"' + path + '"';
     }
-    return icon;
+    return words.join(' ');
+}
+
+QPixmap Windows_ProgramPixmap(const QString &path, int size) {
+    const auto extract = [size](const wchar_t *file, int index) {
+        // SHGetFileInfo gives the same picture, but takes some 10 ms and loads other programs' shell extensions.
+        HICON icon = nullptr;
+        if (SHDefExtractIconW(file, index, 0, &icon, nullptr, static_cast<UINT>(size)) != S_OK) return QPixmap();
+        QPixmap pixmap = QPixmap::fromImage(QImage::fromHICON(icon));
+        DestroyIcon(icon);
+        return pixmap;
+    };
+    QPixmap pixmap = extract(QDir::toNativeSeparators(path).toStdWString().c_str(), 0);
+    if (!pixmap.isNull()) return pixmap;
+    SHSTOCKICONINFO info{};
+    info.cbSize = sizeof(info);
+    if (FAILED(SHGetStockIconInfo(SIID_APPLICATION, SHGSI_ICONLOCATION, &info))) return {};
+    return extract(info.szPath, info.iIcon);
 }
 
 bool Windows_ClientAreaAnimation() {

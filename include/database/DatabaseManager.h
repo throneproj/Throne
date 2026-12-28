@@ -25,7 +25,6 @@ namespace Configs {
         Database scanDb;
 
         static void createEntityIdsTable(Database& db);
-        static bool entityIdsColumnExists(Database& db, const char* columnName);
         static std::string deriveStatsDbPath(const std::string& dbPath);
         // Quarantines a stats file the previous session flagged, or one that would open read-only or as garbage.
         static std::string prepareStatsDb(const std::string& path);
@@ -49,6 +48,10 @@ namespace Configs {
 
         // Call once, after the UI is up.
         void RunDeferredMaintenance();
+
+        // Database::restoreSelective. The repos still hold what it replaced, so every later write to this file is dropped.
+        RestoreResult Restore(const std::string& srcPath, const BackupParts& parts, const QStringList& preservedSettingKeys,
+                              bool otherDevice);
         
         DatabaseManager(const DatabaseManager&) = delete;
         DatabaseManager& operator=(const DatabaseManager&) = delete;

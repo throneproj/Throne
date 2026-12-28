@@ -146,6 +146,8 @@ set(PROJECT_SOURCES
         3rdparty/SQLiteCpp/src/Transaction.cpp
 
         src/api/RPC.cpp
+        include/api/DataStream.h
+        src/api/DataStream.cpp
         include/api/remote/Protocol.hpp
         src/api/remote/Protocol.cpp
         include/api/remote/Message.hpp
@@ -304,6 +306,8 @@ set(PROJECT_SOURCES
         include/ui/utils/ConnectionsFilterHeader.h
         include/ui/utils/HeaderSortArrow.h
         include/ui/utils/ItemViewFit.h
+        include/ui/utils/ConnectionCloseDelegate.h
+        src/ui/utils/ConnectionCloseDelegate.cpp
         include/ui/utils/ConnectionsTreeModel.h
         src/ui/utils/ConnectionsTreeModel.cpp
         include/ui/utils/ProcessIcon.h
@@ -317,6 +321,8 @@ set(PROJECT_SOURCES
         include/ui/utils/MyPlainTextEdit.h
         include/ui/utils/GuiUtils.hpp
         src/ui/utils/GuiUtils.cpp
+        include/ui/utils/PemDialog.h
+        src/ui/utils/PemDialog.cpp
         include/ui/utils/Disclosure.hpp
         include/ui/utils/ValidationForm.h
         src/ui/utils/ValidationForm.cpp
@@ -490,8 +496,6 @@ set(PROJECT_SOURCES
         src/ui/setting/OtpItem.cpp
         include/ui/setting/OtpItem.h
         include/ui/setting/OtpItem.ui
-        src/ui/setting/OtpListWidget.cpp
-        include/ui/setting/OtpListWidget.h
 
         include/ui/utils/ReorderListWidget.h
         src/ui/utils/ReorderListWidget.cpp
@@ -624,6 +628,8 @@ set(PROJECT_SOURCES
         src/configs/common/ResolverSource.cpp
         include/configs/common/DnsTunnel.h
         src/configs/common/DnsTunnel.cpp
+        include/configs/common/Pem.h
+        src/configs/common/Pem.cpp
         include/configs/outbounds/socks.h
         include/configs/outbounds/http.h
         include/configs/outbounds/shadowsocks.h
@@ -699,6 +705,8 @@ set(PROJECT_SOURCES
         src/configs/outbounds/autoselector.cpp
         include/configs/AutoSelectorPlan.h
         src/configs/AutoSelectorPlan.cpp
+        include/configs/HopPath.h
+        src/configs/HopPath.cpp
         include/stats/autoselector/AutoSelectorMonitor.hpp
         src/stats/autoselector/AutoSelectorMonitor.cpp
         include/ui/stats/dialog_auto_selector.h
@@ -721,6 +729,7 @@ set(PROJECT_SOURCES
         src/ui/profile/edit_direct.cpp
 
         include/database/Database.h
+        include/database/EntityTable.h
         src/database/Database.cpp
         include/database/ProfilesRepo.h
         include/database/GroupsRepo.h
@@ -960,7 +969,8 @@ set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 # Listed mid-way, they would regroup every MSVC unity batch after them.
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
-             PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
+             src/configs/HopPath.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

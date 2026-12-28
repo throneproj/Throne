@@ -35,15 +35,15 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
-#include <QSslSocket>
-#include <QStandardItemModel>
 #include <QFile>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QLocale>
 #include <QPointer>
 #include <QProgressDialog>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QSysInfo>
 #include <QTreeWidget>
 #include <QUrl>
@@ -157,6 +157,19 @@ namespace {
         settings.Save();
     }
 
+    QString basicSettingsBackupDir() {
+        const QString &saved = Configs::dataManager->settingsRepo->backup_dir;
+        return !saved.isEmpty() && QFileInfo(saved).isDir() ? saved : QDir::homePath();
+    }
+
+    void basicSettingsRememberBackupDir(const QString &filePath) {
+        auto &settings = *Configs::dataManager->settingsRepo;
+        const QString dir = QFileInfo(filePath).absolutePath();
+        if (settings.backup_dir == dir) return;
+        settings.backup_dir = dir;
+        settings.Save();
+    }
+
     // Text a WebDAV server or another device wrote, for plain-text display only.
     QString basicSettingsRemoteText(const QString &text) {
         return text.simplified().left(200);
@@ -236,6 +249,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->random_listen_port->setChecked(snapshot_.random_inbound_port);
     S_LOAD_INT(test_concurrent)
     S_LOAD_STRING(test_latency_url)
+    S_LOAD_BOOL(url_test_check_stall)
     S_LOAD_STRING(direct_test_url)
     S_LOAD_BOOL(exit_country_lookup)
     ui->exit_lookup_provider->addItem(tr("Automatic"), Configs_network::ExitLookupAutoId);
@@ -306,6 +320,16 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->log_level->setCurrentText(snapshot_.log_level);
     ui->xray_loglevel->setCurrentText(snapshot_.xray_log_level);
     ui->log_exclude_regex->setText(snapshot_.log_exclude_regex.join("|"));
+    const auto loadSpin = [](QSpinBox *spin, int value) {
+        const auto range = basicSettingsRange(spin->objectName(), {0, std::numeric_limits<int>::max()});
+        spin->setRange(range.min, range.max);
+        spin->setValue(value);
+    };
+    loadSpin(ui->log_file_total_mb, snapshot_.log_file_total_mb);
+    loadSpin(ui->log_file_max_mb, snapshot_.log_file_max_mb);
+    loadSpin(ui->log_file_count, snapshot_.log_file_count);
+    loadSpin(ui->log_file_hours, snapshot_.log_file_hours);
+    loadSpin(ui->log_file_keep_days, snapshot_.log_file_keep_days);
 
     ui->connection_statistics->setChecked(snapshot_.enable_stats);
     ui->disable_traffic_aggregation->setChecked(snapshot_.disable_traffic_aggregation);
@@ -400,9 +424,6 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->user_agent->setPlaceholderText(Configs::dataManager->settingsRepo->GetUserAgent(true));
     ui->sub_tls_version->setCurrentIndex(std::clamp(snapshot_.sub_tls_version, 0, ui->sub_tls_version->count() - 1));
     ui->sub_http_version->setCurrentIndex(std::clamp(snapshot_.sub_http_version, 0, ui->sub_http_version->count() - 1));
-    if (auto *model = qobject_cast<QStandardItemModel *>(ui->sub_tls_version->model()); model && !QSslSocket::isProtocolSupported(QSsl::TlsV1_3)) {
-        model->item(static_cast<int>(Configs::subTlsVersion::tls13))->setEnabled(false);
-    }
     S_LOAD_BOOL(net_use_proxy)
     S_LOAD_BOOL(allow_stopping_active_profile)
     S_LOAD_BOOL(sub_clear)
@@ -554,6 +575,9 @@ void DialogBasicSettings::bindValidation() {
 
     form->bind(ui->max_log_line, Rules::Int(1, std::numeric_limits<int>::max(), Empty::Required)).label(ui->label_17->text());
     form->bind(ui->log_exclude_regex, Rules::Regex());
+    form->addRule({ui->log_file_max_mb, ui->log_file_total_mb}, [this] {
+        return ui->log_file_max_mb->value() > ui->log_file_total_mb->value() ? tr("A log file cannot be larger than the total size.") : QString();
+    }, nullptr, Severity::Error, ui->label_log_file_max_mb->text());
 
     form->bind(ui->user_agent, [](const QString &text) { return basicSettingsHeaderValueError(text); });
     form->bind(ui->sub_custom_hwid_params, [](const QString &text) { return basicSettingsHwidParamsError(text); });
@@ -618,6 +642,7 @@ void DialogBasicSettings::accept() {
     proposed.random_inbound_port = ui->random_listen_port->isChecked();
     S_SAVE_INT(test_concurrent)
     proposed.test_latency_url = ui->test_latency_url->text().trimmed();
+    S_SAVE_BOOL(url_test_check_stall)
     proposed.direct_test_url = ui->direct_test_url->text().trimmed();
     S_SAVE_BOOL(exit_country_lookup)
     proposed.exit_lookup_provider = ui->exit_lookup_provider->currentData().toString();
@@ -645,6 +670,11 @@ void DialogBasicSettings::accept() {
     proposed.xray_log_level = ui->xray_loglevel->currentText().trimmed();
     const auto logExcludeRegex = ui->log_exclude_regex->text().trimmed();
     proposed.log_exclude_regex = logExcludeRegex.isEmpty() ? QStringList() : QStringList{logExcludeRegex};
+    proposed.log_file_total_mb = ui->log_file_total_mb->value();
+    proposed.log_file_max_mb = ui->log_file_max_mb->value();
+    proposed.log_file_count = ui->log_file_count->value();
+    proposed.log_file_hours = ui->log_file_hours->value();
+    proposed.log_file_keep_days = ui->log_file_keep_days->value();
 
     proposed.enable_stats = ui->connection_statistics->isChecked();
     proposed.disable_traffic_aggregation = ui->disable_traffic_aggregation->isChecked();
@@ -809,11 +839,12 @@ void DialogBasicSettings::on_backup_create_clicked() {
     QString filePath = NativeFileDialog::getSaveFileName(
         this,
         tr("Create backup"),
-        QDir::homePath() + "/Throne-backup.thrbackup",
+        QDir(basicSettingsBackupDir()).filePath("Throne-backup.thrbackup"),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
     basicSettingsRememberCheckedParts(parts);
+    basicSettingsRememberBackupDir(filePath);
 
     if (const auto error = Engine::BackupArchive::Build(parts, filePath); !error.isEmpty()) {
         QMessageBox::critical(this, tr("Backup failed"), basicSettingsBackupError(error));
@@ -838,10 +869,11 @@ void DialogBasicSettings::on_backup_restore_clicked() {
     QString filePath = NativeFileDialog::getOpenFileName(
         this,
         tr("Restore backup"),
-        QDir::homePath(),
+        basicSettingsBackupDir(),
         tr("Throne Backup (*.thrbackup)")
     );
     if (filePath.isEmpty()) return;
+    basicSettingsRememberBackupDir(filePath);
     restoreBackupFile(filePath, {});
 }
 
@@ -931,11 +963,14 @@ void DialogBasicSettings::restoreBackupFile(const QString &filePath, const QStri
         QMessageBox::critical(this, tr("Restore failed"), basicSettingsBackupError(error));
         return;
     }
-    const int skippedRules = result.skippedRules;
 
     QString done = tr("Backup restored successfully. Throne will now restart for the changes to take effect.");
-    if (skippedRules > 0)
-        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, skippedRules);
+    if (result.skippedRules > 0)
+        done += "\n\n" + tr("Skipped %n routing rule(s) that use conditions this version of Throne does not support.", nullptr, result.skippedRules);
+    if (result.outboundsReset)
+        done += "\n\n" + tr("Some routing profiles used a profile that could not be found on this device. The proxy is used instead, and such endpoints were removed.");
+    if (result.linksReset)
+        done += "\n\n" + tr("Some profiles used an IP list or an OTP entry that could not be found on this device. Choose them again in the profiles' settings.");
     QMessageBox::information(this, tr("Restore complete"), done);
     MW_dialog_message(MwMessage::RestartProgram, {});
     QDialog::reject();

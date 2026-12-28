@@ -1,6 +1,7 @@
 #include "include/ui/profile/dialog_edit_profile.h"
 
 #include "include/configs/common/Protocols.h"
+#include "include/configs/common/utils.h"
 #include "include/configs/generate.h"
 
 #include "include/ui/profile/edit_advanced.h"
@@ -48,7 +49,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
-#include <QScopeGuard>
 #include <QSet>
 
 namespace {
@@ -209,9 +209,7 @@ DialogEditProfile::DialogEditProfile(const QString &_type, int profileOrGroupId,
     connect(ui->advanced_button, &QPushButton::clicked, this, [this] {
         auto *advanced = new EditAdvanced(this, ent);
         advanced->setAttribute(Qt::WA_DeleteOnClose);
-        connect(advanced, &QDialog::accepted, this, [this, endpointBefore = ent->endpoint.ToJson()] {
-            // A source picked in Advanced overrides a pending switch to the own address.
-            if (ent->endpoint.ToJson() != endpointBefore) pendingOwnEndpoint = false;
+        connect(advanced, &QDialog::accepted, this, [this] {
             updateControls();
             // Rules anchored here also read what Advanced just wrote into the profile.
             for (QWidget *anchor: std::initializer_list<QWidget *>{ui->reality_pbk, ui->certificate_edit, ui->sni, ui->utlsFingerprint}) {
@@ -227,13 +225,14 @@ DialogEditProfile::DialogEditProfile(const QString &_type, int profileOrGroupId,
         type = _type;
         setupTypeList();
     } else {
-        ent = Configs::dataManager->profilesRepo->GetProfile(profileOrGroupId);
-        if (ent == nullptr) {
+        const auto live = Configs::dataManager->profilesRepo->GetProfile(profileOrGroupId);
+        if (live == nullptr) {
             deleteLater();
             return;
         }
-        editLock.emplace(Engine::EditTarget::Profile, ent->id);
-        type = ent->type;
+        editLock.emplace(Engine::EditTarget::Profile, live->id);
+        type = live->type;
+        ent = Configs::ProfilesRepo::CloneProfile(*live);
         setRowVisible(ui->type_l, ui->type, false);
     }
 
@@ -313,10 +312,8 @@ bool DialogEditProfile::typeSelected(const QString &newType) {
         innerEditor->onStart(ent);
         innerEditor->bindValidation(*form);
         ui->name->setText(ent->outbound->name);
-        originalAddress = ent->outbound->GetAddress();
-        originalPort = ent->outbound->GetPort();
-        ui->address->setText(originalAddress);
-        ui->port->setText(originalPort);
+        ui->address->setText(ent->outbound->GetAddress());
+        ui->port->setText(ent->outbound->GetPort());
 
         ADD_ASTERISK(this)
         editor_cache_updated_impl();
@@ -360,9 +357,9 @@ void DialogEditProfile::mountEditor(QWidget *widget, ProfileEditor *editor) {
     editor->set_edit_text_sni = [this](const QString &v) { ui->sni->setText(v); };
     editor->editor_cache_updated = [this] { editor_cache_updated_impl(); };
     editor->editor_state_changed = [this] { relayout(); };
-    editor->get_draft_profile = [this] { return draftProfile(); };
+    editor->get_draft_profile = [this] { return onEnd() ? Configs::ProfilesRepo::CloneProfile(*ent) : nullptr; };
     editor->use_own_endpoint = [this] {
-        pendingOwnEndpoint = true;
+        ent->endpoint.mode = Configs::EndpointSource::Mode::Own;
         relayout();
     };
 }
@@ -389,7 +386,7 @@ void DialogEditProfile::updateCommonRows() {
         w->setVisible(server);
         w->setEnabled(!locked);
     }
-    const auto endpoint = endpointOverride(ent, server && !addressLocked && !pendingOwnEndpoint);
+    const auto endpoint = endpointOverride(ent, server && !addressLocked);
     const bool overridden = !endpoint.address.isEmpty();
     // An IP list entry with a port replaces the profile's port too.
     const bool portOverridden = overridden && endpoint.port > 0;
@@ -428,49 +425,29 @@ bool DialogEditProfile::onEnd() {
     if (!innerEditor->onEnd()) return false;
 
     ent->outbound->name = ui->name->text().trimmed();
-    ent->outbound->SetAddress(ui->address->text().remove(' '));
-    ent->outbound->SetPort(ui->port->text().trimmed().toInt());
-    if (pendingOwnEndpoint) ent->endpoint.mode = Configs::EndpointSource::Mode::Own;
+    ent->name = ent->outbound->name;
+    if (hasServerAddress(type)) {
+        ent->outbound->SetAddress(Configs::toAceHost(ui->address->text().remove(' ')));
+        ent->outbound->SetPort(ui->port->text().trimmed().toInt());
+    }
     saveSingboxStream();
     saveXrayStream();
     return true;
 }
 
-std::shared_ptr<Configs::Profile> DialogEditProfile::draftProfile() {
-    if (ent == nullptr || innerEditor == nullptr || !form->validateAll()) return nullptr;
-    auto draft = Configs::ProfilesRepo::NewProfile(ent->type);
-    if (draft->outbound == nullptr || draft->outbound->invalid || !draft->outbound->ParseFromJson(ent->outbound->ExportToJson())) return nullptr;
-    draft->id = ent->id;
-    draft->gid = ent->gid;
-    draft->name = ent->name;
-    draft->endpoint = ent->endpoint;
-    draft->outbound->profile_id = ent->outbound->profile_id;
-    if (!innerEditor->retarget(draft)) return nullptr;
-
-    // onEnd() writes the form into ent, which is the live profile the repo hands out.
-    const auto live = ent;
-    ent = draft;
-    const auto restore = qScopeGuard([this, live] {
-        ent = live;
-        innerEditor->retarget(live);
-    });
-    return onEnd() ? draft : nullptr;
-}
-
 void DialogEditProfile::accept() {
     if (!onEnd()) return;
-    // The stored test results describe the old server.
-    if (!newEnt && (ent->outbound->GetAddress() != originalAddress || ent->outbound->GetPort() != originalPort)) ent->ClearTestResults();
-
     if (newEnt) {
         const int gid = groupId >= 0 ? groupId : Configs::dataManager->settingsRepo->current_group;
         if (const auto error = Engine::ProfileService::Add(ent, gid)) {
-            if (error->code == QLatin1String("not_found")) MessageBoxWarning(software_name, QObject::tr("This group no longer exists."));
-            else MessageBoxWarning("???", "id exists");
+            MessageBoxWarning(software_name, SaveRefusalText(*error, QObject::tr("This group no longer exists.")));
+            // The next OK adds it to the current group.
+            if (error->code == QLatin1String("not_found")) groupId = Configs::dataManager->settingsRepo->current_group;
+            return;
         }
-    } else if (Engine::ProfileService::Save({ent})) {
-        MessageBoxWarning(software_name, tr("This profile was deleted while you were editing it."));
-        QDialog::reject();
+    } else if (const auto error = Engine::ProfileService::Commit(ent)) {
+        MessageBoxWarning(software_name, SaveRefusalText(*error, tr("This profile was deleted while you were editing it.")));
+        if (error->code == QLatin1String("not_found")) QDialog::reject();
         return;
     }
     QDialog::accept();

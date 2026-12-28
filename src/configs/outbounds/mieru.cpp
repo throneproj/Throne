@@ -109,24 +109,22 @@ namespace Configs {
             if (bean.name.isEmpty() && profile.trimmed() != "default") bean.name = profile.trimmed();
         }
 
-        // The first port's protocol becomes transport; ports on another protocol keep it in port_bindings.
+        // The first port's protocol becomes transport. As in the editor, plain ranges go to server_ports and any other extra port to port_bindings.
         void mieruAssignPorts(mieru& bean, const QList<MieruPort>& ports) {
             if (!ports.isEmpty() && !ports.first().protocol.isEmpty()) bean.transport = ports.first().protocol;
             QStringList ranges, bindings;
-            bool haveSinglePort = false;
             bean.server_port = 0;
             for (const auto& [port, given] : ports) {
                 const auto protocol = given.isEmpty() ? bean.transport : given;
                 if (!AcceptOptional("port", mieruPortOrRange(port), port)) continue;
-                const bool range = port.contains(u'-');
                 if (protocol != bean.transport) {
                     if (AcceptOptional("protocol", Validation::OneOf(protocol, mieruTransports), protocol)) bindings << port + u'/' + protocol;
-                } else if (!range && !haveSinglePort) {
+                } else if (port.contains(u'-')) {
+                    ranges << port;
+                } else if (bean.server_port == 0) {
                     bean.server_port = port.toInt();
-                    haveSinglePort = true;
                 } else {
-                    // The core only accepts ranges in server_ports, so an extra single port becomes "N-N".
-                    ranges << (range ? port : QStringLiteral("%1-%1").arg(port));
+                    bindings << port;
                 }
             }
             bean.server_ports = ranges.join(",");
@@ -449,17 +447,20 @@ namespace Configs {
         query.addQueryItem("profile", "default");
 
         const auto protocol = transport.isEmpty() ? QStringLiteral("TCP") : transport.toUpper();
-        auto addPort = [&](const QString& port) {
+        const auto addPort = [&](const QString& port, const QString& own = {}) {
             query.addQueryItem("port", queryText(port));
-            query.addQueryItem("protocol", queryText(protocol));
+            query.addQueryItem("protocol", queryText(own.isEmpty() ? protocol : own));
         };
         if (server_port > 0) addPort(QString::number(server_port));
-        for (auto part : server_ports.split(',', Qt::SkipEmptyParts)) {
-            part = part.trimmed();
-            if (!part.isEmpty()) addPort(part);
+        for (const auto& range : Validation::Items(server_ports, Validation::Split::Comma)) addPort(range);
+        for (const auto& binding : Validation::Items(port_bindings, Validation::Split::Comma)) {
+            const auto [port, own] = MieruSplitBinding(binding);
+            addPort(port, own);
         }
 
+        if (mtu > 0) query.addQueryItem("mtu", QString::number(mtu));
         if (!multiplexing.isEmpty()) query.addQueryItem("multiplexing", queryText(multiplexing));
+        if (!handshake_mode.isEmpty()) query.addQueryItem("handshake-mode", queryText(handshake_mode));
         if (!traffic_pattern.isEmpty()) query.addQueryItem("traffic-pattern", queryText(traffic_pattern));
 
         mergeUrlQuery(query, outbound::ExportToLink());

@@ -61,8 +61,8 @@ DialogCompoundTest::DialogCompoundTest(QWidget *parent) : QDialog(parent) {
     updateState();
 }
 
-Engine::TestRunner::CompoundPlan DialogCompoundTest::plan() const {
-    Engine::TestRunner::CompoundPlan plan;
+Engine::CompoundPlan DialogCompoundTest::plan() const {
+    Engine::CompoundPlan plan;
     plan.url = url_->isChecked();
     plan.removeUnavailable = plan.url && removeUnavailable_->isChecked();
     plan.services = services_->isChecked();
