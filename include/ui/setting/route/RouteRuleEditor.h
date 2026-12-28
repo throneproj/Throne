@@ -104,9 +104,8 @@ private:
     };
 
     void buildThenSection(QVBoxLayout* layout);
-    // Each adds its toggle to toggles and its drawer to layout.
-    void buildOptions(QVBoxLayout* layout, QLayout* toggles);
-    void buildJson(QVBoxLayout* layout, QLayout* toggles);
+    void buildOptions(QVBoxLayout* layout);
+    void buildJson(QVBoxLayout* layout);
     QLabel* addSettingIssues(const QStringList& attrs, QWidget* parent);
 
     void loadRule();

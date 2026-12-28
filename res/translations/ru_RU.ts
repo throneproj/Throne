@@ -5547,8 +5547,8 @@ Close without saving?</source>
         <translation>Перестать отдавать предпочтение этому профилю и позволить автовыбору снова выбирать на основе измерений.</translation>
     </message>
     <message>
-        <source>Advanced ▾</source>
-        <translation>Дополнительно ▾</translation>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
     </message>
     <message>
         <source>Show or hide the advanced settings.</source>
@@ -5681,10 +5681,6 @@ Close without saving?</source>
     <message>
         <source>Per connection</source>
         <translation>На каждое подключение</translation>
-    </message>
-    <message>
-        <source>Advanced ▴</source>
-        <translation>Дополнительно ▴</translation>
     </message>
     <message>
         <source>Name cannot be empty.</source>

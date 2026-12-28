@@ -8446,8 +8446,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>نمایش یا پنهان کردن تنظیمات پیشرفته.</translation>
     </message>
     <message>
-        <source>Advanced ▾</source>
-        <translation>پیشرفته ▾</translation>
+        <source>Advanced</source>
+        <translation>پیشرفته</translation>
     </message>
     <message>
         <source>Exit countries from the exit IP test, e.g. DE,NL or !RU; untested profiles are skipped.</source>
@@ -8488,10 +8488,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Each new connection may use a different profile and exit IP.</source>
         <translation>هر اتصال جدید ممکن است از نمایه و IP خروجی دیگری استفاده کند.</translation>
-    </message>
-    <message>
-        <source>Advanced ▴</source>
-        <translation>پیشرفته ▴</translation>
     </message>
     <message>
         <source>Only reaching</source>

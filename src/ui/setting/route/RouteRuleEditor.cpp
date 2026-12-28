@@ -8,6 +8,7 @@
 #include "include/ui/setting/route/RouteThenPicker.h"
 #include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
+#include "include/ui/widget/DisclosureButton.hpp"
 
 #include <srslist.h>
 
@@ -77,16 +78,6 @@ namespace {
         button->setAutoRaise(true);
         button->setToolButtonStyle(Qt::ToolButtonTextOnly);
         button->setCursor(Qt::PointingHandCursor);
-        return button;
-    }
-
-    QToolButton* ruleEditorDisclosure(const QString& text, QWidget* parent) {
-        auto* button = new QToolButton(parent);
-        button->setText(text);
-        button->setCheckable(true);
-        button->setAutoRaise(true);
-        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setArrowType(Qt::RightArrow);
         return button;
     }
 
@@ -418,11 +409,8 @@ RouteRuleEditor::RouteRuleEditor(QWidget* parent) : QWidget(parent) {
     buildThenSection(layout);
     auto* drawers = new QVBoxLayout;
     drawers->setSpacing(8);
-    // Side by side, wrapping rather than widening the editor.
-    auto* toggles = new RouteEditor::FlowLayout(nullptr, 14, 4);
-    drawers->addLayout(toggles);
-    buildOptions(drawers, toggles);
-    buildJson(drawers, toggles);
+    buildOptions(drawers);
+    buildJson(drawers);
     layout->addLayout(drawers);
     layout->addStretch(1);
 
@@ -545,10 +533,10 @@ void RouteRuleEditor::buildThenSection(QVBoxLayout* layout) {
     settingWidgets.insert(QStringLiteral("route_only"), resolveRouteOnlyCheck);
 }
 
-void RouteRuleEditor::buildOptions(QVBoxLayout* layout, QLayout* toggles) {
-    optionsToggle = ruleEditorDisclosure(tr("Connection options"), this);
+void RouteRuleEditor::buildOptions(QVBoxLayout* layout) {
+    optionsToggle = new DisclosureButton(tr("Connection options"), this);
     optionsToggle->setToolTip(tr("Override, TLS fragment, TLS spoof"));
-    toggles->addWidget(optionsToggle);
+    layout->addWidget(optionsToggle);
     connect(optionsToggle, &QToolButton::toggled, this, [this](bool open) { setOptionsOpen(open); });
 
     optionsFrame = new RuleEditorPanel(this);
@@ -640,9 +628,9 @@ void RouteRuleEditor::buildOptions(QVBoxLayout* layout, QLayout* toggles) {
     settingWidgets.insert(QStringLiteral("tls_spoof_method"), spoofMethodCombo);
 }
 
-void RouteRuleEditor::buildJson(QVBoxLayout* layout, QLayout* toggles) {
-    jsonToggle = ruleEditorDisclosure(tr("sing-box JSON"), this);
-    toggles->addWidget(jsonToggle);
+void RouteRuleEditor::buildJson(QVBoxLayout* layout) {
+    jsonToggle = new DisclosureButton(tr("sing-box JSON"), this);
+    layout->addWidget(jsonToggle);
     jsonView = new QPlainTextEdit(this);
     jsonView->setReadOnly(true);
     jsonView->setLineWrapMode(QPlainTextEdit::NoWrap);
@@ -1394,7 +1382,6 @@ void RouteRuleEditor::setFragment(const QString& method) {
 void RouteRuleEditor::setOptionsOpen(bool open) {
     const QSignalBlocker blocker(optionsToggle);
     optionsToggle->setChecked(open);
-    optionsToggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     // The toggle is hidden for actions without these options.
     optionsFrame->setVisible(open && !optionsToggle->isHidden());
     refreshIssues();
@@ -1403,7 +1390,6 @@ void RouteRuleEditor::setOptionsOpen(bool open) {
 void RouteRuleEditor::setJsonOpen(bool open) {
     const QSignalBlocker blocker(jsonToggle);
     jsonToggle->setChecked(open);
-    jsonToggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     jsonView->setVisible(open);
     refreshJson();
 }

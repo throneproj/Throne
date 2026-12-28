@@ -27,8 +27,8 @@
    <item row="0" column="1">
     <widget class="MyLineEdit" name="password"/>
    </item>
-   <item row="1" column="0" colspan="2" alignment="Qt::AlignLeft">
-    <widget class="QToolButton" name="advanced_toggle">
+   <item row="1" column="0" colspan="2">
+    <widget class="DisclosureButton" name="advanced_toggle">
      <property name="text">
       <string>Advanced</string>
      </property>
@@ -114,6 +114,11 @@
    <class>MyLineEdit</class>
    <extends>QLineEdit</extends>
    <header>include/ui/utils/MyLineEdit.h</header>
+  </customwidget>
+  <customwidget>
+   <class>DisclosureButton</class>
+   <extends>QToolButton</extends>
+   <header>include/ui/widget/DisclosureButton.hpp</header>
   </customwidget>
  </customwidgets>
  <tabstops>

@@ -277,12 +277,9 @@
     </layout>
    </item>
    <item>
-    <widget class="QPushButton" name="advanced_toggle">
+    <widget class="DisclosureButton" name="advanced_toggle">
      <property name="text">
-      <string>Advanced ▾</string>
-     </property>
-     <property name="checkable">
-      <bool>true</bool>
+      <string>Advanced</string>
      </property>
      <property name="toolTip">
       <string>Show or hide the advanced settings.</string>
@@ -606,6 +603,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>DisclosureButton</class>
+   <extends>QToolButton</extends>
+   <header>include/ui/widget/DisclosureButton.hpp</header>
+  </customwidget>
+ </customwidgets>
  <tabstops>
   <tabstop>groups</tabstop>
   <tabstop>name_filter</tabstop>

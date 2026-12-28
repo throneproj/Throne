@@ -5558,8 +5558,8 @@ Close without saving?</source>
         <translation>أوقف تفضيل ملف التعريف هذا، ودع المحدِّد يختار بناءً على القياسات مجددًا.</translation>
     </message>
     <message>
-        <source>Advanced ▾</source>
-        <translation>متقدم ▾</translation>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
     </message>
     <message>
         <source>Show or hide the advanced settings.</source>
@@ -5712,10 +5712,6 @@ Close without saving?</source>
     <message>
         <source>Per connection</source>
         <translation>لكل اتصال</translation>
-    </message>
-    <message>
-        <source>Advanced ▴</source>
-        <translation>متقدم ▴</translation>
     </message>
     <message>
         <source>Name cannot be empty.</source>

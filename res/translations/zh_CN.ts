@@ -5489,8 +5489,8 @@ Close without saving?</source>
         <translation>停止首选这个配置档，并让选择器再次基于测量进行选择。</translation>
     </message>
     <message>
-        <source>Advanced ▾</source>
-        <translation>高级 ▾</translation>
+        <source>Advanced</source>
+        <translation>高级</translation>
     </message>
     <message>
         <source>Show or hide the advanced settings.</source>
@@ -5643,10 +5643,6 @@ Close without saving?</source>
     <message>
         <source>Per connection</source>
         <translation>每个连接</translation>
-    </message>
-    <message>
-        <source>Advanced ▴</source>
-        <translation>高级 ▴</translation>
     </message>
     <message>
         <source>Name cannot be empty.</source>

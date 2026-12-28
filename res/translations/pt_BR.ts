@@ -5514,8 +5514,8 @@ Fechar sem salvar?</translation>
         <translation>Deixar de preferir este perfil e deixar o seletor escolher de novo pelas medições.</translation>
     </message>
     <message>
-        <source>Advanced ▾</source>
-        <translation>Avançado ▾</translation>
+        <source>Advanced</source>
+        <translation>Avançado</translation>
     </message>
     <message>
         <source>Show or hide the advanced settings.</source>
@@ -5668,10 +5668,6 @@ Fechar sem salvar?</translation>
     <message>
         <source>Per connection</source>
         <translation>Por conexão</translation>
-    </message>
-    <message>
-        <source>Advanced ▴</source>
-        <translation>Avançado ▴</translation>
     </message>
     <message>
         <source>Name cannot be empty.</source>
