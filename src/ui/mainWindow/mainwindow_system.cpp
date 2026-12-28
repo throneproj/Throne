@@ -191,6 +191,8 @@ void MainWindow::on_menu_exit_triggered() {
             MW_show_log(tr("Restart as administrator was cancelled, Throne keeps running"));
             return;
         }
+        Configs::dataManager->settingsRepo->windows_set_admin = true;
+        Configs::dataManager->settingsRepo->Save();
         relaunched = true;
     }
     if (reason == ExitReason::RunUpdater && !Windows_IsInAdmin() && !Sys::CoreElevation::InstallDirWritable()) {

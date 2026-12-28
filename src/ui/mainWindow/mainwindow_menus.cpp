@@ -4,7 +4,10 @@
 #include <QCoreApplication>
 #include <QItemSelectionModel>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QStyleOptionMenuItem>
+
+#include <utility>
 
 #include "include/configs/generate.h"
 #include "include/configs/sub/RouteUpdater.hpp"
@@ -64,6 +67,27 @@ namespace {
             QMenu::initStyleOption(option, action);
             if (action->property(trayConnectedProperty).toBool()) option->state |= QStyle::State_ReadOnly;
         }
+
+#ifdef Q_OS_WIN
+        // After a click on a title bar button, Qt hands the missing release to the next window the pointer moves over, and since
+        // 6.10 a menu runs the item under a release it saw no press for: closing to the tray and opening this menu could quit.
+        void showEvent(QShowEvent *event) override {
+            pressed_ = false;
+            QMenu::showEvent(event);
+        }
+
+        void mousePressEvent(QMouseEvent *event) override {
+            pressed_ = true;
+            QMenu::mousePressEvent(event);
+        }
+
+        void mouseReleaseEvent(QMouseEvent *event) override {
+            if (std::exchange(pressed_, false)) QMenu::mouseReleaseEvent(event);
+        }
+
+    private:
+        bool pressed_ = false;
+#endif
     };
 }
 
