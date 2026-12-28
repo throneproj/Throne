@@ -55,17 +55,15 @@ namespace {
         return {group != nullptr ? group->name : QString(), vpnExitState.isEmpty() ? running->runningCountryInfo : vpnExitState};
     }
 
+    // Empty when the profiles are not all of one group.
     QString testGroupName(const QList<int> &profileIds) {
-        std::optional<int> gid;
-        for (const int id : profileIds) {
-            const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
-            if (profile == nullptr) continue;
-            if (!gid) gid = profile->gid;
-            else if (*gid != profile->gid) return {};
-        }
-        if (!gid) return {};
-        const auto group = Configs::dataManager->groupsRepo->GetGroup(*gid);
-        return group != nullptr ? group->name : QString{};
+        if (profileIds.isEmpty()) return {};
+        const auto first = Configs::dataManager->profilesRepo->GetProfile(profileIds.first());
+        const auto group = first != nullptr ? Configs::dataManager->groupsRepo->GetGroup(first->gid) : nullptr;
+        if (group == nullptr) return {};
+        const auto members = group->Profiles();
+        const QSet<int> known(members.cbegin(), members.cend());
+        return std::ranges::all_of(profileIds, [&known](int id) { return known.contains(id); }) ? group->name : QString();
     }
 }
 
