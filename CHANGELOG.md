@@ -1,3 +1,41 @@
+#### 1.5.0
+
+* Add NetBird, SSTP and Sudoku profiles
+* Add stalling server detection to URL tests and the auto selector **1**
+* Test the running profile the same way as the URL test **2**
+* Add Proxy handshake through to WireGuard and WARP MASQUE profiles **3**
+* Add undo and multiple selection to the route editor
+* Add recently closed connections to the Connections tab
+* Add WireGuard `.conf` export
+* Add log file limits
+* Add Brazilian Portuguese translation
+* Allow auto selectors as routing rule outbounds
+* Allow Tailscale as a routing profile endpoint
+* Allow filtering the auto selector by Service Check results
+* Allow reordering groups in Manage Groups
+* Improve the built-in routing profiles and their DNS
+* Rename Routing Settings to Network Settings
+* Remove the Refined table style
+* Merge the legacy builds into the main ones **4**
+* Fix high CPU usage in Tun mode
+* Fix Throne quitting by itself after a right-click on the tray icon on Windows
+* Fix a crash when moving profiles to another group
+* Fix blurry text on scaled displays on Windows
+* Update sing-box and Xray
+* Fixes and Improvements
+
+**1**:
+Some networks freeze a connection after about 16 KB, so a server could pass the URL test and still be unusable. Such servers now show Stalls instead of a latency. Turn it off through Basic Settings > Testing > Detect stalling servers.
+
+**2**:
+Clicking the status bar to test the running profile now measures like the URL test: it leaves out the time to connect and checks for stalling. It takes longer than before, but the result is comparable to the Latency column.
+
+**3**:
+Only the handshake goes through the selected profile, for networks that block it; the traffic goes straight to the server.
+
+**4**:
+The regular x64 and x86 Windows builds now run on Windows 7 SP1 and newer, and the macOS builds on macOS 11 and newer. Older systems now get the same builds as everyone else, with the latest Qt and Go, which makes them more secure and up to date.
+
 #### 1.4.7
 
 * Add IKEv2 profiles
