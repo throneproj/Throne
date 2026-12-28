@@ -41,15 +41,18 @@ namespace Stats {
         if (durationMs > kTrafficLooperGapMs) rateWindow.clear();
         RateProbe probe{durationMs, QVector<qint64>(lines.size() * 2, 0)};
 
+        // The core leaves out the tags that carried nothing.
+        const auto bytesOf = [](const auto& totals, const std::string& tag) -> qint64 {
+            const auto it = totals.find(tag);
+            return it == totals.end() ? 0 : it->second;
+        };
         for (auto& group : groups) {
             const auto& tagKey = group.watchTagKey;
-            if (!resp.ups.contains(tagKey)) continue;
-            qint64 up = resp.ups.at(tagKey);
-            qint64 down = resp.downs.at(tagKey);
+            qint64 up = bytesOf(resp.ups, tagKey);
+            qint64 down = bytesOf(resp.downs, tagKey);
             for (const auto& passing : group.passedBy) {
-                if (!resp.ups.contains(passing)) continue;
-                group.owedUp += resp.ups.at(passing);
-                group.owedDown += resp.downs.at(passing);
+                group.owedUp += bytesOf(resp.ups, passing);
+                group.owedDown += bytesOf(resp.downs, passing);
             }
             for (const auto& [bytes, owed] : {std::pair{&up, &group.owedUp}, std::pair{&down, &group.owedDown}}) {
                 const auto paid = std::min(*bytes, *owed);

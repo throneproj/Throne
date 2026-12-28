@@ -336,7 +336,7 @@ namespace Engine {
                 return false;
             }
             m_stats->beginRun(result->chainGroups);
-            m_autoSelector->noteBuilt(ent, result->autoSelectors);
+            m_autoSelector->noteBuilt(ent, *result);
 
             m_state->setResumeTarget(ent->id, true);
             // Must land after the stop this start may have run first: that stop clears the map.

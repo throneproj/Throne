@@ -5670,6 +5670,12 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>فهرست «%1» در این نمایهٔ مسیریابی خاموش است؛ آن را فعال کنید و دوباره تلاش کنید.</translation>
     </message>
+    <message numerus="yes">
+        <source>Routing rules use %n auto selector(s), %1 with a working profile</source>
+        <translation>
+            <numerusform>قوانین مسیریابی از %n انتخابگر خودکار استفاده می‌کنند که %1 تای آن‌ها پروفایل سالم دارند</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>ProfilesTableFilterHeader</name>
@@ -5880,6 +5886,32 @@ Error: %2</source>
     <message>
         <source>SOCKS profiles that use the network gateway have no fixed server address to replace</source>
         <translation>نمایه‌های SOCKS که از درگاه شبکه استفاده می‌کنند نشانی سرور ثابتی برای جایگزینی ندارند</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no usable profile, so the routing rules that use it block their traffic</source>
+        <translation>«%1» هیچ پروفایل قابل استفاده‌ای ندارد، پس قوانین مسیریابی که از آن استفاده می‌کنند ترافیک خود را مسدود می‌کنند</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is idle — checks resume with the next connection</source>
+        <translation>«%1» بیکار است — بررسی‌ها با اتصال بعدی از سر گرفته می‌شوند</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is looking for a working profile among %2</source>
+        <translation>«%1» بین %2 پروفایل دنبال یک پروفایل سالم می‌گردد</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is on %2 (%3 working)</source>
+        <translation>«%1» روی %2 است (%3 سالم)</translation>
+    </message>
+    <message numerus="yes">
+        <source>[Auto selector] Left out %n profile(s) of &quot;%1&quot;: routing rules run at most %2 tunnels and Xray profiles of one selector.</source>
+        <translation>
+            <numerusform>[انتخابگر خودکار] %n پروفایل از «%1» کنار گذاشته شد: قوانین مسیریابی حداکثر %2 تونل و پروفایل Xray از یک انتخابگر را اجرا می‌کنند.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Auto selector] The routing rules that use &quot;%1&quot; block their traffic: %2</source>
+        <translation>[انتخابگر خودکار] قوانین مسیریابی که از «%1» استفاده می‌کنند ترافیک خود را مسدود می‌کنند: %2</translation>
     </message>
 </context>
 <context>
@@ -7200,10 +7232,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>قوانین مسیریابی نمی‌توانند از زنجیرهٔ «%1» استفاده کنند: این زنجیره یک انتخابگر خودکار دارد، پس فقط قابل اجراست. خروجی دیگری انتخاب کنید.</translation>
     </message>
     <message>
-        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
-        <translation>پروفایل‌های انتخابگر خودکار را نمی‌توان به‌عنوان خروجی قانون مسیریابی استفاده کرد. این پروفایل‌ها ذاتاً سنگین‌تر از آن هستند که به‌عنوان خروجی کمکی استفاده شوند.</translation>
-    </message>
-    <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>
         <translation>عبارت باقاعدهٔ معتبر نیست: %1 (در نویسهٔ %2).</translation>
     </message>
@@ -8170,6 +8198,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Using tier %1: %2.</source>
         <translation>استفاده از سطح %1: %2.</translation>
+    </message>
+    <message>
+        <source>%1 (routing rules)</source>
+        <translation>%1 (قوانین مسیریابی)</translation>
+    </message>
+    <message>
+        <source>Only routing rules use this selector, so it keeps up with %1 profiles at a time and moves on to the next ones when all of them fail.</source>
+        <translation>فقط قوانین مسیریابی از این انتخابگر استفاده می‌کنند، پس هر بار %1 پروفایل را زیر نظر دارد و وقتی همه از کار بیفتند سراغ بعدی‌ها می‌رود.</translation>
     </message>
 </context>
 <context>

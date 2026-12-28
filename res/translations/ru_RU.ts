@@ -490,6 +490,14 @@ Outbound: %4</translation>
         <source>Using tier %1: %2.</source>
         <translation>Используется уровень %1: %2.</translation>
     </message>
+    <message>
+        <source>%1 (routing rules)</source>
+        <translation>%1 (правила маршрутизации)</translation>
+    </message>
+    <message>
+        <source>Only routing rules use this selector, so it keeps up with %1 profiles at a time and moves on to the next ones when all of them fail.</source>
+        <translation>Этот автовыбор используют только правила маршрутизации, поэтому он следит сразу за %1 профилями и переходит к следующим, когда все они перестают работать.</translation>
+    </message>
 </context>
 <context>
     <name>DialogBasicSettings</name>
@@ -11246,6 +11254,14 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>Список «%1» отключён в этом профиле маршрутизации; включите его и повторите попытку.</translation>
     </message>
+    <message numerus="yes">
+        <source>Routing rules use %n auto selector(s), %1 with a working profile</source>
+        <translation>
+            <numerusform>Правила маршрутизации используют %n автовыбор, с рабочим профилем: %1</numerusform>
+            <numerusform>Правила маршрутизации используют %n автовыбора, с рабочим профилем: %1</numerusform>
+            <numerusform>Правила маршрутизации используют %n автовыборов, с рабочим профилем: %1</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -13249,6 +13265,34 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Tailscale and NetBird profiles cannot be tested</source>
         <translation>Профили Tailscale и NetBird нельзя протестировать</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no usable profile, so the routing rules that use it block their traffic</source>
+        <translation>В «%1» нет пригодных профилей, поэтому правила маршрутизации с ним блокируют свой трафик</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is idle — checks resume with the next connection</source>
+        <translation>«%1» простаивает — проверки возобновятся со следующим подключением</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is looking for a working profile among %2</source>
+        <translation>«%1» ищет рабочий профиль среди %2</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is on %2 (%3 working)</source>
+        <translation>«%1»: %2 (работает %3)</translation>
+    </message>
+    <message numerus="yes">
+        <source>[Auto selector] Left out %n profile(s) of &quot;%1&quot;: routing rules run at most %2 tunnels and Xray profiles of one selector.</source>
+        <translation>
+            <numerusform>[Автовыбор] Исключён %n профиль из «%1»: правила маршрутизации запускают не более %2 туннелей и профилей Xray одного автовыбора.</numerusform>
+            <numerusform>[Автовыбор] Исключено %n профиля из «%1»: правила маршрутизации запускают не более %2 туннелей и профилей Xray одного автовыбора.</numerusform>
+            <numerusform>[Автовыбор] Исключено %n профилей из «%1»: правила маршрутизации запускают не более %2 туннелей и профилей Xray одного автовыбора.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Auto selector] The routing rules that use &quot;%1&quot; block their traffic: %2</source>
+        <translation>[Автовыбор] Правила маршрутизации, использующие «%1», блокируют свой трафик: %2</translation>
     </message>
 </context>
 <context>
@@ -17096,10 +17140,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Routing rules cannot use the chain &quot;%1&quot;: it holds an auto selector, so it can only be started. Pick another outbound.</source>
         <translation>В правилах маршрутизации нельзя использовать цепочку &quot;%1&quot;: в ней есть автовыбор, поэтому ее можно только запустить. Выберите другой outbound.</translation>
-    </message>
-    <message>
-        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
-        <translation>Профили автовыбора нельзя использовать как outbound правила маршрутизации. Они по своей природе слишком тяжелые для вспомогательных outbound.</translation>
     </message>
     <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>

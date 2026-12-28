@@ -215,10 +215,13 @@ namespace Configs {
             return out;
         }
 
-        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt) {
-            if (const auto it = ctx.selectorPlans.constFind(selectorEnt->id); it != ctx.selectorPlans.cend()) return *it;
-            const auto plan = PlanAutoSelector(selectorEnt, ctx.ent->gid);
-            ctx.selectorPlans.insert(selectorEnt->id, plan);
+        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt, bool forRule) {
+            const std::pair key{selectorEnt->id, forRule};
+            if (const auto it = ctx.selectorPlans.constFind(key); it != ctx.selectorPlans.cend()) return *it;
+            auto plan = forRule ? PlanRuleAutoSelector(selectorEnt) : PlanAutoSelector(selectorEnt, ctx.ent->gid);
+            // The Rule Tester builds on the UI thread and never connects.
+            if (forRule && offlineValidation()) plan.build = plan.build.mid(0, autoSelector::kRulePoolSize);
+            ctx.selectorPlans.insert(key, plan);
             return plan;
         }
 
@@ -298,11 +301,15 @@ namespace Configs {
                     ctx.error = "The routing profile is referencing outbounds that no longer exist, consider revising your settings";
                     return;
                 }
+                if (neededEnt->type == "autoselector" && item == ctx.ent->id) {
+                    preReqs.routing.outboundMap[item] = preReqs.routing.outboundMap[warpBypassID];
+                    continue;
+                }
                 if (ctx.error = RouteOutboundProblem(neededEnt, getProfile).text; !ctx.error.isEmpty()) return;
                 // Wrapped in its own group's landing/front, as when the profile is started on its own.
                 const auto hopIDs = WithGroupHops(OwnHops(neededEnt), dataManager->groupsRepo->GetGroup(neededEnt->gid));
                 preReqs.routing.outboundMap[item] = hopTag(tags::routeChainPrefix, suffix);
-                preReqs.routing.routeOutboundGroups << RoutingDeps::RouteOutboundGroup{hopIDs, neededEnt->type == "chain" ? neededEnt : nullptr, neededEnt};
+                preReqs.routing.routeOutboundGroups << RoutingDeps::RouteOutboundGroup{hopIDs, neededEnt->type == "chain" ? neededEnt : nullptr, neededEnt, suffix};
                 suffix += static_cast<int>(hopIDs.size());
             }
 
@@ -310,6 +317,8 @@ namespace Configs {
                 QSet<int> usedProfileIDs;
                 for (const auto &routeGroup : preReqs.routing.routeOutboundGroups) {
                     for (int hopID : routeGroup.hopIDs) usedProfileIDs << hopID;
+                    if (routeGroup.profile->type != "autoselector") continue;
+                    for (int proxyID : memberGroupProxyIDs(selectorPlan(ctx, routeGroup.profile, true).build)) usedProfileIDs << proxyID;
                 }
                 const auto entHopIDs = unwrapChain(ctx.ent->id);
                 for (int hopID : entHopIDs) usedProfileIDs << hopID;

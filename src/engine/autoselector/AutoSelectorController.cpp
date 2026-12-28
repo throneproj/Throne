@@ -111,8 +111,9 @@ namespace Engine {
         rankedFor_ = -1;
     }
 
-    void AutoSelectorController::noteBuilt(const std::shared_ptr<Configs::Profile> &ent, const QList<Configs::AutoSelectorBuildInfo> &builds) {
-        Stats::autoSelectorMonitor->SetBuild(builds);
+    void AutoSelectorController::noteBuilt(const std::shared_ptr<Configs::Profile> &ent, const Configs::BuildConfigResult &build) {
+        const auto &builds = build.autoSelectors;
+        Stats::autoSelectorMonitor->SetBuild(builds, build.ruleSelectors);
         if (!builds.isEmpty()) {
             // Waits: the start reports the run next, and onSubscriptionGroupChanged must not judge that by the old lastBuilt.
             runOnUiThreadAndWait([&] {

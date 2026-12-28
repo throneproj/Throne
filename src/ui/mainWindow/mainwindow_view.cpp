@@ -285,10 +285,18 @@ void MainWindow::setDownloadReport(const DownloadProgressReport& report, bool sh
 
 void MainWindow::refresh_auto_selector_view()
 {
-    const auto view = Stats::autoSelectorMonitor->Snapshot();
-    dataViewGenerator_.setAutoSelectorStatus(view.valid ? view.summary() : QString(),
-                                                 view.valid ? view.detail() : QString());
-    ui->actionAuto_Selector->setVisible(view.valid);
+    const auto views = Stats::autoSelectorMonitor->Snapshots();
+    QString summary, detail;
+    // The main profile's comes first.
+    if (views.size() == 1 || (!views.isEmpty() && !views.first().forRule)) {
+        summary = views.first().summary();
+        detail = views.first().detail();
+    } else if (!views.isEmpty()) {
+        const auto working = std::ranges::count_if(views, [](const Stats::AutoSelectorView &view) { return view.membersAlive > 0; });
+        summary = tr("Routing rules use %n auto selector(s), %1 with a working profile", nullptr, static_cast<int>(views.size())).arg(working);
+    }
+    dataViewGenerator_.setAutoSelectorStatus(summary, detail);
+    ui->actionAuto_Selector->setVisible(!views.isEmpty());
     UpdateDataView();
     if (m_autoSelectorDialog != nullptr) m_autoSelectorDialog->refresh();
 }

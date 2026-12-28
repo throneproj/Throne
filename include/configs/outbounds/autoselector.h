@@ -36,6 +36,9 @@ namespace Configs
         static constexpr int kSiteMemoryMins = 60;
         static constexpr int kBalanceIntervalSec = 30;
         static constexpr int kCloseMargin = 5;
+        // For a routing rule the core holds every member and keeps up with this many, moving on to the next ones when all fail.
+        static constexpr int kRulePoolSize = 50;
+        static constexpr int kRuleIdleMins = 10;
 
         bool HasServerEndpoint() override { return false; }
 

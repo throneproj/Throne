@@ -17,6 +17,7 @@
 #include <QSet>
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 namespace Configs
 {
@@ -466,6 +467,25 @@ namespace Configs
             return plan;
         }
         planSelector(plan, ent, &*settings, outerGid);
+        return plan;
+    }
+
+    AutoSelectorPlan PlanRuleAutoSelector(const std::shared_ptr<Profile> &ent)
+    {
+        auto settings = normalizedSettings(ent);
+        if (!settings) return PlanAutoSelector(ent);
+        settings->pool.clear();
+        settings->buildLimit = autoSelector::kPoolCap;
+        AutoSelectorPlan plan;
+        planSelector(plan, ent, &*settings, ent->gid);
+        if (!settings->Prioritized()) return plan;
+        auto rest = std::exchange(plan.build, {});
+        while (!rest.isEmpty()) {
+            const auto next = capByTier(rest, autoSelector::kRulePoolSize, plan.tierOf, static_cast<int>(settings->tiers.size()));
+            plan.build << next;
+            const QSet<int> taken(next.cbegin(), next.cend());
+            rest.removeIf([&taken](int id) { return taken.contains(id); });
+        }
         return plan;
     }
 

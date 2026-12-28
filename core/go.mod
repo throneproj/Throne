@@ -30,7 +30,7 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261223140228-6347fce92e09
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261228211952-05199d52bec6
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261228213547-7d5e7e22a5df
 
 replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261228160157-c8b065c96843
 

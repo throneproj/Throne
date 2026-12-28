@@ -457,6 +457,14 @@ Outbound: %4</translation>
         <source>Using tier %1: %2.</source>
         <translation>Usando o nível %1: %2.</translation>
     </message>
+    <message>
+        <source>%1 (routing rules)</source>
+        <translation>%1 (regras de roteamento)</translation>
+    </message>
+    <message>
+        <source>Only routing rules use this selector, so it keeps up with %1 profiles at a time and moves on to the next ones when all of them fail.</source>
+        <translation>Só regras de roteamento usam este seletor, então ele acompanha %1 perfis por vez e passa para os próximos quando todos falham.</translation>
+    </message>
 </context>
 <context>
     <name>DialogBasicSettings</name>
@@ -11189,6 +11197,13 @@ Erro: %2</translation>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>A lista %1 está desativada neste perfil de roteamento; ative-a e tente de novo.</translation>
     </message>
+    <message numerus="yes">
+        <source>Routing rules use %n auto selector(s), %1 with a working profile</source>
+        <translation>
+            <numerusform>Regras de roteamento usam %n seletor automático, %1 com um perfil funcionando</numerusform>
+            <numerusform>Regras de roteamento usam %n seletores automáticos, %1 com um perfil funcionando</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -13247,6 +13262,33 @@ O Throne continua tentando em segundo plano, e reiniciar o Throne também tenta 
     <message>
         <source>Tailscale and NetBird profiles cannot be tested</source>
         <translation>Perfis Tailscale e NetBird não podem ser testados</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no usable profile, so the routing rules that use it block their traffic</source>
+        <translation>&quot;%1&quot; não tem nenhum perfil utilizável, então as regras de roteamento que o usam bloqueiam o tráfego delas</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is idle — checks resume with the next connection</source>
+        <translation>&quot;%1&quot; está ocioso — as verificações voltam na próxima conexão</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is looking for a working profile among %2</source>
+        <translation>&quot;%1&quot; está procurando um perfil que funcione entre %2</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is on %2 (%3 working)</source>
+        <translation>&quot;%1&quot; está em %2 (%3 funcionando)</translation>
+    </message>
+    <message numerus="yes">
+        <source>[Auto selector] Left out %n profile(s) of &quot;%1&quot;: routing rules run at most %2 tunnels and Xray profiles of one selector.</source>
+        <translation>
+            <numerusform>[Seletor automático] %n perfil de &quot;%1&quot; ficou de fora: regras de roteamento executam no máximo %2 túneis e perfis Xray de um seletor.</numerusform>
+            <numerusform>[Seletor automático] %n perfis de &quot;%1&quot; ficaram de fora: regras de roteamento executam no máximo %2 túneis e perfis Xray de um seletor.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Auto selector] The routing rules that use &quot;%1&quot; block their traffic: %2</source>
+        <translation>[Seletor automático] As regras de roteamento que usam &quot;%1&quot; bloqueiam o tráfego delas: %2</translation>
     </message>
 </context>
 <context>
@@ -17045,10 +17087,6 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
     <message>
         <source>Routing rules cannot use the chain &quot;%1&quot;: it holds an auto selector, so it can only be started. Pick another outbound.</source>
         <translation>Regras de roteamento não podem usar a cadeia &quot;%1&quot;: ela contém um seletor automático, então só pode ser iniciada. Escolha outro outbound.</translation>
-    </message>
-    <message>
-        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
-        <translation>Perfis de seletor automático não podem ser usados como outbound de regra de rota. Eles são pesados demais por natureza para serem usados como outbounds auxiliares.</translation>
     </message>
     <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>

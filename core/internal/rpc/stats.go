@@ -31,15 +31,17 @@ func (s *server) QueryStats(ctx context.Context, in *gen.EmptyReq) (out *gen.Que
 				err = E.New("nil endpoint manager")
 				return
 			}
+			// Auto selectors hold thousands of outbounds and the app asks twice a second, so idle ones are left out.
+			addTotal := func(tag string) {
+				if up, down := trafficManager.TotalOutbound(tag); up != 0 || down != 0 {
+					out.Ups[tag], out.Downs[tag] = up, down
+				}
+			}
 			for _, ob := range outbounds.Outbounds() {
-				u, d := trafficManager.TotalOutbound(ob.Tag())
-				out.Ups[ob.Tag()] = u
-				out.Downs[ob.Tag()] = d
+				addTotal(ob.Tag())
 			}
 			for _, ep := range endpoints.Endpoints() {
-				u, d := trafficManager.TotalOutbound(ep.Tag())
-				out.Ups[ep.Tag()] = u
-				out.Downs[ep.Tag()] = d
+				addTotal(ep.Tag())
 			}
 		}
 	}

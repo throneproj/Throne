@@ -107,6 +107,8 @@ namespace Configs {
                 QList<int> hopIDs;
                 std::shared_ptr<Profile> chainWrapper;
                 std::shared_ptr<Profile> profile;
+                // Of its first tag; the hops take one each.
+                int suffix = 0;
             };
             QList<RouteOutboundGroup> routeOutboundGroups;
             struct AuxEndpointGroup {
@@ -231,8 +233,8 @@ namespace Configs {
             FirstTunnels tunnels;
             // Profile id -> tag, of the outbounds that carry handshakes.
             QHash<int, QString> carriers;
-            // Filled by selectorPlan(): a selector is planned once per build, so the prerequisites and its group agree on members.
-            QHash<int, AutoSelectorPlan> selectorPlans;
+            // Filled by selectorPlan(): a selector is planned once per build and use, so the prerequisites and its group agree on members.
+            QHash<std::pair<int, bool>, AutoSelectorPlan> selectorPlans;
             std::shared_ptr<BuildConfigResult> result = std::make_shared<BuildConfigResult>();
         };
 
@@ -327,7 +329,9 @@ namespace Configs {
         QString scanCloneBlocker(const std::shared_ptr<Profile> &profile);
         std::shared_ptr<Profile> scanDeepClone(const std::shared_ptr<Profile> &base);
 
-        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt);
+        // A ScopedOfflineValidation is alive on this thread.
+        bool offlineValidation();
+        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt, bool forRule = false);
         void calculatePrerequisites(BuildContext &ctx);
 
         bool isCanonicalDecimal(const QString &text, int maxDigits);

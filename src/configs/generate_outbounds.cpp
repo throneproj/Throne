@@ -79,9 +79,19 @@ namespace Configs {
             ctx.result->chainGroups.append(bypass);
         }
 
+        void nameRouteTraffic(TrafficChainGroup &group, const std::shared_ptr<Profile> &named)
+        {
+            group.kind = TrafficChainKind::Route;
+            group.profileId = named->id;
+            group.name = profileDisplayName(named);
+        }
+
         struct SelectorGroupRequest
         {
             QString groupTag;
+            QString memberPrefix = tags::poolChainPrefix;
+            // Only routing rules use it: the core looks for working members on its own, and with none its rules block.
+            bool forRule = false;
             // Every member dials through this outbound; empty when they are dialed directly.
             QString upstreamTag;
             bool upstreamResolvesViaDns = false;
@@ -112,13 +122,6 @@ namespace Configs {
             auto normalized = *live;
             normalized.Normalize();
             const auto *selector = &normalized;
-            const auto plan = selectorPlan(ctx, selectorEnt);
-            if (!plan.error.isEmpty())
-            {
-                ctx.error = plan.error;
-                return {};
-            }
-
             const QString groupTag = req.groupTag;
             const bool viaUpstream = !req.upstreamTag.isEmpty();
 
@@ -126,6 +129,20 @@ namespace Configs {
             info.groupTag = groupTag;
             info.profile = selectorEnt;
             info.upstream = viaUpstream;
+            const auto withoutMembers = [&](const QString &reason) {
+                if (!req.forRule)
+                {
+                    ctx.error = reason;
+                    return QString();
+                }
+                MW_show_log(QObject::tr("[Auto selector] The routing rules that use \"%1\" block their traffic: %2").arg(profileDisplayName(selectorEnt), reason));
+                ctx.outbounds.append(QJsonObject{{"type", "block"}, {"tag", groupTag}});
+                ctx.result->ruleSelectors.append(info);
+                return groupTag;
+            };
+            const auto plan = selectorPlan(ctx, selectorEnt, req.forRule);
+            if (!plan.error.isEmpty()) return withoutMembers(plan.error);
+
             // Ahead of the checks and the chains, so that a member changed meanwhile counts as changed.
             QHash<int, QByteArray> otherHops;
             for (const int id : plan.build)
@@ -192,6 +209,18 @@ namespace Configs {
             QJsonArray memberTags;
             QList<QJsonArray> tierTags(selector->Prioritized() ? selector->tiers.size() : 0);
             QList<TrafficChainGroup> memberChainGroups;
+            const auto isCounted = [&](const QString &tag) {
+                const auto watches = [&tag](const auto &group) { return group.watchTag == tag; };
+                return std::ranges::any_of(ctx.result->chainGroups, watches) || std::ranges::any_of(memberChainGroups, watches);
+            };
+            // Each takes a tunnel of its own, or a local port and a place in the Xray sidecar.
+            const auto isHeavy = [](const QList<int> &hopIDs) {
+                return std::ranges::any_of(hopIDs, [](int id) {
+                    const auto hop = getProfile(id);
+                    return hop != nullptr && (usesXrayCore(hop) || hop->outbound->IsEndpoint());
+                });
+            };
+            int heavy = 0, tooHeavy = 0;
             int idx = 0;
             for (int id : std::as_const(candidates))
             {
@@ -216,25 +245,30 @@ namespace Configs {
                 }
 
                 ChainOutput out;
-                const std::pair ownTunnel{id, req.upstreamTag};
-                const auto sharedTag = carriesOthers(id) ? ctx.tunnels.value(ownTunnel).first : QString();
+                const bool mayShare = carriesOthers(id) || (req.forRule && hopIDs.size() == 1);
+                const auto sharedTag = mayShare ? ctx.tunnels.value({id, req.upstreamTag}).first : QString();
                 if (sharedTag.isEmpty())
                 {
+                    if (req.forRule && isHeavy(hopIDs) && ++heavy > autoSelector::kMaxBuildLimit)
+                    {
+                        tooHeavy++;
+                        continue;
+                    }
                     out = buildOutboundChain(ctx, {
                         .hopIDs = hopIDs,
-                        .prefix = hopTag(tags::poolChainPrefix, idx),
+                        .prefix = hopTag(req.memberPrefix, idx),
                         .sideXrayInstance = true,
                         .tailDetour = req.upstreamTag,
                         .tailResolvesViaDns = req.upstreamResolvesViaDns,
                     });
                     absorbChain(ctx, out);
                     if (!ctx.error.isEmpty()) return {};
-                    if (carriesOthers(id) && !out.endpoints.isEmpty()) ctx.tunnels.insert(ownTunnel, {out.ingressTag, member});
                 }
                 else
                 {
                     out.ingressTag = sharedTag;
-                    out.traffic = TrafficChainGroup{.watchTag = sharedTag, .profiles = {member}};
+                    // What the main profile or another rule runs counts there.
+                    if (!req.forRule || !isCounted(sharedTag)) out.traffic = TrafficChainGroup{.watchTag = sharedTag, .profiles = {member}};
                 }
                 const auto &tag = out.ingressTag;
                 memberTags.append(tag);
@@ -242,7 +276,7 @@ namespace Configs {
                 if (const int tier = plan.tierOf.value(member->id, -1); tier >= 0 && tier < tierTags.size()) tierTags[tier].append(tag);
                 info.members.append({tag, member});
                 // Connections carry the member the selector picked, never the group's own tag.
-                ctx.result->outboundNames.insert(tag, profileDisplayName(member));
+                if (sharedTag.isEmpty() || !ctx.result->outboundNames.contains(tag)) ctx.result->outboundNames.insert(tag, profileDisplayName(member));
                 if (member->id == selector->pinnedID) pinnedTag = tag;
                 // A direct result does not describe a member reached through the upstream.
                 if (!viaUpstream && member->HasLatencyResult() && member->latency_at > 0)
@@ -265,6 +299,7 @@ namespace Configs {
                 {
                     if (req.behindWarp) out.traffic->watchTag = tag;
                     out.traffic->profiles << selectorEnt << req.credited;
+                    if (req.forRule) nameRouteTraffic(*out.traffic, selectorEnt);
                     memberChainGroups << *out.traffic;
                 }
                 idx++;
@@ -273,21 +308,21 @@ namespace Configs {
                 MW_show_log(QObject::tr("[Auto selector] Left out %n profile(s) that cannot be reached through the hops in front of the selector "
                                         "(Direct profiles, custom Xray configs, or too many switches between %1 and Xray).", nullptr, unfitForUpstream)
                                 .arg(software_core_name));
-            if (memberTags.isEmpty())
-            {
-                ctx.error = "Auto selector produced no usable members";
-                return {};
-            }
+            if (tooHeavy > 0)
+                MW_show_log(QObject::tr("[Auto selector] Left out %n profile(s) of \"%1\": routing rules run at most %2 tunnels and Xray profiles of one selector.", nullptr, tooHeavy)
+                                .arg(profileDisplayName(selectorEnt)).arg(autoSelector::kMaxBuildLimit));
+            if (memberTags.isEmpty()) return withoutMembers("Auto selector produced no usable members");
 
             if (req.memberTraffic) ctx.result->chainGroups << memberChainGroups;
 
+            const int keptUp = static_cast<int>(req.forRule ? std::min<qsizetype>(memberTags.size(), autoSelector::kRulePoolSize) : memberTags.size());
             QJsonObject groupObject{
                 {"type", "auto-selector"},
                 {"tag", groupTag},
                 {"outbounds", memberTags},
                 {"url", selector->testURL.isEmpty() ? settings.test_latency_url : selector->testURL},
                 {"interval", Int2String(selector->intervalSec) + "s"},
-                {"bench_interval", Int2String(selector->BenchIntervalSec(static_cast<int>(memberTags.size()))) + "s"},
+                {"bench_interval", Int2String(selector->BenchIntervalSec(keptUp)) + "s"},
                 {"watch_interval", Int2String(selector->WatchIntervalSec()) + "s"},
                 {"active_size", selector->ActiveSize()},
                 {"sampling", autoSelector::kSampling},
@@ -296,6 +331,11 @@ namespace Configs {
                 {"dial_retries", autoSelector::kDialRetries},
                 {"interrupt_exist_connections", selector->interruptOnSwitch},
             };
+            if (req.forRule)
+            {
+                groupObject["pool_size"] = autoSelector::kRulePoolSize;
+                groupObject["idle_timeout"] = Int2String(autoSelector::kRuleIdleMins) + "m";
+            }
             if (!warm.isEmpty()) groupObject["warm"] = warm;
             if (!pinnedTag.isEmpty()) groupObject["pinned"] = pinnedTag;
             if (selector->maxRTTms > 0) groupObject["max_rtt"] = Int2String(selector->maxRTTms) + "ms";
@@ -324,16 +364,17 @@ namespace Configs {
             if (selector->passive)
                 groupObject["passive"] = QJsonObject{{"enabled", true}, {"site_memory", Int2String(autoSelector::kSiteMemoryMins) + "m"}};
             ctx.outbounds.append(groupObject);
-            ctx.result->autoSelectors.append(info);
+            (req.forRule ? ctx.result->ruleSelectors : ctx.result->autoSelectors).append(info);
             return groupTag;
         }
 
         // The hops above the selector are built once and every member detours into them; the hops below detour into the group.
-        // A selector started on its own is a chain of one, wrapped only by its group's front and landing.
-        void buildChainAroundSelector(BuildContext &ctx, const Group &group, const std::shared_ptr<Profile> &selectorEnt, bool warpWrap)
+        // A selector started on its own is a chain of one, wrapped only by its group's front and landing, as is one behind a rule.
+        void buildChainAroundSelector(BuildContext &ctx, const Group &group, const std::shared_ptr<Profile> &selectorEnt, bool warpWrap,
+                                      const RoutingDeps::RouteOutboundGroup *rule = nullptr)
         {
             if (ctx.error = GroupProxyProblem(group, getProfile); !ctx.error.isEmpty()) return;
-            const bool standalone = ctx.ent == selectorEnt;
+            const bool standalone = rule != nullptr || ctx.ent == selectorEnt;
             const auto list = standalone ? QList<int>{selectorEnt->id} : ctx.ent->Chain()->list;
             const auto at = list.indexOf(selectorEnt->id);
             QList<int> exitIDs;
@@ -364,30 +405,43 @@ namespace Configs {
                     return;
                 }
             }
-            if (ctx.error = GroupHopsProblem(profileDisplayName(ctx.ent), ownUpstreamIDs, upstreamIDs, group, getProfile); !ctx.error.isEmpty()) return;
+            if (ctx.error = GroupHopsProblem(profileDisplayName(standalone ? selectorEnt : ctx.ent), ownUpstreamIDs, upstreamIDs, group, getProfile); !ctx.error.isEmpty()) return;
 
+            const int ruleGroupSuffix = rule != nullptr ? rule->suffix + static_cast<int>(exitIDs.size()) : 0;
             QList<std::shared_ptr<Profile>> credited;
             if (!standalone) credited << ctx.ent;
             QString upstreamTag;
             bool upstreamResolvesViaDns = false;
-            if (!upstreamIDs.isEmpty()) {
-                const auto upstreamChain = buildOutboundChain(ctx, {.hopIDs = upstreamIDs, .prefix = tags::selectorUpstreamPrefix});
+            const auto [frontTag, frontTunnel] = rule != nullptr && upstreamIDs.size() == 1 ? ctx.tunnels.value({upstreamIDs.first(), QString()})
+                                                                                            : FirstTunnels::mapped_type{};
+            if (frontTunnel != nullptr) {
+                upstreamTag = frontTag;
+                credited << generateEndpointLive(frontTunnel);
+            } else if (!upstreamIDs.isEmpty()) {
+                const auto upstreamChain = buildOutboundChain(ctx, {
+                    .hopIDs = upstreamIDs,
+                    .prefix = rule != nullptr ? tags::routeChainPrefix : tags::selectorUpstreamPrefix,
+                    .startSuffix = rule != nullptr ? ruleGroupSuffix + 1 : 0,
+                });
                 absorbChain(ctx, upstreamChain);
                 upstreamTag = upstreamChain.ingressTag;
                 if (!ctx.error.isEmpty()) return;
                 // No connection names the upstream as its outbound, so its bytes go to whatever carried them.
                 if (upstreamChain.traffic) credited << upstreamChain.traffic->profiles;
+            }
+            if (!upstreamIDs.isEmpty()) {
                 const auto nearest = getProfile(upstreamIDs.first());
                 upstreamResolvesViaDns = nearest != nullptr && resolvesHostnamesViaDnsRules(*nearest);
-                // For the same reason other paths can share a tunnel that is the whole upstream.
-                if (upstreamIDs.size() == 1 && !upstreamChain.endpoints.isEmpty()) ctx.tunnels.insert({upstreamIDs.first(), {}}, {upstreamTag, nearest});
             }
 
             const bool onlyWarp = exitIDs == QList<int>{warpProfileID};
-            const QString groupTag = exitIDs.isEmpty() ? tags::proxy : onlyWarp ? tags::warpBypass : tags::chainSelector;
+            const QString groupTag = rule != nullptr ? hopTag(tags::routeChainPrefix, ruleGroupSuffix)
+                                     : exitIDs.isEmpty() ? tags::proxy : onlyWarp ? tags::warpBypass : tags::chainSelector;
             bool headsResolveViaDns = false;
             buildAutoSelectorGroup(ctx, selectorEnt, {
                 .groupTag = groupTag,
+                .memberPrefix = rule != nullptr ? groupTag + '-' + tags::poolChainPrefix : QString(tags::poolChainPrefix),
+                .forRule = rule != nullptr,
                 .upstreamTag = upstreamTag,
                 .upstreamResolvesViaDns = upstreamResolvesViaDns,
                 .memberTraffic = exitIDs.isEmpty() || onlyWarp,
@@ -402,19 +456,26 @@ namespace Configs {
 
             auto exitChain = buildOutboundChain(ctx, {
                 .hopIDs = exitIDs,
-                .prefix = tags::mainChainPrefix,
-                .includeProxy = true,
+                .prefix = rule != nullptr ? tags::routeChainPrefix : tags::mainChainPrefix,
+                .includeProxy = rule == nullptr,
+                .startSuffix = rule != nullptr ? rule->suffix : 0,
                 .warpWrap = warpWrap,
                 .tailDetour = groupTag,
                 .tailResolvesViaDns = headsResolveViaDns,
             });
             absorbChain(ctx, exitChain);
             if (!ctx.error.isEmpty()) return;
-            noteExitEndpoint(ctx, group, exitChain);
+            if (rule == nullptr) noteExitEndpoint(ctx, group, exitChain);
             if (exitChain.traffic) {
                 exitChain.traffic->profiles << selectorEnt << credited;
                 if (const auto front = membersCarryFront ? getProfile(group.front_proxy_id) : nullptr; front != nullptr)
                     exitChain.traffic->profiles << generateEndpointLive(front);
+                if (rule != nullptr)
+                {
+                    nameRouteTraffic(*exitChain.traffic, selectorEnt);
+                    ctx.result->chainGroups.append(*exitChain.traffic);
+                    return;
+                }
                 addMainTraffic(ctx, *exitChain.traffic, warpWrap && !onlyWarp);
             }
         }
@@ -463,13 +524,18 @@ namespace Configs {
             ctx.result->outboundNames.insert(warpWrap ? tags::warpBypass : tags::proxy, profileDisplayName(ctx.ent));
             if (warpWrap) ctx.result->outboundNames.insert(tags::proxy, ExitName(activeExit()));
 
-            int routeSuffix = 0;
+            // Built last, to share the tunnels they have in common with every other path.
+            QList<RoutingDeps::RouteOutboundGroup> ruleSelectors;
             for (const auto& routeGroup : ctx.prerequisites.routing.routeOutboundGroups) {
+                if (routeGroup.profile->type == "autoselector") {
+                    ruleSelectors << routeGroup;
+                    continue;
+                }
                 auto out = buildOutboundChain(ctx, {
                     .hopIDs = routeGroup.hopIDs,
                     .prefix = tags::routeChainPrefix,
                     .link = routeGroup.hopIDs.size() > 1,
-                    .startSuffix = routeSuffix,
+                    .startSuffix = routeGroup.suffix,
                     .sideXrayInstance = true,
                 });
                 absorbChain(ctx, out);
@@ -480,14 +546,18 @@ namespace Configs {
                 }
                 const auto named = routeGroup.profile;
                 if (named != nullptr) ctx.result->outboundNames.insert(tag, profileDisplayName(named));
-                if (named != nullptr && out.traffic) {
-                    auto &chainGroup = *out.traffic;
-                    chainGroup.kind = TrafficChainKind::Route;
-                    chainGroup.profileId = named->id;
-                    chainGroup.name = profileDisplayName(named);
-                }
+                if (named != nullptr && out.traffic) nameRouteTraffic(*out.traffic, named);
                 if (out.traffic) ctx.result->chainGroups.append(*out.traffic);
-                routeSuffix += static_cast<int>(routeGroup.hopIDs.size());
+            }
+            for (const auto &selector : std::as_const(ruleSelectors)) {
+                const auto selectorGroup = dataManager->groupsRepo->GetGroup(selector.profile->gid);
+                if (selectorGroup == nullptr) {
+                    ctx.error = "No group found for ent, data is corrupted";
+                    return;
+                }
+                buildChainAroundSelector(ctx, *selectorGroup, selector.profile, false, &selector);
+                if (!ctx.error.isEmpty()) return;
+                ctx.result->outboundNames.insert(hopTag(tags::routeChainPrefix, selector.suffix), profileDisplayName(selector.profile));
             }
 
             // preferred_by resolves an endpoint out of the endpoint manager, so nothing detours into these.

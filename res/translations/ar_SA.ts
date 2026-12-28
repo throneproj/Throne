@@ -441,6 +441,14 @@ Outbound: %4</source>
         <source>Using tier %1: %2.</source>
         <translation>يُستخدم المستوى %1: %2.</translation>
     </message>
+    <message>
+        <source>%1 (routing rules)</source>
+        <translation>%1 (قواعد التوجيه)</translation>
+    </message>
+    <message>
+        <source>Only routing rules use this selector, so it keeps up with %1 profiles at a time and moves on to the next ones when all of them fail.</source>
+        <translation>لا تستخدم هذا المحدّد إلا قواعد التوجيه، لذلك يتابع %1 من ملفات التعريف في كل مرة وينتقل إلى التالية عندما تفشل كلها.</translation>
+    </message>
 </context>
 <context>
     <name>DialogBasicSettings</name>
@@ -10626,6 +10634,17 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>قائمة %1 معطّلة في ملف تعريف التوجيه هذا؛ فعّلها وحاول مرة أخرى.</translation>
     </message>
+    <message numerus="yes">
+        <source>Routing rules use %n auto selector(s), %1 with a working profile</source>
+        <translation>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+            <numerusform>عدد المحدّدات التلقائية التي تستخدمها قواعد التوجيه: %n، منها %1 لديها ملف تعريف يعمل</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -12672,6 +12691,37 @@ Throne keeps retrying in the background, and restarting Throne retries as well.<
     <message>
         <source>Tailscale and NetBird profiles cannot be tested</source>
         <translation>لا يمكن اختبار ملفات تعريف Tailscale و NetBird</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no usable profile, so the routing rules that use it block their traffic</source>
+        <translation>لا يوجد في &quot;%1&quot; ملف تعريف صالح للاستخدام، لذلك تحظر قواعد التوجيه التي تستخدمه حركة مرورها</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is idle — checks resume with the next connection</source>
+        <translation>&quot;%1&quot; خامل — تُستأنف عمليات الفحص مع الاتصال التالي</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is looking for a working profile among %2</source>
+        <translation>يبحث &quot;%1&quot; عن ملف تعريف يعمل من بين %2</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is on %2 (%3 working)</source>
+        <translation>&quot;%1&quot; على %2 (يعمل منها: %3)</translation>
+    </message>
+    <message numerus="yes">
+        <source>[Auto selector] Left out %n profile(s) of &quot;%1&quot;: routing rules run at most %2 tunnels and Xray profiles of one selector.</source>
+        <translation>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+            <numerusform>[المحدّد التلقائي] عدد ملفات التعريف المستبعدة من &quot;%1&quot;: %n. تشغّل قواعد التوجيه %2 كحد أقصى من الأنفاق وملفات تعريف Xray لمحدّد واحد.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Auto selector] The routing rules that use &quot;%1&quot; block their traffic: %2</source>
+        <translation>[المحدّد التلقائي] قواعد التوجيه التي تستخدم &quot;%1&quot; تحظر حركة مرورها: %2</translation>
     </message>
 </context>
 <context>
@@ -16518,10 +16568,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Routing rules cannot use the chain &quot;%1&quot;: it holds an auto selector, so it can only be started. Pick another outbound.</source>
         <translation>لا يمكن لقواعد التوجيه استخدام السلسلة &quot;%1&quot;: تحتوي على محدِّد تلقائي، لذلك يمكن تشغيلها فقط. اختر اتصالًا صادرًا آخر.</translation>
-    </message>
-    <message>
-        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
-        <translation>لا يمكن استخدام ملفات تعريف المحدِّد التلقائي كاتصال صادر لقاعدة توجيه؛ فهي بطبيعتها ثقيلة جدًا لتُستخدم كاتصالات صادرة مساعدة.</translation>
     </message>
     <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>

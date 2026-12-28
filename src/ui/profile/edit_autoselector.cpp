@@ -65,7 +65,8 @@ EditAutoSelector::EditAutoSelector(QWidget *parent) : QWidget(parent), ui(new Ui
         stored->AutoSelector()->pinnedID = -1;
         Configs::dataManager->profilesRepo->Save(stored);
         // The running core holds its own copy of the pin.
-        if (Stats::autoSelectorMonitor->Snapshot().profileID == stored->id) Stats::autoSelectorMonitor->RequestSelect({});
+        for (const auto &view : Stats::autoSelectorMonitor->Snapshots())
+            if (view.profileID == stored->id) Stats::autoSelectorMonitor->RequestSelect(view.groupTag, {});
     });
 
     connect(ui->balance, &QCheckBox::toggled, this, [this] { updateBalanceEnabled(); });

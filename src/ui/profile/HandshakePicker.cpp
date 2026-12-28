@@ -99,7 +99,7 @@ void HandshakePicker::setBlocked(const QString& reason) {
 
 void HandshakePicker::showPopup() {
     auto hidden = Configs::UnroutableProfiles();
-    for (const auto* type : {"direct", "masterdns", "shadowtls", "ssh"}) {
+    for (const auto* type : {"autoselector", "direct", "masterdns", "shadowtls", "ssh"}) {
         for (const int id : Configs::dataManager->profilesRepo->GetProfileIdsByType(QString::fromLatin1(type))) hidden.insert(id);
     }
     if (ent != nullptr) hidden.insert(ent->id);

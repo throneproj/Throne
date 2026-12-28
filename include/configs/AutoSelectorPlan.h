@@ -77,6 +77,10 @@ namespace Configs
     // outerGid: the started profile's group, whose proxies go around the whole selector; ent's own when negative.
     AutoSelectorPlan PlanAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid = -1);
 
+    // For a selector that routing rules use: every eligible member up to kPoolCap goes into build, best stored result first, as
+    // the core looks for the working ones itself. In priority mode each kRulePoolSize in a row keeps a share of every tier.
+    AutoSelectorPlan PlanRuleAutoSelector(const std::shared_ptr<Profile> &ent);
+
     // PlanAutoSelector, then, when the plan needs no sweep, RerankAutoSelectorPool from the plan's read of the members.
     AutoSelectorPlan PlanAndRerankAutoSelector(const std::shared_ptr<Profile> &ent, int outerGid = -1);
 

@@ -481,7 +481,7 @@ message AutoSelectorMember {
 
 message AutoSelectorStatus {
   optional string tag = 1 [default = ""];
-  // starting | probing | ready | suspended
+  // starting | probing | searching | ready | idle | suspended
   optional string phase = 2 [default = ""];
   optional string selected = 3 [default = ""];
   optional string selected_udp = 4 [default = ""];

@@ -274,9 +274,8 @@ namespace Configs {
             if (out.error = HandshakeProblem(hop, getProfile); !out.error.isEmpty()) return out;
             const auto carrier = getProfile(HandshakeCarrier(*hop));
             const auto hopIDs = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
-            const std::pair ownTunnel{carrier->id, QString()};
             out.ingressTag = ctx.carriers.value(carrier->id);
-            if (out.ingressTag.isEmpty() && hopIDs.size() == 1) out.ingressTag = ctx.tunnels.value(ownTunnel).first;
+            if (out.ingressTag.isEmpty() && hopIDs.size() == 1) out.ingressTag = ctx.tunnels.value({carrier->id, QString()}).first;
             if (!out.ingressTag.isEmpty()) return out;
             out = buildOutboundChain(ctx, {
                 .hopIDs = hopIDs,
@@ -285,7 +284,6 @@ namespace Configs {
                 .sideXrayInstance = true,
                 .auxiliary = true,
             });
-            if (hopIDs.size() == 1 && !out.endpoints.isEmpty()) out.tunnels.insert(ownTunnel, {out.ingressTag, carrier});
             out.carriers.insert(carrier->id, out.ingressTag);
             return out;
         }
@@ -316,8 +314,8 @@ namespace Configs {
             out.ingressTag = ingressTag;
 
             // Copies of a tunnel share its key or login and shut each other out, so paths that start with the same one share it.
-            const std::pair firstHop{req.hopIDs.size() > 1 ? req.hopIDs.last() : -1, req.tailDetour};
-            const auto [sharedTag, sharedTunnel] = ctx.tunnels.value(firstHop);
+            const std::pair firstHop{req.hopIDs.isEmpty() ? -1 : req.hopIDs.last(), req.tailDetour};
+            const auto [sharedTag, sharedTunnel] = req.hopIDs.size() > 1 ? ctx.tunnels.value(firstHop) : FirstTunnels::mapped_type{};
             if (sharedTunnel != nullptr) {
                 req.hopIDs.removeLast();
                 req.tailDetour = sharedTag;

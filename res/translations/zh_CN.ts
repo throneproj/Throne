@@ -456,6 +456,14 @@ Outbound: %4</source>
         <source>Using tier %1: %2.</source>
         <translation>正在使用层级 %1: %2。</translation>
     </message>
+    <message>
+        <source>%1 (routing rules)</source>
+        <translation>%1（路由规则）</translation>
+    </message>
+    <message>
+        <source>Only routing rules use this selector, so it keeps up with %1 profiles at a time and moves on to the next ones when all of them fail.</source>
+        <translation>只有路由规则使用此选择器，因此它一次只跟踪 %1 个配置档，全部失败时换到下一批。</translation>
+    </message>
 </context>
 <context>
     <name>DialogBasicSettings</name>
@@ -11158,6 +11166,12 @@ Error: %2</source>
         <source>The %1 list is turned off in this routing profile; turn it on and try again.</source>
         <translation>此路由配置档中的 %1 列表已关闭；请启用它后再试一次。</translation>
     </message>
+    <message numerus="yes">
+        <source>Routing rules use %n auto selector(s), %1 with a working profile</source>
+        <translation>
+            <numerusform>路由规则正在使用 %n 个自动选择器，其中 %1 个有可用的配置档</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -13212,6 +13226,32 @@ Throne 会在后台持续重试；重启 Throne 也会触发重试。</translati
     <message>
         <source>Tailscale and NetBird profiles cannot be tested</source>
         <translation>Tailscale 和 NetBird 配置档无法测试</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no usable profile, so the routing rules that use it block their traffic</source>
+        <translation>“%1”没有可用的配置档，因此使用它的路由规则会阻止其流量</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is idle — checks resume with the next connection</source>
+        <translation>“%1”处于空闲状态 — 下一个连接到来时恢复检查</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is looking for a working profile among %2</source>
+        <translation>“%1”正在 %2 个配置档中寻找可用的配置档</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is on %2 (%3 working)</source>
+        <translation>“%1”在使用「%2」（可用 %3 个）</translation>
+    </message>
+    <message numerus="yes">
+        <source>[Auto selector] Left out %n profile(s) of &quot;%1&quot;: routing rules run at most %2 tunnels and Xray profiles of one selector.</source>
+        <translation>
+            <numerusform>[自动选择器] 已排除“%1”的 %n 个配置档：路由规则最多为一个选择器运行 %2 个隧道和 Xray 配置档。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Auto selector] The routing rules that use &quot;%1&quot; block their traffic: %2</source>
+        <translation>[自动选择器] 使用“%1”的路由规则会阻止其流量：%2</translation>
     </message>
 </context>
 <context>
@@ -16984,10 +17024,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Routing rules cannot use the chain &quot;%1&quot;: it holds an auto selector, so it can only be started. Pick another outbound.</source>
         <translation>路由规则不能使用链“%1”：它包含自动选择器，所以只能被启动。选择其它出站（配置档）。</translation>
-    </message>
-    <message>
-        <source>Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.</source>
-        <translation>自动选择器配置档不能用作路由规则出站。它们本身太重，无法用作辅助出站。</translation>
     </message>
     <message>
         <source>Not a valid regular expression: %1 (at character %2).</source>

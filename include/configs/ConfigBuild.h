@@ -67,6 +67,8 @@ namespace Configs
 
         QList<TrafficChainGroup> chainGroups;
         QList<AutoSelectorBuildInfo> autoSelectors;
+        // Those that only routing rules use. One without members has no usable profile, and its rules block.
+        QList<AutoSelectorBuildInfo> ruleSelectors;
         // There was no core to ask about some of the selector's members, so one it rejects may be among them.
         bool membersUnchecked = false;
         // Endpoint hop tag -> profile id, so a live status can be named after its profile.

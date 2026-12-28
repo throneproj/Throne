@@ -48,6 +48,12 @@ namespace Configs
             return QObject::tr("\"%1\" does not work with the front or landing proxy of its group \"%2\". %3").arg(name, group.name, HopProblemText(problem));
         }
 
+        // No extra core starts for a routing rule.
+        QString hopPathRuleFrontProblem(const Group &group)
+        {
+            return QObject::tr("Group \"%1\" has a front or landing proxy that uses an extra core or is a full config, so its profiles cannot be routing rule outbounds").arg(group.name);
+        }
+
         // own: what the rule sends traffic to, path: the same with the group's proxies.
         QString hopPathRouteGroupProblem(const QString &name, const QList<HopKind> &own, const QList<HopKind> &path, const Group &group, const ProfileGetter &getProfile)
         {
@@ -55,9 +61,7 @@ namespace Configs
             if (own.contains(HopKind::XrayFullConfig))
                 return QCoreApplication::translate("Validation", "An Xray full config used in a routing rule cannot have a group front or landing proxy.");
             if (auto problem = GroupProxyProblem(group, getProfile); !problem.isEmpty()) return problem;
-            // No extra core starts for a routing rule.
-            if (hopPathEndsOutside(path.last()))
-                return QObject::tr("Group \"%1\" has a front or landing proxy that uses an extra core or is a full config, so its profiles cannot be routing rule outbounds").arg(group.name);
+            if (hopPathEndsOutside(path.last())) return hopPathRuleFrontProblem(group);
             const auto problem = ScanHops(path).problem;
             return problem == HopProblem::None ? QString() : hopPathGroupClash(name, path, group, problem);
         }
@@ -310,7 +314,7 @@ namespace Configs
         hopPathHandshakeHops(hop, getProfile, &looped);
         if (looped)
             return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\", because it runs through that profile itself.").arg(carrier->outbound->DisplayName(), name);
-        if (kind == HopKind::Direct || !RouteOutboundProblem(carrier, getProfile).text.isEmpty())
+        if (kind == HopKind::Direct || kind == HopKind::AutoSelector || !RouteOutboundProblem(carrier, getProfile).text.isEmpty())
             return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\"; pick another profile.").arg(carrier->outbound->DisplayName(), name);
         const auto path = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
         if (const auto exit = getProfile(path.first()); exit != nullptr && !hopPathCarriesUdp(*exit))
@@ -326,8 +330,16 @@ namespace Configs
         const auto name = ent->outbound->DisplayName();
         if (kind == HopKind::ExtraCore || kind == HopKind::SingBoxFullConfig)
             return {QCoreApplication::translate("Validation", "Routing rules cannot use \"%1\": extra core profiles and full configs are not supported. Pick another outbound.").arg(name)};
+        const auto group = dataManager->groupsRepo->GetGroup(ent->gid);
         if (kind == HopKind::AutoSelector)
-            return {QCoreApplication::translate("Validation", "Autoselector profiles cannot be used as route rule outbound. They are inherently too heavy to be used as auxiliary outbounds.")};
+        {
+            // Its members bring their own paths, so only the proxies that go around all of them count.
+            if (group == nullptr) return {};
+            auto text = GroupProxyProblem(*group, getProfile);
+            if (text.isEmpty() && group->front_proxy_id >= 0 && hopPathEndsOutside(HopKindOf(getProfile(group->front_proxy_id))))
+                text = hopPathRuleFrontProblem(*group);
+            return {text, !text.isEmpty()};
+        }
 
         const auto own = hopPathKinds(OwnHops(ent), getProfile);
         if (kind == HopKind::Chain)
@@ -343,7 +355,6 @@ namespace Configs
         }
 
         // Built inside its own group's landing and front, as when it is started on its own.
-        const auto group = dataManager->groupsRepo->GetGroup(ent->gid);
         if (group == nullptr) return {};
         const auto text = hopPathRouteGroupProblem(name, own, hopPathKinds(WithGroupHops(OwnHops(ent), group), getProfile), *group, getProfile);
         return {text, !text.isEmpty()};
@@ -368,15 +379,15 @@ namespace Configs
             groups << group;
             hopIDs << proxies;
         }
-        const auto judged = repo.GetProfileIdsByType("custom") + repo.GetProfileIdsByType("chain") + repo.GetProfileIdsByType("direct");
+        const auto judged = repo.GetProfileIdsByType("custom") + repo.GetProfileIdsByType("chain") + repo.GetProfileIdsByType("direct")
+                            + repo.GetProfileIdsByType("autoselector");
         load(judged);
         for (const auto &profile : std::as_const(loaded))
             if (const auto *chain = profile->Chain(); chain != nullptr) hopIDs << chain->list;
         load(hopIDs);
 
-        const auto extraCores = repo.GetProfileIdsByType("extracore"), selectors = repo.GetProfileIdsByType("autoselector");
+        const auto extraCores = repo.GetProfileIdsByType("extracore");
         QSet<int> unroutable(extraCores.cbegin(), extraCores.cend());
-        unroutable.unite(QSet<int>(selectors.cbegin(), selectors.cend()));
         for (const int id : judged)
             if (!RouteOutboundProblem(getLoaded(id), getLoaded).text.isEmpty()) unroutable.insert(id);
 

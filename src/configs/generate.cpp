@@ -69,6 +69,8 @@ namespace Configs {
             ctx.result->coreConfig["ntp"] = ntp;
         }
 
+        bool offlineValidation() { return offlineValidationDepth > 0; }
+
         void buildCertificateSection(BuildContext &ctx) {
             ctx.result->coreConfig.insert("certificate",
                 QJsonObject{{"store", dataManager->settingsRepo->use_mozilla_certs ? "mozilla" : "system"}});
@@ -353,7 +355,7 @@ namespace Configs {
             }
             conf = {{ent->outbound->IsEndpoint() ? "endpoints" : "outbounds", QJsonArray{out.object}}};
         }
-        if (offlineValidationDepth > 0) return Validity::Valid;
+        if (offlineValidation()) return Validity::Valid;
         // Without a core the call would only log a line for every profile.
         if (!API::defaultClient->IsConnected()) return Validity::Unanswered;
 
@@ -390,7 +392,7 @@ namespace Configs {
         QThreadPool pool;
         pool.setMaxThreadCount(10);
         // The offline scope is thread-local; carry it into the pool threads.
-        const bool offline = offlineValidationDepth > 0;
+        const bool offline = offlineValidation();
         for (int id : ids)
         {
             pool.start([&, id] {
