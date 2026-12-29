@@ -30,11 +30,9 @@ namespace Configs {
     }
 
     namespace {
-        // Form-encoded like Go's url.Values (Husi), so '+' is a space; lines split by CRLF (spec) or LF (Husi).
-        QStringList parseExtraHeaders(const QUrlQuery& query)
+        // Name: value lines, split by CRLF (naive's own form, mihomo) or LF (Husi).
+        QStringList parseHeaderLines(const QString& text)
         {
-            auto raw = query.queryItemValue(QStringLiteral("extra-headers"), QUrl::FullyEncoded).replace(u'+', u' ');
-            const auto text = QUrl::fromPercentEncoding(raw.toUtf8());
             QStringList pairs;
             for (auto line : text.split(u'\n', Qt::SkipEmptyParts)) {
                 if (line.endsWith(u'\r')) line.chop(1);
@@ -50,6 +48,13 @@ namespace Configs {
                 pairs << name << line.mid(colon + 1).trimmed();
             }
             return pairs;
+        }
+
+        // Form-encoded like Go's url.Values (Husi), so '+' is a space.
+        QStringList parseExtraHeaders(const QUrlQuery& query)
+        {
+            auto raw = query.queryItemValue(QStringLiteral("extra-headers"), QUrl::FullyEncoded).replace(u'+', u' ');
+            return parseHeaderLines(QUrl::fromPercentEncoding(raw.toUtf8()));
         }
 
         QString exportExtraHeaders(const QStringList& pairs)
@@ -156,6 +161,38 @@ namespace Configs {
             if (KeepOnImport("quic_congestion_control", value, Validation::Rules::OneOf(naiveCongestionControls))) congestion_control = value;
         }
         if (object.contains("tls")) tls->ParseFromJson(naiveTLS(object["tls"].toObject(), true));
+        return true;
+    }
+
+    bool naive::ParseFromClash(const clash::Proxies& object)
+    {
+        if (object.type != "naive") return false;
+        outbound::ParseFromClash(object);
+        username = QString::fromStdString(object.username);
+        password = QString::fromStdString(object.password);
+        const auto protocol = QString::fromStdString(object.protocol).trimmed().toLower();
+        // mihomo's http is naive without TLS, which the core refuses.
+        if (!protocol.isEmpty() && protocol != "https" && protocol != "quic") {
+            ParseDiag::Error("protocol", QCoreApplication::translate("Validation", "Only the https and quic protocols are supported, so this server cannot be reached."), protocol);
+            return false;
+        }
+        quic = protocol == "quic";
+        insecure_concurrency = qMax(0, static_cast<int>(object.insecure_concurrency));
+        extra_headers = parseHeaderLines(QString::fromStdString(object.extra_headers));
+        if (const int seconds = object.tunnel_timeout; seconds > 0) connection_rotation_interval = QStringLiteral("%1s").arg(seconds);
+        uot = object.udp_over_tcp && !object.TcpOnly();
+
+        QStringList dropped;
+        if (object.idle_timeout > 0) dropped << "idle-timeout";
+        // The core's default is version 2.
+        if (uot && object.udp_over_tcp_version == 1) dropped << "udp-over-tcp-version";
+        if (!dropped.isEmpty()) {
+            ParseDiag::Warn(dropped.join(", "), QCoreApplication::translate("Validation", "Throne cannot store these settings, so they were ignored: %1.").arg(dropped.join(", ")));
+        }
+
+        tls->server_name = ClashTlsName(object, false);
+        tls->certificate = Validation::Items(QString::fromStdString(object.ca), Validation::Split::Newline);
+        ReadClashEch(*tls, object);
         return true;
     }
 

@@ -15558,6 +15558,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>没有名称和冒号的请求头行被忽略；每行写成“名称: 值”。</translation>
     </message>
     <message>
+        <source>Only the https and quic protocols are supported, so this server cannot be reached.</source>
+        <translation>只支持 https 和 quic 协议，因此无法访问这个服务器。</translation>
+    </message>
+    <message>
         <source>Remove the part from ? or #; the server takes only a path such as /vpn.</source>
         <translation>删除从 ? 或 # 开始的部分；服务器只接受像 /vpn 这样的路径。</translation>
     </message>

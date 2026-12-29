@@ -15615,6 +15615,10 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <translation>Uma linha de cabeçalho sem nome e dois-pontos foi ignorada; escreva cada linha como Nome: valor.</translation>
     </message>
     <message>
+        <source>Only the https and quic protocols are supported, so this server cannot be reached.</source>
+        <translation>Só os protocolos https e quic são suportados, então este servidor não pode ser alcançado.</translation>
+    </message>
+    <message>
         <source>Remove the part from ? or #; the server takes only a path such as /vpn.</source>
         <translation>Remova a parte a partir de ? ou #; o servidor só aceita um caminho como /vpn.</translation>
     </message>

@@ -7634,6 +7634,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Throne نمی‌تواند این تنظیمات را ذخیره کند، بنابراین نادیده گرفته شدند: %1.</translation>
     </message>
     <message>
+        <source>Only the https and quic protocols are supported, so this server cannot be reached.</source>
+        <translation>فقط پروتکل‌های https و quic پشتیبانی می‌شوند، بنابراین نمی‌توان به این سرور متصل شد.</translation>
+    </message>
+    <message>
         <source>Throne has no OpenSSL fingerprint, so the default one is used.</source>
         <translation>Throne اثر انگشت OpenSSL ندارد، بنابراین از اثر انگشت پیش‌فرض استفاده می‌شود.</translation>
     </message>

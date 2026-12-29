@@ -773,6 +773,10 @@ void from_node(const fkyaml::node& node, Proxies& p) {
     load_opt(node, "padding-rate", p.padding_rate);
     load_opt(node, "table-type", p.table_type);
     load_present(node, "httpmask", p.httpmask);
+    load_opt(node, "insecure-concurrency", p.insecure_concurrency);
+    load_opt(node, "extra-headers", p.extra_headers);
+    load_opt(node, "idle-timeout", p.idle_timeout);
+    load_opt(node, "tunnel-timeout", p.tunnel_timeout);
 }
 
 std::vector<proxyProvider> ReadProxyProviders(const fkyaml::node& providers) {

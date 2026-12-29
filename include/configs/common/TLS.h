@@ -233,4 +233,7 @@ namespace Configs
         QJsonObject ExportIdentity() override;
         BuildResult Build() override;
     };
+
+    // The ech-opts of a node into tls.ech; the server name must be set first.
+    void ReadClashEch(TLS& tls, const clash::Proxies& object);
 }

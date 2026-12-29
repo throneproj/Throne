@@ -759,32 +759,32 @@ namespace Configs {
         if (object.contains("reality")) reality->ParseFromJson(object["reality"].toObject());
         return true;
     }
-    namespace {
-        // mihomo takes ECH only with enable on and decodes config as padded standard base64.
-        void clashEch(TLS& tls, const clash::Proxies& object)
-        {
-            // mihomo's http proxy has no ech-opts.
-            if (!object.ech_opts || !object.ech_opts->enable || object.type == "http") return;
-            const auto config = QString::fromStdString(object.ech_opts->config).remove('\r').remove('\n').trimmed();
-            if (!config.isEmpty()) {
-                static const QRegularExpression base64(QStringLiteral("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"));
-                if (!base64.match(config).hasMatch()) {
-                    ParseDiag::Error("ech-opts.config", QCoreApplication::translate("Validation", "The ECH config is not valid base64."), config);
-                    return;
-                }
-                tls.ech->config = ECH::NormalizeConfig({config});
-            } else {
-                // Without a config the core fetches it as the HTTPS record of this name, which an IP address does not have.
-                tls.ech->serverName = QString::fromStdString(object.ech_opts->query_server_name).trimmed();
-                const auto name = tls.ech->serverName.isEmpty() ? tls.server_name.trimmed() : tls.ech->serverName;
-                if (IsIpAddress(name)) {
-                    ParseDiag::Error("ech-opts.query-server-name", QCoreApplication::translate("Validation", "ECH looks its config up by domain name, and the server name is an IP address. Add query-server-name or an ECH config."), name);
-                    return;
-                }
+    // mihomo takes ECH only with enable on and decodes config as padded standard base64.
+    void ReadClashEch(TLS& tls, const clash::Proxies& object)
+    {
+        // mihomo's http proxy has no ech-opts.
+        if (!object.ech_opts || !object.ech_opts->enable || object.type == "http") return;
+        const auto config = QString::fromStdString(object.ech_opts->config).remove('\r').remove('\n').trimmed();
+        if (!config.isEmpty()) {
+            static const QRegularExpression base64(QStringLiteral("^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"));
+            if (!base64.match(config).hasMatch()) {
+                ParseDiag::Error("ech-opts.config", QCoreApplication::translate("Validation", "The ECH config is not valid base64."), config);
+                return;
             }
-            tls.ech->enabled = true;
+            tls.ech->config = ECH::NormalizeConfig({config});
+        } else {
+            // Without a config the core fetches it as the HTTPS record of this name, which an IP address does not have.
+            tls.ech->serverName = QString::fromStdString(object.ech_opts->query_server_name).trimmed();
+            const auto name = tls.ech->serverName.isEmpty() ? tls.server_name.trimmed() : tls.ech->serverName;
+            if (IsIpAddress(name)) {
+                ParseDiag::Error("ech-opts.query-server-name", QCoreApplication::translate("Validation", "ECH looks its config up by domain name, and the server name is an IP address. Add query-server-name or an ECH config."), name);
+                return;
+            }
         }
+        tls.ech->enabled = true;
+    }
 
+    namespace {
         // mihomo loads PEM text, else reads each from a file.
         void clashClientCertificate(TLS& tls, const clash::Proxies& object)
         {
@@ -834,7 +834,7 @@ namespace Configs {
         // mihomo's REALITY handshake leaves out the client certificate, ECH and name-cert-verify.
         if (!tlsOn || reality->enabled) return true;
         clashClientCertificate(*this, object);
-        clashEch(*this, object);
+        ReadClashEch(*this, object);
         clashNameCertVerify(*this, object);
         return true;
     }

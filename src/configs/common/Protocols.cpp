@@ -78,7 +78,7 @@ namespace Configs::Protocols {
              .importSchemes = {"tuic://"}, .importSingBox = {"tuic"}, .importClash = {"tuic"},
              .filterRank = 6, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "TUIC")},
             {.id = "naive", .create = protocolsCreate<naive>,
-             .importSchemes = {"naive+https://", "naive+quic://"}, .importSingBox = {"naive"},
+             .importSchemes = {"naive+https://", "naive+quic://"}, .importSingBox = {"naive"}, .importClash = {"naive"},
              .filterRank = 16, .filterLabel = QT_TRANSLATE_NOOP("DialogEditGroupAdvanced", "NaiveProxy")},
             {.id = "trusttunnel", .create = protocolsCreate<trusttunnel>,
              .importSchemes = {"tt://"}, .importSingBox = {"trusttunnel"}, .importClash = {"trusttunnel"},

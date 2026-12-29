@@ -485,6 +485,10 @@ struct Proxies {
     std::string padding_rate;
     std::string table_type;
     std::optional<sudokuHttpMask> httpmask;
+    MyInt insecure_concurrency;
+    std::string extra_headers;
+    MyInt idle_timeout;
+    MyInt tunnel_timeout;
 };
 
 // An entry of the top-level proxy-providers mapping, named by its key.

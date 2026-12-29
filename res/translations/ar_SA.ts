@@ -15072,6 +15072,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>تم تجاهل سطر ترويسة بلا اسم أو نقطتين رأسيتين؛ اكتب كل سطر بالصيغة Name: value.</translation>
     </message>
     <message>
+        <source>Only the https and quic protocols are supported, so this server cannot be reached.</source>
+        <translation>لا يُدعم إلا بروتوكولا https وquic، لذلك لا يمكن الوصول إلى هذا الخادم.</translation>
+    </message>
+    <message>
         <source>Remove the part from ? or #; the server takes only a path such as /vpn.</source>
         <translation>أزل الجزء الذي يبدأ بـ ? أو #؛ يقبل الخادم المسار فقط، مثل /vpn.</translation>
     </message>

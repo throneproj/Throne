@@ -15530,6 +15530,10 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Строка заголовка без имени и двоеточия проигнорирована; указывайте каждую строку как Name: value.</translation>
     </message>
     <message>
+        <source>Only the https and quic protocols are supported, so this server cannot be reached.</source>
+        <translation>Поддерживаются только протоколы https и quic, поэтому к этому серверу нельзя подключиться.</translation>
+    </message>
+    <message>
         <source>Remove the part from ? or #; the server takes only a path such as /vpn.</source>
         <translation>Удалите часть, начиная с ? или #; сервер принимает только путь, например /vpn.</translation>
     </message>
