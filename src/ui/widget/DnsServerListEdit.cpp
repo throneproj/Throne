@@ -3,14 +3,16 @@
 #include "include/configs/generate.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/GuiUtils.hpp"
+#include "include/ui/utils/MyPlainTextEdit.h"
 #include "include/ui/utils/ReorderListWidget.h"
 #include "include/ui/utils/ValidationForm.h"
+#include "include/ui/widget/DnsAddressCompleter.h"
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QApplication>
 #include <QDynamicPropertyChangeEvent>
 #include <QFocusEvent>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -23,30 +25,27 @@
 #include <QStyle>
 #include <QStyleOptionToolButton>
 #include <QStyledItemDelegate>
+#include <QTextBlock>
 #include <QTextDocument>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <functional>
 
 namespace {
     constexpr int dnsListVisibleRows = 6;
     // Below this many rows the list never scrolls, however tight the dialog.
     constexpr int dnsListMinimumRows = 4;
     constexpr int dnsListRecentLimit = 8;
+    constexpr int dnsListTextLines = 8;
+    constexpr int dnsListInset = 8;
 
     QFont dnsListScaledFont(QFont font, const qreal factor) {
         if (font.pointSizeF() > 0) font.setPointSizeF(font.pointSizeF() * factor);
         else if (font.pixelSize() > 0) font.setPixelSize(qMax(1, qRound(font.pixelSize() * factor)));
         return font;
-    }
-
-    QFont dnsListFixedFont(const QFont &base) {
-        QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        if (base.pointSizeF() > 0) fixed.setPointSizeF(base.pointSizeF());
-        else if (base.pixelSize() > 0) fixed.setPixelSize(base.pixelSize());
-        return fixed;
     }
 
     // horizontalAdvance() rounded up: elidedText() elides a text even a fraction of a pixel wider than its width.
@@ -99,38 +98,6 @@ namespace {
         explicit DnsListPiece(QWidget *parent) : QWidget(parent) { setAttribute(Qt::WA_NoSystemBackground); }
     };
 
-    class DnsListGrip : public DnsListPiece {
-    public:
-        explicit DnsListGrip(QWidget *parent) : DnsListPiece(parent) {
-            setToolTip(DnsServerListEdit::tr("Drag to reorder"));
-            setCursor(Qt::OpenHandCursor);
-            QSizePolicy policy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            policy.setRetainSizeWhenHidden(true);
-            setSizePolicy(policy);
-        }
-
-        [[nodiscard]] QSize sizeHint() const override {
-            const int dot = dotSize();
-            return {dot * 5, dot * 7};
-        }
-
-    protected:
-        void paintEvent(QPaintEvent *) override {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(dnsListColor(this, themeManager()->tokens.muted, QPalette::PlaceholderText));
-            const int dot = dotSize();
-            const QPointF origin((width() - dot * 3) / 2.0, (height() - dot * 5) / 2.0);
-            for (int column = 0; column < 2; ++column) {
-                for (int row = 0; row < 3; ++row) painter.drawEllipse(QRectF(origin + QPointF(column * dot * 2, row * dot * 2), QSizeF(dot, dot)));
-            }
-        }
-
-    private:
-        [[nodiscard]] int dotSize() const { return qMax(2, fontMetrics().height() / 7); }
-    };
-
     class DnsListAddress : public DnsListPiece {
     public:
         DnsListAddress(QWidget *parent, QString address_, QString note_, const bool invalid_)
@@ -139,24 +106,21 @@ namespace {
         }
 
         [[nodiscard]] QSize sizeHint() const override {
-            const QFontMetrics fixed(dnsListFixedFont(font()));
-            return {dnsListTextWidth(fixed, address), fixed.height()};
+            return {dnsListTextWidth(fontMetrics(), address), fontMetrics().height()};
         }
 
     protected:
         // The note sits at the end of the address's line, so every row is one line tall.
         void paintEvent(QPaintEvent *) override {
             QPainter painter(this);
-            const QFont fixedFont = dnsListFixedFont(font());
-            const QFontMetrics fixed(fixedFont);
-            const int addressWidth = qMin(dnsListTextWidth(fixed, address), width());
+            const QFontMetrics regular = fontMetrics();
+            const int addressWidth = qMin(dnsListTextWidth(regular, address), width());
             const int space = noteSpace(addressWidth);
-            const QRect line(0, (height() - fixed.height()) / 2, space > 0 ? addressWidth : width(), fixed.height());
+            const QRect line(0, (height() - regular.height()) / 2, space > 0 ? addressWidth : width(), regular.height());
             const int leading = int(QStyle::visualAlignment(layoutDirection(), Qt::AlignLeft | Qt::AlignVCenter)) | Qt::TextSingleLine;
-            painter.setFont(fixedFont);
             painter.setPen(invalid ? dnsListColor(this, themeManager()->tokens.danger, QPalette::Text) : palette().color(QPalette::Text));
             painter.drawText(QStyle::visualRect(layoutDirection(), rect(), line), leading | Qt::TextForceLeftToRight,
-                             fixed.elidedText(address, Qt::ElideRight, line.width()));
+                             regular.elidedText(address, Qt::ElideRight, line.width()));
             if (space <= 0) return;
             const QFont smaller = noteFont();
             const QFontMetrics metrics(smaller);
@@ -169,7 +133,7 @@ namespace {
 
         void resizeEvent(QResizeEvent *event) override {
             DnsListPiece::resizeEvent(event);
-            const int addressWidth = dnsListTextWidth(QFontMetrics(dnsListFixedFont(font())), address);
+            const int addressWidth = dnsListTextWidth(fontMetrics(), address);
             QStringList tip;
             if (addressWidth > width()) tip << address;
             if (!note.isEmpty() && noteSpace(addressWidth) < dnsListTextWidth(QFontMetrics(noteFont()), note)) tip << note;
@@ -258,17 +222,19 @@ namespace {
             plain.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
             QStyledItemDelegate::paint(painter, plain, index);
         }
+
+        // The base fits it to the item's text, which a style insets.
+        void updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &option, const QModelIndex &) const override {
+            editor->setGeometry(option.rect);
+        }
     };
 
     class DnsListRow : public DnsListPiece {
     public:
-        DnsListRow(QWidget *parent, const QString &address, const QString &note, const bool draggable) : DnsListPiece(parent) {
+        DnsListRow(QWidget *parent, const QString &address, const QString &note) : DnsListPiece(parent) {
             const QString problem = Configs::DnsAddressListProblem(address);
             auto *layout = new QHBoxLayout(this);
-            layout->setContentsMargins(4, 2, 2, 2);
-            grip = new DnsListGrip(this);
-            if (!draggable) grip->hide();
-            layout->addWidget(grip);
+            layout->setContentsMargins(isRightToLeft() ? 2 : dnsListInset, 2, isRightToLeft() ? dnsListInset : 2, 2);
             text = new DnsListAddress(this, address, note, !problem.isEmpty());
             layout->addWidget(text, 1);
             if (!problem.isEmpty()) layout->addWidget(new DnsListMark(this, problem));
@@ -279,6 +245,7 @@ namespace {
         QLineEdit *startEdit(const QString &address) {
             auto *editor = new QLineEdit(address, this);
             delete layout()->replaceWidget(text, editor);
+            layout()->setContentsMargins(2, 2, 2, 2);
             text->hide();
             editor->show();
             return editor;
@@ -289,11 +256,6 @@ namespace {
             selected = on;
             update();
         }
-
-        // From the leading edge, once laid out: where the address starts and where the grip's middle is.
-        [[nodiscard]] int addressInset() const { return QStyle::visualRect(layoutDirection(), rect(), text->geometry()).left(); }
-
-        [[nodiscard]] qreal gripCenter() const { return QRectF(QStyle::visualRect(layoutDirection(), rect(), grip->geometry())).center().x(); }
 
         DnsListRemove *removeButton = nullptr;
 
@@ -308,11 +270,88 @@ namespace {
         }
 
     private:
-        DnsListGrip *grip = nullptr;
         DnsListAddress *text = nullptr;
         bool selected = false;
     };
+
+    void dnsListAttachCompleter(QLineEdit *edit, const QStringList &known, const std::function<QStringList()> &taken) {
+        auto *completer = new DnsAddressCompleter(edit);
+        completer->setKnown(known);
+        edit->setCompleter(completer);
+        QObject::connect(edit, &QLineEdit::textEdited, completer, [completer, taken](const QString &text) { completer->suggest(text, taken()); });
+        // Queued: the field takes the picked text on the same signal. A bare scheme goes on to its servers.
+        QObject::connect(completer, qOverload<const QString &>(&QCompleter::activated), completer, [completer, taken](const QString &text) {
+            if (!text.endsWith(QLatin1String("://"))) return;
+            completer->suggest(text, taken());
+            completer->complete();
+        }, Qt::QueuedConnection);
+    }
 }
+
+// One server per line.
+class DnsServerListEdit::TextBox : public MyPlainTextEdit {
+public:
+    explicit TextBox(QWidget *parent) : MyPlainTextEdit(parent), completer(new DnsAddressCompleter(this)) {
+        setLineWrapMode(NoWrap);
+        setTabChangesFocus(true);
+        setVisibleLines(dnsListTextLines);
+        connect(completer, qOverload<const QString &>(&QCompleter::activated), this, [this](const QString &line) {
+            QTextCursor cursor = textCursor();
+            cursor.movePosition(QTextCursor::StartOfBlock);
+            cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            cursor.insertText(line);
+            setTextCursor(cursor);
+            if (line.endsWith(QLatin1String("://"))) suggest();
+        }, Qt::QueuedConnection);
+    }
+
+    [[nodiscard]] QStringList servers() const {
+        return Configs::SplitDnsAddresses(toPlainText().replace(QLatin1Char('\n'), QLatin1Char(',')));
+    }
+
+    DnsAddressCompleter *completer;
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override {
+        const int key = event->key();
+        auto *popup = completer->popup();
+        if (popup->isVisible()) {
+            // Left to the completer, which forwards every key here first.
+            if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape || key == Qt::Key_Tab || key == Qt::Key_Backtab) {
+                event->ignore();
+                return;
+            }
+        }
+        if (key == Qt::Key_Space && event->modifiers() == Qt::ControlModifier) {
+            suggest();
+            return;
+        }
+        const int before = textCursor().position();
+        const bool typed = (!event->text().isEmpty() && event->text().at(0).isPrint()) || key == Qt::Key_Backspace;
+        MyPlainTextEdit::keyPressEvent(event);
+        if (typed && !textCursor().block().text().trimmed().isEmpty()) suggest();
+        else if (typed || textCursor().position() != before) popup->hide();
+    }
+
+private:
+    void suggest() {
+        const QTextCursor cursor = textCursor();
+        if (cursor.hasSelection() || !cursor.atBlockEnd()) {
+            completer->popup()->hide();
+            return;
+        }
+        QStringList others;
+        for (QTextBlock block = document()->begin(); block.isValid(); block = block.next()) {
+            if (block != cursor.block()) others << Configs::SplitDnsAddresses(block.text());
+        }
+        completer->suggest(cursor.block().text(), others);
+        auto *popup = completer->popup();
+        QRect at = cursorRect(QTextCursor(cursor.block())).translated(viewport()->pos());
+        at.setWidth(qMax(popup->sizeHintForColumn(0) + popup->verticalScrollBar()->sizeHint().width() + 2 * popup->frameWidth(),
+                         24 * fontMetrics().averageCharWidth()));
+        completer->complete(at);
+    }
+};
 
 class DnsServerListEdit::Rows : public ReorderListWidget {
 public:
@@ -370,7 +409,7 @@ protected:
         const bool invalid = owner->property("invalid").toString() == QLatin1String("true");
         QPainter painter(viewport());
         painter.setPen(invalid ? dnsListColor(this, tokens.danger, QPalette::Text) : dnsListColor(this, tokens.muted, QPalette::PlaceholderText));
-        const QRect area = viewport()->rect().adjusted(6, 0, -6, 0);
+        const QRect area = viewport()->rect().adjusted(dnsListInset, 0, -dnsListInset, 0);
         const int align = int(QStyle::visualAlignment(layoutDirection(), Qt::AlignLeft | Qt::AlignVCenter)) | Qt::TextSingleLine;
         painter.drawText(area, align, fontMetrics().elidedText(DnsServerListEdit::tr("Add at least one server."), Qt::ElideRight, area.width()));
     }
@@ -388,20 +427,19 @@ private:
     QWidget *barEnd = nullptr;
 };
 
-// The list's last row, pinned in the band under the rows; it opens the add menu.
-class DnsServerListEdit::AddRow : public QAbstractButton {
+// A button that looks like a row of the list: the add row, which has a plus and opens a menu, and the text mode's two.
+class DnsServerListEdit::RowButton : public QAbstractButton {
 public:
-    AddRow(QListWidget *list_, QWidget *parent) : QAbstractButton(parent), list(list_) {
+    RowButton(QListWidget *list_, QWidget *parent, const QString &label, const bool plus_) : QAbstractButton(parent), list(list_), plus(plus_) {
         setFocusPolicy(Qt::TabFocus);
-        setText(DnsServerListEdit::tr("Add server"));
-        setAccessibleName(text());
+        setText(label);
+        setAccessibleName(label);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
 
-    // Both from the leading edge: the plus sits in the grip's column, the label lines up with the addresses.
-    void setInsets(const qreal glyph, const int label) {
-        glyphCenter = glyph;
-        labelInset = label;
-        update();
+    [[nodiscard]] QSize sizeHint() const override {
+        ensurePolished();
+        return {labelInset() + dnsListTextWidth(fontMetrics(), text()) + dnsListInset, fontMetrics().height() + 8};
     }
 
     void setOpen(const bool on) {
@@ -422,9 +460,9 @@ protected:
         return QAbstractButton::event(event);
     }
 
-    // Opens on press, as a menu button does.
+    // The add row opens on press, as a menu button does.
     void mousePressEvent(QMouseEvent *event) override {
-        if (event->button() != Qt::LeftButton) {
+        if (!plus || event->button() != Qt::LeftButton) {
             QAbstractButton::mousePressEvent(event);
             return;
         }
@@ -476,27 +514,34 @@ protected:
         }
         const QColor color = lit ? list->palette().color(QPalette::Text) : dnsListColor(this, themeManager()->tokens.muted, QPalette::PlaceholderText);
 
-        // Whole device pixels for the stroke, centred to match, keep the plus sharp at any scale.
-        const qreal ratio = devicePixelRatioF();
-        const qreal half = fontMetrics().height() * 0.22;
-        const qreal stroke = qMax(1.0, std::round(qMax(1.2, half / 2.7) * ratio)) / ratio;
-        const qreal offset = std::fmod(std::round(stroke * ratio), 2.0) / 2.0;
-        const auto snap = [ratio, offset](const qreal at) { return (std::round(at * ratio - offset) + offset) / ratio; };
-        const QPointF center(snap(isRightToLeft() ? width() - glyphCenter : glyphCenter), snap(height() / 2.0));
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
-        painter.drawLine(center - QPointF(half, 0), center + QPointF(half, 0));
-        painter.drawLine(center - QPointF(0, half), center + QPointF(0, half));
+        painter.setPen(color);
+        if (plus) {
+            // Whole device pixels for the stroke, centred to match, keep the plus sharp at any scale.
+            const qreal ratio = devicePixelRatioF();
+            const qreal half = plusSize() / 2;
+            const qreal stroke = qMax(1.0, std::round(qMax(1.2, half / 2.7) * ratio)) / ratio;
+            const qreal offset = std::fmod(std::round(stroke * ratio), 2.0) / 2.0;
+            const auto snap = [ratio, offset](const qreal at) { return (std::round(at * ratio - offset) + offset) / ratio; };
+            const qreal middle = dnsListInset + half;
+            const QPointF center(snap(isRightToLeft() ? width() - middle : middle), snap(height() / 2.0));
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(center - QPointF(half, 0), center + QPointF(half, 0));
+            painter.drawLine(center - QPointF(0, half), center + QPointF(0, half));
+        }
 
-        const QRect label = QStyle::visualRect(layoutDirection(), rect(), rect().adjusted(labelInset, 0, -2, 0));
+        const QRect label = QStyle::visualRect(layoutDirection(), rect(), rect().adjusted(labelInset(), 0, -2, 0));
         const int align = int(QStyle::visualAlignment(layoutDirection(), Qt::AlignLeft | Qt::AlignVCenter)) | Qt::TextSingleLine;
         painter.drawText(label, align, fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
     }
 
 private:
+    [[nodiscard]] qreal plusSize() const { return fontMetrics().height() * 0.44; }
+
+    [[nodiscard]] int labelInset() const { return dnsListInset + (plus ? qCeil(plusSize()) + fontMetrics().averageCharWidth() : 0); }
+
     QListWidget *list;
-    qreal glyphCenter = 0;
-    int labelInset = 0;
+    bool plus;
     bool open = false;
 };
 
@@ -511,10 +556,24 @@ DnsServerListEdit::DnsServerListEdit(QWidget *parent) : QWidget(parent) {
     customEdit = new QLineEdit(this);
     customEdit->setPlaceholderText(tr("Address, e.g. tls://1.1.1.1"));
     customEdit->hide();
-    addRow = new AddRow(rows, this);
+    dnsListAttachCompleter(customEdit, {}, [this] { return addresses; });
+    addRow = new RowButton(rows, this, tr("Add server"), true);
     addMenu = new QMenu(addRow);
     // A press on the row while its menu is open only closes the menu.
     addMenu->setNoReplayFor(addRow);
+    textButton = new RowButton(rows, this, tr("Edit as text"), false);
+
+    textPage = new QWidget(this);
+    auto *textLayout = new QVBoxLayout(textPage);
+    textLayout->setContentsMargins(0, 0, 0, 0);
+    textLayout->setSpacing(2);
+    textBox = new TextBox(textPage);
+    textBox->setPlaceholderText(tr("One server per line"));
+    textLayout->addWidget(textBox);
+    auto *doneButton = new RowButton(rows, textPage, tr("Done"), false);
+    textLayout->addWidget(doneButton, 0, Qt::AlignRight);
+    textPage->hide();
+    layout->addWidget(textPage);
 
     raceHint = new QLabel(tr("Queried together; the fastest answer wins."), this);
     raceHint->setProperty("colorRole", QStringLiteral("muted"));
@@ -528,11 +587,14 @@ DnsServerListEdit::DnsServerListEdit(QWidget *parent) : QWidget(parent) {
 
     rows->installEventFilter(this);
     customEdit->installEventFilter(this);
+    textBox->installEventFilter(this);
     // Queued: the drop arrives inside the drag's own event loop, under rows a rebuild would delete.
     connect(rows, &ReorderListWidget::reorderRequested, this, &DnsServerListEdit::moveServer, Qt::QueuedConnection);
     connect(rows, &QListWidget::itemDoubleClicked, this, [this](const QListWidgetItem *item) { editServer(rows->row(item)); });
     connect(rows, &QListWidget::itemSelectionChanged, this, &DnsServerListEdit::syncSelection);
-    connect(customEdit, &QLineEdit::textEdited, this, [this] { dnsListShowProblem(customEdit, {}); });
+    connect(customEdit, &QLineEdit::textChanged, this, [this] { dnsListShowProblem(customEdit, {}); });
+    connect(textButton, &QAbstractButton::clicked, this, &DnsServerListEdit::openText);
+    connect(doneButton, &QAbstractButton::clicked, this, [this] { closeText(true); });
     connect(addRow, &QAbstractButton::clicked, this, &DnsServerListEdit::openAddMenu);
     connect(addMenu, &QMenu::aboutToHide, addRow, [this] { addRow->setOpen(false); });
     connect(themeManager(), &ThemeManager::themeChanged, this, &DnsServerListEdit::queueMetrics);
@@ -542,20 +604,35 @@ DnsServerListEdit::DnsServerListEdit(QWidget *parent) : QWidget(parent) {
 
 void DnsServerListEdit::setServers(const QString &commaList) {
     if (!customEdit->isHidden()) closeCustom();
+    closeText(false);
     addresses = Configs::SplitDnsAddresses(commaList);
     rebuildRows(-1);
 }
 
 QString DnsServerListEdit::servers() const {
-    QStringList list = addresses;
     // Valid text still in an editor counts: a keyboard OK saves without taking focus from it.
-    if (rowEditor && Configs::DnsAddressListProblem(rowEditor->text()).isEmpty()) list = dnsListWithEdit(list, editedRow, rowEditor->text());
-    if (!customEdit->isHidden() && Configs::DnsAddressListProblem(customEdit->text()).isEmpty()) {
+    return Configs::NormalizeDnsAddressList(shownAddresses(true).join(QLatin1Char(',')));
+}
+
+QStringList DnsServerListEdit::shownAddresses(const bool validOnly) const {
+    if (!textPage->isHidden()) return textBox->servers();
+    QStringList list = addresses;
+    const auto counts = [validOnly](const QLineEdit *edit) { return !validOnly || Configs::DnsAddressListProblem(edit->text()).isEmpty(); };
+    if (rowEditor && counts(rowEditor)) list = dnsListWithEdit(list, editedRow, rowEditor->text());
+    if (!customEdit->isHidden() && counts(customEdit)) {
         for (const auto &address : Configs::SplitDnsAddresses(customEdit->text())) {
             if (!list.contains(address)) list << address;
         }
     }
-    return Configs::NormalizeDnsAddressList(list.join(QLatin1Char(',')));
+    return list;
+}
+
+QStringList DnsServerListEdit::knownServers() const {
+    QStringList known = presetServers;
+    for (const auto &address : recentServers) {
+        if (!known.contains(address) && Configs::DnsAddressListProblem(address).isEmpty()) known << address;
+    }
+    return known;
 }
 
 void DnsServerListEdit::setPresets(const QStringList &presets) {
@@ -575,6 +652,7 @@ void DnsServerListEdit::setPrimaryNote(const bool shown) {
 void DnsServerListEdit::bindTo(Validation::Form *target, const QString &label) {
     form = target;
     target->addRule({this}, [this] { return problem(); }, this, Validation::Severity::Error, label);
+    target->bindLines(textBox, [](const QString &line) { return Configs::DnsAddressListProblem(line); }, this).label(label);
 }
 
 bool DnsServerListEdit::event(QEvent *event) {
@@ -591,6 +669,16 @@ bool DnsServerListEdit::event(QEvent *event) {
 bool DnsServerListEdit::eventFilter(QObject *watched, QEvent *event) {
     const auto type = event->type();
     const bool keyEvent = type == QEvent::ShortcutOverride || type == QEvent::KeyPress;
+    if (keyEvent && watched == textBox) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        const auto modifiers = key->modifiers() & ~Qt::KeypadModifier;
+        const bool done = (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) && modifiers == Qt::ControlModifier;
+        if (done || (key->key() == Qt::Key_Escape && modifiers == Qt::NoModifier)) {
+            event->accept();
+            if (type == QEvent::KeyPress) closeText(done);
+            return true;
+        }
+    }
     QLineEdit *edit = watched == customEdit ? customEdit : watched == rowEditor.data() ? rowEditor.data() : nullptr;
     if (keyEvent && (watched == rows || edit != nullptr)) {
         const auto *key = static_cast<QKeyEvent *>(event);
@@ -637,6 +725,8 @@ bool DnsServerListEdit::eventFilter(QObject *watched, QEvent *event) {
 }
 
 QString DnsServerListEdit::problem() const {
+    // The lines of the text box are checked by a rule of their own.
+    if (!textPage->isHidden()) return textBox->servers().isEmpty() ? Configs::DnsAddressListProblem({}) : QString();
     if (rowEditor) {
         if (QString why = Configs::DnsAddressListProblem(rowEditor->text()); !why.isEmpty()) return why;
     }
@@ -660,7 +750,7 @@ void DnsServerListEdit::rebuildRows(int select) {
     const QString note = tr("Also resolves proxy server addresses");
     for (qsizetype i = 0; i < addresses.size(); ++i) {
         const QString address = addresses[i];
-        auto *row = new DnsListRow(rows, address, primaryNote && i == 0 ? note : QString(), addresses.size() > 1);
+        auto *row = new DnsListRow(rows, address, primaryNote && i == 0 ? note : QString());
         connect(row->removeButton, &QToolButton::clicked, this, [this, address] { removeAddress(address, false); });
         auto *item = new QListWidgetItem(rows);
         rows->setItemWidget(item, row);
@@ -685,14 +775,10 @@ void DnsServerListEdit::refreshMetrics() {
             item->setSizeHint(QSize(0, widget->sizeHint().height()));
         }
     }
-    // The empty list, the add row and the custom address all take their measures from a stand-in row.
-    DnsListRow probe(rows, QStringLiteral("1.1.1.1"), {}, false);
+    // The empty list and the band under the rows take their height from a stand-in row.
+    DnsListRow probe(rows, QStringLiteral("1.1.1.1"), {});
     probe.ensurePolished();
-    probe.resize(probe.sizeHint());
-    probe.layout()->activate();
-    rowHeight = probe.height();
-    addressInset = probe.addressInset();
-    addRow->setInsets(probe.gripCenter(), addressInset);
+    rowHeight = probe.sizeHint().height();
     layoutFooter();
     rows->updateGeometry();
     rows->viewport()->update();
@@ -705,13 +791,15 @@ void DnsServerListEdit::queueMetrics() {
 }
 
 void DnsServerListEdit::layoutFooter() {
-    if (addRow == nullptr) return;
+    if (textButton == nullptr) return;
     // The custom address takes more room than a row when it needs to, as an edited row does.
     const int editHeight = customEdit->sizeHint().height();
     rows->setFooterHeight(customEdit->isHidden() ? rowHeight : qMax(rowHeight, editHeight + 4));
     const QRect band = rows->footerRect().translated(rows->pos());
-    addRow->setGeometry(band);
-    const QRect edit(band.left() + addressInset, band.top() + (band.height() - editHeight) / 2, qMax(0, band.width() - addressInset - 2), editHeight);
+    const int textWidth = qMin(textButton->sizeHint().width(), band.width() / 2);
+    addRow->setGeometry(QStyle::visualRect(layoutDirection(), band, band.adjusted(0, 0, -textWidth, 0)));
+    textButton->setGeometry(QStyle::visualRect(layoutDirection(), band, band.adjusted(band.width() - textWidth, 0, 0, 0)));
+    const QRect edit(band.left() + 2, band.top() + (band.height() - editHeight) / 2, qMax(0, band.width() - 4), editHeight);
     customEdit->setGeometry(QStyle::visualRect(layoutDirection(), band, edit));
 }
 
@@ -818,8 +906,14 @@ void DnsServerListEdit::editServer(int row) {
     rowEditor = editor;
     editedRow = row;
     editor->installEventFilter(this);
-    connect(editor, &QLineEdit::textEdited, this, [editor] { dnsListShowProblem(editor, {}); });
+    connect(editor, &QLineEdit::textChanged, this, [editor] { dnsListShowProblem(editor, {}); });
+    dnsListAttachCompleter(editor, knownServers(), [this] {
+        QStringList others = addresses;
+        if (editedRow >= 0) others.removeAt(editedRow);
+        return others;
+    });
     item->setSizeHint(QSize(0, widget->sizeHint().height()));
+    rows->updateGeometry();
     rows->scrollToItem(item);
     editor->setFocus(Qt::OtherFocusReason);
     editor->selectAll();
@@ -868,11 +962,13 @@ void DnsServerListEdit::cancelRowEdit() {
 
 void DnsServerListEdit::openCustom() {
     commitRowEdit(true);
+    static_cast<DnsAddressCompleter *>(customEdit->completer())->setKnown(knownServers());
     customEdit->show();
     layoutFooter();
     // Before the add row hides, or its focus would move on down the dialog.
     customEdit->setFocus(Qt::OtherFocusReason);
     addRow->hide();
+    textButton->hide();
     // After the menu has closed and handed focus back.
     QTimer::singleShot(0, customEdit, [this] {
         if (!customEdit->isHidden()) customEdit->setFocus(Qt::OtherFocusReason);
@@ -882,6 +978,7 @@ void DnsServerListEdit::openCustom() {
 void DnsServerListEdit::closeCustom() {
     const bool hadFocus = customEdit->hasFocus();
     addRow->show();
+    textButton->show();
     // Hidden first, so its focus out commits nothing; the focus passes to the add row, next in the chain.
     customEdit->hide();
     if (hadFocus && !addRow->hasFocus()) addRow->setFocus(Qt::OtherFocusReason);
@@ -908,6 +1005,41 @@ void DnsServerListEdit::commitCustom() {
 void DnsServerListEdit::cancelCustom() {
     closeCustom();
     revalidate();
+}
+
+void DnsServerListEdit::openText() {
+    if (!textPage->isHidden()) return;
+    // What an open editor holds comes along, wrong or not.
+    const QStringList lines = shownAddresses(false);
+    closeRowEditor(false);
+    if (!customEdit->isHidden()) closeCustom();
+    textBox->completer->setKnown(knownServers());
+    textBox->setPlainText(lines.isEmpty() ? QString() : lines.join(QLatin1Char('\n')) + QLatin1Char('\n'));
+    textBox->moveCursor(QTextCursor::End);
+    textPage->show();
+    setFocusProxy(textBox);
+    // Before the rows hide, or their focus would move on down the dialog.
+    textBox->setFocus(Qt::OtherFocusReason);
+    rows->hide();
+    addRow->hide();
+    textButton->hide();
+    revalidate();
+}
+
+void DnsServerListEdit::closeText(const bool apply) {
+    if (textPage->isHidden()) return;
+    const QStringList before = addresses;
+    if (apply) addresses = textBox->servers();
+    rows->show();
+    addRow->show();
+    textButton->show();
+    setFocusProxy(rows);
+    if (textPage->isAncestorOf(QApplication::focusWidget())) rows->setFocus(Qt::OtherFocusReason);
+    textPage->hide();
+    rebuildRows(-1);
+    if (form) form->refresh();
+    if (addresses != before) notifyChanged();
+    else revalidate();
 }
 
 void DnsServerListEdit::notifyChanged() {

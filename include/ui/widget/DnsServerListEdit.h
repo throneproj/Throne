@@ -12,7 +12,7 @@ namespace Validation {
     class Form;
 }
 
-// One DNS server setting as reorderable rows, stored as a comma-separated list.
+// One DNS server setting as reorderable rows or as text, stored as a comma-separated list.
 class DnsServerListEdit : public QWidget {
     Q_OBJECT
 
@@ -41,7 +41,13 @@ protected:
 
 private:
     class Rows;
-    class AddRow;
+    class RowButton;
+    class TextBox;
+
+    // Counts what an open editor holds; validOnly leaves a wrong one out.
+    [[nodiscard]] QStringList shownAddresses(bool validOnly) const;
+
+    [[nodiscard]] QStringList knownServers() const;
 
     [[nodiscard]] QString problem() const;
 
@@ -83,6 +89,10 @@ private:
 
     void cancelCustom();
 
+    void openText();
+
+    void closeText(bool apply);
+
     void notifyChanged();
 
     void revalidate();
@@ -93,13 +103,15 @@ private:
     bool primaryNote = false;
     Rows *rows = nullptr;
     QLineEdit *customEdit = nullptr;
-    AddRow *addRow = nullptr;
+    RowButton *addRow = nullptr;
     QMenu *addMenu = nullptr;
+    RowButton *textButton = nullptr;
+    QWidget *textPage = nullptr;
+    TextBox *textBox = nullptr;
     QLabel *raceHint = nullptr;
     QPointer<QLineEdit> rowEditor;
     int editedRow = -1;
     int rowHeight = 0;
-    int addressInset = 0;
     bool metricsQueued = false;
     QPointer<Validation::Form> form;
 };

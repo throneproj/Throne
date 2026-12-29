@@ -267,6 +267,8 @@ set(PROJECT_SOURCES
         src/ui/widget/DataView.cpp
         include/ui/widget/BusySpinner.hpp
         src/ui/widget/BusySpinner.cpp
+        include/ui/widget/DnsAddressCompleter.h
+        src/ui/widget/DnsAddressCompleter.cpp
         include/ui/widget/DnsServerListEdit.h
         src/ui/widget/DnsServerListEdit.cpp
         include/ui/widget/json/JsonTree.h
@@ -988,7 +990,7 @@ set_property(SOURCE "3rdparty/SQLiteCpp/src/sqlite3.c" PROPERTY SKIP_UNITY_BUILD
 set_property(SOURCE "3rdparty/monocypher/monocypher.c" PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 # Listed mid-way, they would regroup every MSVC unity batch after them.
 set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPrefs.cpp src/ui/widget/DataView.cpp src/ui/widget/BusySpinner.cpp
-             src/ui/widget/DisclosureButton.cpp
+             src/ui/widget/DisclosureButton.cpp src/ui/widget/DnsAddressCompleter.cpp
              src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
              src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp
              src/configs/outbounds/sudoku.cpp src/ui/profile/edit_sudoku.cpp

@@ -5141,10 +5141,6 @@ Fechar sem salvar?</translation>
 <context>
     <name>DnsServerListEdit</name>
     <message>
-        <source>Drag to reorder</source>
-        <translation>Arraste para reordenar</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
@@ -5175,6 +5171,18 @@ Fechar sem salvar?</translation>
     <message>
         <source>Add at least one server.</source>
         <translation>Adicione pelo menos um servidor.</translation>
+    </message>
+    <message>
+        <source>Edit as text</source>
+        <translation>Editar como texto</translation>
+    </message>
+    <message>
+        <source>One server per line</source>
+        <translation>Um servidor por linha</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Concluído</translation>
     </message>
 </context>
 <context>

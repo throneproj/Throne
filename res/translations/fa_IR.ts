@@ -526,10 +526,6 @@
 <context>
     <name>DnsServerListEdit</name>
     <message>
-        <source>Drag to reorder</source>
-        <translation>برای تغییر ترتیب بکشید</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>حذف</translation>
     </message>
@@ -560,6 +556,18 @@
     <message>
         <source>Add at least one server.</source>
         <translation>دست‌کم یک سرور بیفزایید.</translation>
+    </message>
+    <message>
+        <source>Edit as text</source>
+        <translation>ویرایش به‌صورت متن</translation>
+    </message>
+    <message>
+        <source>One server per line</source>
+        <translation>هر خط یک سرور</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>انجام شد</translation>
     </message>
 </context>
 <context>

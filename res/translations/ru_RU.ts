@@ -5166,10 +5166,6 @@ Close without saving?</source>
 <context>
     <name>DnsServerListEdit</name>
     <message>
-        <source>Drag to reorder</source>
-        <translation>Перетащите, чтобы изменить порядок</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>Удалить</translation>
     </message>
@@ -5200,6 +5196,18 @@ Close without saving?</source>
     <message>
         <source>Add at least one server.</source>
         <translation>Добавьте хотя бы один сервер.</translation>
+    </message>
+    <message>
+        <source>Edit as text</source>
+        <translation>Редактировать как текст</translation>
+    </message>
+    <message>
+        <source>One server per line</source>
+        <translation>По одному серверу в строке</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
     </message>
 </context>
 <context>

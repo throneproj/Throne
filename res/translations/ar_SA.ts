@@ -5193,10 +5193,6 @@ Close without saving?</source>
 <context>
     <name>DnsServerListEdit</name>
     <message>
-        <source>Drag to reorder</source>
-        <translation>اسحب لإعادة الترتيب</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>إزالة</translation>
     </message>
@@ -5227,6 +5223,18 @@ Close without saving?</source>
     <message>
         <source>Add at least one server.</source>
         <translation>أضف خادمًا واحدًا على الأقل.</translation>
+    </message>
+    <message>
+        <source>Edit as text</source>
+        <translation>تعديل كنص</translation>
+    </message>
+    <message>
+        <source>One server per line</source>
+        <translation>خادم واحد في كل سطر</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>تم</translation>
     </message>
 </context>
 <context>
