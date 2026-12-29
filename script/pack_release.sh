@@ -95,9 +95,6 @@ windows)
         "zip-windows64 zip_dir windows-amd64 windows64"
         "zip-windows-arm64 zip_dir windows-arm64 windows-arm64"
         "zip-windows32 zip_dir windows-386 windows32"
-        # 1.4.7 and older legacy installs update from windowslegacy64. Drop it once a stable release has shipped it: their
-        # updater walks the release list back to the newest release with a match.
-        "zip-windowslegacy64 zip_dir windows-amd64 windowslegacy64"
     )
     ;;
 linux-amd64 | linux-arm64)
