@@ -88,14 +88,14 @@ namespace Engine::Bootstrap {
             }
         }
 
+        bool FallbackPinned(const QDir &installWd, const QDir &userWd) {
+            QFile marker(userWd.absoluteFilePath(FALLBACK_MARKER));
+            return marker.open(QIODevice::ReadOnly) && QString::fromUtf8(marker.readAll()).trimmed() == installWd.absolutePath();
+        }
+
         // An elevated relaunch finds the install dir writable again, so the fallback must stay pinned by the marker.
         bool AdoptUserConfigDir(const QDir &installWd, const QDir &userWd) {
-            QFile marker(userWd.absoluteFilePath(FALLBACK_MARKER));
-            if (marker.open(QIODevice::ReadOnly)) {
-                const bool pinnedHere = QString::fromUtf8(marker.readAll()).trimmed() == installWd.absolutePath();
-                marker.close();
-                if (pinnedHere) return true;
-            }
+            if (FallbackPinned(installWd, userWd)) return true;
 
             const QString installConfig = installWd.absoluteFilePath("config");
             if (ConfigDirIsUsable(QDir(installConfig))) return false;
@@ -106,6 +106,7 @@ namespace Engine::Bootstrap {
                 CopyDirContents(installConfig, userConfig);
                 LOG_WARN(QString("copied existing config from %1").arg(installConfig));
             }
+            QFile marker(userWd.absoluteFilePath(FALLBACK_MARKER));
             if (marker.open(QIODevice::WriteOnly)) {
                 marker.write(installWd.absolutePath().toUtf8());
                 marker.close();
@@ -241,6 +242,11 @@ namespace Engine::Bootstrap {
         if (!res.wd.exists("config")) res.wd.mkdir("config");
         res.configDir = res.wd.absoluteFilePath("config");
         return res;
+    }
+
+    bool PinnedToUserDataDir() {
+        const QDir userWd(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+        return QDir(Configs::GetBasePath()) == userWd && FallbackPinned(QDir(QCoreApplication::applicationDirPath()), userWd);
     }
 
     QString InstanceServerName(const QDir &wd) {

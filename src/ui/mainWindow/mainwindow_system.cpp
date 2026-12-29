@@ -25,6 +25,7 @@
 #include "include/engine/EngineHost.h"
 #include "include/engine/Lifecycle.h"
 #include "include/engine/ThreadCheck.h"
+#include "include/engine/app/Bootstrap.h"
 #include "include/engine/app/ExitController.h"
 #include "include/engine/connection/ConnectionManager.h"
 #include "include/engine/services/Dashboard.h"
@@ -195,8 +196,10 @@ void MainWindow::on_menu_exit_triggered() {
         Configs::dataManager->settingsRepo->Save();
         relaunched = true;
     }
-    if (reason == ExitReason::RunUpdater && !Windows_IsInAdmin() && !Sys::CoreElevation::InstallDirWritable()) {
-        // This Throne cannot replace its own files: the elevated helper starts the updater once this process has exited.
+    if (reason == ExitReason::RunUpdater && (Windows_IsInAdmin() ? Configs::dataManager->settingsRepo->flag_use_appdata
+                                                                 : !Sys::CoreElevation::InstallDirWritable())) {
+        // This Throne cannot replace its own files, or its archive is in AppData, where the updater does not look: the elevated
+        // helper copies the archive over and starts the updater once this process has exited.
         const int code = Sys::CoreElevation::RunUpdater(Configs::GetBasePath() + "/Throne.zip", QCoreApplication::applicationPid());
         if (code != Sys::CoreElevation::HelperOk) {
             exitController()->setExitInProgress(false);
@@ -502,8 +505,12 @@ void MainWindow::CheckUpdate() {
         const bool headlessSameInstall = headless && Sys::HostPresence::SameInstall(*headless, QCoreApplication::applicationDirPath());
         bool allow_updater = !Configs::dataManager->settingsRepo->flag_use_appdata;
 #ifdef Q_OS_WIN
-        // The elevated helper installs into a folder this Throne cannot write.
-        if (!Sys::CoreElevation::InstallDirWritable() && Sys::CoreElevation::CanGrant()) allow_updater = true;
+        // The elevated helper installs into a folder this Throne cannot write. An elevated Throne can write it, but the updater
+        // restarts Throne without arguments, which loses a data dir that only -appdata names.
+        if (Sys::CoreElevation::InstallDirWritable() ? Windows_IsInAdmin() && Engine::Bootstrap::PinnedToUserDataDir()
+                                                     : Sys::CoreElevation::CanGrant()) {
+            allow_updater = true;
+        }
 #endif
         allow_updater = allow_updater && !headlessSameInstall;
         const auto notice = headlessSameInstall
