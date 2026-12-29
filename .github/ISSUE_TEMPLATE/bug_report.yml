@@ -1,10 +1,24 @@
 name: Bug report
 description: "Report Throne bug"
 body:
+  - type: checkboxes
+    attributes:
+      label: Checked with AI first
+      description: |-
+        Many problems come from the server, the network or the settings, and an AI assistant can often find the cause from your description and logs. Do that before you take a maintainer's time.
+      options:
+        - label: I asked an AI assistant (ChatGPT, Claude, Gemini, ...) about this problem, and it did not solve it.
+          required: true
+  - type: input
+    attributes:
+      label: Version
+      description: The exact Throne version, from the window title or `Program` → `About`. Not "latest".
+      placeholder: "1.5.0"
+    validations:
+      required: true
   - type: dropdown
     attributes:
       label: Operating system
-      description: Operating system type
       options:
         - Windows
         - Linux
@@ -14,40 +28,59 @@ body:
   - type: input
     attributes:
       label: System version
-      description: Please provide the operating system version
+      description: Version and architecture. On Linux, also the distribution, the desktop environment, and X11 or Wayland.
+      placeholder: "Windows 11 25H2 x64 / Fedora 43 x64, KDE Plasma, Wayland"
     validations:
       required: true
   - type: dropdown
     attributes:
       label: Installation type
-      description: Please provide the Throne installation type
       options:
-        - zip
-        - exe
-        - deb
-        - package manager
+        - ZIP
+        - Windows installer
+        - .deb
+        - .rpm
+        - Install script or Linux repository
+        - Package manager (WinGet, Scoop, Homebrew, AUR, Nix, ...)
+        - Dev build or built from source
     validations:
       required: true
   - type: input
     attributes:
-      label: Version
-      description: Throne version.
-    validations:
-      required: true
+      label: Mode and profile type
+      description: For connection problems. Tun mode, system proxy or both, and the `Type` column of the profile. Do not post the link.
+      placeholder: "Tun mode, VLESS (Xray)"
   - type: textarea
     attributes:
       label: Description
-      description: Please provide a detailed description of the error.
+      description: What happens, and what you expected instead.
     validations:
       required: true
   - type: textarea
     attributes:
       label: Reproduction
-      description: Please provide the steps to reproduce the error.
+      description: The steps that cause the problem, one by one.
+      placeholder: |-
+        1.
+        2.
+        3.
     validations:
       required: true
   - type: textarea
     attributes:
       label: Logs
-      description: Please provide logs.
-      render: shell
+      description: |-
+        Reproduce the problem, then click `Settings` → `Basic Settings` → `Diagnostics` → `Save logs` and attach the file here. See [how to collect logs](https://throneproj.github.io/help/bug_reports/#logs).
+        **Issues are public and Throne does not hide secrets in the log.** Remove subscription URLs, passwords, keys and server addresses first.
+        If logs cannot help, for example with a typo or a layout problem, say so here.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Crash files
+      description: |-
+        Only if Throne crashed. Click `Settings` → `Open config folder` and attach the newest files:
+        - All systems: `logs/crashed-<date>-<time>.log`
+        - Windows: the `.txt` and `.dmp` from `crashes`. The `.dmp` is a piece of Throne's memory and can contain server details; attach only the `.txt` if that worries you.
+        - Linux: the output of `coredumpctl info Throne`
+        - macOS: the Throne report from `~/Library/Logs/DiagnosticReports`, zipped

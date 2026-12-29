@@ -1,10 +1,24 @@
 name: Routing Issue
 description: "Report routing issue"
 body:
+  - type: checkboxes
+    attributes:
+      label: Checked with AI first
+      description: |-
+        Many routing problems come from the order of the rules or from DNS, and an AI assistant can often find the cause from your routing profile and logs. Do that before you take a maintainer's time.
+      options:
+        - label: I asked an AI assistant (ChatGPT, Claude, Gemini, ...) about this problem, and it did not solve it.
+          required: true
+  - type: input
+    attributes:
+      label: Version
+      description: The exact Throne version, from the window title or `Program` → `About`. Not "latest".
+      placeholder: "1.5.0"
+    validations:
+      required: true
   - type: dropdown
     attributes:
       label: Operating system
-      description: Operating system type
       options:
         - Windows
         - Linux
@@ -14,38 +28,44 @@ body:
   - type: input
     attributes:
       label: System version
-      description: Please provide the operating system version
+      description: Version and architecture. On Linux, also the distribution.
+      placeholder: "Windows 11 25H2 x64"
     validations:
       required: true
   - type: dropdown
     attributes:
       label: Installation type
-      description: Please provide the Throne installation type
       options:
-        - zip
-        - exe
-        - deb
-        - package manager
+        - ZIP
+        - Windows installer
+        - .deb
+        - .rpm
+        - Install script or Linux repository
+        - Package manager (WinGet, Scoop, Homebrew, AUR, Nix, ...)
+        - Dev build or built from source
     validations:
       required: true
-  - type: input
+  - type: dropdown
     attributes:
-      label: Version
-      description: Throne version.
+      label: Mode
+      options:
+        - Tun mode
+        - System proxy
+        - Both
+        - Neither (apps use the local proxy port)
     validations:
       required: true
   - type: textarea
     attributes:
       label: Description
-      description: Please provide a detailed description of the error.
+      description: What happens, and what you expected instead.
     validations:
       required: true
   - type: textarea
     attributes:
       label: Routing profile
       description: |-
-        Please provide the routing profile.
-        Get routing profile by `Network Settings - Routing - <Profile name> - Export`.
+        Select the profile in `Settings` → `Network Settings` → `Routing` and click `Export`. Check it for private domains and addresses first.
       render: shell
     validations:
       required: true
@@ -65,5 +85,16 @@ body:
         Please provide URL list for testing.
         Format: `<URL> - <direct or proxy>`
       render: shell
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs
+      description: |-
+        1. Set `Settings` → `Basic Settings` → `Logs` → `sing-box Log level` to `debug`.
+        2. Start the profile and open the URLs from the list above.
+        3. Click `Settings` → `Basic Settings` → `Diagnostics` → `Save logs` and attach the file here.
+
+        **Issues are public and Throne does not hide secrets in the log.** Remove subscription URLs, passwords, keys and server addresses first.
     validations:
       required: true

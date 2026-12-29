@@ -1,0 +1,40 @@
+name: Feature Request
+description: "Make suggestions for new features of the software"
+body:
+  - type: checkboxes
+    attributes:
+      label: Checked with AI first
+      description: |-
+        Throne may already do this, or there may be another way to get it. Ask an AI assistant before you take a maintainer's time.
+      options:
+        - label: I asked an AI assistant (ChatGPT, Claude, Gemini, ...) whether Throne can already do this, and found no way to do it.
+          required: true
+  - type: input
+    attributes:
+      label: Version
+      description: The exact Throne version you use, from the window title or `Program` → `About`. Not "latest".
+      placeholder: "1.5.0"
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Description
+      description: What Throne should do.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Why it is needed
+      description: The problem it solves, and what you do today without it.
+    validations:
+      required: true
