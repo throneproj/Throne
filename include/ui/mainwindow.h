@@ -441,6 +441,9 @@ private:
 
     void focusProfilesTable(bool selectFirst);
 
+    // With nothing selected, selects the profile Start would use, or the first row when it is not listed.
+    void selectProfileToStart();
+
     void show_running_profile();
 
     // Switches to the profile's group, selects it, scrolls to it if needed and pulses its row.
@@ -504,6 +507,8 @@ private:
     void trayClickEvent();
 
     void keyPressEvent(QKeyEvent *event) override;
+
+    bool focusNextPrevChild(bool next) override;
 
     void closeEvent(QCloseEvent *event) override;
 

@@ -672,6 +672,14 @@ void MainWindow::focusProfilesTable(bool selectFirst) {
     view->scrollToTop();
 }
 
+void MainWindow::selectProfileToStart() {
+    auto *view = ui->profilesTableView;
+    if (!profilesFilterModel || profilesFilterModel->rowCount() == 0 || view->selectionModel()->hasSelection()) return;
+    const int row = profilesFilterModel->toProxyRow(profilesTableModel->indexOfProfile(get_profile_to_start()));
+    selectProfileRows({std::max(row, 0)});
+    view->scrollTo(view->currentIndex());
+}
+
 void MainWindow::show_running_profile() {
     const auto running = runningSnapshot();
     if (running == nullptr) return;

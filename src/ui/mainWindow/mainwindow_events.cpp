@@ -211,6 +211,15 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
     QMainWindow::keyPressEvent(event);
 }
 
+bool MainWindow::focusNextPrevChild(bool next) {
+    // Qt also comes here when the focused widget gets hidden or disabled; only a Tab press may select a profile.
+    const auto *from = focusWidget();
+    const bool tabPressed = from != nullptr && from->isVisible() && from->isEnabled();
+    const bool moved = QMainWindow::focusNextPrevChild(next);
+    if (moved && tabPressed && ui->profilesTableView->hasFocus()) selectProfileToStart();
+    return moved;
+}
+
 bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
     const QEvent::Type type = event->type();
 
