@@ -2,7 +2,10 @@
 
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QLayout>
 #include <QMessageBox>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
 
 #include <algorithm>
@@ -58,6 +61,16 @@ void AddTlsFragmentItems(QComboBox *combo) {
     combo->addItem(QObject::tr("Segment"), Configs::tlsFragmentSegment);
     combo->addItem(QObject::tr("Disorder"), Configs::tlsFragmentDisorder);
     combo->addItem(QObject::tr("Record"), Configs::tlsFragmentRecord);
+}
+
+void InitScrollPage(QScrollArea *scroll) {
+    QWidget *contents = scroll->widget();
+    scroll->setFocusPolicy(Qt::NoFocus);
+    scroll->viewport()->setAutoFillBackground(false);
+    contents->setAutoFillBackground(false);
+    // Nested layouts keep stale size hints until activated.
+    for (auto *nested : contents->findChildren<QLayout *>()) nested->activate();
+    scroll->setMinimumWidth(contents->minimumSizeHint().width() + scroll->verticalScrollBar()->sizeHint().width() + 2 * scroll->frameWidth());
 }
 
 QString HopReferenceWarning(const QList<int> &profileIds, int deletedGroup) {

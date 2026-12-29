@@ -8,6 +8,7 @@
 #include "include/engine/services/ServiceTypes.h"
 
 class QComboBox;
+class QScrollArea;
 class QWidget;
 
 namespace Configs {
@@ -46,6 +47,9 @@ QString HopReferenceWarning(const QList<int> &profileIds, int deletedGroup = -1)
 
 // Off, then the sing-box tls.fragment methods; each item's data is its method, empty for Off.
 void AddTlsFragmentItems(QComboBox *combo);
+
+// For a dialog page that scrolls up and down only: as wide as its contents need, with the page behind showing through.
+void InitScrollPage(QScrollArea *scroll);
 
 #define QRegExpValidator_Number new QRegularExpressionValidator(QRegularExpression("^[0-9]+$"), this)
 

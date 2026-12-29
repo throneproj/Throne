@@ -2,15 +2,17 @@
 
 #include "include/configs/generate.h"
 #include "include/global/Configs.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
+#include "include/ui/utils/NoWheelComboBox.h"
 #include "include/ui/utils/ValidationForm.h"
 #include "include/ui/widget/DnsServerListEdit.h"
 
 #include <QCheckBox>
-#include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QRadioButton>
+#include <QScrollArea>
 #include <QVBoxLayout>
 
 namespace DnsServerHistory {
@@ -42,23 +44,32 @@ RouteDnsEditor::RouteDnsEditor(const Configs::RouteProfile& profile, QWidget* pa
     customDraft = profile.dns.value_or(Configs::RouteDns::Global());
     opened = customDraft;
 
-    auto* layout = new QVBoxLayout(this);
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto* scroll = new QScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidgetResizable(true);
+    outer->addWidget(scroll);
+
+    auto* page = new QWidget(scroll);
+    auto* layout = new QVBoxLayout(page);
 
     auto* modeRow = new QHBoxLayout();
-    globalRadio = new QRadioButton(tr("Use the global DNS settings"), this);
+    globalRadio = new QRadioButton(tr("Use the global DNS settings"), page);
     globalRadio->setToolTip(tr("The servers set in Network Settings > DNS."));
-    customRadio = new QRadioButton(tr("Use custom DNS settings"), this);
+    customRadio = new QRadioButton(tr("Use custom DNS settings"), page);
     customRadio->setToolTip(tr("These servers replace the global ones while this routing profile is in use."));
     modeRow->addWidget(globalRadio);
     modeRow->addWidget(customRadio);
     modeRow->addStretch();
     layout->addLayout(modeRow);
 
-    dnsObjectNote = new QLabel(tr("Network Settings use a custom DNS object, so that object applies instead of the values below."), this);
+    dnsObjectNote = new QLabel(tr("Network Settings use a custom DNS object, so that object applies instead of the values below."), page);
     dnsObjectNote->setWordWrap(true);
     layout->addWidget(dnsObjectNote);
 
-    fields = new QWidget(this);
+    fields = new QWidget(page);
     auto* grid = new QGridLayout(fields);
     grid->setContentsMargins(0, 0, 0, 0);
 
@@ -100,7 +111,7 @@ RouteDnsEditor::RouteDnsEditor(const Configs::RouteProfile& profile, QWidget* pa
     }
 
     auto* finalLabel = new QLabel(tr("Default DNS server"), fields);
-    finalOut = new QComboBox(fields);
+    finalOut = new NoWheelComboBox(fields);
     finalOut->addItems({QStringLiteral("auto"), QStringLiteral("remote"), QStringLiteral("direct")});
     finalOut->setToolTip(tr("auto: direct for a profile that proxies only listed sites, otherwise remote."));
     finalLabel->setToolTip(finalOut->toolTip());
@@ -125,14 +136,17 @@ RouteDnsEditor::RouteDnsEditor(const Configs::RouteProfile& profile, QWidget* pa
     grid->setColumnStretch(1, 1);
     layout->addWidget(fields);
 
-    auto* scopeNote = new QLabel(tr("The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings > DNS."), this);
+    auto* scopeNote = new QLabel(tr("The resolver for DNS server names, the hosts file, predefined answers and the advanced DNS settings always come from Network Settings > DNS."), page);
     scopeNote->setWordWrap(true);
     layout->addWidget(scopeNote);
     layout->addStretch();
 
+    scroll->setWidget(page);
+
     showDns(profile.customDns ? customDraft : Configs::RouteDns::Global());
     (profile.customDns ? customRadio : globalRadio)->setChecked(true);
     syncState();
+    InitScrollPage(scroll);
 
     connect(fakeIP, &QCheckBox::toggled, fakeIPDisableIPv6, &QCheckBox::setEnabled);
     connect(customRadio, &QRadioButton::toggled, this, [this](bool custom) {

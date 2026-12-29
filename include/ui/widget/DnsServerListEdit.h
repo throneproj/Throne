@@ -93,6 +93,8 @@ private:
 
     void closeText(bool apply);
 
+    void keepInView(QWidget *part);
+
     void notifyChanged();
 
     void revalidate();
