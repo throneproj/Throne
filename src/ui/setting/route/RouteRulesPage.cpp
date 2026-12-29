@@ -7,8 +7,12 @@
 #include "include/ui/setting/route/RouteRuleList.h"
 #include "include/ui/utils/ThemedIcon.hpp"
 
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -18,10 +22,12 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSet>
+#include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStyleOption>
 #include <QTimer>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -57,6 +63,24 @@ namespace {
     }
 
     // An endpoint's rule only goes with its endpoint, which takes a question.
+    void rulesPageNotice(QWidget* parent, QMessageBox::Icon icon, const QString& title, const QString& text) {
+        QMessageBox box(icon, title, text, QMessageBox::Ok, parent);
+        box.setTextFormat(Qt::PlainText);
+        box.exec();
+    }
+
+    // The rules as last copied: JSON holds only the name of a rule's profile, and several can share it.
+    QList<Configs::RouteRule>& rulesPageCopied() {
+        static QList<Configs::RouteRule> rules;
+        return rules;
+    }
+
+    QJsonArray rulesPageJson(const QList<Configs::RouteRule>& rules) {
+        QJsonArray out;
+        for (const auto& rule : rules) out << rule.to_share_json();
+        return out;
+    }
+
     bool rulesPageDeletable(const Configs::RouteProfile& profile, const RouteEditor::Row& row) {
         if (row.kind != RouteEditor::RowKind::QuickList) return row.kind == RouteEditor::RowKind::Rule;
         for (int i = qMax(0, row.first); i < row.first + row.count && i < profile.Rules.size(); ++i) {
@@ -181,6 +205,18 @@ RouteRulesPage::RouteRulesPage(std::shared_ptr<Configs::RouteProfile> routeProfi
     // Weights until the handle is dragged; without them the list's size hint takes most of the width.
     splitter->setSizes({700, 1300});
 
+    newButton->setToolTip(tr("Right-click to import from the clipboard"));
+    newButton->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(newButton, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) { showImportMenu(newButton->mapToGlobal(pos)); });
+    connect(list, &RouteRuleList::emptyMenuRequested, this, &RouteRulesPage::showImportMenu);
+    auto* copyShortcut = new QShortcut(QKeySequence::Copy, list);
+    copyShortcut->setContext(Qt::WidgetShortcut);
+    connect(copyShortcut, &QShortcut::activated, this, &RouteRulesPage::copySelected);
+    auto* pasteShortcut = new QShortcut(QKeySequence::Paste, this);
+    pasteShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    pasteShortcut->setAutoRepeat(false);
+    connect(pasteShortcut, &QShortcut::activated, this, &RouteRulesPage::importFromClipboard);
+
     connect(newButton, &QPushButton::clicked, this, &RouteRulesPage::addRule);
     connect(duplicateButton, &QPushButton::clicked, this, [this] { duplicateRow(list->selectedRow()); });
     connect(deleteButton, &QPushButton::clicked, this, &RouteRulesPage::deleteSelected);
@@ -224,6 +260,10 @@ void RouteRulesPage::setDefaultOutbound(int outboundID) {
 
 void RouteRulesPage::selectRule(const std::shared_ptr<Configs::RouteRule>& rule) {
     if (const QList<int> rows = rowsOf({rule}); !rows.isEmpty()) selectRows(rows);
+}
+
+void RouteRulesPage::focusList() {
+    list->setFocus(Qt::MouseFocusReason);
 }
 
 QList<Validation::FormIssue> RouteRulesPage::issues() {
@@ -426,6 +466,14 @@ void RouteRulesPage::runQuickListRebuild() {
     emit changed();
 }
 
+int RouteRulesPage::insertionIndex() const {
+    const int count = static_cast<int>(profile->Rules.size());
+    const QList<int> picked = list->selectedRows();
+    if (picked.isEmpty()) return count;
+    const RouteEditor::Row& last = list->rows().at(picked.last());
+    return qBound(0, last.first + last.count, count);
+}
+
 void RouteRulesPage::addRule() {
     QSet<QString> taken;
     for (const auto& rule : std::as_const(profile->Rules)) taken.insert(rule->name);
@@ -434,11 +482,7 @@ void RouteRulesPage::addRule() {
     auto rule = std::make_shared<Configs::RouteRule>();
     rule->name = tr("Rule %1").arg(number);
 
-    const auto& rows = list->rows();
-    const QList<int> picked = list->selectedRows();
-    int at = static_cast<int>(profile->Rules.size());
-    if (!picked.isEmpty()) at = qBound(0, rows.at(picked.last()).first + rows.at(picked.last()).count, at);
-    profile->Rules.insert(at, rule);
+    profile->Rules.insert(insertionIndex(), rule);
     // The new row must show, and a filter would hide it.
     if (!filterEdit->text().isEmpty()) filterEdit->clear();
     rebuild({rule}, false);
@@ -463,6 +507,79 @@ void RouteRulesPage::duplicateRow(int row) {
     profile->Rules.insert(at + 1, copy);
     rebuild({copy}, false);
     emit changed();
+}
+
+QList<std::shared_ptr<Configs::RouteRule>> RouteRulesPage::exportableRules() const {
+    QList<std::shared_ptr<Configs::RouteRule>> out;
+    for (const int row : list->selectedRows()) {
+        if (list->rows().at(row).kind != RouteEditor::RowKind::Rule) continue;
+        const auto rule = firstRuleOf(row);
+        if (rule == nullptr) continue;
+        const QString action = rule->effective_action();
+        const bool routes = action == QLatin1String("route") || action == QLatin1String("bypass");
+        if (!routes || rule->outboundID < 0 || RouteEditor::ProfileExists(rule->outboundID)) out << rule;
+    }
+    return out;
+}
+
+void RouteRulesPage::copySelected() {
+    QList<Configs::RouteRule> rules;
+    for (const auto& rule : exportableRules()) rules << *rule;
+    if (rules.isEmpty()) return;
+    QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(rulesPageJson(rules)).toJson()).trimmed());
+    rulesPageCopied() = rules;
+}
+
+void RouteRulesPage::importFromClipboard() {
+    focusList();
+    // An entry the quick-list editor just took in may have added a rule.
+    runQuickListRebuild();
+
+    QString text = QGuiApplication::clipboard()->text().trimmed();
+    // Rules picked out of a config come without brackets, often with the comma that followed them.
+    if (text.endsWith(QLatin1Char(','))) text.chop(1);
+    if (text.startsWith(QLatin1Char('{'))) text = QLatin1Char('[') + text + QLatin1Char(']');
+    const QJsonArray array = QJsonDocument::fromJson(text.toUtf8()).array();
+
+    QList<std::shared_ptr<Configs::RouteRule>> rules;
+    QString error, warnings;
+    if (!array.isEmpty()) {
+        if (rulesPageJson(rulesPageCopied()) == array) {
+            for (const auto& rule : std::as_const(rulesPageCopied())) rules << std::make_shared<Configs::RouteRule>(rule);
+        } else {
+            rules = Configs::RouteProfile::parseJsonArray(array, &error, &warnings);
+        }
+    }
+    // An endpoint's rule belongs to the endpoints of the profile it came from.
+    rules.removeIf([](const auto& rule) { return rule->type == Configs::endpointPreferredBy; });
+    if (rules.isEmpty()) {
+        rulesPageNotice(this, QMessageBox::Warning, tr("Import from clipboard"), error.isEmpty() ? tr("The clipboard has no routing rule in JSON.") : error);
+        return;
+    }
+
+    QSet<QString> taken;
+    for (const auto& rule : std::as_const(profile->Rules)) taken.insert(rule->name);
+    int at = insertionIndex();
+    for (const auto& rule : std::as_const(rules)) {
+        // A quick list's rule would start a second list of the same kind.
+        rule->type = Configs::custom;
+        rule->remote = false;
+        if (!rule->name.trimmed().isEmpty()) rule->name = Configs::RouteProfile::NumberedRuleName(rule->name, taken);
+        taken.insert(rule->name);
+        profile->Rules.insert(at++, rule);
+    }
+    // The new rows must show, and a filter would hide them.
+    if (!filterEdit->text().isEmpty()) filterEdit->clear();
+    rebuild(rules, false);
+    emit changed();
+    if (!warnings.isEmpty()) rulesPageNotice(this, QMessageBox::Information, tr("Imported with warnings"), warnings.trimmed());
+}
+
+void RouteRulesPage::showImportMenu(const QPoint& globalPos) {
+    QMenu menu(this);
+    QAction* paste = menu.addAction(tr("Import from clipboard"));
+    paste->setShortcut(QKeySequence::Paste);
+    if (menu.exec(globalPos) == paste) importFromClipboard();
 }
 
 void RouteRulesPage::deleteSelected() {
@@ -559,6 +676,12 @@ void RouteRulesPage::showRowMenu(const QPoint& globalPos) {
     QAction* duplicate = nullptr;
     if (picked.size() == 1 && rows.at(picked.first()).kind == RouteEditor::RowKind::Rule) {
         duplicate = menu.addAction(tr("Duplicate"));
+    }
+    QAction* copy = nullptr;
+    if (std::any_of(picked.cbegin(), picked.cend(), [&rows](int row) { return rows.at(row).kind == RouteEditor::RowKind::Rule; })) {
+        copy = menu.addAction(tr("Export"));
+        copy->setShortcut(QKeySequence::Copy);
+        copy->setEnabled(!exportableRules().isEmpty());
         menu.addSeparator();
     }
     QAction* top = menu.addAction(tr("Move to top"));
@@ -579,6 +702,10 @@ void RouteRulesPage::showRowMenu(const QPoint& globalPos) {
     if (action == nullptr) return;
     // The menu ran its own event loop: read the selection again.
     if (action == duplicate) duplicateRow(list->selectedRow());
+    else if (action == copy) {
+        copySelected();
+        QToolTip::showText(globalPos, tr("Copied!"), this, {}, 1500);
+    }
     else if (action == top) moveSelected(0);
     else if (action == bottom) moveSelected(static_cast<int>(list->rows().size()));
     else if (action == toggle) toggleRows(list->selectedRows());

@@ -170,6 +170,10 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
         recordStep();
     });
     connect(rulesPage, &RouteRulesPage::openEndpointsRequested, this, [this] { ui->tabWidget->setCurrentWidget(ui->endpointsTab); });
+    // A click on a tab leaves the focus where it was, and Ctrl+V would paste a rule's JSON into the name.
+    connect(ui->tabWidget, &QTabWidget::tabBarClicked, this, [this](int index) {
+        if (index == ui->tabWidget->indexOf(ui->rulesTab)) QTimer::singleShot(0, rulesPage, &RouteRulesPage::focusList);
+    });
     // Deferred: both come from the page's own handlers, and syncing the endpoints reloads the page.
     connect(rulesPage, &RouteRulesPage::endpointRemovalRequested, this, [this](int profileId) {
         QTimer::singleShot(0, this, [this, profileId] { removeEndpointRow(profileId); });

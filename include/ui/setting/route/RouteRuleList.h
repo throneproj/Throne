@@ -50,6 +50,8 @@ signals:
     void deleteRequested();
     // Sent after the event, with the clicked row selected.
     void menuRequested(const QPoint& globalPos);
+    // Sent after the event, for a menu asked for off the selectable rows.
+    void emptyMenuRequested(const QPoint& globalPos);
 
 protected:
     void selectionChanged(const QItemSelection& selected, const QItemSelection& deselected) override;

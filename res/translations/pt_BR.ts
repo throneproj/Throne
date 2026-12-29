@@ -19493,6 +19493,30 @@ Remover também esse endpoint deste perfil de roteamento?</translation>
         <source>Disable</source>
         <translation>Desativar</translation>
     </message>
+    <message>
+        <source>Right-click to import from the clipboard</source>
+        <translation>Clique com o botão direito para importar da área de transferência</translation>
+    </message>
+    <message>
+        <source>Import from clipboard</source>
+        <translation>Importar da área de transferência</translation>
+    </message>
+    <message>
+        <source>The clipboard has no routing rule in JSON.</source>
+        <translation>A área de transferência não tem nenhuma regra de roteamento em JSON.</translation>
+    </message>
+    <message>
+        <source>Imported with warnings</source>
+        <translation>Importado com avisos</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Exportar</translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation>Copiado!</translation>
+    </message>
 </context>
 <context>
     <name>Engine::ConnectionManager</name>

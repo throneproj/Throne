@@ -18755,6 +18755,30 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Disable</source>
         <translation>تعطيل</translation>
     </message>
+    <message>
+        <source>Right-click to import from the clipboard</source>
+        <translation>انقر بالزر الأيمن للاستيراد من الحافظة</translation>
+    </message>
+    <message>
+        <source>Import from clipboard</source>
+        <translation>استيراد من الحافظة</translation>
+    </message>
+    <message>
+        <source>The clipboard has no routing rule in JSON.</source>
+        <translation>لا توجد في الحافظة قاعدة توجيه بصيغة JSON.</translation>
+    </message>
+    <message>
+        <source>Imported with warnings</source>
+        <translation>تم الاستيراد مع تحذيرات</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>تصدير</translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation>تم النسخ!</translation>
+    </message>
 </context>
 <context>
     <name>Engine::ConnectionManager</name>

@@ -625,7 +625,8 @@ void RouteRuleList::contextMenuEvent(QContextMenuEvent* event) {
         if (index.isValid() && index.row() < rows().size()) row = index.row();
     }
     if (row < 0) {
-        event->ignore();
+        QMetaObject::invokeMethod(this, [this, global] { emit emptyMenuRequested(global); }, Qt::QueuedConnection);
+        event->accept();
         return;
     }
     if (!selected.contains(row)) setSelectedRows({row});

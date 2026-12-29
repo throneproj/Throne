@@ -19416,6 +19416,30 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Disable</source>
         <translation>禁用</translation>
     </message>
+    <message>
+        <source>Right-click to import from the clipboard</source>
+        <translation>右键单击可从剪贴板导入</translation>
+    </message>
+    <message>
+        <source>Import from clipboard</source>
+        <translation>从剪贴板导入</translation>
+    </message>
+    <message>
+        <source>The clipboard has no routing rule in JSON.</source>
+        <translation>剪贴板中没有 JSON 格式的路由规则。</translation>
+    </message>
+    <message>
+        <source>Imported with warnings</source>
+        <translation>带警告导入</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>导出</translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation>已复制!</translation>
+    </message>
 </context>
 <context>
     <name>Engine::ConnectionManager</name>

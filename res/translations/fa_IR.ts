@@ -9843,6 +9843,30 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Disable</source>
         <translation>غیرفعال کردن</translation>
     </message>
+    <message>
+        <source>Right-click to import from the clipboard</source>
+        <translation>برای وارد کردن از کلیپ‌بورد راست‌کلیک کنید</translation>
+    </message>
+    <message>
+        <source>Import from clipboard</source>
+        <translation>وارد کردن از کلیپ‌بورد</translation>
+    </message>
+    <message>
+        <source>The clipboard has no routing rule in JSON.</source>
+        <translation>در کلیپ‌بورد هیچ قانون مسیریابی به صورت JSON نیست.</translation>
+    </message>
+    <message>
+        <source>Imported with warnings</source>
+        <translation>با هشدار وارد شد</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>خروجی گرفتن</translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation>کپی شد!</translation>
+    </message>
 </context>
 <context>
     <name>DialogPresetSettings</name>

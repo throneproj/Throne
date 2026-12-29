@@ -37,6 +37,9 @@ public:
 
     void selectRule(const std::shared_ptr<Configs::RouteRule>& rule);
 
+    // As a click would: ends typing in the editor and leaves the selection alone.
+    void focusList();
+
     // Every row's problems for the dialog's Form; each reveal selects the row and returns the widget to focus.
     QList<Validation::FormIssue> issues();
 
@@ -72,8 +75,15 @@ private:
     void scheduleQuickListRebuild();
     void runQuickListRebuild();
 
+    // Where a new rule goes: after the selected rows, else last.
+    [[nodiscard]] int insertionIndex() const;
     void addRule();
     void duplicateRow(int row);
+    // The selected rules that have JSON; quick lists and endpoint rows are left out.
+    [[nodiscard]] QList<std::shared_ptr<Configs::RouteRule>> exportableRules() const;
+    void copySelected();
+    void importFromClipboard();
+    void showImportMenu(const QPoint& globalPos);
     void deleteSelected();
     void removeEndpoint(int row);
     void moveSelected(int gap);

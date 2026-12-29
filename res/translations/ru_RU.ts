@@ -19690,6 +19690,30 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Disable</source>
         <translation>Отключить</translation>
     </message>
+    <message>
+        <source>Right-click to import from the clipboard</source>
+        <translation>Щёлкните правой кнопкой, чтобы импортировать из буфера обмена</translation>
+    </message>
+    <message>
+        <source>Import from clipboard</source>
+        <translation>Импортировать из буфера обмена</translation>
+    </message>
+    <message>
+        <source>The clipboard has no routing rule in JSON.</source>
+        <translation>В буфере обмена нет правила маршрутизации в формате JSON.</translation>
+    </message>
+    <message>
+        <source>Imported with warnings</source>
+        <translation>Импортировано с предупреждениями</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Экспорт</translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation>Скопировано!</translation>
+    </message>
 </context>
 <context>
     <name>PemDialog</name>
