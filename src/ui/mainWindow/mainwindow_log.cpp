@@ -102,6 +102,8 @@ namespace {
 
     // Debug, Info, Warn, Error.
     std::array<QColor, 4> logLevelColors(const ThemeTokens &tokens) {
+        if (const auto *look = themeManager()->look())
+            return {tokens.muted, look->mutedTint(tokens.info, 0.55), look->mutedTint(tokens.warning, 0.8), look->mutedTint(tokens.danger, 0.8)};
         return {tokens.muted, calmLogColor(tokens.info, tokens.onSurface), calmLogColor(tokens.warning, tokens.onSurface, 0.55f),
                 calmLogColor(tokens.danger, tokens.onSurface, 0.55f)};
     }
@@ -110,10 +112,12 @@ namespace {
     QList<QColor> connectionColors(const QColor &surface) {
         constexpr int count = 16;
         const float lightness = surface.lightnessF() < 0.5f ? 0.66f : 0.42f;
+        const auto *look = themeManager()->look();
         QList<QColor> colors;
         colors.reserve(count);
         for (int i = 0; i < count; ++i) {
-            colors.append(ContrastSeparated(QColor::fromHslF(static_cast<float>(i) / count, 0.5f, lightness), surface, 4.0));
+            const QColor color = QColor::fromHslF(static_cast<float>(i) / count, 0.5f, lightness);
+            colors.append(look != nullptr ? look->mutedTint(color, 0.7) : ContrastSeparated(color, surface, 4.0));
         }
         return colors;
     }
@@ -178,7 +182,9 @@ void MainWindow::setLogHighlighter(bool darkMode) {
     colors.error = levels[3];
     colors.connections = connectionColors(tokens.surface);
     // Cyan, so it never reads as the blue INFO word.
-    colors.address = ContrastSeparated(calmLogColor(QColor::fromHslF(190.0f / 360.0f, 0.6f, 0.5f), tokens.onSurface, 0.5f), tokens.surface, 4.5);
+    const QColor cyan = QColor::fromHslF(190.0f / 360.0f, 0.6f, 0.5f);
+    const auto *look = themeManager()->look();
+    colors.address = look != nullptr ? look->mutedTint(cyan, 0.6) : ContrastSeparated(calmLogColor(cyan, tokens.onSurface, 0.5f), tokens.surface, 4.5);
     colors.searchBackground = darkMode ? QColor(150, 110, 0) : QColor(255, 225, 90);
     colors.searchForeground = darkMode ? QColor(Qt::white) : QColor(Qt::black);
 

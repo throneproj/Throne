@@ -77,6 +77,7 @@ namespace {
                 case QIcon::Selected: return palette.color(QPalette::Active, QPalette::HighlightedText);
                 default: break;
             }
+            if (const auto *look = themeManager()->look(); look != nullptr && hue < 0) return look->softInk;
             if (hue < 0) return palette.color(QPalette::Active, QPalette::ButtonText);
             return MutedTint(hue, palette.color(QPalette::Active, QPalette::Window));
         }

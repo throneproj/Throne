@@ -1,5 +1,6 @@
 #include "include/ui/stats/dialog_endpoint_details.h"
 
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/ItemViewFit.h"
 
 #include <QBrush>
@@ -16,9 +17,15 @@
 
 namespace Stats {
     QColor VpnStateColor(const QString &state) {
-        if (state == QStringLiteral("connected")) return kStatsHealthyColor;
-        if (state == QStringLiteral("error")) return kStatsProblemColor;
-        return kStatsAccentColor;
+        const auto *look = themeManager()->look();
+        if (state == QStringLiteral("connected")) return look != nullptr ? look->good : kStatsHealthyColor;
+        if (state == QStringLiteral("error")) return ProblemColor();
+        return look != nullptr ? look->info : kStatsAccentColor;
+    }
+
+    QColor ProblemColor() {
+        const auto *look = themeManager()->look();
+        return look != nullptr ? look->danger : kStatsProblemColor;
     }
 } // namespace Stats
 
@@ -151,7 +158,7 @@ void DialogEndpointDetails::applyStatus(const Stats::VpnEndpointView &view) {
 
     field(QStringLiteral("state"), tr("State"), Stats::VpnStateText(view.state),
           Stats::VpnStateColor(view.state));
-    field({}, tr("Error"), view.error, Stats::kStatsProblemColor);
+    field({}, tr("Error"), view.error, Stats::ProblemColor());
     field({}, tr("Server"), view.server);
     field({}, tr("Transport"), view.network);
     field({}, tr("Cipher"), view.cipher);
@@ -185,7 +192,7 @@ void DialogEndpointDetails::markGone() {
         if (value == nullptr) continue;
         if (rows_[row].key == QStringLiteral("state")) {
             value->setText(tr("No longer running"));
-            value->setForeground(QBrush(Stats::kStatsProblemColor));
+            value->setForeground(QBrush(Stats::ProblemColor()));
         } else if (rows_[row].key == QStringLiteral("uptime")) {
             value->setText(QStringLiteral("—"));
         }

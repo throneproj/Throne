@@ -60,7 +60,7 @@ namespace {
     constexpr int kPopupFrame = 4;
     constexpr int kMenuText = 11; // a menu item's text without marks
     constexpr int kMenuMark = 28; // and past one column of ticks or icons
-    constexpr qreal kFaded = 0.42;
+    constexpr qreal kFaded = 0.48;
     constexpr char kSeeThrough[] = "_throne_see_through";
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     constexpr auto kDraggedTab = QStyleOptionTab::Moving;
@@ -78,24 +78,31 @@ namespace {
 
     bool isPopup(const QWidget *widget) { return widget != nullptr && widget->windowType() == Qt::Popup && !widget->testAttribute(Qt::WA_TranslucentBackground); }
 
-    // Windows 11 rounds popups and their shadows itself; elsewhere they stay square and get an outline.
-    bool roundsPopups() {
+    // Windows 11 rounds popups and their shadows itself and lets title bars be coloured; elsewhere popups stay square and get an outline.
+    bool onWindows11() {
 #ifdef Q_OS_WIN
-        static const bool rounds = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 22000);
-        return rounds;
+        static const bool is11 = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 22000);
+        return is11;
 #else
         return false;
 #endif
     }
 
-    void roundPopup([[maybe_unused]] const QWidget *popup) {
+    void setFrameAttribute([[maybe_unused]] const QWidget *window, [[maybe_unused]] unsigned long attribute, [[maybe_unused]] unsigned long value) {
 #ifdef Q_OS_WIN
         using SetWindowAttribute = long(__stdcall *)(void *window, unsigned long attribute, const void *value, unsigned long size);
         static const auto set = reinterpret_cast<SetWindowAttribute>(QLibrary::resolve(QStringLiteral("dwmapi"), "DwmSetWindowAttribute"));
-        constexpr unsigned long cornerPreference = 33; // DWMWA_WINDOW_CORNER_PREFERENCE
-        const int round = 2;                           // DWMWCP_ROUND
-        if (set != nullptr && roundsPopups()) set(reinterpret_cast<void *>(popup->winId()), cornerPreference, &round, sizeof(round));
+        const WId id = window->internalWinId(); // none before a window's first show
+        if (set != nullptr && id != 0 && onWindows11()) set(reinterpret_cast<void *>(id), attribute, &value, sizeof(value));
 #endif
+    }
+
+    void roundPopup(const QWidget *popup) { setFrameAttribute(popup, 33, 2); } // DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND
+
+    // Windows picks letters that fit the colour; an invalid one hands the bar back to it.
+    void colorTitleBar(const QWidget *window, const QColor &color) {
+        // DWMWA_CAPTION_COLOR takes 0x00BBGGRR or DWMWA_COLOR_DEFAULT.
+        setFrameAttribute(window, 35, color.isValid() ? qRgb(color.blue(), color.green(), color.red()) & 0xFFFFFF : 0xFFFFFFFF);
     }
 
     // Panes and lists are lighter than windows, so what lies on them swaps tone.
@@ -223,7 +230,10 @@ void ThroneStyle::polish(QWidget *widget) {
         widget->setAttribute(Qt::WA_Hover, true);
     }
     if (widget->inherits("QTipLabel")) widget->setPalette(m_look.palette());
-    else if (isPopup(widget)) widget->installEventFilter(this);
+    else if (widget->isWindow()) {
+        widget->installEventFilter(this);
+        if (!isPopup(widget)) colorTitleBar(widget, m_look.back); // on screen already when the theme changes
+    }
     if (const auto *area = qobject_cast<QScrollArea *>(widget)) {
         // A page that scrolls shows the pane it lies on, as one that doesn't.
         for (QWidget *page : {area->viewport(), area->widget()}) {
@@ -247,9 +257,10 @@ void ThroneStyle::unpolish(QWidget *widget) {
     if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QHeaderView *>(widget) || qobject_cast<QGroupBox *>(widget)) {
         widget->setAttribute(Qt::WA_Hover, false);
     }
-    if (isPopup(widget)) {
+    if (widget->isWindow()) {
         widget->removeEventFilter(this);
-        if (qobject_cast<QFrame *>(widget)) widget->setPalette(QPalette());
+        if (!isPopup(widget)) colorTitleBar(widget, QColor());
+        else if (qobject_cast<QFrame *>(widget)) widget->setPalette(QPalette());
     }
     if (const auto *area = qobject_cast<QScrollArea *>(widget)) {
         for (QWidget *page : {area->viewport(), area->widget()}) {
@@ -265,16 +276,17 @@ void ThroneStyle::unpolish(QWidget *widget) {
 
 bool ThroneStyle::eventFilter(QObject *watched, QEvent *event) {
     if (event->type() == QEvent::Show) {
-        if (auto *popup = qobject_cast<QWidget *>(watched); isPopup(popup)) {
-            if (!popup->testAttribute(Qt::WA_DontShowOnScreen)) roundPopup(popup);
+        auto *window = qobject_cast<QWidget *>(watched);
+        if (isPopup(window)) {
+            roundPopup(window);
             // Here and not in polish(): a combo box sets its popup's palette anew each time.
-            if (qobject_cast<QFrame *>(popup)) {
-                QPalette tone = popup->palette();
+            if (qobject_cast<QFrame *>(window)) {
+                QPalette tone = window->palette();
                 tone.setColor(QPalette::Window, m_look.popup);
                 tone.setColor(QPalette::Base, m_look.popup);
-                popup->setPalette(tone);
+                window->setPalette(tone);
             }
-        }
+        } else if (window != nullptr) colorTitleBar(window, m_look.back);
     }
     return QProxyStyle::eventFilter(watched, event);
 }
@@ -657,7 +669,7 @@ void ThroneStyle::drawFrame(const QStyleOption *option, QPainter *p, const QWidg
     const QColor base = option->palette.color(QPalette::Base);
     if (widget != nullptr && widget->isWindow()) {
         p->fillRect(option->rect, base);
-        if (!roundsPopups()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.16), 1);
+        if (!onWindows11()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.18), 1);
         return;
     }
     const auto *area = qobject_cast<const QAbstractScrollArea *>(widget);
@@ -670,7 +682,7 @@ void ThroneStyle::drawFrame(const QStyleOption *option, QPainter *p, const QWidg
 void ThroneStyle::drawCheckMark(const QStyleOption *option, QPainter *p, const QRectF &box, const QColor &fill, qreal ticked, qreal hover, bool partly) const {
     const bool enabled = option->state & State_Enabled;
     const QRectF face = box.adjusted(0.5, 0.5, -0.5, -0.5);
-    if (ticked < 1) strokeRounded(p, face, 4.5, m_look.wash((enabled ? 0.40 + 0.25 * hover : 0.22) * (1 - ticked)), 1.25);
+    if (ticked < 1) strokeRounded(p, face, 4.5, m_look.wash((enabled ? 0.46 + 0.25 * hover : 0.26) * (1 - ticked)), 1.25);
     if (ticked <= 0) return;
     fillRounded(p, face, 4.5, withAlpha(fill, ticked * (enabled ? 1 : 0.45)));
     if (partly) fillRounded(p, QRectF(box.center().x() - 3.5, box.center().y() - 0.9, 7, 1.8), 0.9, withAlpha(m_look.onFill, ticked));
@@ -690,8 +702,11 @@ void ThroneStyle::drawRow(const QStyleOptionViewItem *option, QPainter *p, const
     if (table != nullptr) hover = hover && table->selectionBehavior() == QAbstractItemView::SelectItems;
     if (!selected && !hover) return;
     const QRectF band = QRectF(option->rect).adjusted(0, 0.5, 0, -0.5);
-    if (selected && table != nullptr) fillTableCell(p, table, band, m_look.wash(m_look.selected), true);
-    else fillRounded(p, band, kRowRadius, m_look.wash(selected ? m_look.selected : m_look.hover));
+    // Less of it over a stripe, or every other selected row would be brighter.
+    const qreal stripe = option->features & QStyleOptionViewItem::Alternate ? m_look.stripe : 0;
+    const QColor wash = m_look.wash(1 - (1 - (selected ? m_look.selected : m_look.hover)) / (1 - stripe));
+    if (selected && table != nullptr) fillTableCell(p, table, band, wash, true);
+    else fillRounded(p, band, kRowRadius, wash);
 }
 
 void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *p, const QWidget *widget) const {
@@ -731,7 +746,7 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         case PE_PanelMenu:
         case PE_PanelTipLabel:
             p->fillRect(option->rect, m_look.popup);
-            if (element == PE_PanelTipLabel || !roundsPopups()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.16), 1);
+            if (element == PE_PanelTipLabel || !onWindows11()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.18), 1);
             return;
         case PE_IndicatorCheckBox: {
             const QVariant mode = widget != nullptr ? widget->property("lookMode") : QVariant();
@@ -751,7 +766,7 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
             const QWidget *owner = option->styleObject != nullptr ? widget : nullptr;
             const qreal picked = level(owner, Tick, on, 130, 110);
             const qreal hover = hoverLevel(option, owner);
-            if (picked < 1) strokeRounded(p, box, box.width() / 2, m_look.wash((enabled ? 0.40 + 0.25 * hover : 0.22) * (1 - picked)), 1.25);
+            if (picked < 1) strokeRounded(p, box, box.width() / 2, m_look.wash((enabled ? 0.46 + 0.25 * hover : 0.26) * (1 - picked)), 1.25);
             if (picked > 0) {
                 const qreal dot = 3 * picked;
                 fillRounded(p, box, box.width() / 2, withAlpha(m_look.fill, picked * (enabled ? 1 : 0.45)));
@@ -922,7 +937,7 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
             if (header->position == (mirrored ? QStyleOptionHeader::Beginning : QStyleOptionHeader::End)) return;
             const QRect strip = headerStrip(header);
             const qreal x = (mirrored ? strip.left() : strip.right()) + 0.5;
-            hairline(p, QLineF(x, strip.center().y() - 4, x, strip.center().y() + 7), m_look.wash(0.13));
+            hairline(p, QLineF(x, strip.center().y() - 4, x, strip.center().y() + 7), m_look.wash(0.15));
             return;
         }
         case CE_HeaderEmptyArea: p->fillRect(option->rect, m_look.sheet); return;
@@ -947,7 +962,7 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
         case CE_Splitter: {
             const qreal hover = hoverLevel(option, widget);
             const QSizeF grip = option->rect.width() > option->rect.height() ? QSizeF(34, 3) : QSizeF(3, 34);
-            fillRounded(p, QRectF(QRectF(option->rect).center() - QPointF(grip.width() / 2, grip.height() / 2), grip), 1.5, m_look.wash(0.12 + 0.16 * hover));
+            fillRounded(p, QRectF(QRectF(option->rect).center() - QPointF(grip.width() / 2, grip.height() / 2), grip), 1.5, m_look.wash(0.15 + 0.17 * hover));
             return;
         }
         case CE_MenuItem:
@@ -1107,7 +1122,7 @@ void ThroneStyle::drawProgress(ControlElement part, const QStyleOptionProgressBa
     const qreal thick = std::min(6, r.height());
     const QRectF track(r.left(), r.top() + std::floor((r.height() - thick) / 2), r.width(), thick);
     if (part == CE_ProgressBarGroove) {
-        fillRounded(p, track, thick / 2, m_look.wash(0.10));
+        fillRounded(p, track, thick / 2, m_look.wash(0.12));
         return;
     }
 
@@ -1133,7 +1148,7 @@ void ThroneStyle::drawScrollBar(const QStyleOptionSlider *option, QPainter *p, c
     const qreal thick = 5 + 2 * hover;
     QRectF thumb(slider.right() - 2 - thick, slider.top() + 2, thick, slider.height() - 4);
     if (option->orientation == Qt::Horizontal) thumb = QRectF(slider.left() + 2, slider.bottom() - 2 - thick, slider.width() - 4, thick);
-    fillRounded(p, thumb, thick / 2, m_look.wash(0.17 + 0.17 * hover));
+    fillRounded(p, thumb, thick / 2, m_look.wash(0.20 + 0.18 * hover));
 }
 
 void ThroneStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option, QPainter *p, const QWidget *widget) const {

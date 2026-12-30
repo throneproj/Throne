@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QToolTip>
 
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/widget/json/JsonTree.h"
 
 namespace JsonEdit {
@@ -23,11 +24,13 @@ namespace JsonEdit {
             explicit Highlighter(QTextDocument* document) : QSyntaxHighlighter(document) {}
 
             void setDark(const bool dark) {
-                m_key.setForeground(dark ? QColor(0x66, 0xd9, 0xe8) : QColor(0x0b, 0x72, 0x85));
-                m_string.setForeground(dark ? QColor(0x8c, 0xe9, 0x9a) : QColor(0x2b, 0x8a, 0x3e));
-                m_number.setForeground(dark ? QColor(0xff, 0xc0, 0x78) : QColor(0xe8, 0x59, 0x0c));
-                m_literal.setForeground(dark ? QColor(0xb1, 0x97, 0xfc) : QColor(0x70, 0x48, 0xe8));
-                m_comment.setForeground(dark ? QColor(0x86, 0x8e, 0x96) : QColor(0x86, 0x8e, 0x96));
+                const auto* look = themeManager()->look();
+                const auto calm = [look](const QColor& color) { return look != nullptr ? look->tint(color, 0.85) : color; };
+                m_key.setForeground(calm(dark ? QColor(0x66, 0xd9, 0xe8) : QColor(0x0b, 0x72, 0x85)));
+                m_string.setForeground(calm(dark ? QColor(0x8c, 0xe9, 0x9a) : QColor(0x2b, 0x8a, 0x3e)));
+                m_number.setForeground(calm(dark ? QColor(0xff, 0xc0, 0x78) : QColor(0xe8, 0x59, 0x0c)));
+                m_literal.setForeground(calm(dark ? QColor(0xb1, 0x97, 0xfc) : QColor(0x70, 0x48, 0xe8)));
+                m_comment.setForeground(look != nullptr ? look->ink3 : QColor(0x86, 0x8e, 0x96));
                 m_comment.setFontItalic(true);
                 rehighlight();
             }

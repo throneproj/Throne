@@ -20,6 +20,7 @@ namespace Stats {
     inline const QColor kStatsProblemColor(0xC6, 0x28, 0x28);
 
     QColor VpnStateColor(const QString &state);
+    QColor ProblemColor();
 } // namespace Stats
 
 class DialogEndpointDetails : public QDialog {

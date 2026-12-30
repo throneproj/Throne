@@ -258,6 +258,7 @@ QColor ContrastSeparated(const QColor &color, const QColor &surface, double rati
 
 QColor MutedTint(int hue, const QColor &surface) {
     const QColor muted = QColor::fromHslF(static_cast<float>(qMax(0, hue) % 360) / 360.0f, 0.38f, surface.lightnessF() < 0.5f ? 0.68f : 0.42f);
+    if (const auto *look = themeManager()->look()) return look->solidTint(muted, 0.85);
     return separate(muted, surface, 3.0);
 }
 
@@ -345,8 +346,8 @@ static ThemeTokens lookTokens(const ThroneLook &look) {
     const QColor &hardest = look.dark ? look.sheet : look.back;
     t.onSurface = look.ink;
     t.accent = look.accent;
-    t.muted = look.ink2;
-    t.tag = separate(QColor(0xFB, 0x72, 0x99), hardest, 4.0);
+    t.muted = look.muted;
+    t.tag = look.tint(QColor(0xFB, 0x72, 0x99));
     t.danger = look.danger;
     t.warning = look.fair;
     t.success = look.good;

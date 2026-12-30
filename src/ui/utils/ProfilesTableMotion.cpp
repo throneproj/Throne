@@ -704,7 +704,7 @@ void ProfilesTableMotion::paintBand(QPainter *painter, int row, const QRect &rec
     }
     if (ProfilesTableModel::endsPinnedBlock(m_view->model()->index(row, 0))) {
         const qreal y = band.bottom() - 0.5;
-        ThronePaint::hairline(painter, QLineF(band.left() + (leftEnd ? 6 : 0), y, band.right() - (leftEnd ? 0 : 6), y), look->wash(0.20));
+        ThronePaint::hairline(painter, QLineF(band.left() + (leftEnd ? 6 : 0), y, band.right() - (leftEnd ? 0 : 6), y), look->wash(0.24));
     }
 }
 

@@ -85,7 +85,7 @@ void MainWindow::applyThemeLayout() {
     if (look) {
         m_toolButtonSheet = ui->toolButton_program->styleSheet();
         rows->setContentsMargins(10, 8, 10, 6);
-        status->setContentsMargins(8, 0, 8, 0);
+        status->setContentsMargins(2, 0, 2, 0);
         const int start = top->indexOf(ui->toolButton_startstop);
         top->insertSpacing(start + 1, 6);
         top->insertSpacing(start, 8);
@@ -100,9 +100,9 @@ void MainWindow::applyThemeLayout() {
     top->setSpacing(look ? 4 : -1);
     ui->verticalLayout_4->setSpacing(look ? 6 : -1);
 
-    for (int i = 0; i < status->count(); ++i) status->setStretch(i, look ? 1 : 0);
-    status->setAlignment(ui->label_speed, look ? Qt::AlignRight | Qt::AlignVCenter : Qt::Alignment());
-    ui->label_inbound->setAlignment((look ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::AlignVCenter);
+    status->setStretchFactor(ui->label_running, look ? 8 : 0);
+    status->setStretchFactor(ui->label_inbound, look ? 7 : 0);
+    status->setStretchFactor(ui->label_speed, look ? 5 : 0);
 
     // The panes frame them.
     for (QFrame *view : std::initializer_list<QFrame *>{ui->masterLogBrowser, ui->connections}) view->setFrameShape(look ? QFrame::NoFrame : QFrame::StyledPanel);
@@ -131,7 +131,7 @@ void MainWindow::applyTopBarMetrics() {
     }
     for (auto* b : menuButtons) b->setMinimumWidth(uniformButtonWidth);
 
-    // At the right edge, it would shift with every digit.
+    // Without room for long speeds, the row would shift with every digit.
     const QString speed = QStringLiteral("888.88 KiB↑ 888.88 KiB↓");
     ui->label_speed->setMinimumWidth(m_lookLayout ? ui->label_speed->fontMetrics().size(0, QObject::tr("Proxy: %1\nDirect: %2").arg(speed, speed)).width() : 0);
 

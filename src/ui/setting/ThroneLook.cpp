@@ -1,7 +1,5 @@
 #include "include/ui/setting/ThroneLook.hpp"
 
-#include "include/ui/setting/ThemeManager.hpp"
-
 #include <QLineF>
 #include <QPaintDevice>
 #include <QPainter>
@@ -11,6 +9,7 @@
 #include <QTransform>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using ThronePaint::over;
@@ -20,76 +19,80 @@ ThroneLook ThroneLook::forScheme(bool dark) {
     ThroneLook look;
     look.dark = dark;
     look.onFill = QColor(0xFF, 0xFF, 0xFF);
+    // By perceived brightness (CIE L*), window, pane, striped row and text are 8.5, 18.5, 25 and 100 in dark, 90, 100, 94 and 11 in light.
+    // Surfaces that meet without an outline stay about 5 apart or more: any closer, and the eye keeps searching for the edge.
+    // Panes have the base colour of Qt's windows11 style, and each kind of text the contrast it has there: in dark 14:1, titles 11:1, muted 6:1.
     if (dark) {
-        look.back = QColor(0x1B, 0x1D, 0x1C);
-        look.sheet = QColor(0x25, 0x28, 0x27);
-        look.popup = QColor(0x2C, 0x30, 0x2E);
-        look.well = QColor(0x17, 0x19, 0x18);
-        look.ink = QColor(0xE4, 0xE8, 0xE5);
-        look.ink2 = QColor(0xA3, 0xAA, 0xA5);
-        look.ink3 = QColor(0x78, 0x80, 0x7B);
-        look.accent = QColor(0x8A, 0xCB, 0x63);
-        look.fill = QColor(0x3F, 0x85, 0x29);
-        look.good = QColor(0x86, 0xC4, 0x76);
-        look.fair = QColor(0xD9, 0xB4, 0x5E);
-        look.slow = QColor(0xE8, 0x86, 0x76);
-        look.info = QColor(0x7F, 0xB8, 0xE8);
-        look.danger = QColor(0xEE, 0x80, 0x78);
-        look.stripe = 0.028;
-        look.hover = 0.055;
-        look.selected = 0.115;
-        look.control = 0.075;
-        look.controlHover = 0.12;
+        look.back = QColor(0x17, 0x19, 0x18);
+        look.sheet = QColor(0x2D, 0x2D, 0x2D);
+        look.popup = QColor(0x3B, 0x3D, 0x3C);
+        look.well = QColor(0x12, 0x15, 0x13);
+        look.ink = QColor(0xFF, 0xFF, 0xFF);
+        look.ink2 = QColor(0xE3, 0xE8, 0xE4);
+        look.muted = QColor(0xA9, 0xAF, 0xAB);
+        look.ink3 = QColor(0x9E, 0xA6, 0xA0);
+        look.fill = QColor(0x3C, 0x85, 0x24);
+        look.tintLight = 0.785;
+        look.mutedLight = 0.745;
+        look.tintChroma = 0.142;
+        look.stripe = 0.069;
+        look.hover = 0.108;
+        look.selected = 0.146;
+        look.control = 0.085;
+        look.controlHover = 0.137;
         look.controlDown = 0.05;
-        look.line = 0.09;
-        look.fieldLine = 0.14;
+        look.line = 0.117;
+        look.fieldLine = 0.186;
     } else {
-        look.back = QColor(0xEC, 0xEE, 0xEC);
-        look.sheet = QColor(0xFD, 0xFE, 0xFD);
+        look.back = QColor(0xE1, 0xE4, 0xE2);
+        look.sheet = QColor(0xFF, 0xFF, 0xFF);
         look.popup = QColor(0xFF, 0xFF, 0xFF);
         look.well = QColor(0xFF, 0xFF, 0xFF);
-        look.ink = QColor(0x1D, 0x22, 0x1F);
-        look.ink2 = QColor(0x5A, 0x63, 0x5D);
-        look.ink3 = QColor(0x86, 0x8F, 0x89);
-        look.accent = QColor(0x33, 0x7F, 0x22);
-        look.fill = QColor(0x38, 0x81, 0x2A);
-        look.good = QColor(0x2F, 0x7D, 0x22);
-        look.fair = QColor(0x93, 0x68, 0x00);
-        look.slow = QColor(0xB8, 0x3E, 0x2C);
-        look.info = QColor(0x1B, 0x6C, 0xB0);
-        look.danger = QColor(0xBC, 0x34, 0x2C);
-        look.stripe = 0.030;
-        look.hover = 0.050;
-        look.selected = 0.105;
-        look.control = 0.065;
-        look.controlHover = 0.105;
-        look.controlDown = 0.15;
-        look.line = 0.09;
-        look.fieldLine = 0.17;
+        look.ink = QColor(0x1B, 0x1D, 0x1C);
+        look.ink2 = QColor(0x2F, 0x33, 0x30);
+        look.muted = QColor(0x5C, 0x63, 0x5E);
+        look.ink3 = QColor(0x80, 0x88, 0x83);
+        look.fill = QColor(0x39, 0x82, 0x20);
+        look.tintLight = 0.50;
+        look.mutedLight = 0.49;
+        look.tintChroma = 0.15;
+        look.stripe = 0.07;
+        look.hover = 0.102;
+        look.selected = 0.143;
+        look.control = 0.089;
+        look.controlHover = 0.144;
+        look.controlDown = 0.194;
+        look.line = 0.129;
+        look.fieldLine = 0.228;
     }
+    look.softInk = ThronePaint::mixed(look.ink2, look.ink, 0.5);
+    look.accent = look.tint(QColor(0x8A, 0xCB, 0x63), 1.25);
+    look.good = look.tint(QColor(0x86, 0xC4, 0x76));
+    look.fair = look.tint(QColor(0xD9, 0xB4, 0x5E));
+    look.slow = look.tint(QColor(0xE8, 0x86, 0x76));
+    look.info = look.tint(QColor(0x7F, 0xB8, 0xE8));
+    look.danger = look.tint(QColor(0xEE, 0x80, 0x78));
     return look;
 }
 
 QColor ThroneLook::wash(qreal alpha) const { return withAlpha(ink, alpha); }
 
+QColor ThroneLook::tint(const QColor &color, qreal strength) const { return ThronePaint::toned(color, tintLight, tintChroma * strength); }
+
+QColor ThroneLook::mutedTint(const QColor &color, qreal strength) const { return ThronePaint::toned(color, mutedLight, tintChroma * strength); }
+
+QColor ThroneLook::solidTint(const QColor &color, qreal strength) const { return ThronePaint::toned(color, tintLight + (dark ? -0.035 : 0.03), tintChroma * strength); }
+
 // The tray icons' hues, calmer: at the start button's size the icons' own strength shouts.
-ThroneLook::Shades ThroneLook::shades(Mode mode) const {
+QColor ThroneLook::modeTone(Mode mode) const {
     switch (mode) {
-        case Mode::Core: return {QColor(0x8F, 0xC9, 0x73), QColor(0x55, 0xA3, 0x3B), QColor(0x2F, 0x74, 0x24)};
-        case Mode::SystemProxy: return {QColor(0x74, 0xBE, 0xEB), QColor(0x34, 0x90, 0xCF), QColor(0x22, 0x67, 0x9B)};
-        case Mode::Tun: return {QColor(0xE5, 0x80, 0x77), QColor(0xC8, 0x45, 0x3E), QColor(0x8F, 0x2B, 0x2A)};
-        case Mode::Working: return {QColor(0xF2, 0xCB, 0x77), QColor(0xDC, 0xA2, 0x36), QColor(0xA1, 0x74, 0x22)};
+        case Mode::Core: return {0x5C, 0xA2, 0x46};
+        case Mode::SystemProxy: return {0x40, 0x94, 0xCF};
+        case Mode::Tun: return {0xCA, 0x5A, 0x51};
+        case Mode::Working: return {0xD8, 0xA6, 0x4F};
         case Mode::Off: break;
     }
-    const QColor mid = over(wash(0.25), back);
-    return dark ? Shades{over(wash(0.36), back), mid, over(wash(0.16), back)} : Shades{over(wash(0.16), back), mid, over(wash(0.36), back)};
-}
-
-QColor ThroneLook::modeTone(Mode mode) const { return shades(mode).mid; }
-
-QColor ThroneLook::modeInk(Mode mode) const {
-    const Shades tones = shades(mode);
-    return ContrastSeparated(dark ? tones.light : tones.dark, sheet, 5.0);
+    return over(wash(0.28), back);
 }
 
 QPalette ThroneLook::palette() const {
@@ -121,7 +124,7 @@ QPalette ThroneLook::palette() const {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     all(QPalette::Accent, accent);
 #endif
-    const QColor faded = over(wash(0.42), back);
+    const QColor faded = over(wash(0.56), back);
     for (const auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::Link}) p.setColor(QPalette::Disabled, role, faded);
     return p;
 }
@@ -149,6 +152,27 @@ namespace ThronePaint {
     QColor withAlpha(QColor color, qreal alpha) {
         color.setAlphaF(static_cast<float>(std::clamp<qreal>(alpha, 0, 1)));
         return color;
+    }
+
+    QColor toned(const QColor &color, qreal lightness, qreal chroma) {
+        const auto linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+        const auto encoded = [](double v) { return static_cast<float>(v <= 0.0031308 ? 12.92 * std::max(v, 0.0) : std::min(1.055 * std::pow(v, 1 / 2.4) - 0.055, 1.0)); };
+        const double r = linear(color.redF()), g = linear(color.greenF()), b = linear(color.blueF());
+        const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        const double hue = std::atan2(0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s);
+        for (;; chroma -= 0.004) {
+            const double x = std::max(chroma, 0.0) * std::cos(hue), y = std::max(chroma, 0.0) * std::sin(hue);
+            const double L = std::pow(lightness + 0.3963377774 * x + 0.2158037573 * y, 3);
+            const double M = std::pow(lightness - 0.1055613458 * x - 0.0638541728 * y, 3);
+            const double S = std::pow(lightness - 0.0894841775 * x - 1.2914855480 * y, 3);
+            const std::array<double, 3> rgb{4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S, -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+                                            -0.0041960863 * L - 0.7034186147 * M + 1.7076147010 * S};
+            // A colour no screen can show gives up strength, not brightness.
+            const bool shown = std::all_of(rgb.begin(), rgb.end(), [](double v) { return v > -0.0005 && v < 1.0005; });
+            if (shown || chroma <= 0) return QColor::fromRgbF(encoded(rgb[0]), encoded(rgb[1]), encoded(rgb[2]));
+        }
     }
 
     QRectF snapped(const QPainter *p, const QRectF &rect) {

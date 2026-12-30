@@ -725,7 +725,7 @@ void SubscriptionInfoCard::applyTheme() {
     if (look) {
         sheet += QStringLiteral("QProgressBar#subQuotaBar { border: none; border-radius: 3px; margin: %1px 0px; background-color: %2; }"
                                 "QProgressBar#subQuotaBar::chunk { border-radius: 3px; background-color: %3; }")
-                     .arg(QString::number((m_progressBar->maximumHeight() - 6) / 2), solid(look->wash(0.1)), look->fill.name());
+                     .arg(QString::number((m_progressBar->maximumHeight() - 6) / 2), solid(look->wash(0.12)), look->fill.name());
     }
     if (themeDrawsChips()) {
         sheet += QStringLiteral(

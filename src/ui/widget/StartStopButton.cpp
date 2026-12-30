@@ -330,13 +330,19 @@ void StartStopButton::paintLook(QPainter &p, const ThroneLook &look) {
     const QColor faceColor = look.wash(rest + (look.controlHover - rest) * (isEnabled() ? m_hover : 0));
     ThronePaint::fillRounded(&p, QRectF(c.x() - face, c.y() - face, 2 * face, 2 * face), face, faceColor);
 
-    const auto green = look.shades(ThroneLook::Mode::Core);
-    QColor glyph = ThronePaint::mixed(look.dark ? green.light : ThronePaint::mixed(green.mid, Qt::black, 0.12), look.ink, m_morph);
+    // No stronger than the ring, or a fade from amber to blue flashes green.
+    const QColor stop = look.dark ? m_ringColor : look.solidTint(m_ringColor, qMin(1.0, m_ringColor.hsvSaturationF() / 0.55));
+    QColor glyph = ThronePaint::mixed(look.modeInk(ThroneLook::Mode::Core), stop, m_morph);
     // Mixed, not see-through: the glyph's edge overlaps its filling.
     if (m_state == State::Disconnecting) glyph = ThronePaint::mixed(ThronePaint::over(faceColor, look.back), glyph, 0.5);
-    p.setPen(QPen(glyph, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(glyph);
-    p.drawPath(glyphPath(c, 7.2, 5.4, m_morph));
+    if (m_morph < 1) {
+        p.setPen(QPen(glyph, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(glyph);
+        p.drawPath(glyphPath(c, 7.2, 5.4, m_morph));
+    } else {
+        // The same square, without the stray pixel that the pen leaves at a corner.
+        ThronePaint::fillRounded(&p, QRectF(-6.7, -6.7, 13.4, 13.4), 1.3, glyph);
+    }
 
     p.setOpacity(1);
     place(1);
