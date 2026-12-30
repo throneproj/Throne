@@ -51,6 +51,8 @@ namespace Engine {
 
         void applyPendingRestart();
 
+        void restartCore();
+
         // Before CoreSupervisor::start(): the first coreStarted for request.profileId runs exactly this request.
         void setBootStart(const StartRequest &request);
 

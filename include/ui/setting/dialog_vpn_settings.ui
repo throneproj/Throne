@@ -251,7 +251,7 @@
      <item>
       <widget class="QPushButton" name="restart_core">
        <property name="toolTip">
-        <string>Stop the running profile and restart the core, e.g. when Tun fails to start.</string>
+        <string>Restart the core and the running profile, e.g. when Tun stops working.</string>
        </property>
        <property name="text">
         <string>Restart core</string>

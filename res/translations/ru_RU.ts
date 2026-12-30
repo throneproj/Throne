@@ -4989,8 +4989,8 @@ Close without saving?</source>
         <translation>Перезапустить ядро</translation>
     </message>
     <message>
-        <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>Остановить запущенный профиль и перезапустить ядро, например если Tun не запускается.</translation>
+        <source>Restart the core and the running profile, e.g. when Tun stops working.</source>
+        <translation>Перезапустить ядро и запущенный профиль, например если Tun перестал работать.</translation>
     </message>
 </context>
 <context>

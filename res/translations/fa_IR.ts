@@ -3325,8 +3325,8 @@ Close without saving?</source>
         <translation>راه‌اندازی مجدد هسته</translation>
     </message>
     <message>
-        <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>توقف نمایه در حال اجرا و راه‌اندازی مجدد هسته، مثلاً وقتی Tun راه‌اندازی نمی‌شود.</translation>
+        <source>Restart the core and the running profile, e.g. when Tun stops working.</source>
+        <translation>راه‌اندازی مجدد هسته و نمایه در حال اجرا، مثلاً وقتی Tun از کار می‌افتد.</translation>
     </message>
     <message>
         <source>Bind core traffic to the default interface, ignoring other VPNs&apos; routes.</source>

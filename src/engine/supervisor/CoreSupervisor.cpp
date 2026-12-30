@@ -252,24 +252,24 @@ namespace Engine {
         }, DS_cores);
     }
 
-    bool CoreSupervisor::resetCore() {
+    bool CoreSupervisor::resetCore(bool resume) {
         if (m_state == CoreState::ListenFailed) MW_show_log("[ERROR] " + m_lastFailure);
         if (!canStartCore() || exiting()) return false;
         const CoreState was = m_state;
         beginRestart();
+        if (!resume) m_startWhenUp = -1;
         if (was == CoreState::Backoff || was == CoreState::GaveUp) {
             // That exit was already handled, so no exit report would restart the core.
-            m_startWhenUp = -1;
-            Lifecycle::ClearResumeTarget();
+            if (!resume) Lifecycle::ClearResumeTarget();
             MW_show_log("[Warn] " + QObject::tr("Restarting the core ..."));
-            postProcessRestart([] { Lifecycle::StopRunningProfile(true, true, true); });
+            postProcessRestart([resume] { Lifecycle::StopRunningProfile(true, true, !resume); });
             return true;
         }
-        runOnThread([this] {
+        runOnThread([this, resume] {
             if (!m_process) return;
-            Lifecycle::StopRunningProfile(true, true, true);
+            Lifecycle::StopRunningProfile(true, true, !resume);
             // With nothing running the stop leaves a crashed profile as the resume target, which the exit would resume.
-            Lifecycle::ClearResumeTarget();
+            if (!resume) Lifecycle::ClearResumeTarget();
             m_expectedExitGen = m_process->generation.load();
             m_process->Kill();
         }, DS_cores);
@@ -664,8 +664,8 @@ namespace Engine {
         if (m_expectedExitGen.load() == gen) {
             m_failures = 0;
             m_startFailures = 0;
-            // A start still waiting for the probing core carries over to the restarted one.
-            if (!wasProbing || m_startWhenUp < 0) m_startWhenUp = Lifecycle::ResumeTargetId();
+            // A start still waiting for the core carries over to the restarted one.
+            if (m_startWhenUp < 0) m_startWhenUp = Lifecycle::ResumeTargetId();
             MW_show_log("[Warn] " + QObject::tr("Restarting the core ..."));
             scheduleRestart(kIntentRestartDelayMs);
             return;

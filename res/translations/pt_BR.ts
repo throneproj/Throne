@@ -4954,8 +4954,8 @@ Fechar sem salvar?</translation>
         <translation>Restaurar as faixas padrão</translation>
     </message>
     <message>
-        <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>Parar o perfil em execução e reiniciar o núcleo, por exemplo quando o TUN não inicia.</translation>
+        <source>Restart the core and the running profile, e.g. when Tun stops working.</source>
+        <translation>Reiniciar o núcleo e o perfil em execução, por exemplo quando o TUN para de funcionar.</translation>
     </message>
     <message>
         <source>Restart core</source>

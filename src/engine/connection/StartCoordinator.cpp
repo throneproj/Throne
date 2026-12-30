@@ -642,6 +642,15 @@ namespace Engine {
         if (!restart(m_state->resumeTarget(), true, 0)) clearRestartNeeded();
     }
 
+    void StartCoordinator::restartCore() {
+        ENGINE_CHECK_MAIN_THREAD();
+        const int waiting = m_core->startWhenUp();
+        const int id = waiting >= 0 ? waiting : m_state->resumeTarget();
+        if (!m_core->resetCore(true) || id < 0 || m_pending.core.profileId == id) return;
+        // Parked as interactive: coreStarted alone would start it silently, as after a crash.
+        supersedePending(m_pending.core, StartRequest{id, true});
+    }
+
     void StartCoordinator::failStart(const StartRequest &request, StartOutcome outcome, const QString &title, const QString &error) {
         emit startFinished(request.serial, request.profileId, outcome, error);
         if (request.interactive) {

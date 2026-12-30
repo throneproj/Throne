@@ -49,8 +49,9 @@ namespace Engine {
         void killForExit();
 
         // These restarts are not core failures and leave GaveUp. Main thread unless noted; false when the core cannot run.
-        // "Restart Core": crash-stops the running profile on DS_cores, then restarts the core with nothing to resume.
-        bool resetCore();
+        // Crash-stops the running profile on DS_cores, then restarts the core. resume: the start waiting for the core, else the
+        // resume target, starts once it connects; otherwise nothing does.
+        bool resetCore(bool resume = false);
         // The core is not listening: restart it and start profileId once it connects.
         bool restartNotListening(int profileId);
         // Crash-stops the running profile and restarts the core; the profile set by setStartWhenUp() starts once it connects.

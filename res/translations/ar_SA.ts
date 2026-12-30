@@ -4998,8 +4998,8 @@ Close without saving?</source>
         <translation>استعادة النطاقات الافتراضية</translation>
     </message>
     <message>
-        <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>أوقف ملف التعريف قيد التشغيل وأعد تشغيل النواة، مثلًا عندما يتعذّر بدء وضع Tun.</translation>
+        <source>Restart the core and the running profile, e.g. when Tun stops working.</source>
+        <translation>أعد تشغيل النواة وملف التعريف قيد التشغيل، مثلًا عندما يتوقف وضع Tun عن العمل.</translation>
     </message>
     <message>
         <source>Restart core</source>

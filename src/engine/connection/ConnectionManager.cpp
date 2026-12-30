@@ -55,6 +55,10 @@ namespace Engine {
         m_coordinator->applyPendingRestart();
     }
 
+    void ConnectionManager::restartCore() {
+        m_coordinator->restartCore();
+    }
+
     void ConnectionManager::setBootStart(const StartRequest &request) {
         m_coordinator->setBootStart(request);
     }

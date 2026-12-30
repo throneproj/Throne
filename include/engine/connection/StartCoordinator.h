@@ -84,6 +84,9 @@ namespace Engine {
 
         void applyPendingRestart();
 
+        // "Restart core": the profile that runs, or waits for the core, starts again once the new core connects.
+        void restartCore();
+
         int resolveLastProfile() const;
 
         quint64 nextStartSerial();

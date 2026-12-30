@@ -4931,8 +4931,8 @@ Close without saving?</source>
         <translation>恢复默认范围</translation>
     </message>
     <message>
-        <source>Stop the running profile and restart the core, e.g. when Tun fails to start.</source>
-        <translation>停止正在运行的配置档并重启核心，例如在 Tun 无法启动时。</translation>
+        <source>Restart the core and the running profile, e.g. when Tun stops working.</source>
+        <translation>重启核心和正在运行的配置档，例如在 Tun 停止工作时。</translation>
     </message>
     <message>
         <source>Restart core</source>
