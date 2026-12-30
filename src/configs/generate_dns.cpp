@@ -505,12 +505,12 @@ namespace Configs {
             dnsLocalObj["tag"] = tags::dnsLocal;
             servers += dnsLocalObj;
 
-            // Named by the hops' domain_resolver only: the core's ECH query skips DNS rules.
-            for (auto it = needs.echResolvers.cbegin(); it != needs.echResolvers.cend(); ++it) {
-                auto echDnsObj = buildDnsObj(ctx, it.value());
-                echDnsObj["tag"] = it.key();
-                echDnsObj["domain_resolver"] = tags::dnsLocal;
-                servers.append(echDnsObj);
+            // Only referenced by a hop's domain_resolver. Bootstrap the resolver itself locally.
+            for (auto it = needs.hopResolvers.cbegin(); it != needs.hopResolvers.cend(); ++it) {
+                auto server = buildDnsObj(ctx, it.value());
+                server["tag"] = it.key();
+                server["domain_resolver"] = tags::dnsLocal;
+                servers.append(server);
             }
 
             if (!headRules.isEmpty()) {

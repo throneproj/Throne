@@ -133,7 +133,7 @@ namespace Configs
 
     class Group {
     public:
-        // Guards profiles, custom_order and pinned. Not recursive, and never held while a repository's lock is taken.
+        // Guards profiles, custom_order, pinned and the server DNS pair. Never hold it while taking a repository lock.
         mutable QMutex mutex;
         int id = -1;
         bool archive = false;
@@ -149,6 +149,9 @@ namespace Configs
         int landing_proxy_id = -1;
         // The routing profile this group's profiles are built with; -1 follows the global one.
         int route_id = -1;
+        // Local override for dialing proxy servers. An empty suffix matches the whole group.
+        QString server_dns;
+        QString server_dns_suffix;
         // Keep a routing profile from what the subscription ships (RouteProfile::source_gid names the group).
         bool import_sub_route = false;
 

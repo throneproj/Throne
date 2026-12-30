@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QFileInfo>
+#include <QHostAddress>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -106,8 +107,8 @@ namespace Configs {
             bool tailResolvesViaDns = false;
             // A custom Xray full config hop is emitted as a socks outbound into this bridge.
             std::optional<BridgeEndpoint> xrayFullConfigBridge;
-            // Off while a custom DNS object leaves out the dns-ech servers.
-            bool echResolverServers = true;
+            // A custom DNS object owns the entire server list.
+            bool allowHopResolvers = true;
             // The outbound that carries the last hop's handshakes.
             QString handshakeTag;
         };
@@ -136,6 +137,31 @@ namespace Configs {
             DnsAddress parsed;
             if (!ParseDnsAddress(resolver, &parsed) || parsed.type == "dhcp") return {};
             return resolver;
+        }
+
+        // Look up the member's own group even when a selector or a test batch mixes groups.
+        void applyGroupServerDns(const Profile &hop, QJsonObject &object, HopNeeds &needs) {
+            if (hop.gid < 0 || hop.outbound->IsEndpoint() || object.contains("domain_resolver") ||
+                object.contains("detour") || object.contains("handshake_detour")) return;
+            const auto group = dataManager->groupsRepo->GetGroup(hop.gid);
+            if (!group) return;
+            QString resolver, suffix;
+            {
+                QMutexLocker lock(&group->mutex);
+                resolver = group->server_dns;
+                suffix = group->server_dns_suffix;
+            }
+            if (resolver.isEmpty()) return;
+            auto host = toAceHost(object.value("server").toString()).toLower();
+            if (host.endsWith(u'.')) host.chop(1);
+            if (host.isEmpty() || !QHostAddress(host).isNull()) return;
+            if (!suffix.isEmpty() && host != suffix && !host.endsWith(u'.' + suffix)) return;
+
+            const auto tag = QStringLiteral("dns-group-%1").arg(hop.gid);
+            needs.hopResolvers.insert(tag, resolver);
+            auto options = directDomainResolver();
+            options["server"] = tag;
+            object["domain_resolver"] = options;
         }
 
         void collectDnsTunnelDomains(HopNeeds &needs, const Profile &hop) {
@@ -199,9 +225,9 @@ namespace Configs {
                 object["tag"] = tag;
                 collectDnsTunnelDomains(out.needs, *ent);
                 // ECH fetches its config list through this key alone; the dns-ech server is direct and rule-free, so it also serves the realm and detour cases below.
-                if (const auto echResolver = opts.echResolverServers ? hopEchResolver(*ent) : QString(); !echResolver.isEmpty()) {
+                if (const auto echResolver = opts.allowHopResolvers ? hopEchResolver(*ent) : QString(); !echResolver.isEmpty()) {
                     const auto echTag = echResolverTag(echResolver);
-                    out.needs.echResolvers.insert(echTag, echResolver);
+                    out.needs.hopResolvers.insert(echTag, echResolver);
                     auto resolver = directDomainResolver();
                     resolver["server"] = echTag;
                     object["domain_resolver"] = resolver;
@@ -221,6 +247,7 @@ namespace Configs {
                                                        : !nextTag.isEmpty() && opts.link && resolvesHostnamesViaDnsRules(*ents[idx + 1]);
                 if (detourResolvesViaDns && !ent->outbound->IsEndpoint() && !object.contains("domain_resolver"))
                     object["domain_resolver"] = directDomainResolver();
+                if (opts.allowHopResolvers) applyGroupServerDns(*ent, object, out.needs);
                 if (ent->outbound->HasTLS()) ent->outbound->GetTLS()->ApplyEngine(object);
                 if (ent->outbound->IsEndpoint())
                 {
@@ -428,7 +455,7 @@ namespace Configs {
                                     tailingSingEnts.isEmpty() ? req.tailDetour : hopTag(req.prefix, tailingStartSuffix)});
             }
 
-            const bool echResolverServers = !customDnsObject(ctx);
+            const bool allowHopResolvers = !customDnsObject(ctx);
             const hopChainOptions leadingOpts{
                 .prefix = req.prefix,
                 .includeProxy = req.includeProxy,
@@ -440,7 +467,7 @@ namespace Configs {
                 .tailDetour = xrayEnts.isEmpty() ? req.tailDetour : QString(),
                 .tailResolvesViaDns = req.tailResolvesViaDns,
                 .xrayFullConfigBridge = fullConfigBridge,
-                .echResolverServers = echResolverServers,
+                .allowHopResolvers = allowHopResolvers,
                 .handshakeTag = xrayEnts.isEmpty() ? carrier.ingressTag : QString(),
             };
             if (!initialSingEnts.isEmpty()) {
@@ -458,7 +485,7 @@ namespace Configs {
                     .warpWrap = false,
                     .tailDetour = req.tailDetour,
                     .tailResolvesViaDns = req.tailResolvesViaDns,
-                    .echResolverServers = echResolverServers,
+                    .allowHopResolvers = allowHopResolvers,
                     .handshakeTag = carrier.ingressTag,
                 });
             }
@@ -514,7 +541,7 @@ namespace Configs {
 
         void HopNeeds::merge(const HopNeeds &later)
         {
-            echResolvers.insert(later.echResolvers);
+            hopResolvers.insert(later.hopResolvers);
             for (const auto &domain : later.dnsTunnelDomains) {
                 if (!dnsTunnelDomains.contains(domain)) dnsTunnelDomains << domain;
             }

@@ -272,7 +272,7 @@ namespace Configs {
             res->error = ctx.error;
             return res;
         }
-        // After the chains: their hops name the dns-ech servers it writes.
+        // After the chains: their hops name the ECH and group DNS servers it writes.
         buildDNSSection(ctx, ctx.needs, {});
         ctx.outbounds << QJsonObject{{"type", "direct"}, {"tag", tags::direct}};
         ctx.result->coreConfig["outbounds"] = ctx.outbounds;

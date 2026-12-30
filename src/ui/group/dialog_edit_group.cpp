@@ -2,6 +2,8 @@
 
 #include <QClipboard>
 #include <QHash>
+#include <QHostAddress>
+#include <QMutexLocker>
 #include <QCompleter>
 #include <QTimer>
 #include <QAbstractItemView>
@@ -10,7 +12,9 @@
 
 #include <algorithm>
 
+#include "include/configs/DnsAddress.h"
 #include "include/configs/HopPath.h"
+#include "include/configs/common/utils.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/RoutesRepo.h"
@@ -58,6 +62,26 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     // A dangling id builds with the global routing profile, so it shows as Global.
     ui->route->setCurrentIndex(std::max(0, ui->route->findData(QVariant(ent->route_id))));
     loadedRoute = ui->route->currentData().toInt();
+    ui->server_dns->setText(ent->server_dns);
+    ui->server_dns_suffix->setText(ent->server_dns_suffix);
+    const auto syncSuffix = [this] {
+        const bool enabled = !ui->server_dns->text().trimmed().isEmpty();
+        ui->server_dns_suffix->setEnabled(enabled);
+        ui->server_dns_suffix_l->setEnabled(enabled);
+    };
+    connect(ui->server_dns, &QLineEdit::textChanged, this, syncSuffix);
+    syncSuffix();
+    form->bind(ui->server_dns, [](const QString &text) {
+        QString why;
+        if (!text.trimmed().isEmpty()) Configs::ParseDnsAddress(text, nullptr, &why);
+        return why;
+    }).label(ui->server_dns_l->text());
+    form->bind(ui->server_dns_suffix, [](const QString &text) {
+        const auto suffix = text.trimmed();
+        if (suffix.startsWith(u'[') || !QHostAddress(suffix).isNull())
+            return tr("Enter a domain name, not an IP address.");
+        return Validation::Host(suffix, Validation::Empty::Allowed);
+    }).label(ui->server_dns_suffix_l->text());
     subOptions = ent->sub_options;
     connect(ui->advanced, &QPushButton::clicked, this, [this] {
         auto dialog = new DialogEditGroupAdvanced(subOptions, this->ent->sub_info.server_interval,
@@ -235,6 +259,17 @@ void DialogEditGroup::accept() {
     ent->import_sub_route = !newUrl.isEmpty() && ui->import_sub_route->isChecked();
     const auto profiles = ent->Profiles();
     const bool inUse = std::any_of(profiles.cbegin(), profiles.cend(), [&held](int id) { return held.contains(id) || Configs::RunningUsesProfile(id); });
+    const auto resolver = ui->server_dns->text().trimmed();
+    auto suffix = resolver.isEmpty() ? QString() : Configs::toAceHost(ui->server_dns_suffix->text()).toLower();
+    if (suffix.endsWith(u'.')) suffix.chop(1);
+    {
+        QMutexLocker lock(&ent->mutex);
+        if (ent->server_dns != resolver || ent->server_dns_suffix != suffix) {
+            ent->server_dns = resolver;
+            ent->server_dns_suffix = suffix;
+            restartNeeded |= inUse;
+        }
+    }
     // Written only when changed from the loaded value: deleting the profile meanwhile cleared the live pointer, and OK must not restore it.
     const auto write = [&](const ProxyBox &box, int &stored) {
         const int picked = pickedProxy(box).value_or(box.loaded);

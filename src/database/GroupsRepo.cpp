@@ -56,6 +56,8 @@ namespace Configs {
                 {"sort_descending", "INTEGER NOT NULL DEFAULT 0", [](const Group& g) { return static_cast<int64_t>(g.sort.descending); },
                  [](Group& g, const Value& value) { g.sort.descending = g.sort.method != GroupSortMethod::Raw && EntityNumber(value) != 0; }},
                 Column::number<&Group::route_id>("route_id", "INTEGER NOT NULL DEFAULT -1"),
+                Column::text<&Group::server_dns>("server_dns", "TEXT NOT NULL DEFAULT ''"),
+                Column::text<&Group::server_dns_suffix>("server_dns_suffix", "TEXT NOT NULL DEFAULT ''"),
                 Column::number<&Group::import_sub_route>("import_sub_route", "INTEGER NOT NULL DEFAULT 0"),
                 Column::ids<&Group::pinned>("pinned_json", "TEXT NOT NULL DEFAULT '[]'"),
                 Column::number<&Group::show_services>("show_services", "INTEGER NOT NULL DEFAULT 1"),

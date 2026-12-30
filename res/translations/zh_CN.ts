@@ -1669,6 +1669,34 @@ Included: %2</source>
 <context>
     <name>DialogEditGroup</name>
     <message>
+        <source>Proxy server DNS</source>
+        <translation>节点 DNS</translation>
+    </message>
+    <message>
+        <source>Use the default resolver</source>
+        <translation>使用默认 DNS</translation>
+    </message>
+    <message>
+        <source>One DNS server for directly dialed sing-box proxy addresses in this group, e.g. tcp://resolver.example.org:8080. Website lookups are unchanged.</source>
+        <translation>用于解析本组中由 sing-box 直接连接的节点地址，例如 tcp://resolver.example.org:8080。网站域名仍按原设置解析。</translation>
+    </message>
+    <message>
+        <source>Server domain suffix</source>
+        <translation>节点域名后缀</translation>
+    </message>
+    <message>
+        <source>All server domains in this group</source>
+        <translation>本组所有节点域名</translation>
+    </message>
+    <message>
+        <source>Enter a domain such as nodes.example.org to match it and its subdomains.</source>
+        <translation>输入域名（例如 nodes.example.org），匹配该域名及其子域名。</translation>
+    </message>
+    <message>
+        <source>Enter a domain name, not an IP address.</source>
+        <translation>请输入域名，不能填写 IP 地址。</translation>
+    </message>
+    <message>
         <source>Edit Group</source>
         <translation>编辑分组</translation>
     </message>

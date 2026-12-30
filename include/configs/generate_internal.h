@@ -187,8 +187,8 @@ namespace Configs {
 
         // What a chain's hops ask of DNS and route; merge() keeps the order the hops wrote them in.
         struct HopNeeds {
-            // dns-ech server tag -> the resolver a hop's ECH fetches its config list through.
-            QMap<QString, QString> echResolvers;     // insert; a tag always names one resolver
+            // DNS server tag -> resolver used by a hop for ECH or its proxy server address.
+            QMap<QString, QString> hopResolvers;     // insert; a tag always names one resolver
             // DNS tunnel domains; a loopback stub resolver forwarding them back through the Tun must not reach dns-remote.
             QStringList dnsTunnelDomains;            // append-unique
             // tag -> "openvpn" | "openconnect" | "ikev2" | "sstp" | "tailscale" | "netbird", which is also its DNS server type.

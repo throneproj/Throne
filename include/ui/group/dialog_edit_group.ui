@@ -103,7 +103,47 @@
         </property>
        </widget>
       </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="server_dns_l">
+        <property name="text">
+         <string>Proxy server DNS</string>
+        </property>
+        <property name="buddy">
+         <cstring>server_dns</cstring>
+        </property>
+       </widget>
+      </item>
       <item row="5" column="1">
+       <widget class="QLineEdit" name="server_dns">
+        <property name="placeholderText">
+         <string>Use the default resolver</string>
+        </property>
+        <property name="toolTip">
+         <string>One DNS server for directly dialed sing-box proxy addresses in this group, e.g. tcp://resolver.example.org:8080. Website lookups are unchanged.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QLabel" name="server_dns_suffix_l">
+        <property name="text">
+         <string>Server domain suffix</string>
+        </property>
+        <property name="buddy">
+         <cstring>server_dns_suffix</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QLineEdit" name="server_dns_suffix">
+        <property name="placeholderText">
+         <string>All server domains in this group</string>
+        </property>
+        <property name="toolTip">
+         <string>Enter a domain such as nodes.example.org to match it and its subdomains.</string>
+        </property>
+       </widget>
+      </item>
+      <item row="7" column="1">
        <layout class="QHBoxLayout" name="common_options_layout">
         <item>
          <widget class="QCheckBox" name="auto_clear_unavailable">
@@ -234,6 +274,8 @@
   <tabstop>name</tabstop>
   <tabstop>type</tabstop>
   <tabstop>route</tabstop>
+  <tabstop>server_dns</tabstop>
+  <tabstop>server_dns_suffix</tabstop>
   <tabstop>auto_clear_unavailable</tabstop>
   <tabstop>advanced</tabstop>
   <tabstop>url</tabstop>
