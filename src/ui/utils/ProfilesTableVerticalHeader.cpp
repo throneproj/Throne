@@ -9,6 +9,15 @@
 #include <QIcon>
 #include <QPixmap>
 
+#include <algorithm>
+
+namespace {
+    // The Throne theme's number column.
+    constexpr int kNumberMargin = 8;
+    constexpr int kLightWidth = 12;
+    constexpr int kPinWidth = 19;
+}
+
 ProfilesTableVerticalHeader::ProfilesTableVerticalHeader(QWidget *parent)
     : QHeaderView(Qt::Vertical, parent) {
     setSectionsClickable(true);
@@ -43,6 +52,11 @@ void ProfilesTableVerticalHeader::setProfilesModel(ProfilesTableModel *model, Pr
 void ProfilesTableVerticalHeader::updateWidthFromRowCount() {
     const QFontMetrics fm(font());
     int rows = m_model ? m_model->rowCount() : 0;
+    if (themeManager()->look() != nullptr) {
+        const int digits = std::max(2, static_cast<int>(QString::number(rows).size()));
+        setFixedWidth(1 + kNumberMargin + std::max(fm.horizontalAdvance(QLatin1Char('0')) * digits, kLightWidth) + 6 + (m_pinnedVisible ? kPinWidth : 0));
+        return;
+    }
     QString maxNum = (rows <= 0) ? QStringLiteral("1  ") : (QString::number(rows) + QStringLiteral("  "));
     int wNum = fm.horizontalAdvance(maxNum);
     int wCheck = fm.horizontalAdvance(QStringLiteral("✓"));
@@ -62,6 +76,10 @@ bool ProfilesTableVerticalHeader::setPinnedVisible(bool visible) {
 }
 
 void ProfilesTableVerticalHeader::paintSection(QPainter *painter, const QRect &rect, int logicalIndex) const {
+    if (const auto *look = themeManager()->look()) {
+        paintLookSection(painter, rect, logicalIndex, *look);
+        return;
+    }
     if (m_motion != nullptr && m_motion->paintsHeader()) {
         paintMovingSection(painter, rect, logicalIndex);
         return;
@@ -75,13 +93,7 @@ void ProfilesTableVerticalHeader::paintSection(QPainter *painter, const QRect &r
     if (m_pinnedVisible && m_model && m_model->isPinnedRow(sourceRow)) {
         const int side = fontMetrics().height();
         const QRect iconRect(rect.left() + 3, rect.center().y() - side / 2, side, side);
-        // The glyph is drawn dark; recolored like the row number so it shows on every theme.
-        QPixmap pin = QIcon(QStringLiteral(":/icon/material/keep.png")).pixmap(iconRect.size(), devicePixelRatioF());
-        QPainter tint(&pin);
-        tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        tint.fillRect(pin.rect(), marked ? tokens.onRunningMark : tokens.accent);
-        tint.end();
-        painter->drawPixmap(iconRect, pin);
+        paintPin(painter, iconRect, marked ? tokens.onRunningMark : tokens.accent);
     }
     if (rect.width() > 1) {
         painter->setPen(palette().color(QPalette::Mid));
@@ -102,6 +114,38 @@ void ProfilesTableVerticalHeader::paintSection(QPainter *painter, const QRect &r
     painter->restore();
 }
 
+// The glyph is drawn dark; recolored like the row number so it shows on every theme.
+void ProfilesTableVerticalHeader::paintPin(QPainter *painter, const QRect &box, const QColor &color) const {
+    QPixmap pin = QIcon(QStringLiteral(":/icon/material/keep.png")).pixmap(box.size(), devicePixelRatioF());
+    QPainter tint(&pin);
+    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    tint.fillRect(pin.rect(), color);
+    tint.end();
+    painter->drawPixmap(box, pin);
+}
+
+// The row's band begins here, and the running row's number gives way to a light.
+void ProfilesTableVerticalHeader::paintLookSection(QPainter *painter, const QRect &rect, int logicalIndex, const ThroneLook &look) const {
+    const bool mirrored = isRightToLeft();
+    painter->save();
+    painter->setClipRect(rect, Qt::IntersectClip);
+    painter->fillRect(rect, look.sheet);
+    if (m_motion != nullptr) m_motion->paintBand(painter, logicalIndex, rect, true);
+    if (m_pinnedVisible && m_model && m_model->isPinnedRow(m_proxy ? m_proxy->toSourceRow(logicalIndex) : logicalIndex)) {
+        constexpr int side = 15;
+        paintPin(painter, QRect(mirrored ? rect.right() - 5 - side : rect.left() + 6, rect.center().y() - side / 2 + 1, side, side), look.ink3);
+    }
+    if (const qreal shown = m_motion != nullptr ? m_motion->numberOpacity(logicalIndex) : 1; shown > 0) {
+        painter->setPen(ProfilesTableMotion::withAlpha(look.ink2, shown));
+        painter->drawText(rect.adjusted(kNumberMargin, 0, -kNumberMargin, 0), Qt::AlignRight | Qt::AlignVCenter, QString::number(logicalIndex + 1));
+    }
+    if (m_motion != nullptr) {
+        constexpr qreal reach = kNumberMargin + kLightWidth / 2.0;
+        m_motion->paintLight(painter, mirrored ? rect.left() + reach : rect.left() + rect.width() - reach);
+    }
+    painter->restore();
+}
+
 // paintSection plus the motion layers: the fading ✓ and the connecting spinner.
 void ProfilesTableVerticalHeader::paintMovingSection(QPainter *painter, const QRect &rect, int logicalIndex) const {
     const int sourceRow = m_proxy ? m_proxy->toSourceRow(logicalIndex) : logicalIndex;
@@ -117,12 +161,7 @@ void ProfilesTableVerticalHeader::paintMovingSection(QPainter *painter, const QR
     if (m_pinnedVisible && m_model && m_model->isPinnedRow(sourceRow)) {
         const int side = fontMetrics().height();
         const QRect iconRect(rect.left() + 3, rect.center().y() - side / 2, side, side);
-        QPixmap pin = QIcon(QStringLiteral(":/icon/material/keep.png")).pixmap(iconRect.size(), devicePixelRatioF());
-        QPainter tint(&pin);
-        tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        tint.fillRect(pin.rect(), mark > 0.5 ? tokens.onRunningMark : tokens.accent);
-        tint.end();
-        painter->drawPixmap(iconRect, pin);
+        paintPin(painter, iconRect, mark > 0.5 ? tokens.onRunningMark : tokens.accent);
     }
     if (rect.width() > 1) {
         painter->setPen(palette().color(QPalette::Mid));

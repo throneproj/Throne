@@ -23,6 +23,7 @@
 #include <cmath>
 
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/setting/ThroneStyle.hpp"
 
 #include <QGlobalStatic>
 
@@ -288,6 +289,13 @@ static QColor selectedFill(const QPalette &pal, const QColor &surface, const QCo
     return blendToward(accent, separate(surface, surface, 1.5), 0.22);
 }
 
+static std::array<QColor, 5> chartSeriesOn(const QColor &surface) {
+    std::array<QColor, 5> series{QColor(0x2A, 0x78, 0xD6), QColor(0xEB, 0x68, 0x34), QColor(0x1B, 0xAF, 0x7A),
+                                 QColor(0xE0, 0x69, 0x9A), QColor(0x5B, 0x4B, 0xC4)};
+    for (QColor &color : series) color = separate(color, surface, 3.0);
+    return series;
+}
+
 static ThemeTokens resolveTokens(const QPalette &pal) {
     ThemeTokens t;
     t.surface   = pal.color(QPalette::Active, QPalette::Window);
@@ -301,9 +309,7 @@ static ThemeTokens resolveTokens(const QPalette &pal) {
     t.warning = separate(QColor(0xE0, 0x9B, 0x1A), t.surface, 3.0);
     t.success = separate(QColor(0x2E, 0x7D, 0x32), t.surface, 4.5);
     t.info    = separate(QColor(0x32, 0x99, 0xFF), t.surface, 4.0);
-    const std::array<QColor, 5> series{QColor(0x2A, 0x78, 0xD6), QColor(0xEB, 0x68, 0x34), QColor(0x1B, 0xAF, 0x7A),
-                                       QColor(0xE0, 0x69, 0x9A), QColor(0x5B, 0x4B, 0xC4)};
-    for (size_t i = 0; i < series.size(); ++i) t.chartSeries[i] = separate(series[i], t.surface, 3.0);
+    t.chartSeries = chartSeriesOn(t.surface);
     t.chartContext = separate(QColor(0x7D, 0x87, 0x96), t.surface, 3.0);
     t.pinnedRow = t.success;
     t.pinnedRow.setAlphaF(0.14f);
@@ -332,6 +338,26 @@ static void resolveRowText(ThemeTokens &t, const QPalette &pal, bool unstriped) 
     if (t.runningRow.isValid()) t.runningRowText = readableOn(t, {t.runningRow});
 }
 
+static ThemeTokens lookTokens(const ThroneLook &look) {
+    ThemeTokens t;
+    t.surface = look.sheet; // what paints from the tokens lies on panes
+    // These show on windows as well, so they clear the harder of the two.
+    const QColor &hardest = look.dark ? look.sheet : look.back;
+    t.onSurface = look.ink;
+    t.accent = look.accent;
+    t.muted = look.ink2;
+    t.tag = separate(QColor(0xFB, 0x72, 0x99), hardest, 4.0);
+    t.danger = look.danger;
+    t.warning = look.fair;
+    t.success = look.good;
+    t.info = look.info;
+    t.chartSeries = chartSeriesOn(hardest);
+    t.chartContext = look.ink3;
+    t.pinnedRow = Qt::transparent;
+    t.rowText = t.pinnedRowText = {look.good, look.fair, look.slow, look.ink3, look.info};
+    return t;
+}
+
 // Literal hex only, so no rule here can resolve against the wrong palette or be served stale
 // from QStyleSheetStyle's render-rule cache.
 static QString overlayStyleSheet(const ThemeTokens &t) {
@@ -354,11 +380,13 @@ static QString overlayStyleSheet(const ThemeTokens &t) {
         "QComboBox[invalid=\"true\"]:!editable:!active { color: %3; }\n"
     ).arg(hex(t.muted), hex(t.tag), hex(t.danger), hex(t.success), hex(MutedTint(t.success.hslHue(), t.surface)));
 #ifdef Q_OS_MACOS
-    // QMacStyle centres non-document tabs and elides them instead of scrolling.
-    sheet += QStringLiteral(
-        "QTabWidget::tab-bar { alignment: left; }\n"
-        "QTabBar { tabbar-prefer-no-arrows: 0; tabbar-elide-mode: %1; }\n"
-    ).arg(int(Qt::ElideNone));
+    // QMacStyle centres non-document tabs and elides them instead of scrolling. ThroneStyle places its tabs itself.
+    if (themeManager()->look() == nullptr) {
+        sheet += QStringLiteral(
+            "QTabWidget::tab-bar { alignment: left; }\n"
+            "QTabBar { tabbar-prefer-no-arrows: 0; tabbar-elide-mode: %1; }\n"
+        ).arg(int(Qt::ElideNone));
+    }
 #endif
     return sheet;
 }
@@ -444,6 +472,14 @@ static void requestColorScheme(Qt::ColorScheme scheme) {
 }
 #endif
 
+static bool systemIsDark(const QPalette &systemPalette) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    const auto scheme = qApp->styleHints()->colorScheme();
+    if (scheme != Qt::ColorScheme::Unknown) return scheme == Qt::ColorScheme::Dark;
+#endif
+    return systemPalette.color(QPalette::Window).lightness() < 128;
+}
+
 void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     // A scheme request re-enters through MainWindow's colorSchemeChanged handler; the outer call finishes the job.
     if (applying) return;
@@ -466,6 +502,9 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     const bool leavingCustom = themes.contains(current_theme.toLower());
     const bool enteringCustom = themes.contains(lowerTheme);
     const ThemeColors colors = themes.value(lowerTheme);
+    const bool enteringLook = lowerTheme == "throne";
+    const bool leavingLook = m_look.has_value();
+    m_look.reset();
 
     QString themeSheet;
     bool windows11Tabs = false;
@@ -473,6 +512,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     bool softSelection = false;
 
     if (enteringCustom) {
+        // These sheets are made for the system's own style.
+        if (leavingLook) qApp->setStyle(QStyleFactory::create(system_style_name));
         // The whole palette goes on first, or a colour role leaks from Qt or the previous theme.
         qApp->setPalette(buildThemePalette(colors));
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
@@ -486,15 +527,19 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         // Before restyling: a style takes its palette from the platform theme, which honours the requested scheme.
         requestColorScheme(Qt::ColorScheme::Unknown);
 #endif
-        if (leavingCustom) {
-            // Drop the outgoing sheet before restyling, or its rules paint a frame against the
-            // incoming palette. A QStyleFactory style owns its own palette.
-            qApp->setStyleSheet("");
-            qApp->setPalette(system_palette);
-        }
+        // Drop the outgoing sheet before restyling, or its rules paint a frame against the
+        // incoming palette. A QStyleFactory style owns its own palette.
+        if (leavingCustom) qApp->setStyleSheet("");
+        if (leavingCustom || leavingLook) qApp->setPalette(system_palette);
         const QString styleName = lowerTheme == "system" ? system_style_name : theme;
         windows11Tabs = styleName.compare(QStringLiteral("windows11"), Qt::CaseInsensitive) == 0;
-        if (QStyle *style = QStyleFactory::create(styleName)) {
+        if (enteringLook) {
+            m_look = ThroneLook::forScheme(systemIsDark(system_palette));
+            qApp->setStyle(new ThroneStyle(*m_look));
+            qApp->setPalette(m_look->palette());
+            // Last: an application-wide palette drops the ones set for a class.
+            qApp->setPalette(m_look->viewPalette(), "QAbstractItemView");
+        } else if (QStyle *style = QStyleFactory::create(styleName)) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
             if (windows11Tabs) {
                 style = new Windows11TableStyle(style);
@@ -514,7 +559,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
 
     // After setStyle(), which reinstalls the style's palette. Setting the sheet last is also
     // what clears the render-rule cache; a bare setPalette() does not.
-    tokens = resolveTokens(qApp->palette());
+    tokens = m_look ? lookTokens(*m_look) : resolveTokens(qApp->palette());
     if (enteringCustom) {
         tokens.runningRow = colors.runningRow;
         tokens.onRunningRow = separate(colors.link, colors.runningRow, 4.5);
@@ -522,7 +567,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         const QColor light = Qt::white, dark(0x1E, 0x1E, 0x1E);
         tokens.onRunningMark = contrastRatio(light, colors.link) >= contrastRatio(dark, colors.link) ? light : dark;
     }
-    resolveRowText(tokens, qApp->palette(), lowerTheme == "qdarkstyle");
+    if (!m_look) resolveRowText(tokens, qApp->palette(), lowerTheme == "qdarkstyle");
     QString sheet = themeSheet + overlayStyleSheet(tokens);
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);
     if (macosPane) sheet += macPaneStyleSheet(tokens);

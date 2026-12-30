@@ -6,9 +6,12 @@
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/utils/ProfilesTableView.h"
 
+#include <QCursor>
 #include <QEvent>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QLineF>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QRegion>
 #include <QScrollBar>
@@ -24,6 +27,13 @@ namespace {
     constexpr int kSlowFrameMs = 40;
     constexpr int kLookFadeMs = 260;
     constexpr int kSpinnerTurnMs = 900;
+    constexpr int kHoverInMs = 80;
+    constexpr int kHoverOutMs = 130;
+    constexpr int kSelectMs = 90;
+    constexpr int kSelectRestoreMs = 60;
+    constexpr int kLightGlideMs = 260;
+    constexpr int kLightFadeMs = 200;
+    constexpr int kLightBusyMs = 240;
     constexpr int kFlashMs = 700;
     constexpr int kLocateRiseMs = 120;
     constexpr int kLocateHoldMs = 280;
@@ -31,10 +41,17 @@ namespace {
     constexpr int kLocateMs = kLocateRiseMs + kLocateHoldMs + kLocateFallMs;
     constexpr int kGlideMoveMs = 340;
     constexpr int kGlideTotalMs = 430;
+    constexpr int kBandInset = 1;
+    constexpr qreal kBandRadius = 6;
     // Per snapshot, in device pixels; the glide holds two for its 430 ms.
     constexpr qint64 kGlideMaxPixels = 6'000'000;
     // The glide paints the table twice more, so it is skipped where one paint already overruns a 60 Hz frame.
     constexpr qreal kGlideMaxPaintNs = 16'000'000;
+
+    // A band's part in the cells or in the number column: rounded at its own end, it runs on past the edge the two share.
+    QRectF bandRect(const QRectF &row, bool leftEnd) {
+        return row.adjusted(leftEnd ? kBandInset : -20, 0, leftEnd ? 20 : -kBandInset, 0);
+    }
 
     // Opaque for its whole run, so the table underneath is never repainted for it.
     class ProfilesTableGlideOverlay : public QWidget {
@@ -135,6 +152,7 @@ void ProfilesTableMotion::setModels(ProfilesTableModel *model, ProfilesFilterPro
     }
     connect(m_view->horizontalHeader(), &QHeaderView::sectionResized, this, &ProfilesTableMotion::viewMoved, Qt::UniqueConnection);
     connect(m_view->horizontalHeader(), &QHeaderView::sectionMoved, this, &ProfilesTableMotion::viewMoved, Qt::UniqueConnection);
+    m_view->verticalHeader()->viewport()->installEventFilter(this);
     watchWindow();
     rowsChanged();
 }
@@ -144,6 +162,10 @@ void ProfilesTableMotion::snap() {
     cancelGlide();
     m_looks.clear();
     m_flashes.clear();
+    m_hoverFades.clear();
+    m_selectFades.clear();
+    m_hoverRow = -1;
+    moveLight(false);
     m_locateId = -1;
     m_spinners = enabled && !m_pending.isEmpty();
     m_connectingShown = enabled && m_connectingId >= 0;
@@ -166,7 +188,8 @@ void ProfilesTableMotion::ensureClock() {
     if (canRun()) {
         const qint64 t = now();
         const auto running = [t](const Anim &a) { return a.runningAt(t); };
-        const bool fast = m_glideState == GlideState::Running || m_locateId >= 0
+        const bool fast = m_glideState == GlideState::Running || m_locateId >= 0 || !m_hoverFades.isEmpty() || !m_selectFades.isEmpty()
+                          || running(m_lightGlide) || running(m_lightAlpha) || running(m_lightBusy)
                           || std::any_of(m_looks.cbegin(), m_looks.cend(), running);
         const bool slow = m_spinners || m_connectingShown || !m_flashes.isEmpty();
         interval = fast ? kFastFrameMs : slow ? kSlowFrameMs : 0;
@@ -197,14 +220,14 @@ void ProfilesTableMotion::tick() {
     QRegion cells, header;
     const int viewportWidth = m_view->viewport()->width();
     const int headerWidth = m_view->verticalHeader()->width();
-    const auto addProfile = [&](int profileId, bool toCells, bool toHeader) {
-        const int row = proxyRowOf(profileId);
+    const auto addRow = [&](int row, bool toCells, bool toHeader) {
         if (row < 0) return;
         const int top = m_view->rowViewportPosition(row);
         const int height = m_view->rowHeight(row);
         if (toCells) cells += QRect(0, top, viewportWidth, height);
         if (toHeader) header += QRect(0, top, headerWidth, height);
     };
+    const auto addProfile = [&](int profileId, bool toCells, bool toHeader) { addRow(proxyRowOf(profileId), toCells, toHeader); };
 
     for (auto it = m_looks.begin(); it != m_looks.end();) {
         if (it->changedBetween(since, t)) addProfile(it.key(), true, true);
@@ -213,6 +236,20 @@ void ProfilesTableMotion::tick() {
         } else {
             ++it;
         }
+    }
+
+    for (auto *fades : {&m_hoverFades, &m_selectFades}) {
+        for (auto it = fades->begin(); it != fades->end();) {
+            addRow(it.key(), true, true);
+            if (it->runningAt(t)) ++it;
+            else it = fades->erase(it);
+        }
+    }
+
+    if (m_lightGlide.changedBetween(since, t) || m_lightAlpha.changedBetween(since, t) || m_lightBusy.changedBetween(since, t)) {
+        const auto [first, last] = std::minmax({lightRow(since), lightRow(t)});
+        const int rows = m_view->model()->rowCount();
+        for (int row = qFloor(first); row <= std::min(qCeil(last), rows - 1); ++row) addRow(row, false, true);
     }
 
     if (slowDue) {
@@ -317,8 +354,7 @@ QRect ProfilesTableMotion::spinnerRect(int row) const {
     return {qFloor(center.x()) - reach, qFloor(center.y()) - reach, 2 * reach + 2, 2 * reach + 2};
 }
 
-void ProfilesTableMotion::dirtyProfile(int profileId, bool cells, bool header) {
-    const int row = proxyRowOf(profileId);
+void ProfilesTableMotion::dirtyRow(int row, bool cells, bool header) {
     if (row < 0) return;
     const int top = m_view->rowViewportPosition(row);
     const int height = m_view->rowHeight(row);
@@ -366,6 +402,7 @@ void ProfilesTableMotion::sync(int runningId, bool connecting) {
     for (auto it = m_looks.cbegin(); it != m_looks.cend(); ++it) touched.insert(it.key());
     touched.remove(-1);
     for (const int id : std::as_const(touched)) updateLook(id, oldRunning, animate);
+    moveLight(animate);
     ensureClock();
 }
 
@@ -413,14 +450,97 @@ qreal ProfilesTableMotion::fadingLook(int profileId) const {
     return it != m_looks.cend() ? it->valueAt(now()) : -1;
 }
 
+// ---- bands and the light
+
+void ProfilesTableMotion::hoverRow(int row) {
+    if (row == m_hoverRow) return;
+    fadeRow(m_hoverFades, m_hoverRow, false, kHoverOutMs);
+    fadeRow(m_hoverFades, row, true, kHoverInMs);
+    m_hoverRow = row;
+    ensureClock();
+}
+
+void ProfilesTableMotion::selectionMoved(const QItemSelection &selected, const QItemSelection &deselected) {
+    int first = 0, last = -1;
+    if (themeManager()->look() == nullptr || !visibleRows(&first, &last)) return;
+    // Restoring the selection after a reset is not a change to show.
+    const int duration = now() - m_rowsChangedAt < kSelectRestoreMs ? 0 : kSelectMs;
+    const auto fade = [&](const QItemSelection &ranges, bool on) {
+        for (const QItemSelectionRange &range : ranges) {
+            for (int row = std::max(first, range.top()); row <= std::min(last, range.bottom()); ++row) fadeRow(m_selectFades, row, on, duration);
+            // Neighbours round or square their corners.
+            dirtyRow(range.top() - 1, true, true);
+            dirtyRow(range.bottom() + 1, true, true);
+        }
+    };
+    fade(selected, true);
+    fade(deselected, false);
+    ensureClock();
+}
+
+// By row, not by profile: a row that comes to show another profile keeps its place under the pointer.
+void ProfilesTableMotion::fadeRow(QHash<int, Anim> &fades, int row, bool on, int duration) {
+    if (row < 0) return;
+    const Anim fade = anim(rowLevel(fades, row, !on), on ? 1 : 0, canAnimate() ? duration : 0, Curve::Linear);
+    if (fade.runningAt(now())) fades.insert(row, fade);
+    else fades.remove(row);
+    dirtyRow(row, true, true);
+}
+
+qreal ProfilesTableMotion::rowLevel(const QHash<int, Anim> &fades, int row, bool on) const {
+    const auto it = fades.constFind(row);
+    return it != fades.cend() ? it->valueAt(frameTime()) : on ? 1 : 0;
+}
+
+bool ProfilesTableMotion::isSelected(int row) const {
+    return row >= 0 && m_view->selectionModel() != nullptr && m_view->selectionModel()->isRowSelected(row);
+}
+
+void ProfilesTableMotion::moveLight(bool animate) {
+    const int id = m_connectingId >= 0 ? m_connectingId : m_runningId;
+    const qint64 t = now();
+    animate = animate && themeManager()->look() != nullptr;
+    const int fadeMs = animate ? kLightFadeMs : 0;
+    qreal alpha = m_lightAlpha.valueAt(t);
+    if (id < 0) {
+        // It fades out as it is: an arc that closed now would look like a start that worked.
+        m_lightBusy = held(m_lightBusy.valueAt(t));
+        m_lightAlpha = anim(alpha, 0, fadeMs, Curve::Linear);
+        return;
+    }
+    if (id != m_lightId) {
+        m_lightFrom = alpha > 0 ? lightRow(t) : -1;
+        m_lightId = id;
+        const bool glides = animate && m_lightFrom >= 0 && proxyRowOf(id) >= 0;
+        m_lightGlide = glides ? anim(0, 1, kLightGlideMs, Curve::InOutCubic) : held(1);
+        if (!glides) alpha = 0;
+    } else if (!animate) {
+        m_lightGlide = held(1);
+    }
+    const qreal busy = m_connectingId >= 0 ? 1 : 0;
+    m_lightBusy = anim(alpha > 0 ? m_lightBusy.valueAt(t) : busy, busy, animate ? kLightBusyMs : 0, Curve::InOutCubic);
+    m_lightAlpha = anim(alpha, 1, fadeMs, Curve::Linear);
+}
+
+// Between two rows on its way; -1 while its profile is not in the table.
+qreal ProfilesTableMotion::lightRow(qint64 t) const {
+    const int row = proxyRowOf(m_lightId);
+    return row < 0 ? -1 : m_lightFrom + (row - m_lightFrom) * m_lightGlide.valueAt(t);
+}
+
 // ---- view
 
 void ProfilesTableMotion::viewMoved() {
     if (m_glideState == GlideState::Running) cancelGlide();
+    if (m_hoverRow >= 0) hoverRow(m_view->rowAt(m_view->viewport()->mapFromGlobal(QCursor::pos()).y()));
 }
 
 void ProfilesTableMotion::rowsChanged() {
     if (!m_inReorder) cancelGlide();
+    m_rowsChangedAt = now();
+    m_hoverFades.clear();
+    m_selectFades.clear();
+    m_lightGlide = held(1);
 }
 
 bool ProfilesTableMotion::eventFilter(QObject *watched, QEvent *event) {
@@ -430,6 +550,10 @@ bool ProfilesTableMotion::eventFilter(QObject *watched, QEvent *event) {
             else snap();
         }
         return false;
+    }
+    if (themeManager()->look() != nullptr) {
+        if (event->type() == QEvent::MouseMove) hoverRow(m_view->rowAt(static_cast<QMouseEvent *>(event)->position().toPoint().y()));
+        else if (event->type() == QEvent::Leave) hoverRow(-1);
     }
     if (watched != m_view->viewport()) return false;
     switch (event->type()) {
@@ -508,7 +632,8 @@ ProfilesTableMotion::CellState ProfilesTableMotion::cellState(int profileId, int
 }
 
 qreal ProfilesTableMotion::spinnerAngle() const {
-    return qreal(now() % kSpinnerTurnMs) * 360 / kSpinnerTurnMs;
+    const int turn = themeManager()->look() != nullptr ? 1100 : kSpinnerTurnMs;
+    return qreal(now() % turn) * 360 / turn;
 }
 
 // ---- locate
@@ -553,7 +678,67 @@ void ProfilesTableMotion::paintLocate(QPainter *painter) const {
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(QPen(withAlpha(tint, 0.85 * level), 1));
     painter->setBrush(withAlpha(tint, (isDark(m_view->palette()) ? 0.22 : 0.16) * level));
-    painter->drawRoundedRect(QRectF(row).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+    const qreal radius = themeManager()->look() != nullptr ? kBandRadius : 3;
+    painter->drawRoundedRect(QRectF(row).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+    painter->restore();
+}
+
+void ProfilesTableMotion::paintBand(QPainter *painter, int row, const QRect &rect, bool numbers) const {
+    const ThroneLook *look = themeManager()->look();
+    if (look == nullptr) return;
+    const bool selected = isSelected(row);
+    const qreal rest = row % 2 != 0 ? look->stripe : 0;
+    const qreal hover = rest + (std::max(rest, look->hover) - rest) * rowLevel(m_hoverFades, row, row == m_hoverRow);
+    const qreal wash = hover + (look->selected - hover) * rowLevel(m_selectFades, row, selected);
+    const bool leftEnd = numbers != m_view->isRightToLeft();
+    const QRectF band = ThronePaint::snapped(painter, bandRect(rect, leftEnd));
+    if (wash > 0) {
+        Qt::Edges joined;
+        if (selected && isSelected(row - 1)) joined |= Qt::TopEdge;
+        if (selected && isSelected(row + 1)) joined |= Qt::BottomEdge;
+        ThronePaint::fillRounded(painter, band, kBandRadius, look->wash(wash), joined);
+    }
+    if (!numbers && !selected && m_view->hasFocus() && m_view->currentIndex().row() == row) {
+        ThronePaint::strokeRounded(painter, QRectF(rect).adjusted(leftEnd ? kBandInset : 0, 0, leftEnd ? 0 : -kBandInset, 0), kBandRadius,
+                                   withAlpha(look->accent, 0.8), 1);
+    }
+    if (ProfilesTableModel::endsPinnedBlock(m_view->model()->index(row, 0))) {
+        const qreal y = band.bottom() - 0.5;
+        ThronePaint::hairline(painter, QLineF(band.left() + (leftEnd ? 6 : 0), y, band.right() - (leftEnd ? 0 : 6), y), look->wash(0.20));
+    }
+}
+
+qreal ProfilesTableMotion::numberOpacity(int row) const {
+    const qint64 t = frameTime();
+    const qreal light = m_lightAlpha.valueAt(t);
+    const qreal at = light > 0 ? lightRow(t) : -1;
+    return at < 0 ? 1 : 1 - light * std::clamp<qreal>(1.25 - std::abs(row - at) * 1.25, 0, 1);
+}
+
+void ProfilesTableMotion::paintLight(QPainter *painter, qreal centerX) const {
+    const ThroneLook *look = themeManager()->look();
+    const qint64 t = frameTime();
+    const qreal alpha = m_lightAlpha.valueAt(t);
+    const qreal at = alpha > 0 ? lightRow(t) : -1;
+    if (look == nullptr || at < 0) return;
+    constexpr qreal light = 4, arc = 5.5, arcWidth = 1.8, arcSpan = 0.3;
+    const int row = qFloor(at);
+    const qreal height = m_view->rowHeight(row);
+    // The digits' middle lies a pixel below the row's.
+    const QPointF center(centerX, m_view->rowViewportPosition(row) + (at - row) * height + height / 2 + 1);
+    const qreal busy = m_lightBusy.valueAt(t);
+    const QColor color = mixed(look->runningLight(), look->modeInk(ThroneLook::Mode::Working), busy);
+    painter->save();
+    painter->setOpacity(alpha);
+    if (busy <= 0) {
+        ThronePaint::fillRounded(painter, QRectF(center.x() - light, center.y() - light, 2 * light, 2 * light), light, color);
+    } else {
+        // The arc closes and draws together into the light, and the other way round.
+        const qreal outer = light + (arc - light) * busy;
+        ThronePaint::ring(painter, center, arc, arcWidth, withAlpha(color, 0.24 * busy));
+        ThronePaint::ring(painter, center, outer, outer - (arc - arcWidth) * busy, color, MotionPrefs::enabled() ? spinnerAngle() : 0,
+                          1 - (1 - arcSpan) * busy);
+    }
     painter->restore();
 }
 
@@ -570,7 +755,10 @@ void ProfilesTableMotion::paintGlide(QPainter *painter, const QRect &rect) const
         moved = 1 - u * u * u;
         painter->fillRect(rect, m_glideBase);
         // Each slot keeps its own stripe, so a row in flight leaves no hole.
-        for (const auto &[slot, color] : m_glideSlots) painter->fillRect(slot, color);
+        for (const auto &[slot, color] : m_glideSlots) {
+            if (themeManager()->look() != nullptr) ThronePaint::fillRounded(painter, ThronePaint::snapped(painter, bandRect(slot, m_view->isRightToLeft())), kBandRadius, color);
+            else painter->fillRect(slot, color);
+        }
     } else {
         // The rows sit in their slots and fade into the sorted table's snapshot.
         painter->drawImage(QPointF(0, 0), m_glideAfter);

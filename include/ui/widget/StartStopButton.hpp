@@ -6,6 +6,7 @@
 
 class QPainter;
 class QPropertyAnimation;
+struct ThroneLook;
 
 class StartStopButton : public QToolButton {
     Q_OBJECT
@@ -14,6 +15,8 @@ class StartStopButton : public QToolButton {
     Q_PROPERTY(qreal dim READ dim WRITE setDim)
     Q_PROPERTY(qreal press READ press WRITE setPress)
     Q_PROPERTY(QColor ringColor READ ringColor WRITE setRingColor)
+    Q_PROPERTY(qreal sweep READ sweep WRITE setSweep)
+    Q_PROPERTY(qreal hover READ hover WRITE setHover)
 
 public:
     enum class State { Disabled, Idle, Connecting, Running, Disconnecting };
@@ -50,11 +53,17 @@ public:
     void setPress(qreal v) { m_press = v; update(); }
     QColor ringColor() const { return m_ringColor; }
     void setRingColor(const QColor &c) { m_ringColor = c; update(); }
+    qreal sweep() const { return m_sweep; }
+    void setSweep(qreal v) { m_sweep = v; update(); }
+    qreal hover() const { return m_hover; }
+    void setHover(qreal v) { m_hover = v; update(); }
 
 protected:
     void paintEvent(QPaintEvent *) override;
     void showEvent(QShowEvent *) override;
     void hideEvent(QHideEvent *) override;
+    void enterEvent(QEnterEvent *) override;
+    void leaveEvent(QEvent *) override;
     void changeEvent(QEvent *) override;
     bool event(QEvent *e) override;
 
@@ -65,6 +74,7 @@ private:
     void updateLoops();
     void updateToolTip();
     void ensureChromeCache();
+    void paintLook(QPainter &p, const ThroneLook &look);
     QRectF lockBox(const QRectF &area) const;
     QColor lockColor() const;
     qreal lockOpacity() const;
@@ -84,12 +94,17 @@ private:
     qreal m_dim = 1.0;
     qreal m_press = 0.0;
     QColor m_ringColor;
+    // The Throne theme only.
+    qreal m_sweep = 0.0; // 0 = an arc that turns, 1 = a closed ring
+    qreal m_hover = 0.0;
 
     QPropertyAnimation *m_morphAnim = nullptr;
     QPropertyAnimation *m_dimAnim = nullptr;
     QPropertyAnimation *m_pressAnim = nullptr;
     QPropertyAnimation *m_ringColorAnim = nullptr;
     QPropertyAnimation *m_spinAnim = nullptr;
+    QPropertyAnimation *m_sweepAnim = nullptr;
+    QPropertyAnimation *m_hoverAnim = nullptr;
 
     bool m_shown = false;
 

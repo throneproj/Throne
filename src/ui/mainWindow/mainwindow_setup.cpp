@@ -94,6 +94,7 @@ MainWindow *UI_InitMainWindow() {
 }
 
 static bool themeUsesDarkLog(const QString &theme) {
+    if (const auto *look = themeManager()->look()) return look->dark;
     const auto lower = theme.toLower();
     if (lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
         return false;
@@ -258,6 +259,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(themeManager(), &ThemeManager::themeChanged, this, [=,this](const QString& theme){
         setLogHighlighter(themeUsesDarkLog(theme));
         applyLogBrowserFont();
+        applyThemeLayout();
         scheduleProxyListRefresh();
     });
     SetUserLogSink([=,this](const QString &log) {
@@ -358,7 +360,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->toolButton_tools->setMenu(ui->menuTools);
     ui->toolButton_program->installEventFilter(this);
 
+    ui->checkBox_VPN->setProperty("lookMode", static_cast<int>(ThroneLook::Mode::Tun));
+    ui->checkBox_SystemProxy->setProperty("lookMode", static_cast<int>(ThroneLook::Mode::SystemProxy));
     designMinimumSize = minimumSize();
+    applyThemeLayout();
     applyTopBarMetrics();
 
     ui->menubar->setVisible(false);

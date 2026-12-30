@@ -262,6 +262,10 @@ namespace {
         void paintEvent(QPaintEvent *) override {
             if (!selected) return;
             QPainter painter(this);
+            if (const auto *look = themeManager()->look()) {
+                ThronePaint::fillRounded(&painter, rect(), 6, look->wash(look->selected * (isEnabled() ? 1 : 0.5)));
+                return;
+            }
             const QColor accent = themeManager()->tokens.accent;
             QColor tint = accent.isValid() ? accent : palette().color(QPalette::Highlight);
             tint.setAlphaF(isEnabled() ? 0.2f : 0.1f);

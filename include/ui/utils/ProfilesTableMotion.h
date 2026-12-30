@@ -14,6 +14,7 @@
 
 #include <array>
 
+class QItemSelection;
 class QPainter;
 class QPalette;
 class QPointF;
@@ -49,6 +50,13 @@ public:
     void locate(int profileId);
     bool locating() const { return m_locateId >= 0; }
     void paintLocate(QPainter *painter) const;
+
+    // The Throne theme's rows: bands that fade with hover and selection, and a light that takes the running row's number
+    // and glides from row to row. `numbers`: the row's part in the number column, where its band begins.
+    void selectionMoved(const QItemSelection &selected, const QItemSelection &deselected);
+    void paintBand(QPainter *painter, int row, const QRect &rect, bool numbers) const;
+    void paintLight(QPainter *painter, qreal centerX) const;
+    qreal numberOpacity(int row) const;
 
     void setModels(ProfilesTableModel *model, ProfilesFilterProxyModel *proxy);
     // Lands every transition and rereads the Animations setting.
@@ -126,13 +134,21 @@ private:
     QRect spinnerRect(int row) const;
     QRect rowSpanRect(int row) const;
     qreal locateLevel(qint64 t) const;
-    void dirtyProfile(int profileId, bool cells, bool header);
+    void dirtyRow(int row, bool cells, bool header);
+    void dirtyProfile(int profileId, bool cells, bool header) { dirtyRow(proxyRowOf(profileId), cells, header); }
     void repaintAll();
 
     qreal lookTarget(int profileId) const;
     void updateLook(int profileId, int oldRunning, bool animate);
     void viewMoved();
     void rowsChanged();
+
+    void hoverRow(int row);
+    void fadeRow(QHash<int, Anim> &fades, int row, bool on, int duration);
+    qreal rowLevel(const QHash<int, Anim> &fades, int row, bool on) const;
+    bool isSelected(int row) const;
+    void moveLight(bool animate);
+    qreal lightRow(qint64 t) const;
 
     void beforeReorder();
     void afterReorder();
@@ -155,6 +171,17 @@ private:
     int m_connectingId = -1;
     bool m_connectingShown = false;
     QHash<int, Anim> m_looks;
+
+    // By view row, while fading.
+    QHash<int, Anim> m_hoverFades;
+    QHash<int, Anim> m_selectFades;
+    int m_hoverRow = -1;
+    qint64 m_rowsChangedAt = 0;
+    int m_lightId = -1;      // where it is or was last; m_lightAlpha tells whether it shows
+    qreal m_lightFrom = 0;   // the row it glides from
+    Anim m_lightGlide;
+    Anim m_lightAlpha;
+    Anim m_lightBusy;        // 1: an arc that turns while connecting
 
     int m_testColumn = -1;
     QSet<int> m_pending;

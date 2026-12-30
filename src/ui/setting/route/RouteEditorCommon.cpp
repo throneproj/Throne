@@ -442,6 +442,12 @@ namespace RouteEditor {
                                 static_cast<float>(c.blueF() * amount + b.blueF() * (1 - amount)));
     }
 
+    QColor SelectionTint(double amount) {
+        if (const auto* look = themeManager()->look()) return look->wash(look->selected);
+        const auto& tokens = themeManager()->tokens;
+        return Mix(tokens.accent, tokens.surface, amount);
+    }
+
     void PaintPill(QPainter* painter, const QRect& rect, const QString& text, Tone tone) {
         const ToneColors colors = ColorsOf(tone);
         painter->save();

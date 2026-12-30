@@ -233,7 +233,7 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
 
     if (type == QEvent::Resize && obj == ui->toolButton_program) {
         const int h = ui->toolButton_program->height();
-        if (h > 0 && ui->toolButton_startstop->height() != h) {
+        if (h > 0 && ui->toolButton_startstop->size() != QSize(h, h)) {
             ui->toolButton_startstop->setFixedSize(h, h);
         }
     }

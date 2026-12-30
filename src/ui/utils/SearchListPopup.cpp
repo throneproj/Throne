@@ -67,7 +67,7 @@ namespace {
             painter->setRenderHint(QPainter::Antialiasing, true);
             if (option.state & QStyle::State_Selected) {
                 painter->setPen(Qt::NoPen);
-                painter->setBrush(RouteEditor::Mix(tokens.accent, tokens.surface, 0.16));
+                painter->setBrush(RouteEditor::SelectionTint(0.16));
                 painter->drawRoundedRect(QRectF(option.rect).adjusted(2.5, 0.5, -2.5, -0.5), 5, 5);
             }
             const QFontMetrics metrics(option.font);

@@ -217,6 +217,10 @@ set(PROJECT_SOURCES
 
         include/ui/setting/ThemeManager.hpp
         src/ui/setting/ThemeManager.cpp
+        include/ui/setting/ThroneLook.hpp
+        src/ui/setting/ThroneLook.cpp
+        include/ui/setting/ThroneStyle.hpp
+        src/ui/setting/ThroneStyle.cpp
         src/ui/setting/Icon.cpp
 
         src/ui/mainWindow/mainwindow_setup.cpp
@@ -994,7 +998,8 @@ set_property(SOURCE src/ui/utils/ProfilesTableMotion.cpp src/ui/utils/MotionPref
              src/api/DataStream.cpp src/ui/utils/PemDialog.cpp src/configs/common/Pem.cpp
              src/configs/HopPath.cpp src/ui/utils/SearchListPopup.cpp src/ui/profile/HandshakePicker.cpp
              src/configs/outbounds/sudoku.cpp src/ui/profile/edit_sudoku.cpp
-             src/configs/common/NodeState.cpp src/configs/outbounds/netbird.cpp src/ui/profile/edit_netbird.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+             src/configs/common/NodeState.cpp src/configs/outbounds/netbird.cpp src/ui/profile/edit_netbird.cpp
+             src/ui/setting/ThroneLook.cpp src/ui/setting/ThroneStyle.cpp PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
 
 # Verified to link. OMIT_VIRTUALTABLE/VIEW/ANALYZE/CTE/WINDOWFUNC/DECLTYPE all break this build.
 target_compile_definitions(Throne PRIVATE

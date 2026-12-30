@@ -526,6 +526,12 @@ private:
 
     void applyLogBrowserFont();
 
+    // The Throne theme spaces the window's rows itself; every other theme keeps the form's layout.
+    void applyThemeLayout();
+    bool m_lookLayout = false;
+    QString m_toolButtonSheet;
+    [[nodiscard]] QList<QToolButton *> topBarButtons() const;
+
     void applyTopBarMetrics();
     bool usesTightLabels() const;
 

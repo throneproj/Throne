@@ -13,7 +13,23 @@
 #include <QStyleOptionToolButton>
 
 #include "include/sys/KillSwitch.hpp"
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/MotionPrefs.h"
+
+namespace {
+    // From the play triangle to the stop square; the rounded corners come from the pen.
+    QPainterPath glyphPath(const QPointF &c, qreal play, qreal stop, qreal t) {
+        // Offset to the triangle's centroid; a bbox-centred triangle reads as too far left.
+        const qreal shift = play / 3.0;
+        const QPointF tri[4] = {{-play + shift, -play}, {play + shift, 0}, {play + shift, 0}, {-play + shift, play}};
+        const QPointF sq[4] = {{-stop, -stop}, {stop, -stop}, {stop, stop}, {-stop, stop}};
+        QPainterPath path;
+        path.moveTo(c + tri[0] + (sq[0] - tri[0]) * t);
+        for (int i = 1; i < 4; ++i) path.lineTo(c + tri[i] + (sq[i] - tri[i]) * t);
+        path.closeSubpath();
+        return path;
+    }
+}
 
 StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
     setFocusPolicy(Qt::TabFocus);
@@ -24,11 +40,14 @@ StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
     m_dimAnim = new QPropertyAnimation(this, "dim", this);
     m_pressAnim = new QPropertyAnimation(this, "press", this);
     m_ringColorAnim = new QPropertyAnimation(this, "ringColor", this);
+    m_sweepAnim = new QPropertyAnimation(this, "sweep", this);
+    m_hoverAnim = new QPropertyAnimation(this, "hover", this);
+    connect(m_ringColorAnim, &QAbstractAnimation::finished, this, &StartStopButton::updateLoops);
+    connect(m_sweepAnim, &QAbstractAnimation::finished, this, &StartStopButton::updateLoops);
 
     m_spinAnim = new QPropertyAnimation(this, "spin", this);
     m_spinAnim->setStartValue(0.0);
     m_spinAnim->setEndValue(360.0);
-    m_spinAnim->setDuration(900);
     m_spinAnim->setLoopCount(-1);
     m_spinAnim->setEasingCurve(QEasingCurve::Linear);
     // Animations can be turned off mid-spin; stop at the next lap.
@@ -44,7 +63,7 @@ StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
 }
 
 QSize StartStopButton::sizeHint() const {
-    return {56, 56};
+    return themeManager()->look() != nullptr ? QSize(54, 54) : QSize(56, 56);
 }
 
 void StartStopButton::setState(State s) {
@@ -101,6 +120,17 @@ void StartStopButton::applyState(bool animated) {
     const qreal dimTarget = (m_state == State::Disabled) ? 0.45 : 1.0;
     const QColor ringTarget = targetRingColor();
 
+    if (themeManager()->look() != nullptr && morphTarget > 0) {
+        const qreal sweepTarget = m_state == State::Running ? 1.0 : 0.0;
+        // A grey ring takes the colour as it will be: closed, or an arc.
+        if (animated && m_ringColor != idleRingColor()) {
+            if (m_sweep != sweepTarget) animate(m_sweepAnim, sweepTarget, sweepTarget > 0 ? 380 : 260);
+        } else {
+            m_sweepAnim->stop();
+            m_sweep = sweepTarget;
+        }
+    }
+
     if (animated) {
         animate(m_morphAnim, morphTarget, 300);
         animate(m_dimAnim, dimTarget, 220);
@@ -143,7 +173,12 @@ void StartStopButton::setLoopRunning(QPropertyAnimation *anim, bool running) {
 
 
 void StartStopButton::updateLoops() {
-    const bool spinning = (m_state == State::Connecting || m_state == State::Disconnecting) && MotionPrefs::enabled();
+    const bool look = themeManager()->look() != nullptr;
+    // The Throne theme's arc still turns while it closes or fades.
+    const bool landing = look && m_sweep < 1
+                         && (m_sweepAnim->state() == QAbstractAnimation::Running || m_ringColorAnim->state() == QAbstractAnimation::Running);
+    const bool spinning = (m_state == State::Connecting || m_state == State::Disconnecting || landing) && MotionPrefs::enabled();
+    if (spinning) m_spinAnim->setDuration(look ? 1100 : 900);
     setLoopRunning(m_spinAnim, m_shown && spinning);
 }
 
@@ -157,6 +192,16 @@ void StartStopButton::hideEvent(QHideEvent *e) {
     m_shown = false;
     setLoopRunning(m_spinAnim, false);
     QToolButton::hideEvent(e);
+}
+
+void StartStopButton::enterEvent(QEnterEvent *e) {
+    QToolButton::enterEvent(e);
+    if (themeManager()->look() != nullptr) animate(m_hoverAnim, 1.0, 90);
+}
+
+void StartStopButton::leaveEvent(QEvent *e) {
+    QToolButton::leaveEvent(e);
+    if (m_hover > 0) animate(m_hoverAnim, 0.0, 140);
 }
 
 bool StartStopButton::event(QEvent *e) {
@@ -178,6 +223,8 @@ void StartStopButton::changeEvent(QEvent *e) {
             // The cached chrome was rendered through the old style/palette.
             m_chromeCache = QPixmap();
             m_lockCache = QPixmap();
+            applyState(false);
+            updateGeometry();
             break;
         default:
             break;
@@ -186,6 +233,7 @@ void StartStopButton::changeEvent(QEvent *e) {
 }
 
 QColor StartStopButton::modeColor(Mode m) const {
+    if (const auto *look = themeManager()->look()) return look->modeTone(static_cast<ThroneLook::Mode>(m));
     switch (m) {
         case Mode::Core: return {0x2E, 0xA0, 0x51};          // green
         case Mode::SystemProxy: return {0x37, 0x9B, 0xFF};   // blue
@@ -196,6 +244,7 @@ QColor StartStopButton::modeColor(Mode m) const {
 }
 
 QColor StartStopButton::idleRingColor() const {
+    if (themeManager()->look() != nullptr) return modeColor(Mode::Off);
     QColor c = palette().color(QPalette::WindowText);
     c.setAlphaF(0.12);
     return c;
@@ -209,7 +258,10 @@ QColor StartStopButton::glyphColor() const {
 QColor StartStopButton::targetRingColor() const {
     switch (m_state) {
         case State::Connecting:
-        case State::Disconnecting: return {0xFF, 0xB3, 0x2C}; // amber "working"
+        case State::Disconnecting: {
+            const auto *look = themeManager()->look();
+            return look != nullptr ? look->modeTone(ThroneLook::Mode::Working) : QColor(0xFF, 0xB3, 0x2C); // amber "working"
+        }
         case State::Running: return modeColor(m_mode);
         default: return idleRingColor();
     }
@@ -258,9 +310,49 @@ void StartStopButton::ensureChromeCache() {
     m_chromeKeySub = subKey;
 }
 
+void StartStopButton::paintLook(QPainter &p, const ThroneLook &look) {
+    constexpr qreal outer = 24.5, thick = 3, face = outer - thick - 3, arc = 0.28;
+    const QPointF c;
+    const auto place = [&](qreal scale) {
+        p.resetTransform();
+        p.translate(QRectF(rect()).center());
+        // The window makes the button as tall as the toolbar's others; 54 px at the usual font size.
+        scale *= qMin(width(), height()) / 54.0;
+        p.scale(scale, scale);
+    };
+    place(1.0 - 0.05 * m_press);
+    p.setOpacity(m_dim);
+
+    if (m_sweep < 1) ThronePaint::ring(&p, c, outer, thick, idleRingColor());
+    ThronePaint::ring(&p, c, outer, thick, m_ringColor, m_spin, arc + (1 - arc) * m_sweep);
+
+    const qreal rest = look.control * 0.8;
+    const QColor faceColor = look.wash(rest + (look.controlHover - rest) * (isEnabled() ? m_hover : 0));
+    ThronePaint::fillRounded(&p, QRectF(c.x() - face, c.y() - face, 2 * face, 2 * face), face, faceColor);
+
+    const auto green = look.shades(ThroneLook::Mode::Core);
+    QColor glyph = ThronePaint::mixed(look.dark ? green.light : ThronePaint::mixed(green.mid, Qt::black, 0.12), look.ink, m_morph);
+    // Mixed, not see-through: the glyph's edge overlaps its filling.
+    if (m_state == State::Disconnecting) glyph = ThronePaint::mixed(ThronePaint::over(faceColor, look.back), glyph, 0.5);
+    p.setPen(QPen(glyph, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(glyph);
+    p.drawPath(glyphPath(c, 7.2, 5.4, m_morph));
+
+    p.setOpacity(1);
+    place(1);
+    if (hasFocus() && isEnabled()) ThronePaint::ring(&p, c, 27, 1.5, look.accent);
+    p.resetTransform();
+    if (m_lock != Lock::Hidden) paintLock(p, QRectF(rect()));
+}
+
 void StartStopButton::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
+
+    if (const auto *look = themeManager()->look()) {
+        paintLook(p, *look);
+        return;
+    }
 
     ensureChromeCache();
     p.drawPixmap(0, 0, m_chromeCache);
@@ -334,28 +426,6 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     }
 
     const qreal h = D * 0.136;
-    const qreal t = m_morph;
-    auto lerp = [](const QPointF &a, const QPointF &b, qreal k) { return a + (b - a) * k; };
-    // Offset to the triangle's centroid; a bbox-centred triangle reads as too far left.
-    const qreal triShift = h / 3.0;
-    const QPointF tri[4] = {
-        c + QPointF(-h + triShift, -h),
-        c + QPointF(h + triShift, 0),
-        c + QPointF(h + triShift, 0),
-        c + QPointF(-h + triShift, h),
-    };
-    const QPointF sq[4] = {
-        c + QPointF(-h, -h),
-        c + QPointF(h, -h),
-        c + QPointF(h, h),
-        c + QPointF(-h, h),
-    };
-    QPainterPath path;
-    path.moveTo(lerp(tri[0], sq[0], t));
-    for (int i = 1; i < 4; ++i) path.lineTo(lerp(tri[i], sq[i], t));
-    path.closeSubpath();
-
-    // The glyph's rounded corners come from the round-joined pen, not from the path.
     QLinearGradient lg(c.x(), c.y() - h, c.x(), c.y() + h);
     const QColor g1 = glyphColor();
     lg.setColorAt(0.0, g1.lighter(118));
@@ -368,7 +438,7 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     p.setOpacity(m_dim * glyphAlpha);
     p.setPen(gpen);
     p.setBrush(QBrush(lg));
-    p.drawPath(path);
+    p.drawPath(glyphPath(c, h, h, m_morph));
 
     if (m_lock != Lock::Hidden) {
         // Outside the press scale and m_dim: the lock must stay legible on a disabled button.
@@ -385,6 +455,14 @@ QRectF StartStopButton::lockBox(const QRectF &area) const {
 }
 
 QColor StartStopButton::lockColor() const {
+    if (const auto *look = themeManager()->look()) {
+        switch (m_lock) {
+            case Lock::Pending: return look->ink;
+            case Lock::Blocking: return look->fair;
+            case Lock::Fault: return look->danger;
+            default: return look->good;
+        }
+    }
     const bool dark = palette().color(QPalette::Window).lightness() < 128;
     switch (m_lock) {
         case Lock::Pending: {

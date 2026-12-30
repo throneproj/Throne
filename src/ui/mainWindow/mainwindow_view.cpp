@@ -33,6 +33,7 @@
 #include "include/sys/KillSwitch.hpp"
 #include "include/ui/app/GuiStartup.h"
 #include "include/ui/setting/Icon.hpp"
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/stats/dialog_auto_selector.h"
 #include "include/ui/utils/LatencyGrade.h"
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
@@ -72,11 +73,49 @@ bool MainWindow::usesTightLabels() const {
     return locale.startsWith("zh") || locale.startsWith("ru");
 }
 
+void MainWindow::applyThemeLayout() {
+    ui->profilesTableView->applyLook();
+    const bool look = themeManager()->look() != nullptr;
+    if (look == m_lookLayout) return;
+    m_lookLayout = look;
+
+    auto *rows = static_cast<QBoxLayout *>(centralWidget()->layout());
+    auto *top = ui->horizontalLayout_2;
+    auto *status = ui->horizontalLayout;
+    if (look) {
+        m_toolButtonSheet = ui->toolButton_program->styleSheet();
+        rows->setContentsMargins(10, 8, 10, 6);
+        status->setContentsMargins(8, 0, 8, 0);
+        const int start = top->indexOf(ui->toolButton_startstop);
+        top->insertSpacing(start + 1, 6);
+        top->insertSpacing(start, 8);
+    } else {
+        rows->unsetContentsMargins();
+        status->unsetContentsMargins();
+        const int start = top->indexOf(ui->toolButton_startstop);
+        delete top->takeAt(start + 1);
+        delete top->takeAt(start - 1);
+    }
+    rows->setSpacing(look ? 5 : -1);
+    top->setSpacing(look ? 4 : -1);
+    ui->verticalLayout_4->setSpacing(look ? 6 : -1);
+
+    for (int i = 0; i < status->count(); ++i) status->setStretch(i, look ? 1 : 0);
+    status->setAlignment(ui->label_speed, look ? Qt::AlignRight | Qt::AlignVCenter : Qt::Alignment());
+    ui->label_inbound->setAlignment((look ? Qt::AlignHCenter : Qt::AlignLeft) | Qt::AlignVCenter);
+
+    // The panes frame them.
+    for (QFrame *view : std::initializer_list<QFrame *>{ui->masterLogBrowser, ui->connections}) view->setFrameShape(look ? QFrame::NoFrame : QFrame::StyledPanel);
+    for (QToolButton *button : topBarButtons()) button->setStyleSheet(look ? QString() : m_toolButtonSheet);
+    applyTopBarMetrics();
+}
+
+QList<QToolButton *> MainWindow::topBarButtons() const {
+    return {ui->toolButton_program, ui->toolButton_preferences, ui->toolButton_testing, ui->toolButton_routing, ui->toolButton_tools};
+}
+
 void MainWindow::applyTopBarMetrics() {
-    const QList<QToolButton*> menuButtons = {
-        ui->toolButton_program, ui->toolButton_preferences, ui->toolButton_testing,
-        ui->toolButton_routing, ui->toolButton_tools,
-    };
+    const QList<QToolButton*> menuButtons = topBarButtons();
     // Drop the previous run's floor: a stale minimum gets baked into minimumSizeHint() below.
     for (auto* b : menuButtons) b->setMinimumWidth(0);
 
@@ -91,6 +130,10 @@ void MainWindow::applyTopBarMetrics() {
         uniformButtonWidth += 2 * fontMetrics().horizontalAdvance(' ');
     }
     for (auto* b : menuButtons) b->setMinimumWidth(uniformButtonWidth);
+
+    // At the right edge, it would shift with every digit.
+    const QString speed = QStringLiteral("888.88 KiB↑ 888.88 KiB↓");
+    ui->label_speed->setMinimumWidth(m_lookLayout ? ui->label_speed->fontMetrics().size(0, QObject::tr("Proxy: %1\nDirect: %2").arg(speed, speed)).width() : 0);
 
     auto* centralLayout = centralWidget()->layout();
     // Nested layouts keep stale minimums until the next layout pass.

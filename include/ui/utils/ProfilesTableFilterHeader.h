@@ -172,8 +172,13 @@ public:
 protected:
     QSize sectionSizeFromContents(int logicalIndex) const override {
         QSize s = QHeaderView::sectionSizeFromContents(logicalIndex);
-        if (logicalIndex == m_sortSection) s.rwidth() += 2 * HeaderSortArrow::kRoom;
+        if (logicalIndex == m_sortSection) s.rwidth() += HeaderSortArrow::room();
         return s;
+    }
+
+    void initStyleOptionForIndex(QStyleOptionHeader *option, int logicalIndex) const override {
+        QHeaderView::initStyleOptionForIndex(option, logicalIndex);
+        if (logicalIndex == m_sortSection) HeaderSortArrow::initStyleOption(option, m_sortDescending);
     }
 
     void paintSection(QPainter *painter, const QRect &rect, int logicalIndex) const override {

@@ -48,7 +48,14 @@ namespace {
         RowBackgroundDelegate(const ProfilesTableMotion *motion, QObject *parent)
             : QStyledItemDelegate(parent), m_motion(motion) {}
 
-        void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        void paint(QPainter *painter, const QStyleOptionViewItem &viewOption, const QModelIndex &index) const override {
+            QStyleOptionViewItem option(viewOption);
+            if (const auto *look = themeManager()->look()) {
+                option.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+                // The row's band shows these, except in the picture of a dragged row, which has none behind it.
+                if (const auto *view = qobject_cast<const QTableView *>(option.widget); view && !view->viewport()->testAttribute(Qt::WA_WState_InPaintEvent))
+                    painter->fillRect(option.rect, ThronePaint::over(look->wash(look->selected), look->sheet));
+            }
             if (m_motion->paintsCells()) {
                 paintMoving(painter, option, index);
                 return;
@@ -61,9 +68,7 @@ namespace {
             } else if (!paintSpeed(painter, option, index)) {
                 QStyledItemDelegate::paint(painter, option, index);
             }
-            if (ProfilesTableModel::endsPinnedBlock(index)) {
-                painter->fillRect(QRect(option.rect.left(), option.rect.bottom() - 1, option.rect.width(), 2), themeManager()->tokens.muted);
-            }
+            paintPinnedEnd(painter, option, index);
         }
 
         QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
@@ -153,9 +158,12 @@ namespace {
                     profilesTableCellStyle(option)->drawControl(QStyle::CE_ItemViewItem, &cell, painter, option.widget);
                 }
             }
-            if (ProfilesTableModel::endsPinnedBlock(index)) {
-                painter->fillRect(QRect(option.rect.left(), option.rect.bottom() - 1, option.rect.width(), 2), tokens.muted);
-            }
+            paintPinnedEnd(painter, option, index);
+        }
+
+        static void paintPinnedEnd(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) {
+            if (themeManager()->look() != nullptr || !ProfilesTableModel::endsPinnedBlock(index)) return;
+            painter->fillRect(QRect(option.rect.left(), option.rect.bottom() - 1, option.rect.width(), 2), themeManager()->tokens.muted);
         }
 
         // The strip rides as an empty trailing decoration, so the style lays out, aligns and elides the text in what is left.
@@ -286,12 +294,39 @@ void ProfilesTableView::updatePinnedIndicator() {
 }
 
 void ProfilesTableView::applyLook() {
+    const bool bands = themeManager()->look() != nullptr;
+    setShowGrid(!bands);
+    setAlternatingRowColors(!bands);
+    setFrameShape(bands ? NoFrame : StyledPanel);
+    setMouseTracking(bands);
+    m_verticalHeader->updateWidthFromRowCount();
+    updateGeometries();
     m_motion->snap();
+}
+
+void ProfilesTableView::currentChanged(const QModelIndex &current, const QModelIndex &previous) {
+    QTableView::currentChanged(current, previous);
+    if (themeManager()->look() == nullptr) return;
+    // Its outline spans the row, Qt repaints one cell.
+    for (const QModelIndex &index : {current, previous}) {
+        if (index.isValid()) viewport()->update(0, rowViewportPosition(index.row()), viewport()->width(), rowHeight(index.row()));
+    }
+}
+
+void ProfilesTableView::selectionChanged(const QItemSelection &selected, const QItemSelection &deselected) {
+    QTableView::selectionChanged(selected, deselected);
+    if (m_motion) m_motion->selectionMoved(selected, deselected);
 }
 
 void ProfilesTableView::paintEvent(QPaintEvent *event) {
     QElapsedTimer timer;
     timer.start();
+    if (themeManager()->look() != nullptr && m_motion && model()) {
+        QPainter painter(viewport());
+        const int last = rowAt(event->rect().bottom());
+        for (int row = rowAt(event->rect().top()); row >= 0 && row <= (last < 0 ? model()->rowCount() - 1 : last); ++row)
+            m_motion->paintBand(&painter, row, QRect(0, rowViewportPosition(row), viewport()->width(), rowHeight(row)), false);
+    }
     QTableView::paintEvent(event);
     if (m_motion) m_motion->notePaint(event->region(), timer.nsecsElapsed());
     if (m_motion && m_motion->locating()) {

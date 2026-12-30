@@ -1,5 +1,7 @@
 #include "include/ui/utils/ReorderListWidget.h"
 
+#include "include/ui/setting/ThemeManager.hpp"
+
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -207,6 +209,7 @@ void ReorderListWidget::paintEvent(QPaintEvent *event) {
 
     QPainter painter(viewport());
     painter.setRenderHint(QPainter::Antialiasing, false);
-    painter.setPen(QPen(palette().color(QPalette::Highlight), REORDER_INDICATOR_THICKNESS));
+    const auto *look = themeManager()->look();
+    painter.setPen(QPen(look ? look->accent : palette().color(QPalette::Highlight), REORDER_INDICATOR_THICKNESS));
     painter.drawLine(REORDER_INDICATOR_INSET, y, viewport()->width() - REORDER_INDICATOR_INSET, y);
 }

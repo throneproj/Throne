@@ -99,6 +99,8 @@ namespace RouteEditor {
     void PaintPill(QPainter* painter, const QRect& rect, const QString& text, Tone tone);
     // amount of color laid over base.
     QColor Mix(const QColor& color, const QColor& base, double amount);
+    // A selected row where a delegate paints the whole row: that much accent, or the Throne theme's neutral wash.
+    QColor SelectionTint(double amount);
 
     QString ConditionLabel(const QString& attr);
     // ConditionLabel where the condition tree's leaf shows the rest as a tooltip: "Protocol" for "Protocol (sniffed)".

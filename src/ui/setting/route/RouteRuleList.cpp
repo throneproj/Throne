@@ -86,6 +86,7 @@ namespace {
 
     void ruleListPaintCheck(QPainter* painter, const QRect& column, int indicator, bool checked, bool enabled) {
         const auto& tokens = themeManager()->tokens;
+        const auto* look = themeManager()->look();
         const int side = qBound(12, qRound(indicator * 0.75), 13);
         const QRectF box(column.left() + (column.width() - side) / 2, column.top() + (column.height() - side) / 2, side, side);
         painter->save();
@@ -93,11 +94,12 @@ namespace {
         if (!enabled) painter->setOpacity(painter->opacity() * 0.4);
         if (checked) {
             painter->setPen(Qt::NoPen);
-            painter->setBrush(tokens.accent);
+            painter->setBrush(look != nullptr ? look->fill : tokens.accent);
             painter->drawRoundedRect(box, 3, 3);
             const auto at = [&box](qreal x, qreal y) { return QPointF(box.left() + x * box.width(), box.top() + y * box.height()); };
             const QPointF mark[] = {at(0.26, 0.52), at(0.43, 0.69), at(0.75, 0.33)};
-            painter->setPen(QPen(ContrastSeparated(tokens.surface, tokens.accent, 4.5), side / 8.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            const QColor tick = look != nullptr ? look->onFill : ContrastSeparated(tokens.surface, tokens.accent, 4.5);
+            painter->setPen(QPen(tick, side / 8.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->setBrush(Qt::NoBrush);
             painter->drawPolyline(mark, 3);
         } else {
@@ -335,8 +337,7 @@ namespace {
             painter->setRenderHint(QPainter::Antialiasing, true);
             QColor background;
             if (look.everythingElse) background = RouteEditor::Mix(tokens.onSurface, tokens.surface, 0.045);
-            else if (option.state & QStyle::State_Selected)
-                background = RouteEditor::Mix(tokens.accent, tokens.surface, (option.state & QStyle::State_HasFocus) ? 0.2 : 0.14);
+            else if (option.state & QStyle::State_Selected) background = RouteEditor::SelectionTint((option.state & QStyle::State_HasFocus) ? 0.2 : 0.14);
             else if (option.state & QStyle::State_MouseOver) background = RouteEditor::Mix(tokens.onSurface, tokens.surface, 0.035);
             if (background.isValid()) painter->fillRect(option.rect, background);
             painter->setPen(QPen(RouteEditor::Mix(tokens.onSurface, tokens.surface, 0.1), 1));

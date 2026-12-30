@@ -190,6 +190,7 @@ QVariant ProfilesTableModel::data(const QModelIndex &index, int role) const {
             if (color.isValid()) return color;
         }
         if (!running) return {};
+        if (const auto *look = themeManager()->look()) return index.column() == ColName ? look->runningInk() : QVariant();
         return tokens.runningRow.isValid() ? tokens.onRunningRow : QApplication::palette().link().color();
     }
     if (role == Qt::BackgroundRole) {

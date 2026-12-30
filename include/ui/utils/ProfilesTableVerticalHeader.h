@@ -5,6 +5,7 @@
 class ProfilesTableModel;
 class ProfilesFilterProxyModel;
 class ProfilesTableMotion;
+struct ThroneLook;
 
 class ProfilesTableVerticalHeader : public QHeaderView {
     Q_OBJECT
@@ -24,6 +25,8 @@ protected:
 
 private:
     void paintMovingSection(QPainter *painter, const QRect &rect, int logicalIndex) const;
+    void paintLookSection(QPainter *painter, const QRect &rect, int logicalIndex, const ThroneLook &look) const;
+    void paintPin(QPainter *painter, const QRect &box, const QColor &color) const;
 
     const ProfilesTableMotion *m_motion = nullptr;
     ProfilesTableModel *m_model = nullptr;

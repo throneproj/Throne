@@ -1,5 +1,7 @@
 #pragma once
 
+#include "include/ui/setting/ThroneLook.hpp"
+
 #include <QObject>
 #include <QPalette>
 #include <QColor>
@@ -8,6 +10,7 @@
 #include <QStyle>
 
 #include <array>
+#include <optional>
 
 class QStyleOptionViewItem;
 
@@ -55,6 +58,8 @@ public:
     ThemeTokens tokens;          // rebuilt by every ApplyTheme(), before themeChanged fires
 
     void ApplyTheme(const QString &theme, bool force = false);
+    // The Throne theme's colours, for widgets that paint themselves; null under every other theme.
+    const ThroneLook *look() const { return m_look ? &*m_look : nullptr; }
     int paneCornerRadius() const { return m_paneCornerRadius; }
     // Selected table cells wear SoftSelectionFill under the usual Text colour, not Highlight under HighlightedText.
     bool softTableSelection() const { return m_softTableSelection; }
@@ -65,6 +70,7 @@ signals:
     void themeChanged(QString themeName);
 
 private:
+    std::optional<ThroneLook> m_look;
     int m_paneCornerRadius = 0;
     bool m_softTableSelection = false;
     QHash<int, QIcon> standardIcons; // the current style's; ApplyTheme() reloads the message box icons
