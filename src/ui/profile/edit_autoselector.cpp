@@ -54,8 +54,6 @@ EditAutoSelector::EditAutoSelector(QWidget *parent) : QWidget(parent), ui(new Ui
 
     Disclosure::Setup(ui->advanced_toggle, ui->advanced_area, [this] { resizeDialogToContent(); });
 
-    mirrorTooltipsToLabels();
-
     // Unlike the rest of this form, releasing the pin is written immediately, not in onEnd().
     connect(ui->pinned_clear, &QPushButton::clicked, this, [this] {
         m_pinnedID = -1;
@@ -141,20 +139,6 @@ void EditAutoSelector::resizeDialogToContent() {
                                  std::max(available.top(), available.y() + available.height() - outer.height()));
         if (QPoint(x, y) != dialog->pos()) dialog->move(x, y);
     }, this);
-}
-
-void EditAutoSelector::mirrorTooltipsToLabels() const {
-    for (auto *form : findChildren<QFormLayout *>()) {
-        for (int row = 0; row < form->rowCount(); row++) {
-            auto *labelItem = form->itemAt(row, QFormLayout::LabelRole);
-            auto *fieldItem = form->itemAt(row, QFormLayout::FieldRole);
-            if (labelItem == nullptr || fieldItem == nullptr) continue;
-            auto *label = labelItem->widget();
-            auto *field = fieldItem->widget();
-            if (label == nullptr || field == nullptr) continue;
-            if (const auto tip = field->toolTip(); !tip.isEmpty()) label->setToolTip(tip);
-        }
-    }
 }
 
 void EditAutoSelector::fillGroups(const QList<int> &tracked) {

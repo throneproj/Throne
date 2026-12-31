@@ -29,6 +29,7 @@
 #include "include/global/RunningProfiles.hpp"
 #include "include/global/Utils.hpp"
 #include "include/ui/setting/ProcessPicker.h"
+#include "include/ui/utils/GuiUtils.hpp"
 
 namespace {
     enum RuleTesterColumn { RuleTesterColRule = 0, RuleTesterColAction, RuleTesterColDetails, RuleTesterColCount };
@@ -149,6 +150,7 @@ DialogRuleTester::DialogRuleTester(Engine::ConnectionManager *connection, int pr
     m_protocol->setToolTip(tr("What a sniff rule finds in the connection's first packets."));
     form->addRow(tr("Sniffed protocol"), m_protocol);
     layout->addLayout(form);
+    MarkToolTips(this);
 
     auto *testRow = new QHBoxLayout();
     testRow->addStretch();

@@ -104,7 +104,7 @@ MuxSettingsWidget::MuxSettingsWidget(QWidget *parent) : QWidget(parent) {
 
     connect(m_mode, &QComboBox::currentIndexChanged, this, &MuxSettingsWidget::updateControls);
     connect(m_brutal, &QCheckBox::toggled, this, &MuxSettingsWidget::updateControls);
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     updateControls();
 }
 
@@ -196,7 +196,7 @@ XrayMuxSettingsWidget::XrayMuxSettingsWidget(QWidget *parent) : QWidget(parent) 
     auto *udp443Label = addMuxField(this, grid, 1, 2, "xray_mux_xudp_proxy_udp443_l", tr("UDP/443"), m_xudpProxyUDP443);
     udp443Label->setToolTip(tr("How the mux handles UDP to port 443 (QUIC). Default: Reject."));
     grid->setColumnStretch(4, 1);
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
 }
 
 void XrayMuxSettingsWidget::setSettings(const Configs::XrayMuxSettings &settings) {

@@ -158,7 +158,7 @@ EditAdvanced::EditAdvanced(QWidget *parent, const std::shared_ptr<Configs::Profi
         ui->endpoint_box->hide();
     }
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     form->markAll();
 
     // QScrollArea::sizeHint() caps at 36x24 font cells, so size the window off the content instead.

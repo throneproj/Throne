@@ -38,7 +38,7 @@ EditHysteriaRealm::EditHysteriaRealm(QWidget *parent, const std::shared_ptr<Conf
     connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     form->markAll();
 
     const auto *scr = screen() != nullptr ? screen() : QGuiApplication::primaryScreen();

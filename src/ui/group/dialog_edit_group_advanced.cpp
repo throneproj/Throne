@@ -114,7 +114,7 @@ DialogEditGroupAdvanced::DialogEditGroupAdvanced(const Configs::SubscriptionOpti
         return tr("Must be at least 30 minutes, or 0 to keep the default.");
     });
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     form->markAll();
 
     // QScrollArea::sizeHint() caps at 36x24 font cells: the width follows the content, the height stays capped and scrolls.

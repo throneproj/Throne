@@ -141,7 +141,7 @@ EditOpenConnectAdvanced::EditOpenConnectAdvanced(QWidget *parent, const std::sha
 
     bindValidation();
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
 
     // QScrollArea::sizeHint() caps at 36 font heights, and the nested form layouts stay inert until activated.
     for (auto *nested: ui->scroll_content->findChildren<QLayout *>()) nested->activate();

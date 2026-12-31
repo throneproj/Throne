@@ -48,6 +48,9 @@ QString HopReferenceWarning(const QList<int> &profileIds, int deletedGroup = -1)
 // Off, then the sing-box tls.fragment methods; each item's data is its method, empty for Off.
 void AddTlsFragmentItems(QComboBox *combo);
 
+// Appends "*" to each label, check box, radio button and group title with a tooltip; a label without one takes its field's first.
+void MarkToolTips(QWidget *root);
+
 // For a dialog page that scrolls up and down only: as wide as its contents need, with the page behind showing through.
 void InitScrollPage(QScrollArea *scroll);
 
@@ -85,18 +88,3 @@ void InitScrollPage(QScrollArea *scroll);
     }
 
 #define C_EDIT_JSON_ALLOW_EMPTY(a, schemaRef)                                            auto editor = new JsonEdit::JsonEditorDialog(QString2QJsonObject(CACHE.a), this);     editor->SetValidator(JsonEdit::SingBoxValidator(schemaRef));                          auto result = editor->OpenEditor();                                                   CACHE.a = QJsonObject2QString(result, true);                                          if (result.isEmpty()) CACHE.a = "";                                                   editor->deleteLater();
-
-#define ADD_ASTERISK(parent)                                         \
-    for (auto label: parent->findChildren<QLabel *>()) {             \
-        auto text = label->text();                                   \
-        if (!label->toolTip().isEmpty() && !text.endsWith("*")) {    \
-            label->setText(text + "*");                              \
-        }                                                            \
-    }                                                                \
-    for (auto button: parent->findChildren<QAbstractButton *>()) {   \
-        if (!button->inherits("QCheckBox") && !button->inherits("QRadioButton")) continue; \
-        auto text = button->text();                                  \
-        if (!button->toolTip().isEmpty() && !text.endsWith("*")) {   \
-            button->setText(text + "*");                             \
-        }                                                            \
-    }

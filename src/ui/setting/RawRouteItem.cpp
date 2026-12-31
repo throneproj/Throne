@@ -7,6 +7,7 @@
 #include "include/ui/setting/RouteDnsEditor.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/setting/route/RouteEditorCommon.h"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/ValidationForm.h"
 
 #include <QAbstractItemView>
@@ -132,6 +133,7 @@ RawRouteItem::RawRouteItem(QWidget* parent, const std::shared_ptr<Configs::Route
     preventCheck->setChecked(chain->preventModifications);
     preventCheck->setToolTip(tr("Use the route object as written; Throne adds only the rules that Xray profiles and endpoints need."));
     routeLayout->addWidget(preventCheck);
+    MarkToolTips(this);
 
     jsonEdit = new RawRouteEdit(this);
     if (auto validator = JsonEdit::SingBoxValidator(JsonEdit::SingBox::Route)) {

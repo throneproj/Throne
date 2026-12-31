@@ -69,7 +69,7 @@ namespace Validation {
                                       isEnabled(), shown, foregroundRole());
             }
 
-            // Not setToolTip(): ADD_ASTERISK appends '*' to every label that carries a tooltip.
+            // Not setToolTip(): MarkToolTips() appends '*' to every label that carries a tooltip.
             bool event(QEvent *event) override {
                 if (event->type() == QEvent::ToolTip) {
                     if (text().isEmpty()) QToolTip::hideText();

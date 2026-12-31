@@ -4,6 +4,7 @@
 #include "include/global/Logger.hpp"
 #include "include/sys/CoreDiagnostics.hpp"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NativeFileDialog.h"
 
 #include <QColor>
@@ -26,6 +27,7 @@ namespace {
 
 DiagnosticsTab::DiagnosticsTab(QWidget *parent) : QWidget(parent), ui(new Ui::DiagnosticsTab) {
     ui->setupUi(this);
+    MarkToolTips(this);
 
     // Without this, Start stretches across the row whenever the bar is hidden.
     auto barPolicy = ui->progress->sizePolicy();

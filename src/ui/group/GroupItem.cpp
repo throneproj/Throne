@@ -10,7 +10,7 @@
 #include "include/ui/widget/SubscriptionInfoCard.hpp"
 
 namespace {
-    QString ParseSubInfo(const Configs::Group &group) {
+    QString quotaText(const Configs::Group &group) {
         const auto &sub = group.sub_info;
         QStringList parts;
         if (sub.valid && sub.has_quota) {
@@ -20,6 +20,14 @@ namespace {
         }
         if (sub.valid && sub.expire > 0) {
             parts << SubscriptionInfoCard::expiryText(sub.expire);
+        }
+        return parts.join(" | ");
+    }
+
+    QString updateText(const Configs::Group &group) {
+        QStringList parts;
+        if (group.sub_last_update != 0) {
+            parts << GroupItem::tr("Last update: %1").arg(DisplayTime(group.sub_last_update, QLocale::ShortFormat));
         }
         if (const auto plan = Subscription::ResolveAutoUpdate(group); plan.interval > 0) {
             parts << QObject::tr("Auto-update: every %1").arg(Stats::HumanizeDuration(plan.interval));
@@ -64,18 +72,14 @@ void GroupItem::refresh_data() {
     } else {
         ui->url->setText(ent->url);
         QStringList info;
-        if (ent->sub_last_update != 0) {
-            info << tr("Last update: %1").arg(DisplayTime(ent->sub_last_update, QLocale::ShortFormat));
-        }
-        auto subinfo = ParseSubInfo(*ent);
-        if (!subinfo.isEmpty()) {
-            info << subinfo;
+        for (const auto &line : {quotaText(*ent), updateText(*ent)}) {
+            if (!line.isEmpty()) info << line;
         }
         if (info.isEmpty()) {
             ui->subinfo->hide();
         } else {
             ui->subinfo->show();
-            ui->subinfo->setText(info.join(" | "));
+            ui->subinfo->setText(info.join('\n'));
         }
     }
     const QString a11yText = QStringLiteral("%1, %2").arg(ent->name, type);
@@ -83,9 +87,8 @@ void GroupItem::refresh_data() {
     if (item != nullptr) item->setData(Qt::AccessibleTextRole, a11yText);
     runOnThread(
         [=,this] {
-            adjustSize();
-            item->setSizeHint(sizeHint());
-            dynamic_cast<QWidget *>(parent())->adjustSize();
+            // No width of its own: the row takes the list's, so a long line elides instead of pushing the buttons out of view.
+            item->setSizeHint({0, sizeHint().height()});
         },
         this);
 }

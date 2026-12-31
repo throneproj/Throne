@@ -46,6 +46,7 @@
 #include "include/ui/scanner/IpEntriesModel.h"
 #include "include/ui/scanner/ScannerUi.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NoWheelComboBox.h"
 #include "include/ui/utils/ValidationForm.h"
 #include "include/ui/utils/NativeFileDialog.h"
@@ -186,6 +187,7 @@ DialogScanInstance::DialogScanInstance(QWidget *parent, std::shared_ptr<Configs:
     : QDialog(parent), ui(new Ui::DialogScanInstance), scan(std::move(scan_)), scanId(scan->id), config(scan->config),
       defaults(Configs::IpScan::DefaultConfig(scan->kind)) {
     ui->setupUi(this);
+    MarkToolTips(this);
     setAttribute(Qt::WA_DeleteOnClose);
     form = new Validation::Form(this);
 

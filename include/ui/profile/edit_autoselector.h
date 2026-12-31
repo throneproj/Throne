@@ -86,7 +86,5 @@ private:
 
     int m_pinnedID = -1;
 
-    void mirrorTooltipsToLabels() const;
-
     void resizeDialogToContent();
 };

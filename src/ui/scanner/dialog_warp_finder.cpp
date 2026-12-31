@@ -27,6 +27,7 @@
 #include "include/scanner/ScanManager.h"
 #include "include/ui/scanner/IpEntriesModel.h"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/widget/ElidingLabel.hpp"
 
 namespace {
@@ -112,6 +113,7 @@ DialogWarpFinder::DialogWarpFinder(std::shared_ptr<Configs::Profile> base_, cons
     filterRow->addWidget(filterLabel);
     filterRow->addWidget(filterEdit, 1);
     layout->addLayout(filterRow);
+    MarkToolTips(this);
 
     resultsView = new QTreeWidget(this);
     resultsView->setColumnCount(kWarpFinderColumnCount);

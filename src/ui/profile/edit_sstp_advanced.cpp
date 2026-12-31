@@ -38,7 +38,7 @@ EditSSTPAdvanced::EditSSTPAdvanced(QWidget *parent, const std::shared_ptr<Config
 
     bindValidation();
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
 
     form->markAll();
 }

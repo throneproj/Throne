@@ -43,7 +43,7 @@ EditIKEv2Advanced::EditIKEv2Advanced(QWidget *parent, const std::shared_ptr<Conf
     updateControls();
     bindValidation();
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
 
     form->markAll();
 }

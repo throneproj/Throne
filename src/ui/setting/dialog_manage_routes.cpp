@@ -347,6 +347,7 @@ void DialogManageRoutes::show_dns_advanced_editor() {
     auto reverseMapping = new QCheckBox(tr("Reverse mapping"), w);
     reverseMapping->setChecked(dns_advanced.reverse_mapping);
     layout->addRow(reverseMapping);
+    MarkToolTips(w);
 
     // The core rejects optimistic alongside either cache switch, so the UI keeps them exclusive.
     auto syncConflicts = [=] {
@@ -531,7 +532,7 @@ void DialogManageRoutes::show_warp_advanced_editor() {
 
     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, Qt::Horizontal, w);
     layout->addWidget(buttons);
-    ADD_ASTERISK(w)
+    MarkToolTips(w);
 
     const auto warpOn = [this] { return ui->enable_warp->isChecked(); };
     const auto warpKey = Validation::Rules::Base64Key(32, false, true, Validation::Empty::Allowed);
@@ -788,7 +789,7 @@ DialogManageRoutes::DialogManageRoutes(QWidget *parent) : QDialog(parent), ui(ne
     }, nullptr, Validation::Severity::Error, ui->warp_mode_l->text());
     form->markAll();
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     ensurePolished();
     InitScrollPage(ui->dns_scroll);
     // The size it was last closed at, which the layout still grows to its minimum; else the .ui geometry, grown once a translation outgrows it.

@@ -24,7 +24,7 @@ namespace {
 DialogPresetSettings::DialogPresetSettings(QWidget *parent) : QDialog(parent), ui(new Ui::DialogPresetSettings) {
     snapshot_ = *Configs::dataManager->settingsRepo;
     ui->setupUi(this);
-    ADD_ASTERISK(this);
+    MarkToolTips(this);
     form = new Validation::Form(this);
     form->attachStatus(ui->buttonBox);
 

@@ -51,7 +51,7 @@ EditWireguardAmnezia::EditWireguardAmnezia(QWidget *parent, const std::shared_pt
     connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(ui->generate_signature, &QPushButton::clicked, this, [this] { generateSignature(); });
 
-    ADD_ASTERISK(this)
+    MarkToolTips(this);
     form->markAll();
 
     // QScrollArea::sizeHint() caps at 36x24 font cells, so size the window off the content instead.

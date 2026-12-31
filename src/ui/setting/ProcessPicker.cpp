@@ -32,6 +32,7 @@
 #include "include/database/DatabaseManager.h"
 #include "include/database/TrafficStatsRepo.h"
 #include "include/global/Utils.hpp"
+#include "include/ui/utils/GuiUtils.hpp"
 #include "include/ui/utils/NativeFileDialog.h"
 #include "include/ui/utils/ProcessIcon.h"
 #ifdef Q_OS_WIN
@@ -403,6 +404,7 @@ ProcessPicker::ProcessPicker(QWidget* parent, const QList<Match>& allowed, bool 
     layout->addLayout(matchRow);
     layout->addWidget(summary);
     layout->addWidget(buttons);
+    MarkToolTips(this);
 
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);

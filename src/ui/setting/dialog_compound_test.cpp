@@ -2,6 +2,7 @@
 
 #include "include/global/Configs.hpp"
 #include "include/ui/setting/ServiceCheckSelector.h"
+#include "include/ui/utils/GuiUtils.hpp"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -53,6 +54,8 @@ DialogCompoundTest::DialogCompoundTest(QWidget *parent) : QDialog(parent) {
     start_ = buttons->button(QDialogButtonBox::Ok);
     start_->setText(tr("Start"));
     layout->addWidget(buttons);
+
+    MarkToolTips(this);
 
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
