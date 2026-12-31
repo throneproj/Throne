@@ -121,6 +121,8 @@ var handlers = map[string]handlerFn{
 	"Test":                 handle(globalServer.Test),
 	"StopTest":             handle(globalServer.StopTest),
 	"QueryURLTest":         handle(globalServer.QueryURLTest),
+	"TCPing":               handle(globalServer.TCPing),
+	"QueryTCPing":          handle(globalServer.QueryTCPing),
 	"IPTest":               handle(globalServer.IPTest),
 	"QueryIPTest":          handle(globalServer.QueryIPTest),
 	"QueryStats":           handle(globalServer.QueryStats),

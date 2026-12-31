@@ -86,6 +86,7 @@ namespace Engine {
 
     enum class TestKind {
         Latency,
+        Tcping,
         Ip,
         Speed,
         Service,

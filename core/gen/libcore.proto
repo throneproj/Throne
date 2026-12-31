@@ -10,6 +10,8 @@ service LibcoreService {
   rpc Test(TestReq) returns (TestResp);
   rpc StopTest(EmptyReq) returns (EmptyResp);
   rpc QueryURLTest(EmptyReq) returns (QueryURLTestResponse);
+  rpc TCPing(TCPingReq) returns (TCPingResp);
+  rpc QueryTCPing(EmptyReq) returns (QueryTCPingResponse);
   rpc QueryStats(EmptyReq) returns (QueryStatsResp);
   rpc QueryConnections(QueryConnectionsReq) returns (QueryConnectionsResp);
   rpc QueryConnectionCount(EmptyReq) returns (QueryConnectionCountResp);
@@ -917,4 +919,35 @@ message HttpFetchResponse {
   optional int32 status = 2 [default = 0];
   repeated HttpHeader headers = 3;
   optional int64 content_length = 4 [default = -1]; // -1 = unknown
+}
+
+message TCPingTarget {
+  optional string tag = 1 [default = ""];
+  optional string address = 2 [default = ""];
+  optional int32 port = 3 [default = 0];
+}
+
+message TCPingReq {
+  repeated TCPingTarget targets = 1;
+  // Optional probe box config carrying dns-direct when no running box provides it and targets include hostnames.
+  optional string config = 2 [default = ""];
+  optional int32 max_concurrency = 3 [default = 0];
+  // Per target dial timeout; 0 = 3 s.
+  optional int32 test_timeout_ms = 4 [default = 0];
+}
+
+message TCPingResult {
+  optional string outbound_tag = 1 [default = ""];
+  optional int32 latency_ms = 2 [default = 0];
+  optional string error = 3 [default = ""];
+  // Failed because the local network did, so the error says nothing about the server.
+  optional bool inconclusive = 4 [default = false];
+}
+
+message TCPingResp {
+  repeated TCPingResult results = 1;
+}
+
+message QueryTCPingResponse {
+  repeated TCPingResult results = 1;
 }

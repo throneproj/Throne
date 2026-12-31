@@ -71,6 +71,8 @@ namespace Engine {
         // Waits out a running session instead of refusing it; returns at once and is safe from any thread.
         void queueUrlTests(const QList<int>& profileIDs, const UrlFinish& onFinished, bool interactive = true);
 
+        bool runTcpingTests(const QList<int>& profileIDs, const std::function<void()>& onFinished = {}, bool interactive = true);
+
         bool runIpTests(const QList<int>& profileIDs, const std::function<void()>& onFinished = {}, bool interactive = true);
 
         // queueUrlTests for the IP test.

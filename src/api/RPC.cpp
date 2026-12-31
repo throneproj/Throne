@@ -311,6 +311,14 @@ namespace API {
         return channel->request<libcore::QueryURLTestResponse>("QueryURLTest", libcore::EmptyReq{}, rpcOK);
     }
 
+    libcore::TCPingResp Client::TCPing(bool *rpcOK, const libcore::TCPingReq &request, QString *coreError, int timeoutMs) {
+        return channel->request<libcore::TCPingResp>("TCPing", request, rpcOK, coreError, timeoutMs);
+    }
+
+    libcore::QueryTCPingResponse Client::QueryTCPing(bool *rpcOK) {
+        return channel->request<libcore::QueryTCPingResponse>("QueryTCPing", libcore::EmptyReq{}, rpcOK);
+    }
+
     libcore::IPTestResp Client::IPTest(bool *rpcOK, const libcore::IPTestRequest &request, QString *coreError, int timeoutMs) {
         return channel->request<libcore::IPTestResp>("IPTest", request, rpcOK, coreError, timeoutMs);
     }

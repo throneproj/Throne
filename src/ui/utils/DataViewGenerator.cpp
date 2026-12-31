@@ -152,7 +152,7 @@ void DataViewGenerator::addTestProgress(const Engine::TestOutcome &outcome) {
     QMutexLocker lk(&mu_);
     auto &counts = testCounts_;
     int *band = nullptr;
-    if (testKind_ == Engine::TestKind::Latency) {
+    if (testKind_ == Engine::TestKind::Latency || testKind_ == Engine::TestKind::Tcping) {
         switch (latencyGradeOf(outcome.latencyMs)) {
             case LatencyGrade::Good:        band = &counts.good; break;
             case LatencyGrade::Fair:        band = &counts.fair; break;
@@ -267,7 +267,7 @@ DataViewGenerator::Row DataViewGenerator::testBar(Engine::TestKind kind, const T
     DataViewContent::Bar bar;
     bar.total = total;
     bar.caption = dataViewPercent(done, total);
-    if (kind == Engine::TestKind::Latency) {
+    if (kind == Engine::TestKind::Latency || kind == Engine::TestKind::Tcping) {
         // Passed without a latency band: VPN profiles that only connect.
         const int unbanded = qMax(0, counts.passed - counts.good - counts.fair - counts.slow);
         bar.segments = {{counts.good, Tone::LatencyGood}, {counts.fair, Tone::LatencyFair}, {counts.slow, Tone::LatencySlow},
@@ -292,6 +292,7 @@ void DataViewGenerator::appendVerdicts(QList<Span> &spans, const TestCounts &cou
     spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 ok").arg(counts.passed)};
     if (counts.stalled > 0) spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 stall").arg(counts.stalled)};
     spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 failed").arg(counts.failed)};
+    if (counts.skipped > 0) spans << dataViewSeparator() << Span{MainWindowTr::tr("%1 skipped").arg(counts.skipped)};
 }
 
 void DataViewGenerator::appendStop(QList<Span> &spans) const {
@@ -321,6 +322,9 @@ DataViewContent DataViewGenerator::latencyTestContent() const {
     } else if (kind == Engine::TestKind::Service) {
         res.key = QStringLiteral("test:service");
         title = MainWindowTr::tr("Running service check");
+    } else if (kind == Engine::TestKind::Tcping) {
+        res.key = QStringLiteral("test:tcping");
+        title = MainWindowTr::tr("Running TCPing");
     } else {
         res.key = QStringLiteral("test:url");
         title = MainWindowTr::tr("Running URL test");
@@ -391,6 +395,10 @@ DataViewContent DataViewGenerator::testSummaryContent() const {
             res.key = QStringLiteral("summary:url");
             title = summary.stopped ? MainWindowTr::tr("URL test stopped") : MainWindowTr::tr("URL test done");
             break;
+        case Engine::TestKind::Tcping:
+            res.key = QStringLiteral("summary:tcping");
+            title = summary.stopped ? MainWindowTr::tr("TCPing stopped") : MainWindowTr::tr("TCPing done");
+            break;
         case Engine::TestKind::Ip:
             res.key = QStringLiteral("summary:ip");
             title = summary.stopped ? MainWindowTr::tr("Exit IP test stopped") : MainWindowTr::tr("Exit IP test done");
@@ -415,7 +423,7 @@ DataViewContent DataViewGenerator::testSummaryContent() const {
     } else {
         appendVerdicts(row.spans, counts);
     }
-    if (summary.kind == Engine::TestKind::Latency && summary.fastestId >= 0) {
+    if ((summary.kind == Engine::TestKind::Latency || summary.kind == Engine::TestKind::Tcping) && summary.fastestId >= 0) {
         row.spans << dataViewSeparator() << Span{MainWindowTr::tr("fastest") + QLatin1Char(' ')}
                   << Span{summary.fastestName, Tone::Accent,
                           QString::fromLatin1(ShowProfileActionPrefix) + QString::number(summary.fastestId), true};

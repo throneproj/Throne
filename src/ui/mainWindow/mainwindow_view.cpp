@@ -177,6 +177,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
     int column = -1;
     switch (kind) {
         case Engine::TestKind::Latency:
+        case Engine::TestKind::Tcping:
             dataViewGenerator_.seedLatencyTest(kind, totalProfiles, groupName);
             column = ProfilesTableModel::ColLatency;
             break;
@@ -199,7 +200,7 @@ void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const
     });
     if (column < 0 || profileIds.isEmpty()) return;
     runOnUiThread([this, kind, column, profileIds] {
-        if (kind == Engine::TestKind::Latency || kind == Engine::TestKind::Ip) {
+        if (kind == Engine::TestKind::Latency || kind == Engine::TestKind::Tcping || kind == Engine::TestKind::Ip) {
             ui->profilesTableView->motion()->beginTests(column, profileIds);
         }
         QSet<int> tested;
@@ -252,8 +253,9 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
     summary.counts = dataViewGenerator_.testCounts();
     // One profile's result already shows in its row.
     if (seed.total <= 1 || summary.counts.tested == 0) return std::nullopt;
-    if (seed.kind != Engine::TestKind::Latency) return summary;
+    if (seed.kind != Engine::TestKind::Latency && seed.kind != Engine::TestKind::Tcping) return summary;
 
+    const int skipped = seed.kind == Engine::TestKind::Tcping ? summary.counts.skipped : 0;
     // The final reply settles what the polls could only guess, such as VPN profiles that connect without a latency.
     DataViewGenerator::TestCounts counts;
     for (const int id : seed.profileIds) {
@@ -274,6 +276,10 @@ std::optional<DataViewGenerator::TestSummary> MainWindow::testSummary()
             summary.fastestMs = profile->latency;
             summary.fastestName = profile->outbound != nullptr ? profile->outbound->DisplayName() : profile->name;
         }
+    }
+    if (skipped > 0) {
+        counts.skipped += skipped;
+        counts.tested += skipped;
     }
     if (counts.tested == 0) return std::nullopt;
     summary.counts = counts;
@@ -547,6 +553,7 @@ void MainWindow::refresh_action_states() {
     const bool anySelected = selectedRows > 0;
     ui->actionSpeedtest_Selected->setEnabled(anySelected);
     ui->actionUrl_Test_Selected->setEnabled(anySelected);
+    ui->actionTcping_Selected->setEnabled(anySelected);
     ui->menu_resolve_selected->setEnabled(anySelected);
     ui->actionResolve_Selected_Out_IP->setEnabled(anySelected);
     ui->actionService_Check_Selected->setEnabled(anySelected);

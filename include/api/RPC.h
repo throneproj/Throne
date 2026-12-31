@@ -56,6 +56,10 @@ namespace API {
 
         libcore::QueryURLTestResponse QueryURLTest(bool *rpcOK);
 
+        libcore::TCPingResp TCPing(bool *rpcOK, const libcore::TCPingReq &request, QString *coreError = nullptr, int timeoutMs = 0);
+
+        libcore::QueryTCPingResponse QueryTCPing(bool *rpcOK);
+
         libcore::IPTestResp IPTest(bool *rpcOK, const libcore::IPTestRequest &request, QString *coreError = nullptr, int timeoutMs = 0);
 
         libcore::QueryIPTestResponse QueryIPTest(bool *rpcOK);

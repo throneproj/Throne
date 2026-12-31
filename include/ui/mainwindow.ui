@@ -724,6 +724,7 @@ QToolButton::menu-indicator {
       <string>Test</string>
      </property>
      <addaction name="actionUrl_Test_Selected"/>
+     <addaction name="actionTcping_Selected"/>
      <addaction name="actionSpeedtest_Selected"/>
      <addaction name="actionService_Check_Selected"/>
      <addaction name="actionResolve_Selected_Out_IP"/>
@@ -830,6 +831,7 @@ QToolButton::menu-indicator {
       <string>Test</string>
      </property>
      <addaction name="actionUrl_Test_Group"/>
+     <addaction name="actionTcping_Group"/>
      <addaction name="actionSpeedtest_Group"/>
      <addaction name="actionService_Check_Group"/>
      <addaction name="actionResolve_Out_IP"/>
@@ -1156,6 +1158,25 @@ QToolButton::menu-indicator {
    </property>
    <property name="shortcut">
     <string notr="true">Ctrl+Shift+G</string>
+   </property>
+   <property name="visible">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionTcping_Selected">
+   <property name="text">
+    <string>TCPing</string>
+   </property>
+   <property name="visible">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionTcping_Group">
+   <property name="enabled">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>TCPing</string>
    </property>
    <property name="visible">
     <bool>true</bool>

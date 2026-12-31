@@ -300,6 +300,7 @@ namespace Engine::ProfileService {
             } else {
                 switch (*kind) {
                     case TestKind::Latency:
+                    case TestKind::Tcping:
                         ent->SetLatency(0);
                         cleared = ProfileColumn::Latency;
                         break;

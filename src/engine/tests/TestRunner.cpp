@@ -15,6 +15,7 @@
 #include "include/engine/tests/TestObserver.h"
 #include "include/global/Configs.hpp"
 #include "include/global/ExitLookup.hpp"
+#include "include/global/Utils.hpp"
 #include "include/stats/traffic/TrafficStatsManager.hpp"
 
 #include <QCoreApplication>
@@ -85,6 +86,8 @@ namespace Engine {
 
     namespace {
         constexpr int kTestRunnerBatchSize = 100;
+        constexpr int kTestRunnerTcpingBatchSize = 200;
+        constexpr int kTestRunnerTcpingDefaultTimeoutMs = 3000;
         constexpr int kTestRunnerLatencyPollIntervalMs = 200;
         constexpr int kTestRunnerSpeedPollIntervalMs = 100;
         constexpr int kTestRunnerPoolThreads = 10;
@@ -351,6 +354,35 @@ namespace Engine {
                 auto answer = testRunnerAnswer(res, [latency](Configs::Profile& p) { p.SetLatency(latency); }, res.latency_ms.value());
                 if (latency == Configs::kLatencyStalled) answer.outcome.verdict = TestOutcome::Verdict::Stalled;
                 // Neither a connected VPN nor a dead network is an error of the profile.
+                if (latency != -1) answer.error.clear();
+                answer.inconclusive = latency == Configs::kLatencyInconclusive;
+                answers << answer;
+            }
+            return answers;
+        }
+
+        int testRunnerTcpingTimeoutMs() {
+            const int configured = Configs::dataManager->settingsRepo->url_test_timeout_ms;
+            if (configured <= 0) return kTestRunnerTcpingDefaultTimeoutMs;
+            return qBound(1000, configured, 5000);
+        }
+
+        int testRunnerTcpingRpcTimeoutMs(qsizetype targetCount, int dialTimeoutMs, bool hasDomains) {
+            int concurrency = Configs::dataManager->settingsRepo->test_concurrent;
+            if (concurrency <= 0 || concurrency >= 500) concurrency = kTestRunnerCoreMaxConcurrency;
+            const qint64 rounds = (qMax<qsizetype>(targetCount, 1) + concurrency - 1) / concurrency;
+            const qint64 dnsAllowance = hasDomains ? qMin<qint64>(((targetCount + 15) / 16) * 5000, 60000) : 0;
+            const qint64 total = rounds * dialTimeoutMs + dnsAllowance + kTestRunnerRpcSlackMs;
+            return static_cast<int>(qMin<qint64>(total, std::numeric_limits<int>::max()));
+        }
+
+        QList<TestRunnerAnswer> testRunnerTcpingAnswers(const std::vector<libcore::TCPingResult>& results) {
+            QList<TestRunnerAnswer> answers;
+            for (const auto& res : results) {
+                const int latency = res.error.value().empty() ? res.latency_ms.value()
+                                    : res.inconclusive.value() ? Configs::kLatencyInconclusive
+                                                               : -1;
+                auto answer = testRunnerAnswer(res, [latency](Configs::Profile& p) { p.SetLatency(latency); }, res.latency_ms.value());
                 if (latency != -1) answer.error.clear();
                 answer.inconclusive = latency == Configs::kLatencyInconclusive;
                 answers << answer;
@@ -776,6 +808,113 @@ namespace Engine {
 
     void TestRunner::queueUrlTests(const QList<int>& profileIDs, const UrlFinish& onFinished, bool interactive) {
         runOnNewThread([=, this] { runLatencyGroup(TestKind::Latency, profileIDs, onFinished, true, interactive); });
+    }
+
+    bool TestRunner::runTcpingTests(const QList<int>& requestedIDs, const std::function<void()>& onFinished, bool interactive) {
+        const auto profileIDs = testRunnerWithoutAutoSelectors(requestedIDs);
+        if (profileIDs.isEmpty() || !beginSession(interactive)) return testRunnerRefuse(onFinished);
+
+        runOnNewThread([this, profileIDs, onFinished] {
+            observer_->testPanelSeeded(TestKind::Tcping, profileIDs.size(), profileIDs);
+            observer_->testViewChanged(true);
+
+            QHash<int, QList<int>> tested;
+            int skipped = 0;
+            QString dnsProbeConfig;
+            bool dnsProbeBuilt = false;
+
+            const int dialTimeoutMs = testRunnerTcpingTimeoutMs();
+            const int concurrency = Configs::dataManager->settingsRepo->test_concurrent;
+
+            for (int i = 0; i < profileIDs.length() && !stopRequested_.load(); i += kTestRunnerTcpingBatchSize) {
+                const auto ids = profileIDs.mid(i, kTestRunnerTcpingBatchSize);
+                const auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ids);
+
+                TestRunnerTarget target;
+                libcore::TCPingReq req;
+                req.max_concurrency = concurrency;
+                req.test_timeout_ms = dialTimeoutMs;
+
+                QHash<int, QByteArray> otherHops;
+                QList<int> batchTestedIds;
+                bool hasDomains = false;
+
+                for (const auto& profile : profiles) {
+                    QString host;
+                    int port = 0;
+                    if (!Configs::ResolveTcpingEndpoint(profile, &host, &port)) {
+                        ++skipped;
+                        observer_->testProgressed({TestOutcome::Verdict::Skipped});
+                        continue;
+                    }
+                    tested[profile->gid] << profile->id;
+                    batchTestedIds << profile->id;
+                    target.pathKeys.insert(profile->id, Configs::PathKey(profile, &otherHops));
+
+                    const auto tag = QStringLiteral("p%1").arg(profile->id);
+                    target.tag2entID.insert(tag, profile->id);
+                    libcore::TCPingTarget item;
+                    item.tag = tag.toStdString();
+                    item.address = host.toStdString();
+                    item.port = port;
+                    req.targets.push_back(std::move(item));
+                    if (!IsIpAddress(host)) hasDomains = true;
+                }
+
+                if (req.targets.empty()) {
+                    observer_->testViewChanged(false);
+                    continue;
+                }
+
+                if (hasDomains) {
+                    if (!dnsProbeBuilt) {
+                        dnsProbeBuilt = true;
+                        const auto probeCfg = Configs::BuildTestConfig({});
+                        if (probeCfg->error.isEmpty()) {
+                            dnsProbeConfig = QJsonObject2QString(probeCfg->coreConfig, false);
+                        }
+                    }
+                    if (!dnsProbeConfig.isEmpty()) req.config = dnsProbeConfig.toStdString();
+                }
+
+                sessionGen_.fetch_add(1);
+                const int rpcTimeoutMs = testRunnerTcpingRpcTimeoutMs(static_cast<qsizetype>(req.targets.size()), dialTimeoutMs, hasDomains);
+                runPolledProbe(target, {
+                    .column = Configs::ProfileColumn::Latency,
+                    .failedText = MainWindowTr::tr("TCPing failed: %1"),
+                    .errorText = MainWindowTr::tr("[%1] TCPing error: %2"),
+                    .run = [&](bool* ok, QString* coreError) {
+                        return testRunnerTcpingAnswers(API::defaultClient->TCPing(ok, req, coreError, rpcTimeoutMs).results);
+                    },
+                    .poll = [](bool* ok) {
+                        auto answers = testRunnerTcpingAnswers(API::defaultClient->QueryTCPing(ok).results);
+                        // Only the reply tells a failed profile from a failed local network.
+                        for (auto& answer : answers) {
+                            if (!answer.error.isEmpty()) answer.set = nullptr;
+                        }
+                        return answers;
+                    },
+                });
+
+                runOnUiThread([this, batchTestedIds] { observer_->testedProfilesChanged(batchTestedIds); });
+                observer_->testViewChanged(false);
+                if (!API::defaultClient->IsConnected()) break;
+            }
+
+            testRunnerAwaitResults();
+            Configs::RepositionLater(tested, Configs::SortInput::TestResult);
+            const int inconclusive = inconclusive_.exchange(0);
+            takeFailed();
+
+            endSession(onFinished);
+            testRunnerLogInconclusive(inconclusive);
+            if (skipped > 0 && tested.isEmpty()) {
+                MW_show_log(MainWindowTr::tr("TCPing finished: skipped %n non-TCP profile(s).", nullptr, skipped));
+            } else {
+                MW_show_log(MainWindowTr::tr("TCPing finished!"));
+            }
+        });
+        return true;
     }
 
     bool TestRunner::runIpTests(const QList<int>& profileIDs, const std::function<void()>& onFinished, bool interactive) {

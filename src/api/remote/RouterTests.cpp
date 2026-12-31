@@ -77,9 +77,9 @@ namespace RemoteApi {
             respond(error);
             return;
         }
-        if (kind != QStringLiteral("latency") && kind != QStringLiteral("ip") && kind != QStringLiteral("speed")
-            && kind != QStringLiteral("services") && kind != QStringLiteral("compound")) {
-            respond(badRequest(QStringLiteral("\"kind\" must be latency, ip, speed, services or compound")));
+        if (kind != QStringLiteral("latency") && kind != QStringLiteral("tcping") && kind != QStringLiteral("ip")
+            && kind != QStringLiteral("speed") && kind != QStringLiteral("services") && kind != QStringLiteral("compound")) {
+            respond(badRequest(QStringLiteral("\"kind\" must be latency, tcping, ip, speed, services or compound")));
             return;
         }
         const bool compound = kind == QStringLiteral("compound");
@@ -126,6 +126,7 @@ namespace RemoteApi {
         };
         Engine::TestKind testKind = Engine::TestKind::Speed;
         if (kind == QStringLiteral("latency")) testKind = Engine::TestKind::Latency;
+        else if (kind == QStringLiteral("tcping")) testKind = Engine::TestKind::Tcping;
         else if (kind == QStringLiteral("ip")) testKind = Engine::TestKind::Ip;
         else if (kind == QStringLiteral("services")) testKind = Engine::TestKind::Service;
         if (!(compound ? engine_->runCompoundTests(ids, plan, onFinished) : engine_->runTests(testKind, ids, onFinished))) {

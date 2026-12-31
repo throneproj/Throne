@@ -562,6 +562,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto execHeaderMenu = [&](QMenu& menu) -> QAction* {
             QAction *clearResults = nullptr;
             QAction *runTest = nullptr;
+            QAction *tcpingTest = nullptr;
             QAction *serviceCheck = nullptr;
             std::optional<Engine::TestKind> testKind;
             QString testLabel;
@@ -584,6 +585,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                 if (!menu.isEmpty()) menu.addSeparator();
                 runTest = menu.addAction(testLabel);
                 runTest->setEnabled(!tests()->isRunning() && !group->Profiles().isEmpty());
+                if (testKind == Engine::TestKind::Latency) {
+                    tcpingTest = menu.addAction(tr("TCPing"));
+                    tcpingTest->setEnabled(runTest->isEnabled());
+                }
                 if (testKind == Engine::TestKind::Ip && group->show_services) {
                     serviceCheck = menu.addAction(tr("Service check"));
                     serviceCheck->setEnabled(runTest->isEnabled());
@@ -622,10 +627,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                 const auto profileIds = group->DisplayedProfiles();
                 switch (*testKind) {
                     case Engine::TestKind::Latency: tests()->runUrlTests(profileIds); break;
+                    case Engine::TestKind::Tcping: tests()->runTcpingTests(profileIds); break;
                     case Engine::TestKind::Ip: tests()->runIpTests(profileIds); break;
                     case Engine::TestKind::Speed: tests()->runSpeedTests(profileIds); break;
                     case Engine::TestKind::Service: break;
                 }
+                return nullptr;
+            }
+            if (chosen == tcpingTest) {
+                tests()->runTcpingTests(group->DisplayedProfiles());
                 return nullptr;
             }
             if (chosen == serviceCheck) {
@@ -938,6 +948,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     });
     connect(ui->actionUrl_Test_Group, &QAction::triggered, this, [=,this]() {
         tests()->runUrlTests(Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles());
+    });
+    connect(ui->actionTcping_Selected, &QAction::triggered, this, [this]() {
+        tests()->runTcpingTests(get_now_selected_list());
+    });
+    connect(ui->actionTcping_Group, &QAction::triggered, this, [this]() {
+        if (const auto group = Configs::dataManager->groupsRepo->CurrentGroup())
+            tests()->runTcpingTests(group->DisplayedProfiles());
     });
     connect(ui->actionSpeedtest_Current, &QAction::triggered, this, [=,this]()
     {

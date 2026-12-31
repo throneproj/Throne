@@ -1,9 +1,17 @@
 #include "include/configs/HopPath.h"
 
+#include "include/configs/EndpointOverride.h"
+#include "include/configs/common/Protocols.h"
+#include "include/configs/common/transport.h"
+#include "include/configs/common/xrayStreamSetting.h"
 #include "include/configs/outbounds/chain.h"
 #include "include/configs/outbounds/custom.h"
 #include "include/configs/outbounds/dnstt.h"
+#include "include/configs/outbounds/mieru.h"
 #include "include/configs/outbounds/naive.h"
+#include "include/configs/outbounds/openvpn.h"
+#include "include/configs/outbounds/socks.h"
+#include "include/configs/outbounds/trusttunnel.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
 #include "include/database/entities/Group.h"
@@ -405,5 +413,84 @@ namespace Configs
                 if (!judgedSet.contains(id) && !(onXray.contains(id) ? xrayFits : singBoxFits)) unroutable.insert(id);
         }
         return unroutable;
+    }
+
+    bool ResolveTcpingEndpoint(const std::shared_ptr<Profile> &profile, QString *host, int *port)
+    {
+        if (profile == nullptr || profile->outbound == nullptr) return false;
+
+        const auto group = dataManager->groupsRepo->GetGroup(profile->gid);
+        const auto path = WithGroupHops(OwnHops(profile), group);
+        if (path.isEmpty()) return false;
+
+        const int entryId = path.last();
+        const auto entry = entryId == profile->id ? profile : dataManager->profilesRepo->GetProfile(entryId);
+        if (entry == nullptr || entry->outbound == nullptr) return false;
+
+        if (Protocols::Is(entry->type, Protocols::Serverless) || Protocols::Is(entry->type, Protocols::UdpOnly)) return false;
+        if (entry->outbound->IsExtraCore() || entry->outbound->IsXrayFullConfig()) return false;
+
+        QString addr = entry->outbound->server.trimmed();
+        int p = entry->outbound->server_port;
+
+        if (const auto *ovpn = entry->OpenVPN(); ovpn != nullptr)
+        {
+            if (!addr.isEmpty() && p > 0)
+            {
+                if (!ovpn->network.startsWith(QLatin1String("tcp"), Qt::CaseInsensitive)) return false;
+            }
+            else
+            {
+                bool found = false;
+                for (const auto &remote : ovpn->servers)
+                {
+                    if (remote == nullptr) continue;
+                    const QString &net = !remote->network.isEmpty() ? remote->network : ovpn->network;
+                    if (!net.startsWith(QLatin1String("tcp"), Qt::CaseInsensitive)) continue;
+                    const QString remoteHost = remote->server.trimmed();
+                    if (remoteHost.isEmpty() || remote->server_port <= 0 || remote->server_port > 65535) continue;
+                    addr = remoteHost;
+                    p = remote->server_port;
+                    found = true;
+                    break;
+                }
+                if (!found) return false;
+            }
+        }
+        else
+        {
+            if (!entry->outbound->HasServerEndpoint()) return false;
+            if (const auto *socks = entry->Socks(); socks != nullptr && socks->use_gateway) return false;
+            if (const auto *naive = entry->Naive(); naive != nullptr && naive->quic) return false;
+            if (const auto *tt = entry->TrustTunnel(); tt != nullptr && tt->quic) return false;
+            if (const auto *mieru = entry->Mieru(); mieru != nullptr && mieru->transport.compare(QLatin1String("UDP"), Qt::CaseInsensitive) == 0)
+                return false;
+            if (entry->outbound->HasTransport())
+            {
+                const auto transport = entry->outbound->GetTransport();
+                if (transport != nullptr && SingBoxTransportType(transport->type) == QLatin1String("quic")) return false;
+            }
+            if (entry->outbound->HasXrayStream())
+            {
+                const auto stream = entry->outbound->GetXrayStream();
+                if (stream != nullptr)
+                {
+                    const auto net = NormalizeXrayNetwork(stream->network);
+                    if (net == QLatin1String("kcp") || net == QLatin1String("xdrive")) return false;
+                }
+            }
+        }
+
+        const auto overrideRes = ResolveEndpointSource(entry->endpoint);
+        if (!overrideRes.address.isEmpty())
+        {
+            addr = overrideRes.address.trimmed();
+            if (overrideRes.port > 0) p = overrideRes.port;
+        }
+
+        if (addr.isEmpty() || p <= 0 || p > 65535) return false;
+        if (host != nullptr) *host = addr;
+        if (port != nullptr) *port = p;
+        return true;
     }
 }

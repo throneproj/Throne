@@ -99,4 +99,8 @@ namespace Configs
 
     // Every profile in the database with a RouteOutboundProblem.
     QSet<int> UnroutableProfiles();
+
+    // Resolves the directly dialed TCP server host and port for TCPing (following chains and group front proxies).
+    // Returns false for UDP-only, serverless, or otherwise non-TCP profiles.
+    bool ResolveTcpingEndpoint(const std::shared_ptr<Profile> &profile, QString *host, int *port);
 }
