@@ -15,9 +15,9 @@ require (
 	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261224143104-80da2e178c54
-	github.com/sagernet/sing v0.9.7-0.20261228055619-d56611d3a94d
-	github.com/sagernet/sing-box v1.15.0-beta.6
-	github.com/sagernet/sing-tun v0.9.7-0.20261228091243-a487cbded42e
+	github.com/sagernet/sing v0.9.7-0.20261230095702-6616830d5bce
+	github.com/sagernet/sing-box v1.15.0-beta.8
+	github.com/sagernet/sing-tun v0.9.7-0.20261231030758-d68d7f3ac45d
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
 	github.com/xtls/xray-core v1.260327.1-0.20260908222543-52a412d9e2f5
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
@@ -30,13 +30,11 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261223140228-6347fce92e09
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261229152243-883b23561488
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261231153822-cc7dcafa24b1
 
-replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261229152156-b675d7e4e298
+replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261231153439-0ce50470cffa
 
-replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261228151332-2c474626c5c6
-
-replace github.com/sagernet/sing-netbird => github.com/throneproj/sing-netbird v0.0.0-20261228211450-f73c4e91e4d7
+replace github.com/sagernet/sing => github.com/throneproj/sing v0.9.4-0.20261231153358-644c899b116c
 
 replace github.com/metacubex/utls => github.com/throneproj/utls v0.0.0-20261122110438-55d28d9fd9a0
 
@@ -156,20 +154,20 @@ require (
 	github.com/sagernet/sing-anytls v0.0.0-20261130041010-3d7db6ab4eb1 // indirect
 	github.com/sagernet/sing-cloudflared v0.1.4-0.20261228133244-51adfce56aec // indirect
 	github.com/sagernet/sing-ikev2 v0.0.0-20261228091829-f5e460948da9 // indirect
-	github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34 // indirect
-	github.com/sagernet/sing-netbird v0.0.0-20261228130444-6569766d03f4 // indirect
+	github.com/sagernet/sing-mux v0.3.10-0.20261230102436-9441b211b848 // indirect
+	github.com/sagernet/sing-netbird v0.0.0-20261229025045-42d272757dbb // indirect
 	github.com/sagernet/sing-openconnect v0.1.1-0.20261228091728-e3b3a9a14116 // indirect
-	github.com/sagernet/sing-openvpn v0.1.1-0.20261228091758-432bb65cebc1 // indirect
-	github.com/sagernet/sing-quic v0.7.2-0.20261228055929-c0505a53b223 // indirect
+	github.com/sagernet/sing-openvpn v0.1.1-0.20261230132037-4465ea607577 // indirect
+	github.com/sagernet/sing-quic v0.7.2-0.20261230081702-dcf9ddea54ea // indirect
 	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261222105445-c2a6315dad87 // indirect
 	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 // indirect
-	github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db // indirect
+	github.com/sagernet/sing-shadowtls v0.2.2-0.20261230081606-84bf1aa59bd2 // indirect
 	github.com/sagernet/sing-snell v0.0.0-20261222102955-6be4ed9421fb // indirect
 	github.com/sagernet/sing-sstp v0.0.0-20261228091910-f006d98ef71e // indirect
-	github.com/sagernet/sing-tailscale v0.0.0-20261228112447-612e413d9fa9 // indirect
+	github.com/sagernet/sing-tailscale v0.0.0-20261231022127-4f42be399a89 // indirect
 	github.com/sagernet/sing-usbip v0.0.0-20261221003954-546702904739 // indirect
 	github.com/sagernet/sing-vmess v0.2.9-0.20261223024356-cfd88b812f47 // indirect
-	github.com/sagernet/sing-wireguard v0.0.0-20261228091408-f65efc98dbd8 // indirect
+	github.com/sagernet/sing-wireguard v0.0.0-20261230081613-60c18057d1a0 // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854 // indirect
 	github.com/smallstep/pkcs7 v0.1.1 // indirect
@@ -209,6 +207,6 @@ replace github.com/sagernet/cronet-go/lib/darwin_amd64 => github.com/throneproj/
 
 replace github.com/sagernet/cronet-go/lib/darwin_arm64 => github.com/throneproj/cronet-go/lib/darwin_arm64 v0.0.0-20261220012007-ec91b7844222
 
-replace github.com/sagernet/sing-openvpn => github.com/throneproj/sing-openvpn v0.1.1-0.20261228151341-9ff963b79814
+replace github.com/sagernet/sing-openvpn => github.com/throneproj/sing-openvpn v0.1.1-0.20261231153358-757b1d6d566f
 
 replace github.com/sagernet/sing-openconnect => github.com/throneproj/sing-openconnect v0.1.1-0.20261228151342-57bd47389859

@@ -173,7 +173,7 @@ func runBatch[T any](ctx context.Context, i Box, outboundTags []string, maxConcu
 		if err := awaitTunnels(ctx, i, tag); err != nil {
 			return probe.fail(tag, err, started)
 		}
-		via := openRoute(ctx, i, tag, outbound)
+		via := openRoute(ctx, outbound)
 		defer via.close()
 		via.started = started
 		via.first, via.regular = requestTimeouts(i, tag, probe.cold, probe.timeout)
@@ -287,15 +287,13 @@ func LiveInstance(ctx context.Context) context.Context {
 
 // Dials carry a child of the batch context, not the per-request one, so cancelling the batch tears
 // them down -- and so does closing the route, leaving none inside the outbound once the probe returns.
-func openRoute(ctx context.Context, i Box, tag string, outbound adapter.Outbound) *route {
+func openRoute(ctx context.Context, outbound adapter.Outbound) *route {
 	dialCtx, cancelDials := context.WithCancel(ctx)
 	dial := func(_ context.Context, network, addr string) (net.Conn, error) {
 		return outbound.DialContext(dialCtx, "tcp", metadata.ParseSocksaddr(addr))
 	}
-	if endpoints := service.FromContext[adapter.EndpointManager](i.Context()); endpoints != nil && ctx.Value(liveInstanceKey{}) == nil {
-		if _, isEndpoint := endpoints.Get(tag); isEndpoint {
-			dial = tunnelResolvingDial(dialCtx, outbound)
-		}
+	if _, isEndpoint := outbound.(adapter.Endpoint); isEndpoint && ctx.Value(liveInstanceKey{}) == nil {
+		dial = tunnelResolvingDial(dialCtx, outbound)
 	}
 	dialer := &probeDialer{dial: dial}
 	return &route{dial: dialer.DialContext, close: func() {
@@ -350,12 +348,10 @@ func nextHops(outbound adapter.Outbound) []string {
 	})
 }
 
-// Endpoint membership, not a type assertion: plain outbounds such as direct also satisfy adapter.Endpoint.
 func tunnelEndpoints(i Box, tag string) []adapter.Endpoint {
-	endpoints := service.FromContext[adapter.EndpointManager](i.Context())
 	var tunnels []adapter.Endpoint
-	walkChain(i, tag, func(tag string, _ adapter.Outbound) {
-		if endpoint, isEndpoint := endpoints.Get(tag); isEndpoint {
+	walkChain(i, tag, func(_ string, outbound adapter.Outbound) {
+		if endpoint, isEndpoint := outbound.(adapter.Endpoint); isEndpoint {
 			tunnels = append(tunnels, endpoint)
 		}
 	})

@@ -281,13 +281,17 @@ func noChallenges(tag string) error {
 
 // Lookup finds endpoint tag of the box whose service context is boxCtx.
 func Lookup(boxCtx context.Context, tag string) (adapter.Endpoint, error) {
-	endpoints := service.FromContext[adapter.EndpointManager](boxCtx)
-	if endpoints == nil {
-		return nil, E.New("nil endpoint manager")
+	outbounds := service.FromContext[adapter.OutboundManager](boxCtx)
+	if outbounds == nil {
+		return nil, E.New("nil outbound manager")
 	}
-	found, loaded := endpoints.Get(tag)
+	outbound, loaded := outbounds.Outbound(tag)
 	if !loaded {
 		return nil, E.New("endpoint not found: " + tag)
+	}
+	found, isEndpoint := outbound.(adapter.Endpoint)
+	if !isEndpoint {
+		return nil, E.New("not an endpoint: " + tag)
 	}
 	return found, nil
 }
@@ -352,13 +356,13 @@ func Await(ctx context.Context, endpoint *Endpoint, timeout time.Duration) *Stat
 
 // Tags lists the box's VPN endpoints, sorted.
 func Tags(boxCtx context.Context) []string {
-	endpoints := service.FromContext[adapter.EndpointManager](boxCtx)
-	if endpoints == nil {
+	outbounds := service.FromContext[adapter.OutboundManager](boxCtx)
+	if outbounds == nil {
 		return nil
 	}
 	var tags []string
-	for _, found := range endpoints.Endpoints() {
-		if sourceOf(found) != nil {
+	for _, outbound := range outbounds.Outbounds() {
+		if found, isEndpoint := outbound.(adapter.Endpoint); isEndpoint && sourceOf(found) != nil {
 			tags = append(tags, found.Tag())
 		}
 	}

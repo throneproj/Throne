@@ -45,7 +45,7 @@ func checkStalls(ctx context.Context, i Box, results []*URLTestResult) {
 		if !found {
 			return
 		}
-		client, closeClient := openRoute(ctx, i, result.Tag, outbound).httpClient()
+		client, closeClient := openRoute(ctx, outbound).httpClient()
 		defer closeClient()
 		check.client = client
 		result.Stalled = check.run(ctx)

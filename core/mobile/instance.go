@@ -359,18 +359,13 @@ func (i *Instance) resetConnections() {
 		i.connections.CloseAll()
 	}
 	var listeners []adapter.InterfaceUpdateListener
-	for _, endpoint := range i.handle.Endpoint().Endpoints() {
-		if listener, isListener := endpoint.(adapter.InterfaceUpdateListener); isListener && endpoint.Type() != C.TypeWireGuard {
-			listeners = append(listeners, listener)
-		}
-	}
 	for _, inbound := range i.handle.Inbound().Inbounds() {
 		if listener, isListener := inbound.(adapter.InterfaceUpdateListener); isListener {
 			listeners = append(listeners, listener)
 		}
 	}
 	for _, outbound := range i.handle.Outbound().Outbounds() {
-		if listener, isListener := outbound.(adapter.InterfaceUpdateListener); isListener {
+		if listener, isListener := outbound.(adapter.InterfaceUpdateListener); isListener && outbound.Type() != C.TypeWireGuard {
 			listeners = append(listeners, listener)
 		}
 	}
