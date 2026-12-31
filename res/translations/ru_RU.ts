@@ -1705,6 +1705,38 @@ Throne will restart to complete the restore.</source>
 <context>
     <name>DialogEditGroup</name>
     <message>
+        <source>Proxy server DNS</source>
+        <translation>DNS для прокси-серверов</translation>
+    </message>
+    <message>
+        <source>Use the default resolver</source>
+        <translation>Использовать резолвер по умолчанию</translation>
+    </message>
+    <message>
+        <source>Resolve this group's directly dialed sing-box server names with a DNS server such as tcp://resolver.example.org:8080.
+Nodes using Extra Core, automatic ECH lookup or an explicit resolver keep their DNS settings.
+A custom DNS object takes precedence during normal use. Website DNS stays the same.</source>
+        <translation>Укажите DNS-сервер (например, tcp://resolver.example.org:8080) для разрешения имён серверов этой группы, к которым sing-box подключается напрямую.
+Узлы с дополнительным ядром, автоматическим получением конфигурации ECH или явно заданным резолвером сохраняют свои настройки DNS.
+При обычном подключении приоритет имеет пользовательский объект DNS. Настройки DNS для сайтов не меняются.</translation>
+    </message>
+    <message>
+        <source>Server domain suffix</source>
+        <translation>Суффикс домена сервера</translation>
+    </message>
+    <message>
+        <source>All server domains in this group</source>
+        <translation>Все домены серверов этой группы</translation>
+    </message>
+    <message>
+        <source>Enter a domain such as nodes.example.org to match it and its subdomains.</source>
+        <translation>Введите домен (например, nodes.example.org), чтобы применить настройку к нему и всем его поддоменам.</translation>
+    </message>
+    <message>
+        <source>Enter a domain name, not an IP address.</source>
+        <translation>Введите доменное имя вместо IP-адреса.</translation>
+    </message>
+    <message>
         <source>Edit Group</source>
         <translation>Редактирование группы</translation>
     </message>
