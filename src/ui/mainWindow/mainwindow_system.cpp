@@ -349,6 +349,28 @@ QString releaseNotes(const QString &changelog, const QString &target) {
     return sections.join(QStringLiteral("\n\n"));
 }
 
+struct UpdateOffer {
+    QString tag, pageUrl, archiveUrl, digest;
+    bool preRelease = false;
+};
+
+// The newest release with an archive for this platform, when it is newer than the running version.
+std::optional<UpdateOffer> newerRelease(const QJsonArray &releases, const QString &platform) {
+    for (const QJsonValue release : releases) {
+        const bool preRelease = release["prerelease"].toBool();
+        if (preRelease && !Configs::dataManager->settingsRepo->allow_beta_update) continue;
+        for (const QJsonValue asset : release["assets"].toArray()) {
+            const auto name = asset["name"].toString();
+            if (!name.contains(platform) || !name.endsWith(QLatin1String(".zip"))) continue;
+            UpdateOffer offer{release["tag_name"].toString(), release["html_url"].toString(), asset["browser_download_url"].toString(),
+                              asset["digest"].toString(), preRelease};
+            if (!isNewer(offer.tag)) return std::nullopt;
+            return offer;
+        }
+    }
+    return std::nullopt;
+}
+
 // A GitHub asset digest is "sha256:<hex>"; an asset without one is not checked.
 bool archiveMatches(const QString &path, const QString &digest) {
     if (!digest.startsWith(QLatin1String("sha256:"))) return true;
@@ -460,45 +482,35 @@ void MainWindow::CheckUpdate() {
     // The archive's checksum comes with its download URL, so TLS is all that vouches for either.
     HttpGetOptions options;
     options.strictTls = true;
-    auto resp = NetworkRequestHelper::HttpGet("https://api.github.com/repos/throneproj/Throne/releases", options);
-    if (!resp.error.isEmpty()) {
-        runOnUiThread([=,this] {
-            MessageBoxWarning(QObject::tr("Update"), QObject::tr("Requesting update error: %1").arg(resp.error + "\n" + resp.data));
-        });
-        return;
-    }
-
-    QString release_tag, release_download_url, release_digest, release_url;
-    bool pre_release = false;
-    QJsonArray array = QString2QJsonArray(resp.data);
-    for (const QJsonValue value : array) {
-        QJsonObject release = value.toObject();
-        if (release["prerelease"].toBool() && !Configs::dataManager->settingsRepo->allow_beta_update) continue;
-        for (const QJsonValue asset : release["assets"].toArray()) {
-            if (asset["name"].toString().contains(search) && asset["name"].toString().section('.', -1) == QString("zip")) {
-                pre_release = release["prerelease"].toBool();
-                release_url = release["html_url"].toString();
-                release_tag = release["tag_name"].toString();
-                release_download_url = asset["browser_download_url"].toString();
-                release_digest = asset["digest"].toString();
-                break;
-            }
+    // The site's copy of the API's answer comes first: the API allows an IP 60 requests an hour, which a shared exit uses up.
+    const auto site = NetworkRequestHelper::HttpGet("https://throneproj.github.io/updates.json", options);
+    const auto feed = site.error.isEmpty() ? QString2QJsonObject(site.data) : QJsonObject();
+    auto changelog = feed["changelog"].toString();
+    auto found = newerRelease(feed["releases"].toArray(), search);
+    if (!found) {
+        // The site can trail a release by hours, so the API has the last word when it answers.
+        const auto resp = NetworkRequestHelper::HttpGet("https://api.github.com/repos/throneproj/Throne/releases", options);
+        if (!resp.error.isEmpty() && !feed.contains("releases")) {
+            runOnUiThread([=,this] {
+                MessageBoxWarning(QObject::tr("Update"), QObject::tr("Requesting update error: %1").arg(resp.error + "\n" + resp.data));
+            });
+            return;
         }
-        if (!release_download_url.isEmpty()) break;
+        if (resp.error.isEmpty()) found = newerRelease(QString2QJsonArray(resp.data), search);
+        if (!found) {
+            runOnUiThread([=,this] {
+                MessageBoxInfo(QObject::tr("Update"), QObject::tr("No update"));
+            });
+            return;
+        }
+        options.headers = {{"Accept", "application/vnd.github.raw+json"}};
+        const auto file = NetworkRequestHelper::HttpGet(
+            QStringLiteral("https://api.github.com/repos/throneproj/Throne/contents/CHANGELOG.md?ref=") +
+                QString::fromLatin1(QUrl::toPercentEncoding(found->tag)), options);
+        changelog = file.error.isEmpty() ? QString::fromUtf8(file.data) : QString();
     }
-
-    if (release_download_url.isEmpty() || !isNewer(release_tag)) {
-        runOnUiThread([=,this] {
-            MessageBoxInfo(QObject::tr("Update"), QObject::tr("No update"));
-        });
-        return;
-    }
-
-    options.headers = {{"Accept", "application/vnd.github.raw+json"}};
-    const auto changelog = NetworkRequestHelper::HttpGet(
-        QStringLiteral("https://api.github.com/repos/throneproj/Throne/contents/CHANGELOG.md?ref=") +
-            QString::fromLatin1(QUrl::toPercentEncoding(release_tag)), options);
-    const auto notes = changelog.error.isEmpty() ? releaseNotes(QString::fromUtf8(changelog.data), release_tag) : QString();
+    const auto offer = *found;
+    const auto notes = releaseNotes(changelog, offer.tag);
 
     runOnUiThread([=,this] {
         const auto headless = Sys::HostPresence::OtherHeadless();
@@ -516,7 +528,7 @@ void MainWindow::CheckUpdate() {
         const auto notice = headlessSameInstall
             ? tr("Update is unavailable while a background Throne (PID %1) runs from this installation; stop it first.").arg(headless->pid)
             : QString();
-        auto *dialog = new DialogUpdate(release_tag, pre_release, notes, QUrl(release_url), allow_updater, notice, this);
+        auto *dialog = new DialogUpdate(offer.tag, offer.preRelease, notes, QUrl(offer.pageUrl), allow_updater, notice, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         connect(dialog, &DialogUpdate::updateRequested, this, [=,this] {
             runOnNewThread([=,this] {
@@ -526,14 +538,11 @@ void MainWindow::CheckUpdate() {
                     });
                     return;
                 }
-                QString errors;
-                if (!release_download_url.isEmpty()) {
-                    const auto archive = Configs::GetBasePath() + "/Throne.zip";
-                    errors = NetworkRequestHelper::DownloadAsset(release_download_url, "Throne.zip", false, true);
-                    if (errors.isEmpty() && !archiveMatches(archive, release_digest)) {
-                        QFile::remove(archive);
-                        errors = QObject::tr("Download failed: the file does not match the checksum published with the release.");
-                    }
+                const auto archive = Configs::GetBasePath() + "/Throne.zip";
+                auto errors = NetworkRequestHelper::DownloadAsset(offer.archiveUrl, "Throne.zip", false, true);
+                if (errors.isEmpty() && !archiveMatches(archive, offer.digest)) {
+                    QFile::remove(archive);
+                    errors = QObject::tr("Download failed: the file does not match the checksum published with the release.");
                 }
                 mu_download_update.unlock();
                 runOnUiThread([=,this] {
