@@ -67,7 +67,7 @@ namespace Configs
     QString GroupServerDns(const Profile &hop, const QJsonObject &outbound);
 
     // Differs once any hop that ent runs through, those of its group included, has other settings; names do not count.
-    // otherHops, for many keys in a row: keeps what a front proxy adds, so that it is not loaded again for each of them.
+    // Pass an empty otherHops cache per batch to reuse shared hops. Its keys encode both profile ID and dial mode.
     QByteArray PathKey(const std::shared_ptr<Profile> &ent, QHash<int, QByteArray> *otherHops = nullptr);
 
     // By profile id.

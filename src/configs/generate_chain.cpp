@@ -142,7 +142,7 @@ namespace Configs {
             const auto resolver = GroupServerDns(hop, object);
             if (resolver.isEmpty()) return;
 
-            const auto tag = QStringLiteral("dns-group-%1").arg(hop.gid);
+            const auto tag = hopTag(tags::dnsGroupPrefix, hop.gid);
             needs.hopResolvers.insert(tag, resolver);
             auto options = directDomainResolver();
             options["server"] = tag;

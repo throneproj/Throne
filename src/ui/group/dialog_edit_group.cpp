@@ -2,7 +2,6 @@
 
 #include <QClipboard>
 #include <QHash>
-#include <QHostAddress>
 #include <QMutexLocker>
 #include <QCompleter>
 #include <QTimer>
@@ -21,6 +20,7 @@
 #include "include/engine/Lifecycle.h"
 #include "include/global/Common.h"
 #include "include/global/RunningProfiles.hpp"
+#include "include/global/Utils.hpp"
 #include "include/global/Validation.hpp"
 #include "include/ui/group/dialog_edit_group_advanced.h"
 #include "include/ui/utils/ValidationForm.h"
@@ -73,15 +73,13 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     syncSuffix();
     form->bind(ui->server_dns, [](const QString &text) {
         QString why;
-        if (!text.trimmed().isEmpty()) Configs::ParseDnsAddress(text, nullptr, &why);
+        if (!text.isEmpty()) Configs::ParseDnsAddress(text, nullptr, &why);
         return why;
-    }).label(ui->server_dns_l->text());
+    });
     form->bind(ui->server_dns_suffix, [](const QString &text) {
-        const auto suffix = text.trimmed();
-        if (suffix.startsWith(u'[') || !QHostAddress(suffix).isNull())
-            return tr("Enter a domain name, not an IP address.");
-        return Validation::Host(suffix, Validation::Empty::Allowed);
-    }).label(ui->server_dns_suffix_l->text());
+        if (auto message = Validation::Host(text, Validation::Empty::Allowed); !message.isEmpty()) return message;
+        return IsIpAddress(text) ? tr("Enter a domain name, not an IP address.") : QString();
+    });
     subOptions = ent->sub_options;
     connect(ui->advanced, &QPushButton::clicked, this, [this] {
         auto dialog = new DialogEditGroupAdvanced(subOptions, this->ent->sub_info.server_interval,

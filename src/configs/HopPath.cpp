@@ -12,11 +12,11 @@
 #include "include/database/entities/Profile.h"
 #include "include/engine/EngineTr.h"
 #include "include/global/Configs.hpp"
+#include "include/global/Utils.hpp"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QHash>
-#include <QHostAddress>
 #include <QJsonArray>
 #include <QMutex>
 
@@ -264,8 +264,7 @@ namespace Configs
     QString GroupServerDns(const Profile &hop, const QJsonObject &outbound)
     {
         if (hop.gid < 0 || hop.outbound->IsEndpoint() || hop.outbound->IsExtraCore() ||
-            outbound.contains("domain_resolver") || outbound.contains("detour") ||
-            outbound.contains("handshake_detour") || outbound.value("use_gateway").toBool()) return {};
+            outbound.contains("domain_resolver") || outbound.contains("detour") || outbound.value("use_gateway").toBool()) return {};
         const auto group = dataManager->groupsRepo->GetGroup(hop.gid);
         if (!group) return {};
         QString resolver, suffix;
@@ -277,14 +276,15 @@ namespace Configs
         if (resolver.isEmpty()) return {};
 
         // sing-box also uses domain_resolver to fetch ECH records, possibly for a different name.
-        const auto ech = outbound.value("tls").toObject().value("ech").toObject();
+        const auto tls = outbound.value("tls").toObject();
+        const auto ech = tls.value("ech").toObject();
         const auto config = ech.value("config");
-        if (ech.value("enabled").toBool() && config.toArray().isEmpty() && config.toString().isEmpty() &&
-            ech.value("config_path").toString().isEmpty()) return {};
+        if (tls.value("enabled").toBool() && ech.value("enabled").toBool() &&
+            config.toArray().isEmpty() && config.toString().isEmpty() && ech.value("config_path").toString().isEmpty()) return {};
 
         auto host = toAceHost(outbound.value("server").toString()).toLower();
         if (host.endsWith(u'.')) host.chop(1);
-        if (host.isEmpty() || !QHostAddress(host).isNull()) return {};
+        if (host.isEmpty() || IsIpAddress(host)) return {};
         if (!suffix.isEmpty() && host != suffix && !host.endsWith(u'.' + suffix)) return {};
         return resolver;
     }
@@ -299,7 +299,7 @@ namespace Configs
         {
             const int id = hops[i];
             const bool direct = i == hops.size() - 1;
-            // A shared hop can be dialed directly in one chain and via a detour in another.
+            // Only direct hops use group DNS. Keep their nonnegative IDs and use negative keys (~id) for detours.
             const int cacheKey = direct ? id : ~id;
             if (id != ent->id && !others.contains(cacheKey))
                 others.insert(cacheKey, hopPathSettings(dataManager->profilesRepo->GetProfile(id), direct));

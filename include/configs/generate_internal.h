@@ -41,6 +41,7 @@ namespace Configs {
             constexpr auto dnsHosts = "dns-hosts";
             constexpr auto dnsVpnPrefix = "dns-vpn";
             constexpr auto dnsEchPrefix = "dns-ech";
+            constexpr auto dnsGroupPrefix = "dns-group";
 
             constexpr auto dnsIn = "dns-in";
             constexpr auto dnsSystem = "dns-system";
