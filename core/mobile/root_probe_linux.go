@@ -148,6 +148,10 @@ func RootDumpState() string {
 	if rootActive != nil {
 		status += fmt.Sprintf(", rule watch %t, rules restored %d times", rootActive.watch != nil, rootActive.repairs)
 	}
+	var tethered []string
+	if rootActive != nil {
+		tethered = rootActive.config.tethered()
+	}
 	autoRedirects := autoRedirectSessions.Load()
 	rootAccess.Unlock()
 
@@ -171,6 +175,11 @@ func RootDumpState() string {
 		}
 		if name != "" {
 			rootDumpCommand(&b, ip, "addr", "show", "dev", name)
+		}
+	}
+	if tc := rootFindBinary("tc"); tc != "" {
+		for _, tether := range tethered {
+			rootDumpCommand(&b, tc, "filter", "show", "dev", tether, "ingress")
 		}
 	}
 	for _, v6 := range []bool{false, true} {

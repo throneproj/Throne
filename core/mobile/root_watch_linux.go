@@ -36,7 +36,7 @@ func (t *RootTun) startWatchLocked() {
 		rootWarnf("watch routing rules: %v", err)
 		return
 	}
-	address := &unix.SockaddrNetlink{Family: unix.AF_NETLINK, Groups: unix.RTMGRP_IPV4_RULE | 1<<(unix.RTNLGRP_IPV6_RULE-1)}
+	address := &unix.SockaddrNetlink{Family: unix.AF_NETLINK, Groups: unix.RTMGRP_IPV4_RULE | 1<<(unix.RTNLGRP_IPV6_RULE-1) | 1<<(unix.RTNLGRP_TC-1)}
 	if err = unix.Bind(fd, address); err != nil {
 		unix.Close(fd)
 		rootWarnf("watch routing rules: %v", err)
@@ -74,6 +74,9 @@ func (w *rootRuleWatch) loop(t *RootTun) {
 		case err == nil:
 			if rootBandRuleDeleted(buffer[:n]) {
 				w.schedule(t, rootWatchDebounce, false)
+			}
+			if indexes := rootFilterChanges(buffer[:n]); len(indexes) > 0 {
+				t.passChanged(w, indexes)
 			}
 		case errors.Is(err, unix.ENOBUFS):
 			w.schedule(t, rootWatchDebounce, false)
@@ -150,6 +153,7 @@ func (w *rootRuleWatch) fire(t *RootTun) {
 }
 
 func (t *RootTun) restoreLocked(force bool) bool {
+	t.passTethered(t.config)
 	missing := false
 	for _, family := range rootFamilies {
 		listed, err := netlink.RuleList(family)

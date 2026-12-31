@@ -573,8 +573,8 @@ func RootSetPortLock(optionsJSON string) error {
 		}
 	}
 	const noConntrack = "no conntrack match: DNS redirected to dns-in is not exempt from the port lock"
-	if (len(tcpPorts) > 0 || len(udpPorts) > 0) && !rootHasMatch(false, "conntrack") && !slices.Contains(rootWarnings, noConntrack) {
-		rootWarnf(noConntrack)
+	if (len(tcpPorts) > 0 || len(udpPorts) > 0) && !rootHasMatch(false, "conntrack") {
+		rootWarnOnce(noConntrack)
 	}
 	return E.Errors(errs...)
 }
