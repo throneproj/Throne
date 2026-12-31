@@ -282,14 +282,15 @@ jobs:
             common: windows-arm64
             launcher: sccache
           # The Linux builds are build-cpp-manylinux's.
-          - platform: macos-15
+          # Not an older macos-*: macOS picks the look of an app by the SDK it was linked with.
+          - platform: macos-26
             qt_version: "6.12.1_legacy"
             osx_target: "11.0"
             target: x86_64
             dest_suffix: darwin-amd64
             common: darwin-amd64
             launcher: ccache
-          - platform: macos-15
+          - platform: macos-26
             qt_version: "6.12.1_legacy"
             osx_target: "11.0"
             target: arm64
