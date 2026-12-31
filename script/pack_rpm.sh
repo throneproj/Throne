@@ -61,6 +61,9 @@ Version: ${RPM_VERSION}
 Release: 1
 Summary: Qt based cross-platform GUI proxy configuration manager (backend: sing-box)
 License: GPL-3.0-or-later
+# The package was named Throne up to 1.3.2, and rpm names are case-sensitive.
+Provides: Throne = %{version}-%{release}
+Obsoletes: Throne < %{version}-%{release}
 # rpm's own dependency generator couldn't be trusted when packing the other arch; the script lists them instead.
 AutoReqProv: no
 %define debug_package %{nil}
