@@ -408,13 +408,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
             }
         }
     });
-    bool ok;
-    auto themeId = snapshot_.theme.toInt(&ok);
-    if (ok) {
-        ui->theme->setCurrentIndex(themeId);
-    } else {
-        ui->theme->setCurrentText(snapshot_.theme);
-    }
+    ui->theme->setCurrentText(snapshot_.theme);
     connect(ui->theme, &QComboBox::currentIndexChanged, this, [=,this](int index) {
         themeManager()->ApplyTheme(ui->theme->currentText());
         CACHE.theme = ui->theme->currentText().trimmed();

@@ -105,6 +105,8 @@ namespace Configs {
             // Held until both are sealed, so no waiting writer gets in between.
             std::scoped_lock lock(scanDb.WriteMutex(), db.WriteMutex());
             result = db.restoreSelective(srcPath, parts, preservedSettingKeys, otherDevice);
+            // An older backup's markers would move a theme that stayed this device's a second time.
+            if (preservedSettingKeys.contains(QStringLiteral("theme"))) markersRepo->Mark(Markers::ThroneTheme);
             db.Seal();
             scanDb.Seal();
         }
@@ -163,6 +165,12 @@ namespace Configs {
                 settingsRepo->Save();
             }
             markersRepo->Mark(Markers::UrlTestTimeout5s);
+        }
+        // Whatever theme was picked before; one picked afterwards stays.
+        if (!markersRepo->IsMarked(Markers::ThroneTheme)) {
+            settingsRepo->theme = QStringLiteral("Throne");
+            settingsRepo->Save();
+            markersRepo->Mark(Markers::ThroneTheme);
         }
     }
 }
