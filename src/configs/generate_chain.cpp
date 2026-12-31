@@ -10,8 +10,6 @@
 
 #include <QApplication>
 #include <QFileInfo>
-#include <QHostAddress>
-#include <QMutex>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QThreadPool>
@@ -141,21 +139,8 @@ namespace Configs {
 
         // Look up the member's own group even when a selector or a test batch mixes groups.
         void applyGroupServerDns(const Profile &hop, QJsonObject &object, HopNeeds &needs) {
-            if (hop.gid < 0 || hop.outbound->IsEndpoint() || object.contains("domain_resolver") ||
-                object.contains("detour") || object.contains("handshake_detour")) return;
-            const auto group = dataManager->groupsRepo->GetGroup(hop.gid);
-            if (!group) return;
-            QString resolver, suffix;
-            {
-                QMutexLocker lock(&group->mutex);
-                resolver = group->server_dns;
-                suffix = group->server_dns_suffix;
-            }
+            const auto resolver = GroupServerDns(hop, object);
             if (resolver.isEmpty()) return;
-            auto host = toAceHost(object.value("server").toString()).toLower();
-            if (host.endsWith(u'.')) host.chop(1);
-            if (host.isEmpty() || !QHostAddress(host).isNull()) return;
-            if (!suffix.isEmpty() && host != suffix && !host.endsWith(u'.' + suffix)) return;
 
             const auto tag = QStringLiteral("dns-group-%1").arg(hop.gid);
             needs.hopResolvers.insert(tag, resolver);

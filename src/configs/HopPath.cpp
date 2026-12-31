@@ -1,5 +1,7 @@
 #include "include/configs/HopPath.h"
 
+#include "include/configs/EndpointOverride.h"
+#include "include/configs/common/utils.h"
 #include "include/configs/outbounds/chain.h"
 #include "include/configs/outbounds/custom.h"
 #include "include/configs/outbounds/dnstt.h"
@@ -14,6 +16,9 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QHash>
+#include <QHostAddress>
+#include <QJsonArray>
+#include <QMutex>
 
 #include <algorithm>
 
@@ -103,23 +108,35 @@ namespace Configs
         }
 
         // Without the name.
-        QByteArray hopPathOwnSettings(const std::shared_ptr<Profile> &hop)
+        QByteArray hopPathOwnSettings(const std::shared_ptr<Profile> &hop, bool direct)
         {
             const auto kind = HopKindOf(hop);
             // An auto selector's settings hold the state of its run.
             if (kind == HopKind::Missing || kind == HopKind::AutoSelector) return {};
             auto settings = hop->outbound->ExportToJson();
             settings.remove(settings.contains("tag") ? "tag" : "name");
-            return QJsonObject2QString(QJsonObject{{"endpoint", hop->endpoint.ToJson()}, {"outbound", settings}}, true).toUtf8();
+            QJsonObject path{{"endpoint", hop->endpoint.ToJson()}, {"outbound", settings}};
+            if (direct && kind == HopKind::SingBox)
+            {
+                // Use the same server and TLS fields as the dialer, including raw custom outbounds.
+                auto outbound = hop->Custom() ? QString2QJsonObject(settings.value("config").toString()) : settings;
+                if (hop->endpoint.mode == EndpointSource::Mode::IpList) {
+                    if (const auto host = EffectiveEndpointHost(hop); !host.isEmpty()) outbound["server"] = host;
+                }
+                if (const auto dns = GroupServerDns(*hop, outbound); !dns.isEmpty()) path["server_dns"] = dns;
+            }
+            return QJsonObject2QString(path, true).toUtf8();
         }
 
-        QByteArray hopPathSettings(const std::shared_ptr<Profile> &hop)
+        QByteArray hopPathSettings(const std::shared_ptr<Profile> &hop, bool direct)
         {
-            auto settings = hopPathOwnSettings(hop);
-            if (hop == nullptr || HandshakeCarrier(*hop) < 0) return settings;
+            if (hop == nullptr || HandshakeCarrier(*hop) < 0) return hopPathOwnSettings(hop, direct);
+            auto settings = hopPathOwnSettings(hop, false);
             const auto getProfile = [](int id) { return dataManager->profilesRepo->GetProfile(id); };
             settings += "handshake";
-            for (const int id : hopPathHandshakeHops(hop, getProfile)) settings += hopPathOwnSettings(getProfile(id));
+            const auto hops = hopPathHandshakeHops(hop, getProfile);
+            for (qsizetype i = 0; i < hops.size(); ++i)
+                settings += hopPathOwnSettings(getProfile(hops[i]), direct && i == hops.size() - 1);
             return settings;
         }
     } // namespace
@@ -244,15 +261,49 @@ namespace Configs
         return exitFirst;
     }
 
+    QString GroupServerDns(const Profile &hop, const QJsonObject &outbound)
+    {
+        if (hop.gid < 0 || hop.outbound->IsEndpoint() || hop.outbound->IsExtraCore() ||
+            outbound.contains("domain_resolver") || outbound.contains("detour") ||
+            outbound.contains("handshake_detour") || outbound.value("use_gateway").toBool()) return {};
+        const auto group = dataManager->groupsRepo->GetGroup(hop.gid);
+        if (!group) return {};
+        QString resolver, suffix;
+        {
+            QMutexLocker lock(&group->mutex);
+            resolver = group->server_dns;
+            suffix = group->server_dns_suffix;
+        }
+        if (resolver.isEmpty()) return {};
+
+        // sing-box also uses domain_resolver to fetch ECH records, possibly for a different name.
+        const auto ech = outbound.value("tls").toObject().value("ech").toObject();
+        const auto config = ech.value("config");
+        if (ech.value("enabled").toBool() && config.toArray().isEmpty() && config.toString().isEmpty() &&
+            ech.value("config_path").toString().isEmpty()) return {};
+
+        auto host = toAceHost(outbound.value("server").toString()).toLower();
+        if (host.endsWith(u'.')) host.chop(1);
+        if (host.isEmpty() || !QHostAddress(host).isNull()) return {};
+        if (!suffix.isEmpty() && host != suffix && !host.endsWith(u'.' + suffix)) return {};
+        return resolver;
+    }
+
     QByteArray PathKey(const std::shared_ptr<Profile> &ent, QHash<int, QByteArray> *otherHops)
     {
         QHash<int, QByteArray> local;
         auto &others = otherHops != nullptr ? *otherHops : local;
         QCryptographicHash key(QCryptographicHash::Sha256);
-        for (const int id : WithGroupHops(OwnHops(ent), dataManager->groupsRepo->GetGroup(ent->gid)))
+        const auto hops = WithGroupHops(OwnHops(ent), dataManager->groupsRepo->GetGroup(ent->gid));
+        for (qsizetype i = 0; i < hops.size(); ++i)
         {
-            if (id != ent->id && !others.contains(id)) others.insert(id, hopPathSettings(dataManager->profilesRepo->GetProfile(id)));
-            key.addData(id == ent->id ? hopPathSettings(ent) : others.value(id));
+            const int id = hops[i];
+            const bool direct = i == hops.size() - 1;
+            // A shared hop can be dialed directly in one chain and via a detour in another.
+            const int cacheKey = direct ? id : ~id;
+            if (id != ent->id && !others.contains(cacheKey))
+                others.insert(cacheKey, hopPathSettings(dataManager->profilesRepo->GetProfile(id), direct));
+            key.addData(id == ent->id ? hopPathSettings(ent, direct) : others.value(cacheKey));
         }
         return key.result();
     }

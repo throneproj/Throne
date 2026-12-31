@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -61,6 +62,9 @@ namespace Configs
 
     // The group's landing proxy is the exit, its front proxy the hop dialed directly.
     QList<int> WithGroupHops(QList<int> exitFirst, const std::shared_ptr<Group> &group);
+
+    // Empty when a directly dialed hop should keep its usual resolver.
+    QString GroupServerDns(const Profile &hop, const QJsonObject &outbound);
 
     // Differs once any hop that ent runs through, those of its group included, has other settings; names do not count.
     // otherHops, for many keys in a row: keeps what a front proxy adds, so that it is not loaded again for each of them.

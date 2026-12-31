@@ -1677,8 +1677,12 @@ Included: %2</source>
         <translation>使用默认 DNS</translation>
     </message>
     <message>
-        <source>One DNS server for directly dialed sing-box proxy addresses in this group, e.g. tcp://resolver.example.org:8080. Website lookups are unchanged.</source>
-        <translation>用于解析本组中由 sing-box 直接连接的节点地址，例如 tcp://resolver.example.org:8080。网站域名仍按原设置解析。</translation>
+        <source>Resolve this group's directly dialed sing-box server names with a DNS server such as tcp://resolver.example.org:8080.
+Nodes using Extra Core, automatic ECH lookup or an explicit resolver keep their DNS settings.
+A custom DNS object takes precedence during normal use. Website DNS stays the same.</source>
+        <translation>用于解析本组中由 sing-box 直接连接的节点域名，例如 tcp://resolver.example.org:8080。
+使用外部核心、自动获取 ECH 配置或已指定解析器的节点沿用原设置。
+正常连接时优先使用自定义 DNS 对象。网站域名仍按原设置解析。</translation>
     </message>
     <message>
         <source>Server domain suffix</source>

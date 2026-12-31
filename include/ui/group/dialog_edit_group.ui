@@ -119,7 +119,9 @@
          <string>Use the default resolver</string>
         </property>
         <property name="toolTip">
-         <string>One DNS server for directly dialed sing-box proxy addresses in this group, e.g. tcp://resolver.example.org:8080. Website lookups are unchanged.</string>
+          <string>Resolve this group's directly dialed sing-box server names with a DNS server such as tcp://resolver.example.org:8080.
+Nodes using Extra Core, automatic ECH lookup or an explicit resolver keep their DNS settings.
+A custom DNS object takes precedence during normal use. Website DNS stays the same.</string>
         </property>
        </widget>
       </item>
