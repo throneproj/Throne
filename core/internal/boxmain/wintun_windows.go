@@ -20,9 +20,7 @@ const (
 
 	dnStarted = 0x00000008
 
-	// A Wintun adapter reports a problem while its owner is still bringing it up, for example
-	// CM_PROB_NEED_CLASS_CONFIG right after the device is created. A leftover stays in a problem or
-	// phantom state for good, so a device that is not started gets a second look before it is removed.
+	// An adapter that is still being created reports a problem too, but only briefly.
 	wintunCreateGrace = time.Second
 )
 
@@ -40,19 +38,13 @@ var (
 type wintunDeviceState int
 
 const (
-	// wintunDeviceNone: no device instance with the derived ID exists.
 	wintunDeviceNone wintunDeviceState = iota
-	// wintunDeviceLive: the device is present, started and has no problem, so a live owner holds it.
 	wintunDeviceLive
-	// wintunDeviceLeftover: the instance exists but is not started and healthy, either because its
-	// owner is gone (phantom) or because it carries a problem code.
+	// Not present, or present but not started and healthy.
 	wintunDeviceLeftover
 )
 
-// A core that crashed, was killed or failed mid-start leaves its Wintun device instance behind, and the
-// next start asks for the same instance again because the GUID is derived from the interface name.
-// Wintun then waits fifteen seconds in WintunCreateAdapter and fails with "file already exists" or
-// "file not found". Removing the leftover first lets the TUN inbound start immediately.
+// Wintun removes leftovers itself, but only after a create, so the first one after a crash waits 15 seconds and fails.
 func cleanupStaleWintunAdapter(interfaceName string) {
 	deviceID := wintunDeviceID(interfaceName)
 	state, err := queryWintunDeviceState(deviceID)
@@ -61,11 +53,8 @@ func cleanupStaleWintunAdapter(interfaceName string) {
 		return
 	}
 	if state != wintunDeviceLeftover {
-		// Nothing there, or a started adapter that a live owner holds.
 		return
 	}
-	// A device that is not started may belong to another process that is creating it right now.
-	// Look again from scratch after a short grace; only what is still not started is a leftover.
 	time.Sleep(wintunCreateGrace)
 	state, err = queryWintunDeviceState(deviceID)
 	if err != nil {
@@ -73,7 +62,6 @@ func cleanupStaleWintunAdapter(interfaceName string) {
 		return
 	}
 	if state != wintunDeviceLeftover {
-		// Gone in the meantime, or started up: leave it alone.
 		return
 	}
 	removed, err := removeWintunDevice(deviceID)
@@ -93,15 +81,13 @@ func classifyWintunDeviceStatus(status, problem uint32) wintunDeviceState {
 	return wintunDeviceLeftover
 }
 
-// queryWintunDeviceState looks the device instance up from scratch on every call; it never reuses a
-// device node handle or a status read from an earlier call.
 func queryWintunDeviceState(deviceID string) (wintunDeviceState, error) {
 	var state wintunDeviceState
 	err := withWintunDevice(deviceID, func(_ windows.DevInfo, deviceInfoData *windows.DevInfoData) error {
 		var status, problem uint32
 		err := windows.CM_Get_DevNode_Status(&status, &problem, deviceInfoData.DevInst, 0)
 		if errors.Is(err, windows.CR_NO_SUCH_DEVNODE) {
-			// Kept in the registry only: the device is not present, so its owner is gone.
+			// Kept in the registry only, so its owner is gone.
 			state = wintunDeviceLeftover
 			return nil
 		}
@@ -117,7 +103,7 @@ func queryWintunDeviceState(deviceID string) (wintunDeviceState, error) {
 	return state, err
 }
 
-// removeWintunDevice removes the device instance the same way Wintun removes an adapter on close.
+// The same way Wintun removes an adapter on close.
 func removeWintunDevice(deviceID string) (bool, error) {
 	removed := false
 	err := withWintunDevice(deviceID, func(deviceInfoSet windows.DevInfo, deviceInfoData *windows.DevInfoData) error {
@@ -142,8 +128,6 @@ func removeWintunDevice(deviceID string) (bool, error) {
 	return removed, err
 }
 
-// withWintunDevice opens a fresh device information set and calls fn with the device instance that
-// carries deviceID. It returns errWintunDeviceNotFound when no instance matches.
 func withWintunDevice(deviceID string, fn func(deviceInfoSet windows.DevInfo, deviceInfoData *windows.DevInfoData) error) error {
 	deviceInfoSet, err := windows.SetupDiGetClassDevsEx(&networkClassGUID, wintunEnumerator, 0, 0, 0, "")
 	if err != nil {
