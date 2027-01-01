@@ -1,3 +1,19 @@
+#### 1.5.1
+
+* Add the Throne theme and make it the default
+* Allow copying routing rules between routing profiles
+* Allow importing Naive profiles from Clash subscriptions
+* Start the running profile again after Restarting the core
+* Fix Proxy handshake through not working with WARP
+* Fix Tun mode failing to start after a crash on Windows
+* Fix update checks failing on GitHub's rate limit
+* Fix missing Update button when running as administrator on Windows
+* Fix the tray menu opening behind the taskbar on Windows
+* Fix Network Settings growing past the screen with many DNS servers
+* Fix wrong theme colors on macOS
+* Update sing-box
+* Fixes and Improvements
+
 #### 1.5.0
 
 * Add NetBird, SSTP and Sudoku profiles
