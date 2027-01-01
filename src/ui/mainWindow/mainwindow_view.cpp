@@ -104,6 +104,10 @@ void MainWindow::applyThemeLayout() {
     status->setStretchFactor(ui->label_inbound, look ? 7 : 0);
     status->setStretchFactor(ui->label_speed, look ? 5 : 0);
 
+    // Only the lists reach up to the panes' outlines. The square corners of a page stay inside their round ones.
+    const int side = look ? 4 : 0;
+    for (const QWidget *page : {ui->Logs, ui->graph_tab, ui->runtime_tab}) page->layout()->setContentsMargins(side, side, side, 0);
+
     // The panes frame them.
     for (QFrame *view : std::initializer_list<QFrame *>{ui->masterLogBrowser, ui->connections}) view->setFrameShape(look ? QFrame::NoFrame : QFrame::StyledPanel);
     for (QToolButton *button : topBarButtons()) button->setStyleSheet(look ? QString() : m_toolButtonSheet);

@@ -12,6 +12,8 @@
 #include <QSet>
 #include <QTimer>
 
+#include "include/ui/setting/ThroneLook.hpp"
+
 #include <array>
 
 class QItemSelection;
@@ -51,10 +53,11 @@ public:
     bool locating() const { return m_locateId >= 0; }
     void paintLocate(QPainter *painter) const;
 
-    // The Throne theme's rows: bands that fade with hover and selection, and a light that takes the running row's number
-    // and glides from row to row. `numbers`: the row's part in the number column, where its band begins.
+    // The Throne theme's rows, whose fills fade as they are hovered, selected and run, and a light that takes the running
+    // row's number and glides from row to row. `numbers`: the row's part in the number column.
     void selectionMoved(const QItemSelection &selected, const QItemSelection &deselected);
-    void paintBand(QPainter *painter, int row, const QRect &rect, bool numbers) const;
+    void paintRow(QPainter *painter, int row, bool numbers) const;
+    QColor rowFill(int row) const;
     void paintLight(QPainter *painter, qreal centerX) const;
     qreal numberOpacity(int row) const;
 
@@ -112,6 +115,7 @@ private:
         int srcY = 0;
         int height = 0;
         bool fromAfter = false;
+        bool filled = false; // selected or running, in the Throne theme
     };
     enum class GlideState : quint8 { Idle, Armed, Running };
 
@@ -133,9 +137,14 @@ private:
     QRect cellRect(int row, int column) const;
     QRect spinnerRect(int row) const;
     QRect rowSpanRect(int row) const;
+    ThroneLook::Row lookRow(int row) const;
+    QRectF lookSpan(int top, bool numbers) const;
+    Qt::Edges openSide() const;
     qreal locateLevel(qint64 t) const;
-    void dirtyRow(int row, bool cells, bool header);
-    void dirtyProfile(int profileId, bool cells, bool header) { dirtyRow(proxyRowOf(profileId), cells, header); }
+    void repaintLocate();
+    // beside: how far the change reaches into the rows above and below.
+    void dirtyRow(int row, bool cells, bool header, int beside = 0);
+    void dirtyProfile(int profileId, bool cells, bool header, int beside = 0) { dirtyRow(proxyRowOf(profileId), cells, header, beside); }
     void repaintAll();
 
     qreal lookTarget(int profileId) const;
@@ -147,6 +156,7 @@ private:
     void fadeRow(QHash<int, Anim> &fades, int row, bool on, int duration);
     qreal rowLevel(const QHash<int, Anim> &fades, int row, bool on) const;
     bool isSelected(int row) const;
+    qreal selectedLevel(int row) const { return rowLevel(m_selectFades, row, isSelected(row)); }
     void moveLight(bool animate);
     qreal lightRow(qint64 t) const;
 

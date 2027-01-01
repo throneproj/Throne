@@ -13,6 +13,7 @@
 #include <QToolButton>
 #include <QStyle>
 
+#include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/HeaderSortArrow.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/widget/SubscriptionInfoCard.hpp"
@@ -259,8 +260,9 @@ public slots:
         if (!m_subCard->isHidden()) {
             const QRect tableRect = parentWidget()->contentsRect();
             const QPoint headerPos = mapTo(parentWidget(), QPoint(0, 0));
-            m_subCard->setGeometry(tableRect.left(), headerPos.y(),
-                                   headerPos.x() + width() - tableRect.left(), m_subCard->height());
+            // The Throne theme's titles go on above the scroll bar.
+            const int cardWidth = themeManager()->look() != nullptr ? tableRect.width() : headerPos.x() + width() - tableRect.left();
+            m_subCard->setGeometry(tableRect.left(), headerPos.y(), cardWidth, m_subCard->height());
             m_subCard->raise();
         }
 
@@ -270,7 +272,8 @@ public slots:
 	    }
 
         const int editHeight = 24;
-        const int topPos = height() - editHeight - 4;
+        // The Throne theme's titles end in a line with a gap below it.
+        const int topPos = height() - editHeight - 4 - (themeManager()->look() != nullptr ? ThronePaint::kLineRoom + ThronePaint::kTitleGap : 0);
         QLineEdit *hiddenFocus = nullptr;
 
         auto place = [&](QLineEdit *edit, int section) {

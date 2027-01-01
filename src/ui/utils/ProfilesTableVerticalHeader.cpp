@@ -124,19 +124,19 @@ void ProfilesTableVerticalHeader::paintPin(QPainter *painter, const QRect &box, 
     painter->drawPixmap(box, pin);
 }
 
-// The row's band begins here, and the running row's number gives way to a light.
-void ProfilesTableVerticalHeader::paintLookSection(QPainter *painter, const QRect &rect, int logicalIndex, const ThroneLook &look) const {
+// The row begins here, and the running one's number gives way to a light.
+void ProfilesTableVerticalHeader::paintLookSection(QPainter *painter, const QRect &section, int logicalIndex, const ThroneLook &look) const {
     const bool mirrored = isRightToLeft();
+    const QRect rect = section.adjusted(0, 0, 0, -ThronePaint::kLineRoom);
     painter->save();
-    painter->setClipRect(rect, Qt::IntersectClip);
-    painter->fillRect(rect, look.sheet);
-    if (m_motion != nullptr) m_motion->paintBand(painter, logicalIndex, rect, true);
+    painter->setClipRect(section, Qt::IntersectClip);
+    if (m_motion != nullptr) m_motion->paintRow(painter, logicalIndex, true);
     if (m_pinnedVisible && m_model && m_model->isPinnedRow(m_proxy ? m_proxy->toSourceRow(logicalIndex) : logicalIndex)) {
         constexpr int side = 15;
         paintPin(painter, QRect(mirrored ? rect.right() - 5 - side : rect.left() + 6, rect.center().y() - side / 2 + 1, side, side), look.ink3);
     }
     if (const qreal shown = m_motion != nullptr ? m_motion->numberOpacity(logicalIndex) : 1; shown > 0) {
-        painter->setPen(ProfilesTableMotion::withAlpha(look.ink2, shown));
+        painter->setPen(ProfilesTableMotion::withAlpha(look.muted, shown));
         painter->drawText(rect.adjusted(kNumberMargin, 0, -kNumberMargin, 0), Qt::AlignRight | Qt::AlignVCenter, QString::number(logicalIndex + 1));
     }
     if (m_motion != nullptr) {

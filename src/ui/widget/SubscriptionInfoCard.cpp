@@ -439,6 +439,14 @@ void SubscriptionInfoCard::reportGeometry() {
     emit cardVisibilityChanged();
 }
 
+void SubscriptionInfoCard::paintEvent(QPaintEvent *event) {
+    QFrame::paintEvent(event);
+    if (const auto *look = themeManager()->look()) {
+        QPainter painter(this);
+        ThronePaint::lineBelow(&painter, rect(), look->wash(look->fieldLine));
+    }
+}
+
 void SubscriptionInfoCard::resizeEvent(QResizeEvent *event) {
     QFrame::resizeEvent(event);
     updateLayout();
@@ -700,7 +708,7 @@ void SubscriptionInfoCard::applyTheme() {
     const auto &tk = themeManager()->tokens;
     const QPalette pal = qApp->palette();
     const auto *look = themeManager()->look();
-    QColor surface = look ? look->sheet : pal.color(QPalette::Active, QPalette::Window);
+    QColor surface = look ? look->band : pal.color(QPalette::Active, QPalette::Window);
     surface.setAlpha(255);
     const auto solid = [&](const QColor &color) { return opaqueOn(color, surface).name(); };
     const QString line = solid(look ? look->wash(look->fieldLine) : pal.color(QPalette::Active, QPalette::Mid));
@@ -720,10 +728,11 @@ void SubscriptionInfoCard::applyTheme() {
                         "QPushButton#subLink { padding: 0px 6px; }"
                         "QPushButton#subClose { padding: 0px; border: none; border-radius: 4px; background: transparent; }"
                         "QPushButton#subClose:hover { background-color: %8; }")
-                        .arg(surface.name(), line, QString::number(radius), solid(pal.color(QPalette::Active, QPalette::AlternateBase)),
+                        .arg(look ? QStringLiteral("transparent") : surface.name(), line, QString::number(radius), solid(pal.color(QPalette::Active, QPalette::AlternateBase)),
                              QString::number(std::max(1, radius - 1)), tk.success.name(), tk.danger.name(), solid(hover));
     if (look) {
-        sheet += QStringLiteral("QProgressBar#subQuotaBar { border: none; border-radius: 3px; margin: %1px 0px; background-color: %2; }"
+        sheet += QStringLiteral("QFrame#SubscriptionInfoCard { border-color: transparent; }"
+                                "QProgressBar#subQuotaBar { border: none; border-radius: 3px; margin: %1px 0px; background-color: %2; }"
                                 "QProgressBar#subQuotaBar::chunk { border-radius: 3px; background-color: %3; }")
                      .arg(QString::number((m_progressBar->maximumHeight() - 6) / 2), solid(look->wash(0.12)), look->fill.name());
     }
