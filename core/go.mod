@@ -30,7 +30,7 @@ require (
 
 replace github.com/xtls/xray-core => github.com/throneproj/xray-core v1.251015.1-0.20261223140228-6347fce92e09
 
-replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20261231153822-cc7dcafa24b1
+replace github.com/sagernet/sing-box => github.com/throneproj/sing-box v1.11.16-0.20270101152936-d186947ce9de
 
 replace github.com/sagernet/sing-wireguard => github.com/throneproj/sing-wireguard v0.0.0-20261231153439-0ce50470cffa
 
@@ -210,3 +210,5 @@ replace github.com/sagernet/cronet-go/lib/darwin_arm64 => github.com/throneproj/
 replace github.com/sagernet/sing-openvpn => github.com/throneproj/sing-openvpn v0.1.1-0.20261231153358-757b1d6d566f
 
 replace github.com/sagernet/sing-openconnect => github.com/throneproj/sing-openconnect v0.1.1-0.20261228151342-57bd47389859
+
+replace github.com/sagernet/quic-go => github.com/throneproj/quic-go v0.66.0-sing-box-mod.1.0.20270101152830-51a9e5a7dbb8

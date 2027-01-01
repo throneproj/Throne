@@ -78,6 +78,13 @@ namespace Configs
             return !tcpOnly.contains(hop.type);
         }
 
+        // The others are bare transports: they only reach the server behind them.
+        bool hopPathCarriesTcp(const Profile &hop)
+        {
+            if (const auto *dnstt = hop.Dnstt(); dnstt != nullptr) return !dnstt->backend.isEmpty();
+            return hop.type != QLatin1String("shadowtls");
+        }
+
         // The hops that carry hop's handshakes, and those that carry theirs; stops at a hop that comes twice, which *looped then tells.
         QList<int> hopPathHandshakeHops(std::shared_ptr<Profile> hop, const ProfileGetter &getProfile, bool *looped = nullptr)
         {
@@ -314,10 +321,13 @@ namespace Configs
         hopPathHandshakeHops(hop, getProfile, &looped);
         if (looped)
             return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\", because it runs through that profile itself.").arg(carrier->outbound->DisplayName(), name);
-        if (kind == HopKind::Direct || kind == HopKind::AutoSelector || !RouteOutboundProblem(carrier, getProfile).text.isEmpty())
-            return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\"; pick another profile.").arg(carrier->outbound->DisplayName(), name);
         const auto path = WithGroupHops(OwnHops(carrier), dataManager->groupsRepo->GetGroup(carrier->gid));
-        if (const auto exit = getProfile(path.first()); exit != nullptr && !hopPathCarriesUdp(*exit))
+        const auto exit = getProfile(path.value(0, -1));
+        if (kind == HopKind::Direct || kind == HopKind::AutoSelector || !RouteOutboundProblem(carrier, getProfile).text.isEmpty()
+            || (exit != nullptr && !hopPathCarriesTcp(*exit)))
+            return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\"; pick another profile.").arg(carrier->outbound->DisplayName(), name);
+        // The core takes a MASQUE handshake through TCP when UDP does not work.
+        if (hop->Masque() == nullptr && exit != nullptr && !hopPathCarriesUdp(*exit))
             return QCoreApplication::translate("Validation", "\"%1\" cannot carry the handshake of \"%2\", because it does not support UDP.").arg(carrier->outbound->DisplayName(), name);
         return HandshakeProblem(getProfile(path.last()), getProfile);
     }

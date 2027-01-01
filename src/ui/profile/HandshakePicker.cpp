@@ -99,8 +99,10 @@ void HandshakePicker::setBlocked(const QString& reason) {
 
 void HandshakePicker::showPopup() {
     auto hidden = Configs::UnroutableProfiles();
-    for (const auto* type : {"autoselector", "direct", "masterdns", "shadowtls", "ssh"}) {
-        for (const int id : Configs::dataManager->profilesRepo->GetProfileIdsByType(QString::fromLatin1(type))) hidden.insert(id);
+    QStringList unusable{"autoselector", "direct", "shadowtls"};
+    if (ent == nullptr || ent->Masque() == nullptr) unusable << "masterdns" << "ssh";
+    for (const auto& type : std::as_const(unusable)) {
+        for (const int id : Configs::dataManager->profilesRepo->GetProfileIdsByType(type)) hidden.insert(id);
     }
     if (ent != nullptr) hidden.insert(ent->id);
     (new HandshakePickerPopup(this, carrier, std::move(hidden), [guard = QPointer(this)](int id) {
