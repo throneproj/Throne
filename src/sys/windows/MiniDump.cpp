@@ -1,4 +1,5 @@
 #include "include/sys/windows/MiniDump.h"
+#include "include/global/BuildStamp.hpp"
 #include "include/global/Logger.hpp"
 #include "NkrVersion.h"
 
@@ -149,7 +150,9 @@ static void WriteSidecar(const wchar_t *path, EXCEPTION_POINTERS *pException, bo
     AppendA(file, line);
     AppendA(file, "version   : " NKR_VERSION "\r\n");
     AppendA(file, "arch      : " THRONE_ARCH_A "\r\n");
-    AppendA(file, "built     : " __DATE__ " " __TIME__ "\r\n");
+    AppendA(file, "built     : ");
+    AppendA(file, BUILD_STAMP);
+    AppendA(file, "\r\n");
     wsprintfA(line, "pid/tid   : %lu / %lu\r\n", GetCurrentProcessId(), GetCurrentThreadId());
     AppendA(file, line);
 

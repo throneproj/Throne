@@ -1,4 +1,5 @@
 #include "include/global/Logger.hpp"
+#include "include/global/BuildStamp.hpp"
 #include "NkrVersion.h"
 
 #include <atomic>
@@ -324,7 +325,7 @@ namespace Logging {
             QString out;
             out += "===== Throne session start =====\n";
             out += "  version   : " NKR_VERSION "\n";
-            out += "  built     : " __DATE__ " " __TIME__ "\n";
+            out += "  built     : " + QString(BUILD_STAMP) + "\n";
             out += "  qt        : " + QString(qVersion()) + " (built against " QT_VERSION_STR ")\n";
             out += "  os        : " + QSysInfo::prettyProductName() + " (kernel " + QSysInfo::kernelVersion() + ")\n";
             out += "  arch      : " + QSysInfo::currentCpuArchitecture() + "\n";

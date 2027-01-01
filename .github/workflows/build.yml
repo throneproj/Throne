@@ -26,6 +26,8 @@ env:
   THRONE_API_REF: ${{ vars.THRONE_API_REF || '6c9328d8a91945fc9c1c32d8432d2cda9487f1eb' }}
   # Part of the Qt archive cache keys: bump it whenever throneproj/buildqt republishes a Qt_<version> release.
   QT_BUILD_REV: "3"
+  # rcc writes each resource's modification time into its output. Checkouts change it, so no compiler cache would hit.
+  QT_RCC_SOURCE_DATE_OVERRIDE: "1"
 jobs:
   changelog:
     permissions:
@@ -179,30 +181,42 @@ jobs:
     env:
       DEST: ${{ github.workspace }}/deployment/android
       NDK_VERSION: "28.2.13676358"
+      GOMOBILE_VERSION: "v0.1.13"
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
+      - name: Cache AAR
+        id: cache-aar
+        uses: actions/cache@v6.1.0
+        with:
+          path: deployment/android/ThroneCore.aar
+          key: AndroidAAR-${{ hashFiles('script/build_android.sh', 'script/go_core.sh', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.NDK_VERSION }}-${{ env.GOMOBILE_VERSION }}
       - name: Install Golang
+        if: steps.cache-aar.outputs.cache-hit != 'true'
         uses: actions/setup-go@v7.0.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: |
             core/go.sum
       - name: Install JDK 17
+        if: steps.cache-aar.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
           java-version: "17"
       - name: Install Android NDK
+        if: steps.cache-aar.outputs.cache-hit != 'true'
         run: |
           set -xeuo pipefail
           echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Install gomobile
+        if: steps.cache-aar.outputs.cache-hit != 'true'
         run: |
-          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
-          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          go install "github.com/sagernet/gomobile/cmd/gomobile@$GOMOBILE_VERSION"
+          go install "github.com/sagernet/gomobile/cmd/gobind@$GOMOBILE_VERSION"
       - name: Build Android AAR
+        if: steps.cache-aar.outputs.cache-hit != 'true'
         shell: bash
         run: ./script/build_android.sh
       - name: Uploading Artifact
@@ -225,6 +239,12 @@ jobs:
           repository: SagerNet/sing-box-dashboard
           ref: gh-pages
           path: dashboard
+      # Bump the number in the key when the cut below changes.
+      - name: Cache the cut emoji font
+        uses: actions/cache@v6.1.0
+        with:
+          path: emoji-flags
+          key: EmojiFlags-1-${{ hashFiles('dashboard/assets/noto-color-emoji-*.woff2') }}
       - name: Cutting the emoji font down to flags
         run: |
           shopt -s nullglob
@@ -233,8 +253,13 @@ jobs:
           # Regional indicators, the flag emoji, and the parts of the tag and ZWJ flag sequences.
           # lxml is what lets pyftsubset cut the font's SVG table.
           for font in "${fonts[@]}"; do
-            if pipx run --spec 'fonttools[woff,lxml]==4.68.0' pyftsubset "$font" --output-file="$font.flags" --flavor=woff2 \
+            cut="emoji-flags/${font##*/}"
+            if [ -s "$cut" ]; then
+              cp "$cut" "$font"
+            elif pipx run --spec 'fonttools[woff,lxml]==4.68.0' pyftsubset "$font" --output-file="$font.flags" --flavor=woff2 \
                 --layout-features='*' --unicodes='U+1F1E6-1F1FF,U+1F3F3,U+1F3F4,U+1F3C1,U+1F6A9,U+1F38C,U+E0020-E007F,U+200D,U+FE0F,U+2620,U+26A7,U+1F308'; then
+              mkdir -p emoji-flags
+              cp "$font.flags" "$cut"
               mv "$font.flags" "$font"
             else
               rm -f "$font.flags"
@@ -340,7 +365,10 @@ jobs:
         with:
           key: ${{ matrix.dest_suffix }}-${{ matrix.qt_version }}
           variant: ${{ matrix.launcher }}
-          max-size: 500M
+          # ccache needs room for the restored build and a new one. Only what this build used is saved; sccache has no
+          # such trimming, and a Windows build fits into 500M.
+          max-size: ${{ matrix.launcher == 'ccache' && '2G' || '500M' }}
+          evict-old-files: job
       - &download-common
         name: Download Artifacts
         uses: actions/download-artifact@v8.0.2
@@ -392,7 +420,8 @@ jobs:
           cd build
           curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
           cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo $LAUNCHER_ARGS ..
-          ninja
+          # Past an error too: the cache saved afterwards holds only what this build compiled.
+          ninja -k 0
           cd ..
           ./script/deploy_windows.sh
       - name: macOS - Generate MakeFile and Build
@@ -403,7 +432,7 @@ jobs:
           cd build
           curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
           cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNKR_PACKAGE_MACOS=1 -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.osx_target }} -DCMAKE_OSX_ARCHITECTURES=${{ matrix.target }} $LAUNCHER_ARGS ..
-          ninja
+          ninja -k 0
           cd ..
           ./script/deploy_macos.sh
       # ========================================================================================================= Deployments
@@ -467,7 +496,8 @@ jobs:
         with:
           key: ${{ matrix.dest_suffix }}-${{ matrix.qt_version }}-manylinux_2_28
           install: binary
-          max-size: 500M
+          max-size: 2G
+          evict-old-files: job
       - *download-common
       - name: Cache Qt
         id: cache-qt
@@ -489,7 +519,7 @@ jobs:
           cd build
           curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
           cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ..
-          cmake --build .
+          cmake --build . -- -k 0
           cd ..
           ./script/deploy_linux64.sh
       - *tar-deployment
