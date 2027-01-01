@@ -165,6 +165,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     endpoints->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     connect(endpoints, &QTableWidget::itemDoubleClicked, this,
             [this](QTableWidgetItem*) { openEndpointDetails(selectedEndpointTag()); });
+    connect(themeManager(), &ThemeManager::themeChanged, this, &RuntimeStatsWidget::fitEndpointTable);
 
     timer_ = new QTimer(this);
     timer_->setInterval(1000);
@@ -420,7 +421,7 @@ void RuntimeStatsWidget::fitEndpointTable() {
             table->setRowHeight(row, std::max(table->rowHeight(row), cell->sizeHint().height()));
     }
     const int shown = std::min(table->rowCount(), 4);
-    int height = table->horizontalHeader()->sizeHint().height() + 2 * table->frameWidth();
+    int height = table->horizontalHeader()->sizeHint().height() + table->contentsMargins().top() + table->contentsMargins().bottom();
     for (int row = 0; row < shown; row++) height += table->rowHeight(row);
     table->setFixedHeight(height);
 }

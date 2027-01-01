@@ -97,6 +97,9 @@
    </item>
    <item>
     <widget class="QTabWidget" name="tabs">
+     <property name="edgeToEdge" stdset="0">
+      <bool>true</bool>
+     </property>
      <property name="currentIndex">
       <number>0</number>
      </property>

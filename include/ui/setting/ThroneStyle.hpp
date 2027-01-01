@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QProxyStyle>
 
+class QAbstractItemView;
 class QStyleOptionButton;
 class QStyleOptionFrame;
 class QStyleOptionMenuItem;
@@ -75,7 +76,9 @@ private:
     void drawField(const QStyleOption *option, QPainter *p, const QWidget *widget, const QColor &fill) const;
     void drawFrame(const QStyleOption *option, QPainter *p, const QWidget *widget) const;
     void drawCheckMark(const QStyleOption *option, QPainter *p, const QRectF &box, const QColor &fill, qreal ticked, qreal hover, bool partly) const;
+    void drawPane(QPainter *p, const QRect &rect, const QWidget *widget, const QAbstractItemView *list) const;
     void drawRow(const QStyleOptionViewItem *option, QPainter *p, const QWidget *widget) const;
+    void drawGridCell(const QStyleOptionViewItem *option, QPainter *p, const QAbstractItemView *list) const;
     void drawTab(const QStyleOptionTab *option, QPainter *p, const QWidget *widget) const;
     void drawTabLabel(const QStyleOptionTab *option, QPainter *p, const QWidget *widget) const;
     void drawToolButton(const QStyleOptionToolButton *option, QPainter *p, const QWidget *widget) const;

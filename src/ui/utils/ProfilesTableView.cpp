@@ -23,6 +23,8 @@
 
 namespace {
     constexpr int kProfilesTableServiceIconSize = 16;
+    constexpr int kRowHeight = 24;
+    constexpr int kLinedRowHeight = 28; // in the Throne theme, the line below included
     constexpr char16_t kUploadArrow = u'↑';
 
     QList<ServiceIcons::Item> profilesTableServiceItems(const QModelIndex &index) {
@@ -50,11 +52,18 @@ namespace {
 
         void paint(QPainter *painter, const QStyleOptionViewItem &viewOption, const QModelIndex &index) const override {
             QStyleOptionViewItem option(viewOption);
-            if (const auto *look = themeManager()->look()) {
+            if (themeManager()->look() != nullptr) {
                 option.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
-                // The row's band shows these, except in the picture of a dragged row, which has none behind it.
-                if (const auto *view = qobject_cast<const QTableView *>(option.widget); view && !view->viewport()->testAttribute(Qt::WA_WState_InPaintEvent))
-                    painter->fillRect(option.rect, ThronePaint::over(look->wash(look->selected), look->sheet));
+                // The row itself shows these, except in the picture of a dragged one, which has none behind it.
+                if (const auto *view = qobject_cast<const QTableView *>(option.widget); view && !view->viewport()->testAttribute(Qt::WA_WState_InPaintEvent)) {
+                    const QPaintDevice *picture = painter->device();
+                    painter->save();
+                    painter->setClipRect(option.rect, Qt::IntersectClip);
+                    ThronePaint::fillRounded(painter, QRectF(0, option.rect.top(), picture->width() / picture->devicePixelRatioF(), option.rect.height()),
+                                             ThronePaint::kFillRadius, m_motion->rowFill(index.row()));
+                    painter->restore();
+                }
+                option.rect.setHeight(option.rect.height() - ThronePaint::kLineRoom);
             }
             if (m_motion->paintsCells()) {
                 paintMoving(painter, option, index);
@@ -129,7 +138,9 @@ namespace {
             if (state.flash >= 0) {
                 const QVariant color = index.data(Qt::ForegroundRole);
                 const qreal fade = 1 - state.flash;
-                painter->fillRect(option.rect, ProfilesTableMotion::withAlpha(color.isValid() ? color.value<QColor>() : tokens.accent, 0.32 * fade * fade));
+                const QColor light = ProfilesTableMotion::withAlpha(color.isValid() ? color.value<QColor>() : tokens.accent, 0.32 * fade * fade);
+                if (themeManager()->look() == nullptr) painter->fillRect(option.rect, light);
+                else ThronePaint::fillRounded(painter, ThronePaint::cellFace(painter, option.rect.adjusted(0, 0, 0, ThronePaint::kLineRoom)), ThronePaint::kCellRadius, light);
             }
             if (state.pending) {
                 QStyleOptionViewItem cell(option);
@@ -294,23 +305,15 @@ void ProfilesTableView::updatePinnedIndicator() {
 }
 
 void ProfilesTableView::applyLook() {
-    const bool bands = themeManager()->look() != nullptr;
-    setShowGrid(!bands);
-    setAlternatingRowColors(!bands);
-    setFrameShape(bands ? NoFrame : StyledPanel);
-    setMouseTracking(bands);
+    const bool look = themeManager()->look() != nullptr;
+    setShowGrid(!look);
+    setAlternatingRowColors(!look);
+    setFrameShape(look ? NoFrame : StyledPanel);
+    setMouseTracking(look);
+    verticalHeader()->setDefaultSectionSize(look ? kLinedRowHeight : kRowHeight);
     m_verticalHeader->updateWidthFromRowCount();
     updateGeometries();
     m_motion->snap();
-}
-
-void ProfilesTableView::currentChanged(const QModelIndex &current, const QModelIndex &previous) {
-    QTableView::currentChanged(current, previous);
-    if (themeManager()->look() == nullptr) return;
-    // Its outline spans the row, Qt repaints one cell.
-    for (const QModelIndex &index : {current, previous}) {
-        if (index.isValid()) viewport()->update(0, rowViewportPosition(index.row()), viewport()->width(), rowHeight(index.row()));
-    }
 }
 
 void ProfilesTableView::selectionChanged(const QItemSelection &selected, const QItemSelection &deselected) {
@@ -325,7 +328,7 @@ void ProfilesTableView::paintEvent(QPaintEvent *event) {
         QPainter painter(viewport());
         const int last = rowAt(event->rect().bottom());
         for (int row = rowAt(event->rect().top()); row >= 0 && row <= (last < 0 ? model()->rowCount() - 1 : last); ++row)
-            m_motion->paintBand(&painter, row, QRect(0, rowViewportPosition(row), viewport()->width(), rowHeight(row)), false);
+            m_motion->paintRow(&painter, row, false);
     }
     QTableView::paintEvent(event);
     if (m_motion) m_motion->notePaint(event->region(), timer.nsecsElapsed());

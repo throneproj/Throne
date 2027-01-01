@@ -40,7 +40,8 @@ void ConnectionCloseDelegate::paint(QPainter *painter, const QStyleOptionViewIte
 
     const bool rowHovered = option.state & QStyle::State_MouseOver;
     const bool hovered = rowHovered && pointerOver(option);
-    const QPointF center = QRectF(option.rect).center();
+    // In the middle of what the row's line leaves.
+    const QPointF center = QRectF(option.rect).adjusted(0, 0, 0, themeManager()->look() ? -ThronePaint::kLineRoom : 0).center();
     QColor color = option.palette.color(textRole(option));
 
     painter->save();

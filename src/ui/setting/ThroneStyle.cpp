@@ -13,13 +13,16 @@
 #include <QFrame>
 #include <QGroupBox>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QLineEdit>
 #include <QLinearGradient>
+#include <QListView>
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
 #include <QStyleFactory>
 #include <QStyleOption>
@@ -36,22 +39,36 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
+using ThronePaint::cellFace;
+using ThronePaint::fillFace;
 using ThronePaint::fillRounded;
 using ThronePaint::hairline;
+using ThronePaint::kCellRadius;
+using ThronePaint::kLineRoom;
+using ThronePaint::kTitleGap;
+using ThronePaint::lineBelow;
 using ThronePaint::mixed;
+using ThronePaint::snapped;
 using ThronePaint::strokeRounded;
+using ThronePaint::thinLine;
 using ThronePaint::withAlpha;
 
 namespace {
-    constexpr qreal kPaneRadius = 10;
+    constexpr qreal kPaneRadius = 12; // also of the large buttons
     constexpr qreal kControlRadius = 7;
     constexpr qreal kRowRadius = 6;
     constexpr qreal kTabRadius = 8;
     constexpr int kTabFoot = 7;
-    constexpr int kTabBarShift = 10; // the first tab's foot starts where the pane's corner ends
-    constexpr int kPaneInset = 3;    // keeps a page's square corners inside the pane's round ones
+    constexpr int kTabBarShift = 12; // the first tab's foot starts past the pane's corner
+    constexpr int kPaneInset = 4;    // keeps a page's square corners inside the pane's round ones
+    constexpr int kGridTop = 1;      // the outline's room above a grid's titles
+    constexpr int kGridSide = 2;     // beside its rows
+    constexpr int kGridFoot = 8;     // and below them, where the outline's corners are round and theirs square
+    constexpr int kGridLead = 2;     // keeps its first column's text off the fills' round ends
+    constexpr int kRowPadding = 3;   // above and below a row's text, the line included
     constexpr int kFieldHeight = 26;
     constexpr int kComboArrow = 24;
     constexpr int kSpinArrow = 19;
@@ -62,6 +79,8 @@ namespace {
     constexpr int kMenuMark = 28; // and past one column of ticks or icons
     constexpr qreal kFaded = 0.48;
     constexpr char kSeeThrough[] = "_throne_see_through";
+    constexpr char kGridless[] = "_throne_gridless";
+    constexpr char kEdgeToEdge[] = "edgeToEdge"; // set in the .ui files: tabs whose lists reach the pane's sides, and the profile table
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     constexpr auto kDraggedTab = QStyleOptionTab::Moving;
 #else
@@ -150,10 +169,10 @@ namespace {
         }
     }
 
-    // A header with filter fields keeps its labels at the top.
-    QRect headerStrip(const QStyleOptionHeader *option) {
+    // A header with filter fields keeps its labels at the top, and a grid's is taller by the line below it and the gap after that.
+    QRect headerStrip(const QStyleOptionHeader *option, bool inGrid) {
         QRect strip = option->rect;
-        if (option->textAlignment & Qt::AlignTop) strip.setHeight(std::min(strip.height(), option->fontMetrics.height() + 8));
+        if (inGrid || option->textAlignment & Qt::AlignTop) strip.setHeight(std::min(strip.height(), option->fontMetrics.height() + 8));
         return strip;
     }
 
@@ -168,13 +187,13 @@ namespace {
     }
 
     // The ends of a table cell where its band runs on into the next one: Qt's viewItemPosition counts hidden columns, and older versions leave it out.
-    Qt::Edges innerEdges(const QTableView *table, const QRect &cell, bool selection) {
+    Qt::Edges innerEdges(const QTableView *table, const QRect &cell) {
         const QHeaderView *header = table->horizontalHeader();
         const QModelIndex index = table->indexAt(cell.center());
         const auto runsOn = [&](int step) {
             for (int at = header->visualIndex(index.column()) + step; at >= 0 && at < header->count(); at += step) {
                 const int column = header->logicalIndex(at);
-                if (!header->isSectionHidden(column)) return !selection || table->selectionModel()->isSelected(index.siblingAtColumn(column));
+                if (!header->isSectionHidden(column)) return table->selectionModel()->isSelected(index.siblingAtColumn(column));
             }
             return false;
         };
@@ -186,12 +205,94 @@ namespace {
     }
 
     // The cell's part of its row's band, which also covers the undrawn grid line after it.
-    void fillTableCell(QPainter *p, const QTableView *table, QRectF cell, const QColor &color, bool selection) {
-        const Qt::Edges inner = innerEdges(table, cell.toAlignedRect(), selection);
+    void fillTableCell(QPainter *p, const QTableView *table, QRectF cell, const QColor &color) {
+        const Qt::Edges inner = innerEdges(table, cell.toAlignedRect());
         if (table->showGrid() && table->isRightToLeft() && inner.testFlag(Qt::LeftEdge)) cell.setLeft(cell.left() - 1);
         else if (table->showGrid() && !table->isRightToLeft() && inner.testFlag(Qt::RightEdge)) cell.setRight(cell.right() + 1);
         fillRounded(p, cell, kRowRadius, color, inner);
     }
+
+    // `widget` as a list with lines between its rows: one that alternates in other themes, or the profile table, which paints its rows itself.
+    const QAbstractItemView *gridList(const QWidget *widget) {
+        const auto *view = qobject_cast<const QAbstractItemView *>(widget);
+        return view != nullptr && (view->alternatingRowColors() || view->property(kEdgeToEdge).toBool()) ? view : nullptr;
+    }
+
+    // Also while they are hidden: they know where each column ends.
+    const QHeaderView *titlesOf(const QAbstractItemView *list) {
+        if (const auto *table = qobject_cast<const QTableView *>(list)) return table->horizontalHeader();
+        const auto *tree = qobject_cast<const QTreeView *>(list);
+        return tree != nullptr ? tree->header() : nullptr;
+    }
+
+    const QHeaderView *numbersOf(const QAbstractItemView *list) {
+        const auto *table = qobject_cast<const QTableView *>(list);
+        return table != nullptr && !table->verticalHeader()->isHidden() ? table->verticalHeader() : nullptr;
+    }
+
+    // What the first column of a list without numbers leaves free before its text.
+    int leadRoom(const QAbstractItemView *list, int column) {
+        if (list == nullptr || numbersOf(list) != nullptr) return 0;
+        const QHeaderView *titles = titlesOf(list);
+        if (titles == nullptr) return kGridLead + 1; // whose cells start that much earlier
+        for (int at = 0; at < titles->count(); ++at) {
+            if (const int first = titles->logicalIndex(at); !titles->isSectionHidden(first)) return first == column ? kGridLead : 0;
+        }
+        return 0;
+    }
+
+    // The same for a cell. In a tree with branches these stand there.
+    int leadRoom(const QStyleOptionViewItem *cell, const QWidget *widget) {
+        const auto *tree = qobject_cast<const QTreeView *>(widget);
+        return cell != nullptr && (tree == nullptr || !tree->rootIsDecorated()) ? leadRoom(gridList(widget), cell->index.column()) : 0;
+    }
+
+    // A whole row at the height of `cell`, as far as it shows.
+    QRectF gridRow(const QAbstractItemView *list, const QRect &cell) {
+        const QHeaderView *titles = titlesOf(list);
+        const int room = list->viewport()->width();
+        const int width = titles != nullptr ? std::min(room, titles->length() - titles->offset()) : room;
+        return QRectF(list->isRightToLeft() ? room - width : 0, cell.top(), width, cell.height());
+    }
+
+    // The side where a scroll bar follows the rows.
+    Qt::Edges openSide(const QAbstractItemView *list) {
+        if (!list->verticalScrollBar()->isVisible()) return {};
+        return list->isRightToLeft() ? Qt::LeftEdge : Qt::RightEdge;
+    }
+
+    // The list that fills the open page of an edge-to-edge tab widget.
+    const QAbstractItemView *openList(const QWidget *widget) {
+        const auto *tabs = qobject_cast<const QTabWidget *>(widget);
+        const QWidget *page = tabs != nullptr && tabs->property(kEdgeToEdge).toBool() ? tabs->currentWidget() : nullptr;
+        if (page == nullptr) return nullptr;
+        const auto *list = gridList(page);
+        return list != nullptr ? list : gridList(page->findChild<const QAbstractItemView *>(QString(), Qt::FindDirectChildrenOnly));
+    }
+
+    // The edge-to-edge tab widget that has `list` as a page or alone on one. Any other list has an outline of its own.
+    QTabWidget *paneOf(const QAbstractItemView *list) {
+        const QWidget *page = list;
+        if (!qobject_cast<const QStackedWidget *>(page->parentWidget())) page = page->parentWidget();
+        const auto *pages = page != nullptr ? qobject_cast<const QStackedWidget *>(page->parentWidget()) : nullptr;
+        auto *tabs = pages != nullptr ? qobject_cast<QTabWidget *>(pages->parentWidget()) : nullptr;
+        return tabs != nullptr && tabs->property(kEdgeToEdge).toBool() ? tabs : nullptr;
+    }
+
+    const QAbstractItemView *scrolledGrid(const QWidget *bar) {
+        return bar != nullptr && bar->parentWidget() != nullptr ? gridList(bar->parentWidget()->parentWidget()) : nullptr;
+    }
+
+    // The grid that has `button` in one of its rows.
+    const QAbstractItemView *gridUnder(const QWidget *button) {
+        const QWidget *viewport = button != nullptr ? button->parentWidget() : nullptr;
+        return viewport != nullptr ? gridList(viewport->parentWidget()) : nullptr;
+    }
+
+    // What the button leaves free around it there.
+    QMargins rowMargins(const QWidget *button) { return gridUnder(button) != nullptr ? QMargins(5, 2, 5, 2 + kLineRoom) : QMargins(); }
+
+    bool selectsCells(const QTableView *table) { return table != nullptr && table->selectionBehavior() == QAbstractItemView::SelectItems; }
 
     struct MenuColumns {
         int tick = 6;
@@ -247,8 +348,24 @@ void ThroneStyle::polish(QWidget *widget) {
         tone.setColor(QPalette::AlternateBase, ThronePaint::over(m_look.wash(m_look.stripe), fieldFill(widget)));
         widget->setPalette(tone);
     } else if (const auto *view = qobject_cast<QAbstractItemView *>(widget)) {
-        // Qt's Windows 11 style leaves lists without their background.
-        view->viewport()->setAutoFillBackground(true);
+        // Qt's Windows 11 style leaves lists without their background. Titles paint theirs, and in a grid they and the numbers show what they lie on.
+        const auto *header = qobject_cast<QHeaderView *>(widget);
+        view->viewport()->setAutoFillBackground(header == nullptr || (header->orientation() == Qt::Vertical && gridList(header->parentWidget()) == nullptr));
+        view->viewport()->installEventFilter(this);
+        // A grid's rows keep their ends where they are while the columns scroll.
+        connect(view->horizontalScrollBar(), &QScrollBar::valueChanged, view->viewport(), qOverload<>(&QWidget::update), Qt::UniqueConnection);
+        // A selected row also changes the ones beside it, and Qt repaints only the row itself.
+        if (const auto *selection = view->selectionModel(); selection != nullptr && view->alternatingRowColors()) {
+            connect(selection, &QItemSelectionModel::selectionChanged, view->viewport(), qOverload<>(&QWidget::update), Qt::UniqueConnection);
+        }
+        // Qt's own grid takes its line from the cells, and leaves it out when it repaints one.
+        if (auto *table = qobject_cast<QTableView *>(widget); gridList(table) != nullptr && table->showGrid()) {
+            table->setShowGrid(false);
+            table->setProperty(kGridless, true);
+        }
+    } else if (auto *tabs = qobject_cast<QTabWidget *>(widget); tabs != nullptr && tabs->property(kEdgeToEdge).toBool()) {
+        // A list on the open page gives their pane its second tone.
+        connect(tabs, &QTabWidget::currentChanged, tabs, qOverload<>(&QWidget::update), Qt::UniqueConnection);
     }
 }
 
@@ -270,6 +387,17 @@ void ThroneStyle::unpolish(QWidget *widget) {
         }
     } else if (qobject_cast<QPlainTextEdit *>(widget) || qobject_cast<QTextEdit *>(widget)) {
         widget->setPalette(QPalette());
+    } else if (const auto *view = qobject_cast<QAbstractItemView *>(widget)) {
+        view->viewport()->setAutoFillBackground(true);
+        view->viewport()->removeEventFilter(this);
+        disconnect(view->horizontalScrollBar(), &QScrollBar::valueChanged, view->viewport(), qOverload<>(&QWidget::update));
+        if (view->selectionModel() != nullptr) disconnect(view->selectionModel(), nullptr, view->viewport(), nullptr);
+        if (widget->property(kGridless).toBool()) {
+            widget->setProperty(kGridless, QVariant());
+            static_cast<QTableView *>(widget)->setShowGrid(true);
+        }
+    } else if (auto *tabs = qobject_cast<QTabWidget *>(widget)) {
+        disconnect(tabs, &QTabWidget::currentChanged, tabs, qOverload<>(&QWidget::update));
     }
     QProxyStyle::unpolish(widget);
 }
@@ -287,6 +415,13 @@ bool ThroneStyle::eventFilter(QObject *watched, QEvent *event) {
                 window->setPalette(tone);
             }
         } else if (window != nullptr) colorTitleBar(window, m_look.back);
+    } else if (event->type() == QEvent::Resize || event->type() == QEvent::Move) {
+        // The pane behind a list follows its titles, numbers and scroll bars.
+        auto *list = qobject_cast<QAbstractItemView *>(watched->parent());
+        if (gridList(list) != nullptr && list->viewport() == watched) {
+            if (QTabWidget *tabs = paneOf(list)) tabs->update();
+            else list->update();
+        }
     }
     return QProxyStyle::eventFilter(watched, event);
 }
@@ -476,19 +611,21 @@ QSize ThroneStyle::sizeFromContents(ContentsType type, const QStyleOption *optio
         case CT_PushButton: {
             const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option);
             const int height = std::max(size.height() + 8, kFieldHeight);
-            if (button != nullptr && button->text.isEmpty()) return {std::max(size.width() + 12, height), height};
-            return {std::max(size.width() + 26, 78), height};
+            const bool bare = button != nullptr && button->text.isEmpty();
+            return QSize(bare ? std::max(size.width() + 12, height) : std::max(size.width() + 26, 78), height).grownBy(rowMargins(widget));
         }
         case CT_LineEdit: return {size.width() + 12, std::max(size.height() + 6, kFieldHeight)};
         case CT_ComboBox: return {size.width() + 10 + kComboArrow + 6, std::max(size.height() + 6, kFieldHeight)};
         case CT_SpinBox: return {size.width() + 12, std::max(size.height(), kFieldHeight)};
         case CT_TabBarTab: return size;
-        case CT_TabWidget: return QProxyStyle::sizeFromContents(type, option, size, widget) + QSize(kTabBarShift, 0);
+        case CT_TabWidget: return size + QSize(kTabBarShift + 2 * kPaneInset, 2 * kPaneInset);
         case CT_HeaderSection: {
             const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
             if (header == nullptr || header->orientation != Qt::Horizontal) break;
             const int arrow = header->sortIndicator != QStyleOptionHeader::None ? 14 : 0;
-            return {header->fontMetrics.horizontalAdvance(header->text) + 14 + arrow, header->fontMetrics.height() + 8};
+            const auto *list = widget != nullptr ? gridList(widget->parentWidget()) : nullptr;
+            return {header->fontMetrics.horizontalAdvance(header->text) + 14 + leadRoom(list, header->section) + arrow,
+                    header->fontMetrics.height() + 8 + (list != nullptr ? kLineRoom + kTitleGap : 0)};
         }
         case CT_MenuItem: {
             const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
@@ -503,6 +640,8 @@ QSize ThroneStyle::sizeFromContents(ContentsType type, const QStyleOption *optio
         case CT_ItemViewItem: {
             QSize item = QProxyStyle::sizeFromContents(type, option, size, widget);
             if (!qobject_cast<const QTableView *>(widget) && !qobject_cast<const QTreeView *>(widget)) item.setHeight(std::max(item.height() + 5, 24));
+            else if (gridList(widget) != nullptr) item.rheight() += 2 * kRowPadding;
+            item.rwidth() += leadRoom(qstyleoption_cast<const QStyleOptionViewItem *>(option), widget);
             return item;
         }
         default: break;
@@ -511,6 +650,15 @@ QSize ThroneStyle::sizeFromContents(ContentsType type, const QStyleOption *optio
 }
 
 QRect ThroneStyle::subElementRect(SubElement element, const QStyleOption *option, const QWidget *widget) const {
+    QStyleOptionViewItem cell;
+    if (element == SE_ItemViewItemCheckIndicator || element == SE_ItemViewItemDecoration || element == SE_ItemViewItemText) {
+        const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+        if (const int lead = leadRoom(item, widget); lead > 0) {
+            cell = *item;
+            cell.rect = visualRect(option->direction, option->rect, option->rect.adjusted(lead, 0, 0, 0));
+            option = &cell;
+        }
+    }
     const QRect r = QProxyStyle::subElementRect(element, option, widget);
     switch (element) {
         case SE_TabWidgetTabBar: {
@@ -520,8 +668,11 @@ QRect ThroneStyle::subElementRect(SubElement element, const QStyleOption *option
             bar.setRight(std::min(bar.right(), option->rect.right() - corner));
             return visualRect(option->direction, option->rect, bar);
         }
-        case SE_TabWidgetTabContents:
-            return QProxyStyle::subElementRect(SE_TabWidgetTabPane, option, widget).adjusted(kPaneInset, kPaneInset, -kPaneInset, -kPaneInset);
+        case SE_TabWidgetTabContents: {
+            const QRect pane = QProxyStyle::subElementRect(SE_TabWidgetTabPane, option, widget);
+            if (widget != nullptr && widget->property(kEdgeToEdge).toBool()) return pane.adjusted(kGridSide, kGridTop, -kGridSide, -kGridFoot);
+            return pane.adjusted(kPaneInset, kPaneInset, -kPaneInset, -kPaneInset);
+        }
         case SE_TabWidgetRightCorner: return r.translated(option->direction == Qt::RightToLeft ? 2 : -2, -2);
         case SE_TabBarTearIndicatorLeft: return visualRect(option->direction, option->rect, QRect(option->rect.left(), option->rect.top(), kTear, option->rect.height()));
         case SE_TabBarTearIndicatorRight: {
@@ -531,7 +682,9 @@ QRect ThroneStyle::subElementRect(SubElement element, const QStyleOption *option
         case SE_LineEditContents: return option->rect.adjusted(7, 1, -7, -1);
         case SE_HeaderLabel: {
             const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
-            return header != nullptr && header->orientation == Qt::Vertical ? option->rect : option->rect.adjusted(7, 0, -7, 0);
+            if (header != nullptr && header->orientation == Qt::Vertical) return option->rect;
+            const int lead = header != nullptr && widget != nullptr ? leadRoom(gridList(widget->parentWidget()), header->section) : 0;
+            return visualRect(option->direction, option->rect, option->rect.adjusted(7 + lead, 0, -7, 0));
         }
         case SE_ProgressBarGroove:
         case SE_ProgressBarContents:
@@ -543,7 +696,14 @@ QRect ThroneStyle::subElementRect(SubElement element, const QStyleOption *option
             if (element == SE_ProgressBarLabel) return visualRect(option->direction, whole, QRect(whole.right() + 1 - text, whole.top(), text, whole.height()));
             return visualRect(option->direction, whole, whole.adjusted(0, 0, labelled ? -text - 10 : 0, 0));
         }
-        case SE_PushButtonFocusRect:
+        case SE_ShapedFrameContents:
+            if (const auto *list = gridList(widget)) {
+                if (paneOf(list) != nullptr) return option->rect;
+                const QHeaderView *titles = titlesOf(list);
+                return option->rect.adjusted(kGridSide, titles != nullptr && !titles->isHidden() ? kGridTop : kGridFoot, -kGridSide, -kGridFoot);
+            }
+            return r;
+        case SE_PushButtonFocusRect: return option->rect.marginsRemoved(rowMargins(widget));
         case SE_CheckBoxFocusRect:
         case SE_RadioButtonFocusRect: return option->rect;
         // Text sits a little under the middle of its line; the mark follows it.
@@ -593,16 +753,19 @@ QRect ThroneStyle::subControlRect(ComplexControl control, const QStyleOptionComp
             const auto *bar = qstyleoption_cast<const QStyleOptionSlider *>(option);
             if (bar == nullptr) break;
             const bool horizontal = bar->orientation == Qt::Horizontal;
-            const int length = horizontal ? r.width() : r.height();
+            // It stands beside the rows, not beside the titles.
+            const auto *list = horizontal ? nullptr : scrolledGrid(widget);
+            const QRect track = list == nullptr ? r : r.adjusted(0, std::max(0, list->viewport()->y() - widget->mapTo(list, QPoint()).y()), 0, 0);
+            const int length = horizontal ? track.width() : track.height();
             const qint64 range = static_cast<qint64>(bar->maximum) - bar->minimum;
             int thumb = length;
             if (range > 0) thumb = std::max(static_cast<int>(static_cast<qint64>(length) * bar->pageStep / (range + bar->pageStep)), std::min(32, length));
             const int at = sliderPositionFromValue(bar->minimum, bar->maximum, bar->sliderPosition, length - thumb, bar->upsideDown);
             const auto span = [&](int from, int size) {
-                return horizontal ? QRect(r.left() + from, r.top(), size, r.height()) : QRect(r.left(), r.top() + from, r.width(), size);
+                return horizontal ? QRect(track.left() + from, track.top(), size, track.height()) : QRect(track.left(), track.top() + from, track.width(), size);
             };
             switch (sub) {
-                case SC_ScrollBarGroove: return r;
+                case SC_ScrollBarGroove: return track;
                 case SC_ScrollBarSlider: return span(at, thumb);
                 case SC_ScrollBarSubPage: return span(0, at);
                 case SC_ScrollBarAddPage: return span(at + thumb, length - at - thumb);
@@ -646,14 +809,22 @@ void ThroneStyle::drawButtonFace(const QStyleOptionButton *option, QPainter *p, 
     const bool enabled = option->state & State_Enabled;
     const bool down = option->state & (State_Sunken | State_On);
     const qreal hover = hoverLevel(option, widget);
+    const QRect face = option->rect.marginsRemoved(rowMargins(widget));
     if (isAccepting(option, widget)) {
-        fillRounded(p, option->rect, kControlRadius, down ? mixed(m_look.fill, Qt::black, 0.18) : mixed(m_look.fill, Qt::white, 0.12 * hover));
+        fillRounded(p, face, kControlRadius, down ? mixed(m_look.fill, Qt::black, 0.18) : mixed(m_look.fill, Qt::white, 0.12 * hover));
         return;
     }
     const bool lifted = option->features & QStyleOptionButton::DefaultButton;
     const qreal rest = option->features & QStyleOptionButton::Flat ? 0 : lifted ? m_look.controlHover : enabled ? m_look.control : m_look.control * 0.55;
     const qreal wash = down ? m_look.controlDown : rest + (m_look.controlHover - m_look.control) * hover;
-    if (wash > 0) fillRounded(p, option->rect, kControlRadius, m_look.wash(wash));
+    if (wash <= 0) return;
+    QColor color = m_look.wash(wash);
+    if (const auto *list = gridUnder(widget)) { // solid, for the soft end of the row's fill not to show in it
+        ThroneLook::Row row;
+        row.selected = list->selectionModel()->isSelected(list->indexAt(widget->geometry().center())) ? 1 : 0;
+        color = ThronePaint::over(color, m_look.rowFill(row));
+    }
+    fillRounded(p, face, kControlRadius, color);
 }
 
 void ThroneStyle::drawField(const QStyleOption *option, QPainter *p, const QWidget *widget, const QColor &fill) const {
@@ -675,8 +846,25 @@ void ThroneStyle::drawFrame(const QStyleOption *option, QPainter *p, const QWidg
     const auto *area = qobject_cast<const QAbstractScrollArea *>(widget);
     if (area == nullptr) strokeRounded(p, option->rect, kControlRadius, m_look.wash(m_look.line), 1);
     else if (isTypedArea(area)) drawField(option, p, widget, base);
-    else if (!onSheet(widget)) fillRounded(p, option->rect, 8, base);
+    else if (!onSheet(widget)) drawPane(p, option->rect, widget, nullptr);
     else if (!fillsPage(widget)) strokeRounded(p, option->rect, kControlRadius, m_look.wash(m_look.fieldLine), 1);
+}
+
+// A tab widget's pane or what lies behind a list. In a grid the titles lie on a brighter tone, which fades down to the line under them.
+void ThroneStyle::drawPane(QPainter *p, const QRect &rect, const QWidget *widget, const QAbstractItemView *list) const {
+    const QRectF pane = snapped(p, rect);
+    fillRounded(p, pane, kPaneRadius, m_look.sheet);
+    if (const QHeaderView *titles = list != nullptr ? titlesOf(list) : nullptr; titles != nullptr && !titles->isHidden()) {
+        const int end = list->viewport()->mapTo(widget, QPoint()).y() - kTitleGap;
+        const QRectF band = snapped(p, QRectF(rect.left(), rect.top(), rect.width(), end - rect.top()));
+        QLinearGradient melt(band.topLeft(), band.bottomLeft());
+        melt.setColorAt(0, m_look.band);
+        melt.setColorAt(0.35, mixed(m_look.sheet, m_look.band, 0.92));
+        melt.setColorAt(1, m_look.sheet);
+        fillRounded(p, band, kPaneRadius, melt, Qt::BottomEdge);
+        lineBelow(p, band.adjusted(kGridSide, 0, -kGridSide, 0), m_look.wash(m_look.titleLine));
+    }
+    strokeRounded(p, pane, kPaneRadius, m_look.sheetWash(m_look.paneLine), thinLine(p));
 }
 
 void ThroneStyle::drawCheckMark(const QStyleOption *option, QPainter *p, const QRectF &box, const QColor &fill, qreal ticked, qreal hover, bool partly) const {
@@ -692,31 +880,66 @@ void ThroneStyle::drawCheckMark(const QStyleOption *option, QPainter *p, const Q
 void ThroneStyle::drawRow(const QStyleOptionViewItem *option, QPainter *p, const QWidget *widget) const {
     if (option->backgroundBrush.style() != Qt::NoBrush) p->fillRect(option->rect, option->backgroundBrush);
     const bool selected = option->state & State_Selected;
+    const auto *table = qobject_cast<const QTableView *>(widget);
+    const bool inGrid = gridList(widget) != nullptr;
+    if (inGrid && !selectsCells(table)) return; // the row itself shows these
     if (const auto *tree = qobject_cast<const QTreeView *>(widget)) {
-        // The row itself already painted its stripe and hover.
+        // The row itself already painted its hover.
         if (selected) fillTreeRow(p, tree, option->rect, m_look.wash(m_look.selected));
         return;
     }
-    bool hover = option->state & State_MouseOver && option->state & State_Enabled;
-    const auto *table = qobject_cast<const QTableView *>(widget);
-    if (table != nullptr) hover = hover && table->selectionBehavior() == QAbstractItemView::SelectItems;
+    const bool hover = option->state & State_MouseOver && option->state & State_Enabled && (table == nullptr || selectsCells(table));
     if (!selected && !hover) return;
+    if (inGrid) {
+        fillRounded(p, cellFace(p, option->rect), kCellRadius, m_look.wash(selected ? m_look.rowSelected : m_look.rowHover));
+        return;
+    }
     const QRectF band = QRectF(option->rect).adjusted(0, 0.5, 0, -0.5);
-    // Less of it over a stripe, or every other selected row would be brighter.
-    const qreal stripe = option->features & QStyleOptionViewItem::Alternate ? m_look.stripe : 0;
-    const QColor wash = m_look.wash(1 - (1 - (selected ? m_look.selected : m_look.hover)) / (1 - stripe));
-    if (selected && table != nullptr) fillTableCell(p, table, band, wash, true);
+    const QColor wash = m_look.wash(selected ? m_look.selected : m_look.hover);
+    if (selected && table != nullptr) fillTableCell(p, table, band, wash);
     else fillRounded(p, band, kRowRadius, wash);
+}
+
+// Qt paints a row in pieces, one per column and one for a tree's branch: each shows its part of the whole.
+void ThroneStyle::drawGridCell(const QStyleOptionViewItem *option, QPainter *p, const QAbstractItemView *list) const {
+    const QRect &cell = option->rect;
+    const auto *table = qobject_cast<const QTableView *>(list);
+    // Qt leaves the selection out of a tree's or a list's rows, and tells a table only about the hovered cell.
+    const auto indexAt = [&](int y) { return list->indexAt(QPoint(cell.center().x(), y)); };
+    const auto rowOf = [&](const QModelIndex &index) {
+        ThroneLook::Row row;
+        row.exists = index.isValid();
+        row.selected = row.exists && !selectsCells(table) && list->selectionModel()->isSelected(index) ? 1 : 0;
+        row.line = m_look.rowLine;
+        return row;
+    };
+    const QModelIndex own = indexAt(cell.center().y()), above = indexAt(cell.top() - 1);
+    // A tree also names its first row for what lies above it.
+    std::array rows{rowOf(above == own ? QModelIndex() : above), rowOf(own), rowOf(indexAt(cell.bottom() + 1))};
+    if (table == nullptr && option->state & State_MouseOver && option->state & State_Enabled) rows[1].hover = 1;
+    p->save();
+    p->setClipRect(snapped(p, cell), Qt::IntersectClip);
+    ThronePaint::gridRow(p, m_look, gridRow(list, cell), rows, openSide(list));
+    p->restore();
 }
 
 void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *p, const QWidget *widget) const {
     const bool enabled = option->state & State_Enabled;
     const bool on = option->state & State_On;
     switch (element) {
-        case PE_FrameFocusRect:
-            if (option->state & State_Item) strokeRounded(p, QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), kRowRadius - 1, withAlpha(m_look.accent, 0.8), 1);
+        case PE_FrameFocusRect: {
+            const QColor ring = withAlpha(m_look.accent, 0.8);
+            // Where Qt outlines a tree's whole row, it names the tree only as the style object, and always claims that the keyboard is in use.
+            if (const auto *tree = widget == nullptr ? gridList(qobject_cast<QWidget *>(option->styleObject)) : nullptr) {
+                const QRectF row = gridRow(tree, option->rect);
+                if (tree->window()->testAttribute(Qt::WA_KeyboardFocusChange) && !tree->selectionModel()->isSelected(tree->indexAt(row.center().toPoint())))
+                    strokeRounded(p, fillFace(p, row, openSide(tree)), ThronePaint::kFillRadius, ring, 1);
+            } else if (gridList(widget) != nullptr) {
+                if (option->state & State_Item) strokeRounded(p, cellFace(p, option->rect), kCellRadius, ring, 1);
+            } else if (option->state & State_Item) strokeRounded(p, QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), kRowRadius - 1, ring, 1);
             else drawFocus(option, p, option->rect, kControlRadius);
             return;
+        }
         case PE_PanelButtonCommand:
             if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) drawButtonFace(button, p, widget);
             return;
@@ -733,7 +956,7 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         case PE_FrameMenu:
         case PE_IndicatorHeaderArrow:
         case PE_PanelScrollAreaCorner: return;
-        case PE_FrameTabWidget: fillRounded(p, option->rect, kPaneRadius, m_look.sheet); return;
+        case PE_FrameTabWidget: drawPane(p, option->rect, widget, openList(widget)); return;
         case PE_PanelLineEdit: {
             const auto *frame = qstyleoption_cast<const QStyleOptionFrame *>(option);
             if (frame != nullptr && frame->lineWidth <= 0) return;
@@ -785,7 +1008,8 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         case PE_IndicatorBranch:
             if (option->state & State_Children) {
                 const int closed = option->direction == Qt::RightToLeft ? 1 : 3;
-                ThronePaint::chevron(p, QRectF(option->rect).center() + QPointF(0, 0.8), 3.3, m_look.ink2, option->state & State_Open ? 0 : closed);
+                const qreal line = gridList(widget) != nullptr ? kLineRoom : 0;
+                ThronePaint::chevron(p, QRectF(option->rect).center() + QPointF(0, 0.8 - line / 2), 3.3, m_look.ink2, option->state & State_Open ? 0 : closed);
             }
             return;
         // Tabs that go on under the scroll arrows fade out.
@@ -808,15 +1032,13 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         case PE_PanelItemViewRow: {
             const auto *row = qstyleoption_cast<const QStyleOptionViewItem *>(option);
             if (row == nullptr) return;
-            const bool striped = row->features & QStyleOptionViewItem::Alternate;
-            if (const auto *tree = qobject_cast<const QTreeView *>(widget)) {
+            // A list passes its viewport as the widget.
+            if (const auto *list = gridList(row->widget)) {
+                if (list->alternatingRowColors()) drawGridCell(row, p, list);
+            } else if (const auto *tree = qobject_cast<const QTreeView *>(widget)) {
                 // Selected comes here only for the branch; the other pieces get theirs in drawRow().
-                const qreal wash = option->state & State_Selected ? m_look.selected : enabled && option->state & State_MouseOver ? m_look.hover : striped ? m_look.stripe : 0;
+                const qreal wash = option->state & State_Selected ? m_look.selected : enabled && option->state & State_MouseOver ? m_look.hover : 0;
                 if (wash > 0) fillTreeRow(p, tree, option->rect, m_look.wash(wash));
-            } else if (const auto *table = qobject_cast<const QTableView *>(widget); striped && table != nullptr) {
-                fillTableCell(p, table, option->rect, m_look.wash(m_look.stripe), false);
-            } else if (striped) {
-                fillRounded(p, option->rect, kRowRadius, m_look.wash(m_look.stripe));
             }
             return;
         }
@@ -838,15 +1060,25 @@ void ThroneStyle::drawTab(const QStyleOptionTab *option, QPainter *p, const QWid
     const QRectF target = r.adjusted(kTabFoot, 1, -kTabFoot, 0);
     const QRectF body = option->position == kDraggedTab ? target : tabShape(bar, option->tabIndex, target);
     constexpr qreal R = 2 * kTabRadius, F = 2 * kTabFoot;
-    QPainterPath shape(QPointF(body.left() - kTabFoot, body.bottom()));
-    shape.arcTo(QRectF(body.left() - F, body.bottom() - F, F, F), 270, 90);
-    shape.arcTo(QRectF(body.left(), body.top(), R, R), 180, -90);
-    shape.arcTo(QRectF(body.right() - R, body.top(), R, R), 90, -90);
-    shape.arcTo(QRectF(body.right(), body.bottom() - F, F, F), 180, 90);
+    // The outline's middle. The pane's own lies in the last pixel under the bar: the feet end on it, and between them the tab covers it.
+    const qreal thin = thinLine(p), half = thin / 2;
+    const qreal foot = snapped(p, QRectF(r.left(), r.bottom() - 1, 1, 1)).top() + half;
+    const QRectF line = snapped(p, body).adjusted(half, half, -half, 0);
+    QPainterPath edge(QPointF(line.left() - kTabFoot - 1, foot));
+    edge.lineTo(line.left() - kTabFoot, foot);
+    edge.arcTo(QRectF(line.left() - F, foot - F, F, F), 270, 90);
+    edge.arcTo(QRectF(line.left(), line.top(), R, R), 180, -90);
+    edge.arcTo(QRectF(line.right() - R, line.top(), R, R), 90, -90);
+    edge.arcTo(QRectF(line.right(), foot - F, F, F), 180, 90);
+    edge.lineTo(line.right() + kTabFoot + 1, foot);
+    QPainterPath shape = edge;
+    shape.lineTo(line.right() + kTabFoot, r.bottom());
+    shape.lineTo(line.left() - kTabFoot, r.bottom());
     shape.closeSubpath();
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
-    p->fillPath(shape, m_look.sheet);
+    p->fillPath(shape, bar != nullptr && openList(bar->parentWidget()) != nullptr ? m_look.band : m_look.sheet);
+    p->strokePath(edge, QPen(m_look.sheetWash(m_look.paneLine), thin, Qt::SolidLine, Qt::FlatCap));
     // The selected tab is painted last, so on its way the shape covers the labels it passes.
     if (bar != nullptr && body != target) {
         p->setPen(m_look.ink2);
@@ -885,9 +1117,10 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
             const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option);
             if (button == nullptr) return;
             QStyleOptionButton label(*button);
+            label.rect = button->rect.marginsRemoved(rowMargins(widget));
             if (isAccepting(button, widget)) label.palette.setColor(QPalette::ButtonText, m_look.onFill);
             if (button->features & QStyleOptionButton::HasMenu) {
-                const QRect r = button->rect;
+                const QRect r = label.rect;
                 const QRectF arrow = visualRect(option->direction, r, QRect(r.right() - 18, r.top(), 14, r.height()));
                 ThronePaint::chevron(p, arrow.center(), 3.5, whenEnabled(option, m_look.ink2));
                 label.rect = visualRect(option->direction, r, r.adjusted(0, 0, -14, 0));
@@ -929,23 +1162,26 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
             return;
         }
         case CE_HeaderSection: {
-            p->fillRect(option->rect, m_look.sheet);
+            if (widget != nullptr && gridList(widget->parentWidget()) != nullptr) return;
+            drawControl(CE_HeaderEmptyArea, option, p, widget);
             const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
             if (header == nullptr || header->orientation != Qt::Horizontal || header->position == QStyleOptionHeader::OnlyOneSection) return;
             const bool mirrored = option->direction == Qt::RightToLeft;
             // Mirrored, Qt calls the leftmost section the beginning.
             if (header->position == (mirrored ? QStyleOptionHeader::Beginning : QStyleOptionHeader::End)) return;
-            const QRect strip = headerStrip(header);
+            const QRect strip = headerStrip(header, false);
             const qreal x = (mirrored ? strip.left() : strip.right()) + 0.5;
             hairline(p, QLineF(x, strip.center().y() - 4, x, strip.center().y() + 7), m_look.wash(0.15));
             return;
         }
-        case CE_HeaderEmptyArea: p->fillRect(option->rect, m_look.sheet); return;
+        case CE_HeaderEmptyArea:
+            if (widget == nullptr || gridList(widget->parentWidget()) == nullptr) p->fillRect(option->rect, m_look.sheet);
+            return;
         case CE_HeaderLabel: {
             const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
             if (header == nullptr) return;
             const bool sorted = header->sortIndicator != QStyleOptionHeader::None;
-            const QRect strip = headerStrip(header);
+            const QRect strip = headerStrip(header, widget != nullptr && gridList(widget->parentWidget()) != nullptr);
             const QString text = header->fontMetrics.elidedText(header->text, Qt::ElideRight, strip.width() - (sorted ? 14 : 0));
             const Qt::Alignment align = header->orientation == Qt::Horizontal ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignCenter;
             p->save();
@@ -990,7 +1226,7 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
             const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option);
             if (item == nullptr) return;
             drawPrimitive(PE_PanelItemViewItem, item, p, widget);
-            if (item->state & State_HasFocus && !(item->state & State_Selected)) {
+            if (keyboardFocus(item) && !(item->state & State_Selected)) {
                 QStyleOptionViewItem focus(*item);
                 focus.state |= State_Item;
                 drawPrimitive(PE_FrameFocusRect, &focus, p, widget);
@@ -999,10 +1235,19 @@ void ThroneStyle::drawControl(ControlElement element, const QStyleOption *option
             QStyleOptionViewItem plain(*item);
             plain.state &= ~(State_Selected | State_MouseOver | State_HasFocus);
             plain.backgroundBrush = Qt::NoBrush;
+            // In the middle of what the line leaves. The profile table sees to that itself.
+            if (const auto *list = gridList(widget); list != nullptr && list->alternatingRowColors()) {
+                const int room = qobject_cast<const QListView *>(list) != nullptr ? 0 : kRowPadding - kLineRoom / 2;
+                plain.rect.adjust(0, room, 0, -room - kLineRoom);
+            }
             QProxyStyle::drawControl(element, &plain, p, widget);
             return;
         }
         case CE_ShapedFrame: {
+            if (const auto *list = gridList(widget)) {
+                if (paneOf(list) == nullptr) drawPane(p, option->rect, list, list);
+                return;
+            }
             const auto *frame = qstyleoption_cast<const QStyleOptionFrame *>(option);
             if (frame == nullptr || (frame->frameShape != QFrame::HLine && frame->frameShape != QFrame::VLine)) break;
             const QRectF r = option->rect;
@@ -1075,7 +1320,7 @@ void ThroneStyle::drawToolButton(const QStyleOptionToolButton *option, QPainter 
     const QRect r = option->rect;
     const bool enabled = option->state & State_Enabled;
     const bool tile = isTile(option), menuWord = isMenuWord(option);
-    const qreal radius = tile ? 9 : menuWord ? kControlRadius : 6;
+    const qreal radius = tile ? kPaneRadius : menuWord ? kControlRadius : 6;
     const qreal rest = tile ? m_look.control * 0.72 : menuWord ? m_look.control : 0;
     const qreal lit = tile || menuWord ? m_look.controlHover : m_look.controlHover * 0.9;
     qreal wash = rest + (lit - rest) * hoverLevel(option, widget);
@@ -1146,8 +1391,11 @@ void ThroneStyle::drawScrollBar(const QStyleOptionSlider *option, QPainter *p, c
     const qreal hover = level(widget, Hover, option->state & (State_MouseOver | State_Sunken), 110, 200);
     const QRectF slider = subControlRect(CC_ScrollBar, option, SC_ScrollBarSlider, widget);
     const qreal thick = 5 + 2 * hover;
-    QRectF thumb(slider.right() - 2 - thick, slider.top() + 2, thick, slider.height() - 4);
-    if (option->orientation == Qt::Horizontal) thumb = QRectF(slider.left() + 2, slider.bottom() - 2 - thick, slider.width() - 4, thick);
+    const bool horizontal = option->orientation == Qt::Horizontal;
+    // Between a grid's rows and its outline, or near the edge of what it scrolls.
+    const qreal off = scrolledGrid(widget) != nullptr ? ((horizontal ? slider.height() : slider.width()) - thick) / 2 : 2;
+    QRectF thumb(slider.right() - off - thick, slider.top() + 2, thick, slider.height() - 4);
+    if (horizontal) thumb = QRectF(slider.left() + 2, slider.bottom() - off - thick, slider.width() - 4, thick);
     fillRounded(p, thumb, thick / 2, m_look.wash(0.20 + 0.18 * hover));
 }
 

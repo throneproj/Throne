@@ -1,6 +1,7 @@
 #include "include/ui/setting/ThroneLook.hpp"
 
 #include <QLineF>
+#include <QLinearGradient>
 #include <QPaintDevice>
 #include <QPainter>
 #include <QPainterPath>
@@ -19,12 +20,15 @@ ThroneLook ThroneLook::forScheme(bool dark) {
     ThroneLook look;
     look.dark = dark;
     look.onFill = QColor(0xFF, 0xFF, 0xFF);
-    // By perceived brightness (CIE L*), window, pane, striped row and text are 8.5, 18.5, 25 and 100 in dark, 90, 100, 94 and 11 in light.
+    // By perceived brightness (CIE L*), window, pane, a list's titles and text are 8.5, 15, 24 and 100 in dark, 90, 100, 91 and 11 in light.
     // Surfaces that meet without an outline stay about 5 apart or more: any closer, and the eye keeps searching for the edge.
-    // Panes have the base colour of Qt's windows11 style, and each kind of text the contrast it has there: in dark 14:1, titles 11:1, muted 6:1.
+    // The lines between rows stand 17 apart from them in both, and the titles' line about 40, past any row's fill.
+    // Each kind of text has at least the contrast it has in Qt's windows11 style: in dark 14:1, titles 11:1, muted 6:1.
     if (dark) {
         look.back = QColor(0x17, 0x19, 0x18);
-        look.sheet = QColor(0x2D, 0x2D, 0x2D);
+        look.sheet = QColor(0x26, 0x26, 0x26);
+        look.band = QColor(0x38, 0x3A, 0x3A);
+        look.running = QColor(0x23, 0x3F, 0x54);
         look.popup = QColor(0x3B, 0x3D, 0x3C);
         look.well = QColor(0x12, 0x15, 0x13);
         look.ink = QColor(0xFF, 0xFF, 0xFF);
@@ -38,14 +42,22 @@ ThroneLook ThroneLook::forScheme(bool dark) {
         look.stripe = 0.069;
         look.hover = 0.108;
         look.selected = 0.146;
+        look.rowHover = 0.06;
+        look.rowSelected = 0.16;
         look.control = 0.085;
         look.controlHover = 0.137;
         look.controlDown = 0.05;
         look.line = 0.117;
         look.fieldLine = 0.186;
+        look.paneLine = 0.175;
+        look.rowLine = 0.175;
+        look.pinLine = 0.36;
+        look.titleLine = 0.46;
     } else {
         look.back = QColor(0xE1, 0xE4, 0xE2);
         look.sheet = QColor(0xFF, 0xFF, 0xFF);
+        look.band = QColor(0xE3, 0xE7, 0xE5);
+        look.running = QColor(0xD3, 0xE7, 0xF8);
         look.popup = QColor(0xFF, 0xFF, 0xFF);
         look.well = QColor(0xFF, 0xFF, 0xFF);
         look.ink = QColor(0x1B, 0x1D, 0x1C);
@@ -59,11 +71,17 @@ ThroneLook ThroneLook::forScheme(bool dark) {
         look.stripe = 0.07;
         look.hover = 0.102;
         look.selected = 0.143;
+        look.rowHover = 0.055;
+        look.rowSelected = 0.21;
         look.control = 0.089;
         look.controlHover = 0.144;
         look.controlDown = 0.194;
         look.line = 0.129;
         look.fieldLine = 0.228;
+        look.paneLine = 0.29;
+        look.rowLine = 0.22;
+        look.pinLine = 0.44;
+        look.titleLine = 0.474;
     }
     look.softInk = ThronePaint::mixed(look.ink2, look.ink, 0.5);
     look.accent = look.tint(QColor(0x8A, 0xCB, 0x63), 1.25);
@@ -76,6 +94,15 @@ ThroneLook ThroneLook::forScheme(bool dark) {
 }
 
 QColor ThroneLook::wash(qreal alpha) const { return withAlpha(ink, alpha); }
+
+QColor ThroneLook::sheetWash(qreal alpha) const { return over(wash(alpha), sheet); }
+
+QColor ThroneLook::rowFill(const Row &row) const {
+    const qreal hovered = rowHover * row.hover;
+    const qreal strength = hovered + (rowSelected - hovered) * row.selected;
+    // Less of it over the running row, which is brighter already and has to show both.
+    return over(wash(strength * (1 - 0.4 * row.running)), ThronePaint::mixed(sheet, running, row.running));
+}
 
 QColor ThroneLook::tint(const QColor &color, qreal strength) const { return ThronePaint::toned(color, tintLight, tintChroma * strength); }
 
@@ -137,6 +164,45 @@ QPalette ThroneLook::viewPalette() const {
 }
 
 namespace ThronePaint {
+    namespace {
+        constexpr qreal kFillSide = 3, kLineSide = 5; // what fills and lines leave free beside them
+        constexpr qreal kSoftEnd = 24;                // and how long they fade towards it
+        constexpr qreal kFillEnd = 0.6;               // a line to nothing, a fill to this
+
+        // Clockwise from the top left, in one outline: QPainterPath::simplified() can lose a part of a rounded rect joined with square ones.
+        QPainterPath roundedPath(const QRectF &rect, const std::array<qreal, 4> &radii) {
+            QPainterPath path;
+            for (int i = 0; i < 4; ++i) {
+                const bool right = i == 1 || i == 2, low = i >= 2;
+                const qreal r = std::min({radii[i], rect.width() / 2, rect.height() / 2});
+                const QPointF corner(right ? rect.right() : rect.left(), low ? rect.bottom() : rect.top());
+                if (i == 0) path.moveTo(corner + QPointF(0, r));
+                if (r > 0) path.arcTo(corner.x() - (right ? 2 * r : 0), corner.y() - (low ? 2 * r : 0), 2 * r, 2 * r, 180 - 90 * i, -90);
+                else path.lineTo(corner);
+            }
+            path.closeSubpath();
+            return path;
+        }
+
+        // Eased, for the eye to find no place where a fade starts. Each end is a gradient of its own: along one as wide
+        // as the row Qt's rounding adds up, and a partial repaint would put the fade elsewhere.
+        void fillSoft(QPainter *p, const QRectF &rect, const std::array<qreal, 4> &radii, const QColor &end, const QColor &middle) {
+            const qreal length = std::min(kSoftEnd, rect.width() / 2);
+            const QRectF body = snapped(p, rect.adjusted(length, 0, -length, 0));
+            const auto fade = [&](qreal from, qreal to) {
+                QLinearGradient color(from, 0, to, 0);
+                for (int i = 0; i <= 8; ++i) color.setColorAt(i / 8.0, mixed(end, middle, i * i * (24 - 2 * i) / 512.0));
+                return color;
+            };
+            p->setBrush(fade(rect.left(), body.left()));
+            p->drawPath(roundedPath(QRectF(rect.left(), rect.top(), body.left() - rect.left(), rect.height()), {radii[0], 0, 0, radii[3]}));
+            p->setBrush(middle);
+            p->drawRect(QRectF(body.left(), rect.top(), body.width(), rect.height()));
+            p->setBrush(fade(rect.right(), body.right()));
+            p->drawPath(roundedPath(QRectF(body.right(), rect.top(), rect.right() - body.right(), rect.height()), {0, radii[1], radii[2], 0}));
+        }
+    }
+
     QColor mixed(const QColor &a, const QColor &b, qreal t) {
         const auto u = static_cast<float>(std::clamp<qreal>(t, 0, 1));
         return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * u, a.greenF() + (b.greenF() - a.greenF()) * u,
@@ -175,27 +241,24 @@ namespace ThronePaint {
         }
     }
 
+    int wholePixel(qreal at) { return int(std::floor(at + 0.501)); }
+
     QRectF snapped(const QPainter *p, const QRectF &rect) {
         const QTransform &toDevice = p->deviceTransform();
         const QRectF on = toDevice.mapRect(rect);
-        const QPointF from(std::round(on.left()), std::round(on.top())), to(std::round(on.right()), std::round(on.bottom()));
+        const QPointF from(wholePixel(on.left()), wholePixel(on.top())), to(wholePixel(on.right()), wholePixel(on.bottom()));
         return toDevice.inverted().mapRect(QRectF(from, to));
     }
 
-    void fillRounded(QPainter *p, const QRectF &rect, qreal radius, const QColor &color, Qt::Edges square) {
-        QPainterPath shape;
-        shape.setFillRule(Qt::WindingFill);
-        shape.addRoundedRect(rect, radius, radius);
-        if (square & Qt::LeftEdge) shape.addRect(rect.adjusted(0, 0, -rect.width() / 2, 0));
-        if (square & Qt::RightEdge) shape.addRect(rect.adjusted(rect.width() / 2, 0, 0, 0));
-        if (square & Qt::TopEdge) shape.addRect(rect.adjusted(0, 0, 0, -rect.height() / 2));
-        if (square & Qt::BottomEdge) shape.addRect(rect.adjusted(0, rect.height() / 2, 0, 0));
+    void fillRounded(QPainter *p, const QRectF &rect, qreal radius, const QBrush &brush, Qt::Edges square) {
+        const auto corner = [&](Qt::Edges edges) { return square & edges ? 0 : radius; };
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         p->setPen(Qt::NoPen);
-        p->setBrush(color);
-        if (square) p->drawPath(shape.simplified());
-        else p->drawRoundedRect(rect, radius, radius);
+        p->setBrush(brush);
+        if (!square) p->drawRoundedRect(rect, radius, radius);
+        else p->drawPath(roundedPath(rect, {corner(Qt::LeftEdge | Qt::TopEdge), corner(Qt::RightEdge | Qt::TopEdge),
+                                            corner(Qt::RightEdge | Qt::BottomEdge), corner(Qt::LeftEdge | Qt::BottomEdge)}));
         p->restore();
     }
 
@@ -216,6 +279,61 @@ namespace ThronePaint {
         p->setRenderHint(QPainter::Antialiasing, false);
         p->setPen(pen);
         p->drawLine(line);
+        p->restore();
+    }
+
+    qreal thinLine(const QPainter *p) {
+        const qreal dpr = p->device()->devicePixelRatioF();
+        return std::max<qreal>(1, std::floor(dpr)) / dpr;
+    }
+
+    int rowLine(qreal dpr) { return qRound(1.5 * dpr); }
+
+    QRectF rowFace(const QPainter *p, const QRectF &row) {
+        const qreal dpr = p->device()->devicePixelRatioF();
+        return snapped(p, row).adjusted(0, 0, 0, -rowLine(dpr) / dpr);
+    }
+
+    QRectF fillFace(const QPainter *p, const QRectF &row, Qt::Edges open) {
+        return snapped(p, rowFace(p, row).adjusted(open & Qt::LeftEdge ? 0 : kFillSide, 0, open & Qt::RightEdge ? 0 : -kFillSide, 0));
+    }
+
+    QRectF cellFace(const QPainter *p, const QRectF &cell) { return rowFace(p, cell).adjusted(1, 1, -1, -1); }
+
+    void lineBelow(QPainter *p, const QRectF &row, const QColor &color, Qt::Edges open) {
+        const auto side = [&](Qt::Edge edge) { return open & edge ? kLineSide - kFillSide : kLineSide; };
+        QRectF line = snapped(p, snapped(p, row).adjusted(side(Qt::LeftEdge), 0, -side(Qt::RightEdge), 0));
+        line.setTop(rowFace(p, row).bottom());
+        p->save();
+        p->setPen(Qt::NoPen);
+        fillSoft(p, line, {}, withAlpha(color, 0), color);
+        p->restore();
+    }
+
+    void gridRow(QPainter *p, const ThroneLook &look, const QRectF &row, const std::array<ThroneLook::Row, 3> &rows, Qt::Edges open) {
+        const qreal dpr = p->device()->devicePixelRatioF(), line = rowLine(dpr) / dpr;
+        const QRectF own = snapped(p, row);
+        const auto filled = [&](int i) { return std::max(rows[i].running, rows[i].selected); };
+        // From 0 to 1, as how much of the same fill two of them show.
+        const auto alike = [&](int a, int b) { return (1 - std::abs(rows[a].running - rows[b].running)) * (1 - std::abs(rows[a].selected - rows[b].selected)); };
+        p->save();
+        p->setClipRect(own, Qt::IntersectClip);
+        p->fillRect(own, look.sheet);
+        p->setRenderHint(QPainter::Antialiasing);
+        p->setPen(Qt::NoPen);
+        for (const int i : {1, 2}) { // the next one's fill covers the line below this one
+            const qreal strong = filled(i);
+            if (strong <= 0 && (i == 2 || rows[i].hover <= 0)) continue;
+            const auto radius = [&](int other) { return kFillRadius * (1 - std::min(strong, filled(other)) * alike(i, other)); };
+            // Over the line towards a plain or an equal row, but not towards one with another fill.
+            const auto reach = [&](int other) { return line * strong * (1 - filled(other) * (1 - alike(i, other))); };
+            const qreal above = rows[i - 1].exists ? reach(i - 1) : 0, below = i == 1 ? reach(2) : 0;
+            const qreal top = radius(i - 1), bottom = i == 1 ? radius(2) : kFillRadius;
+            const QRectF face = fillFace(p, row.translated(0, (i - 1) * row.height()), open).adjusted(0, -above, 0, below);
+            const QColor fill = look.rowFill(rows[i]);
+            fillSoft(p, face, {top, top, bottom, bottom}, mixed(look.sheet, fill, kFillEnd), fill);
+        }
+        if (const qreal shown = rows[1].line * (1 - std::abs(filled(1) - filled(2))); shown > 0) lineBelow(p, row, look.wash(shown), open);
         p->restore();
     }
 
