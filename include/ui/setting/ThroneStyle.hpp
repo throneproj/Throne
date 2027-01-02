@@ -6,7 +6,10 @@
 #include <QPointer>
 #include <QProxyStyle>
 
+#include <memory>
+
 class QAbstractItemView;
+class ThroneMenuChrome;
 class QStyleOptionButton;
 class QStyleOptionFrame;
 class QStyleOptionMenuItem;
@@ -22,6 +25,7 @@ class QVariantAnimation;
 class ThroneStyle : public QProxyStyle {
 public:
     explicit ThroneStyle(const ThroneLook &look);
+    ~ThroneStyle() override;
 
     QPalette standardPalette() const override;
     void polish(QWidget *widget) override;
@@ -88,4 +92,5 @@ private:
 
     const ThroneLook m_look;
     mutable QHash<const QObject *, Motion> m_motions;
+    std::unique_ptr<ThroneMenuChrome> m_menus;
 };
