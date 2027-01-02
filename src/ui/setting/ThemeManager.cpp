@@ -473,15 +473,6 @@ static void requestColorScheme(Qt::ColorScheme scheme) {
 }
 #endif
 
-static bool styleIsThrone(const QStyle *style) {
-    for (const QStyle *current = style; current != nullptr;) {
-        if (current->objectName().compare(QLatin1String("throne"), Qt::CaseInsensitive) == 0) return true;
-        const auto *proxy = qobject_cast<const QProxyStyle *>(current);
-        current = proxy != nullptr ? proxy->baseStyle() : nullptr;
-    }
-    return false;
-}
-
 static bool systemIsDark(const QPalette &systemPalette) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const auto scheme = qApp->styleHints()->colorScheme();
@@ -519,8 +510,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     QString themeSheet;
     bool windows11Tabs = false;
     bool macosPane = false;
+    bool thronyPane = false;
     bool softSelection = false;
-    bool throneStyle = false;
 
     if (enteringCustom) {
         // These sheets are made for the system's own style.
@@ -551,7 +542,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
             // Last: an application-wide palette drops the ones set for a class.
             qApp->setPalette(m_look->viewPalette(), "QAbstractItemView");
         } else if (QStyle *style = QStyleFactory::create(styleName)) {
-            throneStyle = styleIsThrone(style);
+            thronyPane = styleName.compare(QStringLiteral("throny"), Qt::CaseInsensitive) == 0;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
             if (windows11Tabs) {
                 style = new Windows11TableStyle(style);
@@ -561,15 +552,15 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
 #endif
             qApp->setStyle(style);
         }
-        // Check the style we just created: with an app stylesheet active qApp->style() is a QStyleSheetStyle wrapper.
-        if (!enteringLook && (throneStyle || styleIsThrone(qApp->style()))) m_look = ThroneLook::fromPalette(qApp->palette());
         macosPane = styleName.compare(QStringLiteral("macos"), Qt::CaseInsensitive) == 0;
     }
 
     m_softTableSelection = softSelection;
 
     // Inner radius of the pane's one-pixel border; square themes must also clear old masks.
-    m_paneCornerRadius = macosPane ? 5 : (windows11Tabs || lowerTheme == "qdarkstyle" ? 3 : 0);
+    if (thronyPane) m_paneCornerRadius = 11; // Throny's 12px pane surrounds opaque page content.
+    else if (macosPane) m_paneCornerRadius = 5;
+    else m_paneCornerRadius = windows11Tabs || lowerTheme == "qdarkstyle" ? 3 : 0;
 
     // After setStyle(), which reinstalls the style's palette. Setting the sheet last is also
     // what clears the render-rule cache; a bare setPalette() does not.

@@ -49,7 +49,6 @@ struct ThroneLook {
     };
 
     static ThroneLook forScheme(bool dark);
-    static ThroneLook fromPalette(const QPalette &palette);
 
     [[nodiscard]] QColor wash(qreal alpha) const;
     [[nodiscard]] QColor sheetWash(qreal alpha) const; // solid, as it looks over sheet

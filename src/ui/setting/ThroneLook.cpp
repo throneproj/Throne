@@ -1,8 +1,5 @@
 #include "include/ui/setting/ThroneLook.hpp"
 
-#include <QApplication>
-#include <QSettings>
-
 #include <QLineF>
 #include <QLinearGradient>
 #include <QPaintDevice>
@@ -97,94 +94,6 @@ ThroneLook ThroneLook::forScheme(bool dark) {
 }
 
 QColor ThroneLook::wash(qreal alpha) const { return withAlpha(ink, alpha); }
-
-namespace {
-    QColor colorSchemeValue(const QString &path, const QString &key) {
-        if (path.isEmpty()) return {};
-        QSettings settings(path, QSettings::IniFormat);
-        settings.beginGroup(QStringLiteral("Colors:View"));
-        const QStringList parts = settings.value(key).toString().split(QLatin1Char(','));
-        settings.endGroup();
-        if (parts.size() < 3) return {};
-        bool ok = false;
-        const int r = parts.at(0).trimmed().toInt(&ok);
-        if (!ok) return {};
-        const int g = parts.at(1).trimmed().toInt(&ok);
-        if (!ok) return {};
-        const int b = parts.at(2).trimmed().toInt(&ok);
-        if (!ok) return {};
-        return QColor(r, g, b);
-    }
-}
-
-ThroneLook ThroneLook::fromPalette(const QPalette &pal) {
-    ThroneLook look;
-    const auto role = [&pal](QPalette::ColorRole r) { return pal.color(QPalette::Active, r); };
-    const auto validOr = [](const QColor &c, const QColor &fallback) { return c.isValid() ? c : fallback; };
-
-    look.back = role(QPalette::Window);
-    look.sheet = role(QPalette::Base);
-    look.ink = role(QPalette::WindowText);
-    look.dark = look.back.lightness() < 128;
-    // Keep Throne's pane/window separation even when KColorScheme gives both the same surface.
-    if (look.dark && look.sheet == look.back) look.sheet = ThronePaint::mixed(look.back, look.ink, 0.055);
-
-    look.band = role(QPalette::AlternateBase);
-    if (look.band == look.sheet) look.band = ThronePaint::mixed(look.sheet, look.ink, look.dark ? 0.08 : 0.045);
-    look.popup = validOr(role(QPalette::ToolTipBase), look.back);
-    if (look.popup == look.back) look.popup = look.dark ? ThronePaint::mixed(look.back, look.ink, 0.13) : look.sheet;
-    look.well = look.dark ? look.back.darker(112) : look.sheet;
-    look.ink2 = ThronePaint::mixed(look.ink, look.back, 0.12);
-    look.softInk = ThronePaint::mixed(look.ink2, look.ink, 0.5);
-    look.muted = validOr(role(QPalette::PlaceholderText), ThronePaint::mixed(look.ink, look.back, 0.38));
-    look.ink3 = validOr(role(QPalette::PlaceholderText), ThronePaint::mixed(look.ink, look.back, 0.5));
-
-    look.fill = role(QPalette::Highlight);
-    look.onFill = role(QPalette::HighlightedText);
-    look.accent = role(QPalette::Highlight);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-    if (const QColor accent = role(QPalette::Accent); accent.isValid()) look.accent = accent;
-#endif
-
-    const QString schemePath = qApp != nullptr ? qApp->property("KDE_COLOR_SCHEME_PATH").toString() : QString();
-    QColor negative = colorSchemeValue(schemePath, QStringLiteral("ForegroundNegative"));
-    QColor neutral = colorSchemeValue(schemePath, QStringLiteral("ForegroundNeutral"));
-    QColor positive = colorSchemeValue(schemePath, QStringLiteral("ForegroundPositive"));
-    QColor link = colorSchemeValue(schemePath, QStringLiteral("ForegroundLink"));
-    const QColor focus = colorSchemeValue(schemePath, QStringLiteral("DecorationFocus"));
-    if (focus.isValid()) look.accent = focus;
-    if (!link.isValid()) link = role(QPalette::Link);
-    if (!negative.isValid()) negative = role(QPalette::Link);
-    if (!positive.isValid()) positive = role(QPalette::Link);
-    if (!neutral.isValid()) neutral = role(QPalette::Link);
-
-    look.info = link;
-    look.good = positive;
-    look.fair = neutral;
-    look.slow = negative;
-    look.danger = negative;
-    look.running = ThronePaint::mixed(look.sheet, role(QPalette::Highlight), 0.24);
-
-    // The same surface steps as the built-in Throne look, just driven by the KColorScheme palette.
-    look.tintLight = look.dark ? 0.785 : 0.50;
-    look.mutedLight = look.dark ? 0.745 : 0.49;
-    look.tintChroma = look.dark ? 0.142 : 0.15;
-    look.stripe = look.dark ? 0.069 : 0.07;
-    look.hover = look.dark ? 0.108 : 0.102;
-    look.selected = look.dark ? 0.146 : 0.143;
-    look.rowHover = look.dark ? 0.06 : 0.055;
-    look.rowSelected = look.dark ? 0.16 : 0.21;
-    look.control = look.dark ? 0.085 : 0.089;
-    look.controlHover = look.dark ? 0.137 : 0.144;
-    look.controlDown = look.dark ? 0.05 : 0.194;
-    look.line = look.dark ? 0.117 : 0.129;
-    look.fieldLine = look.dark ? 0.186 : 0.228;
-    look.paneLine = look.dark ? 0.175 : 0.29;
-    look.rowLine = look.dark ? 0.175 : 0.22;
-    look.pinLine = look.dark ? 0.36 : 0.44;
-    look.titleLine = look.dark ? 0.46 : 0.474;
-    return look;
-}
 
 QColor ThroneLook::sheetWash(qreal alpha) const { return over(wash(alpha), sheet); }
 
