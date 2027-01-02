@@ -75,6 +75,9 @@ namespace {
     constexpr int kMark = 16;
     constexpr int kTear = 14;
     constexpr int kPopupFrame = 4;
+    constexpr int kPopupRadius = 8; // Leave the square combo viewport inside the outline.
+    constexpr char kRoundedPopup[] = "_throne_rounded_popup";
+    constexpr char kRoundedPopupFlags[] = "_throne_rounded_popup_flags"; // the background flags the popup had before the style rounded it
     constexpr int kMenuText = 11; // a menu item's text without marks
     constexpr int kMenuMark = 28; // and past one column of ticks or icons
     constexpr qreal kFaded = 0.48;
@@ -95,9 +98,13 @@ namespace {
         return option->state & QStyle::State_HasFocus && option->state & QStyle::State_KeyboardFocusChange;
     }
 
-    bool isPopup(const QWidget *widget) { return widget != nullptr && widget->windowType() == Qt::Popup && !widget->testAttribute(Qt::WA_TranslucentBackground); }
+    bool isRoundedPopup(const QWidget *widget) { return widget && widget->property(kRoundedPopup).toBool(); }
 
-    // Windows 11 rounds popups and their shadows itself and lets title bars be coloured; elsewhere popups stay square and get an outline.
+    bool isPopup(const QWidget *widget) {
+        return widget && widget->windowType() == Qt::Popup && (!widget->testAttribute(Qt::WA_TranslucentBackground) || isRoundedPopup(widget));
+    }
+
+    // Windows 11 rounds popups and their shadows itself and lets title bars be coloured.
     bool onWindows11() {
 #ifdef Q_OS_WIN
         static const bool is11 = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 22000);
@@ -330,7 +337,19 @@ void ThroneStyle::polish(QWidget *widget) {
     if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QHeaderView *>(widget) || qobject_cast<QGroupBox *>(widget)) {
         widget->setAttribute(Qt::WA_Hover, true);
     }
-    if (widget->inherits("QTipLabel")) widget->setPalette(m_look.palette());
+    const bool tooltip = widget->inherits("QTipLabel");
+    const bool popup = widget->windowType() == Qt::Popup && (qobject_cast<QMenu *>(widget) || widget->inherits("QComboBoxPrivateContainer"));
+    // A surface the widget fills itself is left as the application made it: its fill would paint over the
+    // rounded shape. One that is already translucent is not: an earlier style may have left it that way.
+    if (!onWindows11() && (tooltip || popup) && !widget->autoFillBackground()) {
+        if (!isRoundedPopup(widget)) {
+            const int flags = (widget->testAttribute(Qt::WA_NoSystemBackground) ? 1 : 0) | (widget->testAttribute(Qt::WA_TranslucentBackground) ? 2 : 0);
+            widget->setProperty(kRoundedPopupFlags, flags);
+            widget->setProperty(kRoundedPopup, true);
+        }
+        widget->setAttribute(Qt::WA_TranslucentBackground, true);
+    }
+    if (tooltip) widget->setPalette(m_look.palette());
     else if (widget->isWindow()) {
         widget->installEventFilter(this);
         if (!isPopup(widget)) colorTitleBar(widget, m_look.back); // on screen already when the theme changes
@@ -370,6 +389,14 @@ void ThroneStyle::polish(QWidget *widget) {
 }
 
 void ThroneStyle::unpolish(QWidget *widget) {
+    if (isRoundedPopup(widget)) {
+        // Back to the flags the popup had before the style rounded it; a re-polish must not lose them.
+        const int flags = widget->property(kRoundedPopupFlags).toInt();
+        widget->setAttribute(Qt::WA_TranslucentBackground, (flags & 2) != 0);
+        widget->setAttribute(Qt::WA_NoSystemBackground, (flags & 1) != 0);
+        widget->setProperty(kRoundedPopup, QVariant());
+        widget->setProperty(kRoundedPopupFlags, QVariant());
+    }
     m_motions.remove(widget);
     if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QHeaderView *>(widget) || qobject_cast<QGroupBox *>(widget)) {
         widget->setAttribute(Qt::WA_Hover, false);
@@ -413,6 +440,11 @@ bool ThroneStyle::eventFilter(QObject *watched, QEvent *event) {
                 tone.setColor(QPalette::Window, m_look.popup);
                 tone.setColor(QPalette::Base, m_look.popup);
                 window->setPalette(tone);
+            }
+            // A combo popup's list fills its own square background over the rounded frame, which reads as a
+            // second contour; the frame's surface shows through instead. unpolish() gives the fill back.
+            if (isRoundedPopup(window)) {
+                if (auto *view = window->findChild<QAbstractItemView *>()) view->viewport()->setAutoFillBackground(false);
             }
         } else if (window != nullptr) colorTitleBar(window, m_look.back);
     } else if (event->type() == QEvent::Resize || event->type() == QEvent::Move) {
@@ -839,6 +871,10 @@ void ThroneStyle::drawField(const QStyleOption *option, QPainter *p, const QWidg
 void ThroneStyle::drawFrame(const QStyleOption *option, QPainter *p, const QWidget *widget) const {
     const QColor base = option->palette.color(QPalette::Base);
     if (widget != nullptr && widget->isWindow()) {
+        if (isRoundedPopup(widget)) {
+            drawPrimitive(PE_PanelMenu, option, p, widget);
+            return;
+        }
         p->fillRect(option->rect, base);
         if (!onWindows11()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.18), 1);
         return;
@@ -968,6 +1004,11 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         case PE_Frame: drawFrame(option, p, widget); return;
         case PE_PanelMenu:
         case PE_PanelTipLabel:
+            if (isRoundedPopup(widget)) {
+                fillRounded(p, option->rect, kPopupRadius, m_look.popup);
+                strokeRounded(p, option->rect, kPopupRadius, m_look.wash(0.18), 1);
+                return;
+            }
             p->fillRect(option->rect, m_look.popup);
             if (element == PE_PanelTipLabel || !onWindows11()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.18), 1);
             return;
