@@ -473,6 +473,18 @@ static void requestColorScheme(Qt::ColorScheme scheme) {
 }
 #endif
 
+static bool styleIsThrone(const QStyle *style) {
+    for (const QStyle *current = style; current != nullptr;) {
+        // Throny is the standalone qt6ct style plugin; "throne" is the legacy plugin name.
+        if (current->objectName().compare(QLatin1String("Throny"), Qt::CaseInsensitive) == 0 ||
+            current->objectName() == QLatin1String("throne"))
+            return true;
+        const auto *proxy = qobject_cast<const QProxyStyle *>(current);
+        current = proxy != nullptr ? proxy->baseStyle() : nullptr;
+    }
+    return false;
+}
+
 static bool systemIsDark(const QPalette &systemPalette) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const auto scheme = qApp->styleHints()->colorScheme();
@@ -503,7 +515,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     const bool leavingCustom = themes.contains(current_theme.toLower());
     const bool enteringCustom = themes.contains(lowerTheme);
     const ThemeColors colors = themes.value(lowerTheme);
-    const bool enteringLook = lowerTheme == "throne";
+    // "Throne" is the built-in style; an external style key such as "Throny" goes through styleIsThrone().
+    const bool enteringLook = theme == QLatin1String("Throne");
     const bool leavingLook = m_look.has_value();
     m_look.reset();
 
@@ -511,6 +524,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     bool windows11Tabs = false;
     bool macosPane = false;
     bool softSelection = false;
+    bool throneStyle = false;
 
     if (enteringCustom) {
         // These sheets are made for the system's own style.
@@ -541,6 +555,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
             // Last: an application-wide palette drops the ones set for a class.
             qApp->setPalette(m_look->viewPalette(), "QAbstractItemView");
         } else if (QStyle *style = QStyleFactory::create(styleName)) {
+            throneStyle = styleIsThrone(style);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
             if (windows11Tabs) {
                 style = new Windows11TableStyle(style);
@@ -550,6 +565,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
 #endif
             qApp->setStyle(style);
         }
+        // Check the style we just created: with an app stylesheet active qApp->style() is a QStyleSheetStyle wrapper.
+        if (!enteringLook && (throneStyle || styleIsThrone(qApp->style()))) m_look = ThroneLook::fromPalette(qApp->palette());
         macosPane = styleName.compare(QStringLiteral("macos"), Qt::CaseInsensitive) == 0;
     }
 
