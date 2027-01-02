@@ -1,5 +1,6 @@
 #include "include/ui/setting/ThroneStyle.hpp"
 
+#include "include/ui/setting/ThroneMenuChrome.hpp"
 #include "include/ui/utils/MotionPrefs.h"
 
 #include <QAbstractButton>
@@ -30,6 +31,7 @@
 #include <QTabWidget>
 #include <QTableView>
 #include <QTextEdit>
+#include <QToolButton>
 #include <QTreeView>
 #include <QVariantAnimation>
 
@@ -77,6 +79,7 @@ namespace {
     constexpr int kPopupFrame = 4;
     constexpr int kMenuText = 11; // a menu item's text without marks
     constexpr int kMenuMark = 28; // and past one column of ticks or icons
+    constexpr int kMenuEnd = 16;  // centre of a trailing check or arrow
     constexpr qreal kFaded = 0.48;
     constexpr char kSeeThrough[] = "_throne_see_through";
     constexpr char kGridless[] = "_throne_gridless";
@@ -97,7 +100,7 @@ namespace {
 
     bool isPopup(const QWidget *widget) { return widget != nullptr && widget->windowType() == Qt::Popup && !widget->testAttribute(Qt::WA_TranslucentBackground); }
 
-    // Windows 11 rounds popups and their shadows itself and lets title bars be coloured; elsewhere popups stay square and get an outline.
+    // Windows 11 rounds ordinary opaque popups and lets title bars be coloured.
     bool onWindows11() {
 #ifdef Q_OS_WIN
         static const bool is11 = QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Windows, 10, 0, 22000);
@@ -298,42 +301,45 @@ namespace {
         int tick = 6;
         int icon = 6;
         int text = kMenuText;
+        int trailingMark = 0;
+        int arrow = kMenuText;
     };
 
     MenuColumns menuColumns(const QStyleOptionMenuItem *option, const QWidget *widget) {
         MenuColumns columns;
         const bool ticks = option->menuHasCheckableItems, icons = option->maxIconWidth > 0;
+        // Keep menu labels aligned. A shortcut on a checkable item
+        // ends before the check, even while the item is unchecked.
+        if (qobject_cast<const QMenu *>(widget)) {
+            if (ticks) columns.arrow = kMenuEnd - 1;
+            if (icons) columns.text = kMenuMark;
+            if (option->checkType != QStyleOptionMenuItem::NotCheckable) columns.trailingMark = kMenuMark - kMenuText;
+            return columns;
+        }
         if (!ticks && !icons) return columns;
         columns.text = kMenuMark;
-        if (const auto *menu = qobject_cast<const QMenu *>(widget); menu != nullptr && ticks && icons) {
-            const auto actions = menu->actions();
-            const bool both = std::any_of(actions.cbegin(), actions.cend(), [](const QAction *action) {
-                return action->isCheckable() && !action->icon().isNull();
-            });
-            if (both) {
-                columns.icon = kMenuMark - 2;
-                columns.text = 2 * kMenuMark - 6;
-            }
-        }
         return columns;
     }
 }
 
-ThroneStyle::ThroneStyle(const ThroneLook &look) : QProxyStyle(QStyleFactory::create(QStringLiteral("Fusion"))), m_look(look) {
+ThroneStyle::ThroneStyle(const ThroneLook &look) : QProxyStyle(QStyleFactory::create(QStringLiteral("Fusion"))), m_look(look), m_menus(std::make_unique<ThroneMenuChrome>(this)) {
     setObjectName(QStringLiteral("throne"));
 }
+
+ThroneStyle::~ThroneStyle() = default;
 
 QPalette ThroneStyle::standardPalette() const { return m_look.palette(); }
 
 void ThroneStyle::polish(QWidget *widget) {
     QProxyStyle::polish(widget);
+    m_menus->polish(widget);
     if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTabBar *>(widget) || qobject_cast<QHeaderView *>(widget) || qobject_cast<QGroupBox *>(widget)) {
         widget->setAttribute(Qt::WA_Hover, true);
     }
     if (widget->inherits("QTipLabel")) widget->setPalette(m_look.palette());
     else if (widget->isWindow()) {
         widget->installEventFilter(this);
-        if (!isPopup(widget)) colorTitleBar(widget, m_look.back); // on screen already when the theme changes
+        if (widget->windowType() != Qt::Popup) colorTitleBar(widget, m_look.back); // on screen already when the theme changes
     }
     if (const auto *area = qobject_cast<QScrollArea *>(widget)) {
         // A page that scrolls shows the pane it lies on, as one that doesn't.
@@ -376,9 +382,10 @@ void ThroneStyle::unpolish(QWidget *widget) {
     }
     if (widget->isWindow()) {
         widget->removeEventFilter(this);
-        if (!isPopup(widget)) colorTitleBar(widget, QColor());
-        else if (qobject_cast<QFrame *>(widget)) widget->setPalette(QPalette());
+        if (widget->windowType() != Qt::Popup) colorTitleBar(widget, QColor());
+        else if (isPopup(widget) && qobject_cast<QFrame *>(widget)) widget->setPalette(QPalette());
     }
+    m_menus->unpolish(widget);
     if (const auto *area = qobject_cast<QScrollArea *>(widget)) {
         for (QWidget *page : {area->viewport(), area->widget()}) {
             if (page == nullptr || !page->property(kSeeThrough).toBool()) continue;
@@ -403,6 +410,7 @@ void ThroneStyle::unpolish(QWidget *widget) {
 }
 
 bool ThroneStyle::eventFilter(QObject *watched, QEvent *event) {
+    if (m_menus && m_menus->filterEvent(watched, event)) return true;
     if (event->type() == QEvent::Show) {
         auto *window = qobject_cast<QWidget *>(watched);
         if (isPopup(window)) {
@@ -414,7 +422,7 @@ bool ThroneStyle::eventFilter(QObject *watched, QEvent *event) {
                 tone.setColor(QPalette::Base, m_look.popup);
                 window->setPalette(tone);
             }
-        } else if (window != nullptr) colorTitleBar(window, m_look.back);
+        } else if (window != nullptr && window->windowType() != Qt::Popup) colorTitleBar(window, m_look.back);
     } else if (event->type() == QEvent::Resize || event->type() == QEvent::Move) {
         // The pane behind a list follows its titles, numbers and scroll bars.
         auto *list = qobject_cast<QAbstractItemView *>(watched->parent());
@@ -563,8 +571,8 @@ int ThroneStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, con
         case PM_HeaderMargin: return 4;
         // One less than a header label's inset, which lines cells up with their header.
         case PM_FocusFrameHMargin: return qobject_cast<const QTreeView *>(widget) || qobject_cast<const QTableView *>(widget) ? 6 : 4;
-        case PM_MenuHMargin:
-        case PM_MenuVMargin: return 5;
+        case PM_MenuHMargin: return m_menus->isSubmenu(widget) ? ThroneMenuChrome::kSubmenuInset : ThroneMenuChrome::kItemInset;
+        case PM_MenuVMargin: return m_menus->isSubmenu(widget) ? 0 : ThroneMenuChrome::kItemInset;
         case PM_MenuPanelWidth:
         case PM_MenuDesktopFrameWidth: return 0;
         case PM_ToolTipLabelFrameWidth: return 7;
@@ -635,7 +643,10 @@ QSize ThroneStyle::sizeFromContents(ContentsType type, const QStyleOption *optio
                 return {item->fontMetrics.horizontalAdvance(item->text) + 2 * kMenuText + 24, item->fontMetrics.height() + 10};
             }
             const int shortcutGap = item->text.contains(QLatin1Char('\t')) ? 28 : 0;
-            return {size.width() + menuColumns(item, widget).text + shortcutGap + 26, std::max(size.height() + 8, kFieldHeight)};
+            const auto columns = menuColumns(item, widget);
+            // Keep the menu's check column in the width even when its widest label has no check.
+            const int padding = std::max(columns.text + columns.trailingMark, item->menuHasCheckableItems ? kMenuMark : kMenuText);
+            return {size.width() + padding + shortcutGap + 26, std::max(size.height() + 8, kFieldHeight)};
         }
         case CT_ItemViewItem: {
             QSize item = QProxyStyle::sizeFromContents(type, option, size, widget);
@@ -967,6 +978,11 @@ void ThroneStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         }
         case PE_Frame: drawFrame(option, p, widget); return;
         case PE_PanelMenu:
+            if (const auto *menu = qobject_cast<const QMenu *>(widget); menu && m_menus->isStyledMenu(menu)) {
+                m_menus->drawPanel(menu, p, m_look);
+                return;
+            }
+            [[fallthrough]];
         case PE_PanelTipLabel:
             p->fillRect(option->rect, m_look.popup);
             if (element == PE_PanelTipLabel || !onWindows11()) strokeRounded(p, option->rect, 0.5, m_look.wash(0.18), 1);
@@ -1286,17 +1302,37 @@ void ThroneStyle::drawMenuItem(const QStyleOptionMenuItem *option, QPainter *p, 
         return;
     }
     const bool enabled = option->state & State_Enabled;
-    if (enabled && option->state & State_Selected) fillRounded(p, r, kRowRadius, m_look.wash(m_look.selected - 0.015));
+    const auto *menu = qobject_cast<const QMenu *>(widget);
+    Qt::Edges join;
+    bool openSubmenu = false;
+    if (menu && option->menuItemType == QStyleOptionMenuItem::SubMenu) {
+        const auto *action = menu->actionAt(r.center());
+        const auto *child = action ? action->menu() : nullptr;
+        if (child) {
+            openSubmenu = child->isVisible();
+            join = m_menus->joinedEdges(child);
+        }
+    }
+    if (enabled && ((option->state & State_Selected) || openSubmenu || join)) {
+        const QRect row = m_menus->isSubmenu(menu)
+                              ? r.adjusted(0, ThroneMenuChrome::kSubmenuInset, 0, -ThroneMenuChrome::kSubmenuInset)
+                              : r;
+        fillRounded(p, row, kRowRadius, m_look.wash(m_look.selected - 0.015));
+    }
 
     const MenuColumns columns = menuColumns(option, widget);
     const auto slot = [&](int left) { return visual(QRect(r.left() + left, r.center().y() - 7, kMark, kMark)); };
     if (option->checked) {
         const QColor mark = whenEnabled(option, m_look.accent);
-        const QRectF box = QRectF(slot(columns.tick)).translated(0, -0.5);
-        if (option->checkType == QStyleOptionMenuItem::Exclusive) fillRounded(p, QRectF(box.center() - QPointF(2.5, 2.5), QSizeF(5, 5)), 2.5, mark);
-        else ThronePaint::tick(p, box, mark);
+        const int tick = columns.trailingMark ? r.width() - kMenuEnd - kMark / 2 : columns.tick;
+        const QRectF box = QRectF(slot(tick)).translated(0, -0.5);
+        if (!columns.trailingMark && option->checkType == QStyleOptionMenuItem::Exclusive) {
+            fillRounded(p, QRectF(box.center() - QPointF(2.5, 2.5), QSizeF(5, 5)), 2.5, mark);
+        } else {
+            ThronePaint::tick(p, box, mark);
+        }
     }
-    if (!option->icon.isNull() && (!option->checked || columns.icon != columns.tick))
+    if (!option->icon.isNull() && (columns.trailingMark || !option->checked || columns.icon != columns.tick))
         option->icon.paint(p, slot(columns.icon), Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
 
     const qsizetype tab = option->text.indexOf(QLatin1Char('\t'));
@@ -1307,12 +1343,17 @@ void ThroneStyle::drawMenuItem(const QStyleOptionMenuItem *option, QPainter *p, 
                 tab < 0 ? option->text : option->text.left(tab));
     if (tab >= 0) {
         p->setPen(whenEnabled(option, m_look.ink2));
-        p->drawText(visual(r.adjusted(0, 0, -kMenuText, 0)), visualAlignment(option->direction, Qt::AlignRight | Qt::AlignVCenter), option->text.mid(tab + 1));
+        const int inset = kMenuText + columns.trailingMark + (option->menuItemType == QStyleOptionMenuItem::SubMenu ? kMenuEnd : 0);
+        p->drawText(visual(r.adjusted(0, 0, -inset, 0)), visualAlignment(option->direction, Qt::AlignRight | Qt::AlignVCenter), option->text.mid(tab + 1));
     }
     p->restore();
     if (option->menuItemType == QStyleOptionMenuItem::SubMenu) {
+        // A popup can flip at the screen edge. Turn the arrow in its own
+        // column so it never lands on the start of the label.
         const bool mirrored = option->direction == Qt::RightToLeft;
-        ThronePaint::chevron(p, QPointF(mirrored ? r.left() + 11 : r.right() - 11, r.center().y() + 0.5), 3.3, whenEnabled(option, m_look.ink2), mirrored ? 1 : 3);
+        const bool pointsLeft = join ? join.testFlag(Qt::RightEdge) : mirrored;
+        const int inset = columns.arrow + columns.trailingMark;
+        ThronePaint::chevron(p, QPointF(mirrored ? r.left() + inset : r.right() - inset, r.center().y() + 0.5), 3.3, whenEnabled(option, m_look.ink2), pointsLeft ? 1 : 3);
     }
 }
 
@@ -1325,8 +1366,23 @@ void ThroneStyle::drawToolButton(const QStyleOptionToolButton *option, QPainter 
     const qreal lit = tile || menuWord ? m_look.controlHover : m_look.controlHover * 0.9;
     qreal wash = rest + (lit - rest) * hoverLevel(option, widget);
     if (option->state & (State_Sunken | State_On)) wash = std::max(wash, m_look.selected + (tile ? 0.03 : 0));
-    if (wash > 0) fillRounded(p, r, radius, m_look.wash(wash));
-    drawFocus(option, p, r, radius);
+    m_menus->trackToolButton(option, widget);
+    const auto *button = tile ? qobject_cast<const QToolButton *>(widget) : nullptr;
+    const auto join = button ? m_menus->buttonJoin(button) : Qt::Edges();
+    if (join) {
+        // Clip the touching pair of corners so no line crosses the join.
+        QRectF cap = snapped(p, r);
+        if (join & Qt::TopEdge) cap.adjust(0, 0, 0, radius);
+        else cap.adjust(0, -radius, 0, 0);
+        p->save();
+        p->setClipRect(r, Qt::IntersectClip);
+        fillRounded(p, cap, radius, m_look.popup);
+        strokeRounded(p, cap, radius, m_look.wash(0.18), thinLine(p));
+        p->restore();
+    } else if (wash > 0) {
+        fillRounded(p, r, radius, m_look.wash(wash));
+    }
+    if (!join) drawFocus(option, p, r, radius);
 
     const auto visual = [&](const QRect &logical) { return visualRect(option->direction, r, logical); };
     const QIcon::Mode mode = enabled ? QIcon::Normal : QIcon::Disabled;
